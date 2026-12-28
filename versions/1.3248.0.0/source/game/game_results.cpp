@@ -270,7 +270,7 @@ s_integer_statistic_definition g_game_results_medal_statistic_definitions[k_game
 static_assert(sizeof(s_game_results_globals) == 0xE7F8);
 
 static long g_return_to_menu_reason;
-s_game_results_globals game_results_globals;
+s_game_results_globals game_results_globals = {};
 
 /* ---------- code */
 
@@ -515,6 +515,38 @@ long game_results_get_final_statistic(long player_absolute_index, long team_inde
 	if (game_results->initialized && game_results->finalized)
 	{
 		result = game_results_statistic_get_internal(player_absolute_index, team_index, statistic);
+	}
+
+	return result;
+}
+
+/* nothing calls these two, their names are ours */
+long game_results_get_current_medal_statistic(long player_absolute_index, e_game_results_medal medal)
+{
+	match_assert(THIS_FILE, 1782, VALID_INDEX(medal, k_game_results_medal_count));
+
+	if (game_results_globals.results.initialized && game_results_player_exists(player_absolute_index))
+	{
+		return game_results_globals.results.statistics.player[player_absolute_index].medals[medal].value;
+	}
+
+	return NONE;
+}
+
+long game_results_get_current_medal_total(long player_absolute_index)
+{
+	long result = NONE;
+
+	if (game_results_globals.results.initialized && game_results_player_exists(player_absolute_index))
+	{
+		long total = 0;
+
+		for (long medal = 0; medal < NUMBEROF(game_results_globals.results.statistics.player[player_absolute_index].medals); medal++)
+		{
+			total += game_results_globals.results.statistics.player[player_absolute_index].medals[medal].value;
+		}
+
+		result = total;
 	}
 
 	return result;
@@ -1661,7 +1693,7 @@ struct s_game_results_host
 
 extern s_game_results_host *g_game_results_host;
 
-__declspec(noinline) long c_game_results::add_machine(s_machine_identifier const *machine_identifier)
+long c_game_results::add_machine(s_machine_identifier const *machine_identifier)
 {
 	long machine_index = NONE;
 	match_assert(THIS_FILE, 3357, get_machine_index(machine_identifier)==NONE);
@@ -1703,7 +1735,7 @@ long c_game_results::get_local_machine_index(void) const
 long c_game_results::get_machine_index(s_machine_identifier const *machine_identifier) const
 {
 	long result = NONE;
-	for (unsigned long machine_index = 0; machine_index < k_maximum_machines && result == NONE; machine_index++)
+	for (long machine_index = 0; machine_index < NUMBEROF(machines) && result == NONE; machine_index++)
 	{
 		s_game_results_machine_data const *machine_data = &machines[machine_index];
 		if (machine_data->exists && memcmp(machine_data, machine_identifier, sizeof(s_machine_identifier)) == 0)
@@ -2559,27 +2591,7 @@ void c_game_results::fixup_player_machine_references(void)
 					result_player_data->machine_index = (char)get_machine_index(&player_machine_identifiers[player->machine_index]);
 					if (result_player_data->machine_index == NONE)
 					{
-						s_machine_identifier const *machine_identifier = &player_machine_identifiers[player->machine_index];
-						long machine_index = NONE;
-						match_assert(THIS_FILE, 3357, get_machine_index(machine_identifier)==NONE);
-
-						for (long test_machine_index = 0; test_machine_index < NUMBEROF(machines); test_machine_index++)
-						{
-							if (!machines[test_machine_index].exists)
-							{
-								machine_index = test_machine_index;
-								break;
-							}
-						}
-
-						if (machine_index != NONE)
-						{
-							memset(&machines[machine_index], 0, sizeof(machines[machine_index]));
-							machines[machine_index].exists = true;
-							machines[machine_index].identifier = *machine_identifier;
-						}
-
-						result_player_data->machine_index = (char)machine_index;
+						result_player_data->machine_index = (char)add_machine(&player_machine_identifiers[player->machine_index]);
 					}
 
 					match_assert(THIS_FILE, 3502, result_player_data->machine_index!=NONE);
@@ -2778,7 +2790,9 @@ void game_results_update(void)
 							{
 								for (long event_index = 0; event_index < NUMBEROF(event_counts); event_index++)
 								{
-									bandwidth_events->event_counts[event_index] = (short)PIN(event_counts[event_index], 0, SHORT_MAX);
+									short *event_count = &bandwidth_events->event_counts[event_index];
+
+									*event_count = (short)PIN(event_counts[event_index], 0, SHORT_MAX);
 								}
 							}
 #endif

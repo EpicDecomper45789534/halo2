@@ -160,8 +160,7 @@ void c_controller_settings_edit_list::format_item(c_list_item_widget *item, e_li
 		break;
 	case _controller_settings_menu_item_auto_level:
 		title_id = _string_id_auto_center;
-		// MCC shifts _controller_settings_flag_autolevel to bit 5 (mcc_vista.py currently leaves it at 4).
-		value_id = profile->controller_settings.flags.test(static_cast<e_controller_settings_flags>(5)) ?
+		value_id = profile->controller_settings.flags.test(_controller_settings_flag_autolevel) ?
 			_string_id_enable :
 			_string_id_disable;
 		break;

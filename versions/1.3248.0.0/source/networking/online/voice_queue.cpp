@@ -11,6 +11,9 @@
 #include "networking/online/voice_routing.h"
 #include "networking/online/voice_xbox.h"
 
+#undef memcpy
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\online\\voice_queue.cpp"
@@ -74,8 +77,8 @@ void c_player_voice_queue::clear_voice_packet_queue()
 
 	m_packet_count = 0;
 	m_pending_peer_mask = 0;
-	csmemset(m_packets, 0, sizeof(m_packets));
-	csmemset(m_peer_packet_queue_count, 0, sizeof(m_peer_packet_queue_count));
+	memset(m_packets, 0, sizeof(m_packets));
+	memset(m_peer_packet_queue_count, 0, sizeof(m_peer_packet_queue_count));
 }
 
 void c_player_voice_queue::add_packet(
@@ -117,7 +120,7 @@ void c_player_voice_queue::add_packet(
 
 		packet->voice_route = *voice_route;
 		packet->header = *voice_packet_header;
-		csmemcpy(packet->data, data, size);
+		memcpy(packet->data, data, size);
 		m_pending_peer_mask |= voice_route->routed_peer_mask;
 		m_packet_count++;
 	}
@@ -167,6 +170,259 @@ long c_player_voice_queue::get_player_voice_stream_size(long destination_peer_in
 	}
 
 	return result;
+}
+
+long c_player_voice_queue::encode_player_voice_stream(
+	s_player_voice_stream_header *player_voice_stream_header,
+	byte *data,
+	long available_space,
+	long destination_peer_index,
+	bool for_repeater)
+{
+	long bytes_written = 0;
+
+	match_assert(THIS_FILE, 204, player_voice_stream_header);
+	match_assert(THIS_FILE, 205, data);
+	match_assert(THIS_FILE, 206, available_space > 0);
+
+	if (m_initialized)
+	{
+		if (!has_packets_to_transmit(destination_peer_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("voice:player_voice_queue: attempting to write to player voice stream when we have nothing to transmit"));
+			bytes_written = NONE;
+		}
+		else if (!voice_peer_index_valid(destination_peer_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("voice:player_voice_queue: bad peer index in write to packet data %d", destination_peer_index));
+			bytes_written = NONE;
+		}
+		else
+		{
+			word remaining_packets_mask = (word)(FLAG(m_packet_count) - 1);
+			long voice_packet_size = 0;
+			long voice_packets_added_to_player_stream = 0;
+
+			match_assert(THIS_FILE, 230, m_peer_packet_queue_count[destination_peer_index] > 0);
+
+			available_space -= sizeof(s_player_voice_stream_header);
+			if (for_repeater)
+			{
+				voice_packet_size = sizeof(s_repeated_voice_packet_header) + k_voice_packet_size;
+			}
+			else
+			{
+				voice_packet_size = sizeof(s_voice_packet_header) + k_voice_packet_size;
+			}
+
+			if (available_space < voice_packet_size)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("voice:voice_queue: no space for 1 player voice packet!"));
+			}
+			else
+			{
+				for (long packet_index = 0; packet_index < m_packet_count; packet_index++)
+				{
+					s_queued_voice_packet *packet = &m_packets[packet_index];
+					if (TEST_BIT(packet->pending_peer_mask, destination_peer_index))
+					{
+						if (available_space >= voice_packet_size)
+						{
+							if (for_repeater)
+							{
+								s_repeated_voice_packet_header *repeated_voice_packet_header = (s_repeated_voice_packet_header *)data;
+								repeated_voice_packet_header->flags = packet->header.flags;
+								repeated_voice_packet_header->destination_peer_mask = packet->voice_route.repeater_peer_mask;
+								if (!repeated_voice_packet_header->destination_peer_mask)
+								{
+									SET_BIT(repeated_voice_packet_header->destination_peer_mask, destination_peer_index, true);
+								}
+								data += sizeof(s_repeated_voice_packet_header);
+							}
+							else
+							{
+								s_voice_packet_header *voice_packet_header = (s_voice_packet_header *)data;
+								voice_packet_header->flags = packet->header.flags;
+								data += sizeof(s_voice_packet_header);
+							}
+
+							memcpy(data, packet->data, k_voice_packet_size);
+							data += k_voice_packet_size;
+
+							SET_BIT(packet->pending_peer_mask, destination_peer_index, false);
+							m_peer_packet_queue_count[destination_peer_index]--;
+							if (!packet->pending_peer_mask)
+							{
+								SET_BIT(remaining_packets_mask, packet_index, false);
+							}
+
+							voice_packets_added_to_player_stream++;
+							available_space -= voice_packet_size;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_verbose, (
+								"voice:voice_queue: ran out of room encoding player stream %d->%d [avail. %d req. %d]",
+								m_player_index,
+								destination_peer_index,
+								available_space,
+								voice_packet_size));
+							break;
+						}
+					}
+				}
+
+				bytes_written = voice_packets_added_to_player_stream * voice_packet_size + sizeof(s_player_voice_stream_header);
+				match_assert(THIS_FILE, 324, IN_RANGE(voice_packets_added_to_player_stream, 1, k_maximum_voice_packets_per_player-1));
+
+				player_voice_stream_header->packet_count = (byte)voice_packets_added_to_player_stream;
+				player_voice_stream_header->player_index = (byte)m_player_index;
+
+				if (remaining_packets_mask != (FLAG(m_packet_count) - 1))
+				{
+					compact_voice_packet_queue(remaining_packets_mask);
+				}
+
+				rebuild_pending_peer_mask();
+			}
+		}
+	}
+
+	return bytes_written;
+}
+
+long c_player_voice_queue::decode_player_voice_stream(
+	s_player_voice_stream_header const *player_voice_stream_header,
+	long available_space,
+	bool for_repeater)
+{
+	long bytes_read = 0;
+
+	match_assert(THIS_FILE, 352, m_initialized);
+	match_assert(THIS_FILE, 353, player_voice_stream_header);
+
+	if (!IN_RANGE(player_voice_stream_header->packet_count, 1, k_maximum_voice_packets_per_player))
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"voice:voice_queue: player stream has bad packet count %d",
+			player_voice_stream_header->packet_count));
+		bytes_read = NONE;
+	}
+	else
+	{
+		long voice_packet_size = 0;
+		byte const *data = (byte const *)(player_voice_stream_header + 1);
+		available_space -= sizeof(s_player_voice_stream_header);
+		bytes_read += sizeof(s_player_voice_stream_header);
+
+		if (for_repeater)
+		{
+			voice_packet_size = sizeof(s_repeated_voice_packet_header) + k_voice_packet_size;
+		}
+		else
+		{
+			voice_packet_size = sizeof(s_voice_packet_header) + k_voice_packet_size;
+		}
+
+		for (long packet_index = 0; packet_index < player_voice_stream_header->packet_count; packet_index++)
+		{
+			if (available_space >= voice_packet_size)
+			{
+				if (for_repeater)
+				{
+					long local_peer_index = voice_get_local_peer_index();
+					if (local_peer_index == NONE)
+					{
+						NETWORK_EVENT(_network_event_level_error, ("voice:player_queue: unable to get local peer index in player decode voice stream"));
+						bytes_read = NONE;
+						break;
+					}
+
+					s_repeated_voice_packet_header const *repeated_voice_packet_header = (s_repeated_voice_packet_header const *)data;
+					if (repeated_voice_packet_header->flags >= k_voice_packet_header_flag_count)
+					{
+						NETWORK_EVENT(_network_event_level_warning, (
+							"voice:player_queue: bad flags for repeated_voice_packet_header %d",
+							repeated_voice_packet_header->flags));
+						bytes_read = NONE;
+						break;
+					}
+
+					word destination_peer_mask = repeated_voice_packet_header->destination_peer_mask;
+					if (!destination_peer_mask)
+					{
+						NETWORK_EVENT(_network_event_level_error, ("voice:voice_queue: repeater got a packet with a destination_peer_mask of 0"));
+						bytes_read = NONE;
+						break;
+					}
+
+					byte const *packet = (byte const *)(repeated_voice_packet_header + 1);
+					if (TEST_BIT(destination_peer_mask, local_peer_index))
+					{
+						if (voice_remote_player_has_voice(m_player_index))
+						{
+							g_voice_observer.set_local_listeners_to_incoming_remote_player_voice(
+								m_player_index,
+								(e_voice_packet_header_flag)repeated_voice_packet_header->flags);
+							voice_queue_received_packet(m_player_index, (void *)packet, k_voice_packet_size);
+						}
+						SET_BIT(destination_peer_mask, local_peer_index, false);
+					}
+
+					if (destination_peer_mask)
+					{
+						s_voice_route voice_route = { 0 };
+						g_voice_routing.get_voice_route_by_peer_mask(destination_peer_mask, &voice_route);
+						match_assert(THIS_FILE, 450, !voice_route.repeater_peer_mask);
+						if (voice_route.routed_peer_mask != destination_peer_mask)
+						{
+						}
+						add_packet(
+							packet,
+							k_voice_packet_size,
+							&voice_route,
+							(s_voice_packet_header const *)repeated_voice_packet_header);
+					}
+				}
+				else
+				{
+					byte const *packet;
+					s_voice_packet_header const *voice_packet_header = (s_voice_packet_header const *)data;
+					if (voice_packet_header->flags >= k_voice_packet_header_flag_count)
+					{
+						NETWORK_EVENT(_network_event_level_warning, (
+							"voice:voice_queue: invalid voice packet header flag %i",
+							voice_packet_header->flags));
+						bytes_read = NONE;
+						break;
+					}
+
+					packet = (byte const *)(voice_packet_header + 1);
+					if (voice_remote_player_has_voice(m_player_index))
+					{
+						g_voice_observer.set_local_listeners_to_incoming_remote_player_voice(
+							m_player_index,
+							(e_voice_packet_header_flag)voice_packet_header->flags);
+						voice_queue_received_packet(m_player_index, (void *)packet, k_voice_packet_size);
+					}
+				}
+
+				available_space -= voice_packet_size;
+				bytes_read += voice_packet_size;
+				data += voice_packet_size;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"voice:player_queue: ran out of space decoding a player voice stream %d",
+					available_space));
+				bytes_read = NONE;
+				break;
+			}
+		}
+	}
+
+	return bytes_read;
 }
 
 void c_player_voice_queue::diagnostics(char *buffer, long size)
@@ -242,6 +498,17 @@ void c_voice_queue::dispose()
 		}
 
 		m_initialized = false;
+	}
+}
+
+void c_voice_queue::clear()
+{
+	if (m_initialized)
+	{
+		for (long player_index = 0; player_index < k_maximum_voice_players; player_index++)
+		{
+			m_player_voice_queues[player_index].clear_voice_packet_queue();
+		}
 	}
 }
 

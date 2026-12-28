@@ -109,7 +109,6 @@ struct first_person_weapon_data
 	unsigned long flags;
 	long weapon_index;
 	c_animation_manager animation_manager;
-	long unknownA4;
 	c_animation_channel moving_channel;
 	c_animation_channel jitter_channel;
 	c_animation_id pitch_and_turn_id;
@@ -186,8 +185,10 @@ void first_person_weapon_set_state(long user_index, long weapon_slot, string_id 
 /* ---------- globals */
 
 bool debug_first_person_weapons = false;
-extern real g_first_person_weapon_interpolation_time;
-extern real g_first_person_weapon_short_interpolation_time;
+real g_first_person_weapon_interpolation_time = k_default_standard_interpolation_time;
+real g_first_person_weapon_short_interpolation_time = k_default_standard_interpolation_time * 0.5f;
+real g_first_person_weapon_quarter_interpolation_time = k_default_standard_interpolation_time * 0.25f;
+real g_first_person_weapon_long_interpolation_time = k_default_standard_interpolation_time * 2.0f;
 bool debug_first_person_models = false;
 bool debug_first_person_hide_base = false;
 bool debug_first_person_hide_movement = false;

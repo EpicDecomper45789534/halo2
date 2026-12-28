@@ -50,6 +50,7 @@ static real const k_device_position_epsilon = 0.000001f;
 long device_group_new(real desired_value, unsigned long flags);
 static void create_initial_device_groups(void);
 static void clear_device_animation_control(s_device_animation_control *control);
+bool update_device_animation_control(long device_index, s_device_animation_control *control, c_animation_manager const *animation_manager, c_animation_channel *animation_channel, real frame_pos_in, real *frame_pos_out);
 void setup_device_animation_control(s_device_animation_control *control, real target_pos, real total_time, real acceleration_time, real deceleration_time, real start_velocity, real end_velocity);
 bool device_setup_position_animation_channel(long device_index, string_id animation_name);
 bool device_setup_power_and_overlay_track_animation_channel(long device_index, string_id animation_name);
@@ -61,6 +62,11 @@ s_data_array *device_groups_data;
 bool device_groups_non_gamestate;
 
 /* ---------- code */
+
+inline float fabs(float x)
+{
+	return (float)fabs((double)x);
+}
 
 void devices_initialize(void)
 {
@@ -107,6 +113,293 @@ bool device_new(long device_index, object_placement_data *data, bool *out_of_mem
 	clear_device_animation_control(&device->device.position_track);
 	clear_device_animation_control(&device->device.overlay_track);
 	return true;
+}
+
+bool device_update(long device_index)
+{
+	device_datum *device = device_get(device_index);
+	struct device_definition const *device_definition = device_definition_get(device->definition_index);
+	bool awake = false;
+	c_animation_manager const *animation_manager = NULL;
+
+	if (object_has_animation_manager(device_index))
+	{
+		animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_assert_return(THIS_FILE, 202, device)->object.animation_manager);
+	}
+
+	SET_BIT(device->device.flags, _device_can_move_bit, false);
+
+	if (TEST_BIT(device->device.flags, _device_animation_using_position_track))
+	{
+		if (!TEST_BIT(device->device.flags, _device_position_track_animation_complete))
+		{
+			match_assert(THIS_FILE, 217, animation_manager != NULL);
+			match_assert(THIS_FILE, 218, device->device.position_channel.valid());
+
+			real old_position = device->device.position;
+			real new_position;
+			bool playback_finished = update_device_animation_control(device_index, &device->device.position_track, animation_manager, &device->device.position_channel, old_position, &new_position);
+
+			device->device.position = new_position;
+			device->device.position_velocity = (new_position - old_position) / game_tick_length();
+			SET_BIT(device->device.flags, _device_position_track_animation_complete, playback_finished);
+			device_set_animation_changed(device_index);
+			awake = true;
+		}
+	}
+	else if (device->device.position_group_index != NONE)
+	{
+		device_group_datum const *position_group = device_group_get(device->device.position_group_index);
+
+		if (position_group->desired_value != device->device.position ||
+			device->device.position_velocity != 0.0f ||
+			TEST_BIT(device->device.flags, _device_force_update_bit))
+		{
+			if (animation_manager != NULL && device->device.position_channel.valid())
+			{
+				device->device.position_channel.set_fractional_time(device->device.position);
+			}
+
+			match_assert(THIS_FILE, 250, device_definition);
+
+			real depowered_acceleration = device_definition->device.depowered_position_acceleration_time;
+			real depowered_velocity = device_definition->device.depowered_position_transition_time;
+			real powered_acceleration = device_definition->device.powered_position_acceleration_time;
+			real powered_velocity = device_definition->device.powered_position_transition_time;
+			real acceleration_maximum = device->device.power * powered_acceleration + (1.0f - device->device.power) * depowered_acceleration;
+			real velocity_maximum = device->device.power * powered_velocity + (1.0f - device->device.power) * depowered_velocity;
+			bool positive_position_velocity = device->device.position_velocity > 0.0f;
+
+			SET_BIT(device->device.flags, _device_can_move_bit, acceleration_maximum > 0.0f && velocity_maximum > 0.0f);
+
+			if (game_ticks_to_seconds(device->device.delay_ticks) >= device_definition->device.delay_time ||
+				device->device.position != 0.0f ||
+				position_group->desired_value < device->device.position)
+			{
+				real old_position_velocity = device->device.position_velocity;
+				real old_position = device->device.position;
+
+				if (fabs(old_position_velocity) > velocity_maximum)
+				{
+					device->device.position_velocity = positive_position_velocity ? velocity_maximum : -velocity_maximum;
+				}
+
+				if (accelerate_to_position(
+					&device->device.position,
+					&device->device.position_velocity,
+					position_group->desired_value,
+					game_tick_length(),
+					acceleration_maximum,
+					velocity_maximum,
+					0.0f,
+					1.0f,
+					TEST_BIT(device_definition->device.flags, _device_position_loops_bit)))
+					{
+					device_effect_new(device_index, positive_position_velocity ? device_definition->device.positive_stop_effect.index : device_definition->device.negative_stop_effect.index);
+					}
+				else if (device->device.position_velocity != 0.0f && old_position_velocity * device->device.position_velocity <= 0.0f)
+				{
+					device_effect_new(device_index, device->device.position_velocity > old_position_velocity ? device_definition->device.positive_start_effect.index : device_definition->device.negative_start_effect.index);
+				}
+
+				if (old_position != device->device.position || TEST_BIT(device->device.flags, _device_force_update_bit))
+				{
+					device_set_animation_changed(device_index);
+					if (animation_manager != NULL && device->device.position_channel.valid())
+					{
+						device->device.position_channel.update_fractional_time(device->device.position, animation_manager, object_animation_callback, device_index);
+					}
+				}
+			}
+			else
+			{
+				device->device.delay_ticks += 1;
+				if (device->device.delay_ticks == 1)
+				{
+					device_effect_new(device_index, device_definition->device.delay_effect.index);
+				}
+			}
+
+			awake = true;
+		}
+		else
+		{
+			device->device.delay_ticks = 0;
+		}
+	}
+
+	if (TEST_BIT(device->device.flags, _device_animation_using_overlay_track))
+	{
+		if (!TEST_BIT(device->device.flags, _device_overlay_track_animation_complete))
+		{
+			match_assert(THIS_FILE, 334, animation_manager!= NULL);
+			match_assert(THIS_FILE, 335, device->device.power_and_overlay_track_channel.valid());
+
+			bool finished = update_device_animation_control(device_index, &device->device.overlay_track, animation_manager, &device->device.power_and_overlay_track_channel, 0.0f, NULL);
+
+			SET_BIT(device->device.flags, _device_overlay_track_animation_complete, finished);
+			device_set_animation_changed(device_index);
+			awake = true;
+		}
+	}
+	else if (!TEST_BIT(device->device.flags, _device_animation_using_position_track) && device->device.power_group_index != NONE)
+	{
+		device_group_datum const *power_group = device_group_get(device->device.power_group_index);
+
+		if (power_group->desired_value != device->device.power || device->device.power_velocity != 0.0f)
+		{
+			if (animation_manager != NULL && device->device.power_and_overlay_track_channel.valid())
+			{
+				device->device.power_and_overlay_track_channel.set_fractional_time(device->device.power);
+			}
+
+			match_assert(THIS_FILE, 360, device_definition);
+
+			real power_acceleration = device_definition->device.power_acceleration_time;
+			real power_velocity = device_definition->device.power_transition_time;
+			real old_power = device->device.power;
+
+			accelerate_to_position(
+				&device->device.power,
+				&device->device.power_velocity,
+				power_group->desired_value,
+				game_tick_length(),
+				power_acceleration,
+				power_velocity,
+				0.0f,
+				1.0f,
+				false);
+			if (old_power != device->device.power)
+			{
+				device_set_animation_changed(device_index);
+				if (animation_manager != NULL && device->device.power_and_overlay_track_channel.valid())
+				{
+					device->device.power_and_overlay_track_channel.update_fractional_time(device->device.power, animation_manager, object_animation_callback, device_index);
+				}
+			}
+
+			awake = true;
+		}
+	}
+
+	if ((TEST_BIT(device->device.flags, _device_animation_using_position_track) || device->device.position_group_index != NONE) &&
+		TEST_BIT(device->device.flags, _device_force_update_bit))
+	{
+		if (TEST_BIT(_object_mask_machine, object_get_type(device_index)))
+		{
+			object_compute_node_matrices(device_index);
+			machine_align_rigid_bodies_to_node_positions(device_index);
+		}
+		SET_BIT(device->device.flags, _device_force_update_bit, false);
+		awake = true;
+	}
+
+	return awake;
+}
+
+bool device_compute_function_value(long device_index, string_id function, real *value, bool *active)
+{
+	device_datum const *device = device_get(device_index);
+	struct device_definition const *device_definition = device_definition_get(device->definition_index);
+	bool exists = true;
+	real magnitude = 0.0f;
+	switch (function)
+	{
+	case _string_id_power:
+		magnitude = device->device.power;
+		break;
+
+	case _string_id_change_in_power:
+		if (device->device.power_velocity != 0.0f)
+		{
+			magnitude = 0.0f;
+			match_assert(THIS_FILE, 432, device_definition);
+			if (device_definition->device.power_transition_time != 0.0f)
+			{
+				magnitude = fabs(device->device.power_velocity) / device_definition->device.power_transition_time;
+			}
+		}
+		break;
+
+	case _string_id_position:
+		magnitude = device->device.position;
+		break;
+
+	case _string_id_change_in_position:
+		if (device->device.position_velocity != 0.0f)
+		{
+			magnitude = 0.0f;
+			if (TEST_BIT(device->device.flags, _device_animation_using_position_track))
+			{
+				if (!TEST_BIT(device->device.flags, _device_position_track_animation_complete))
+				{
+					if (!realcmp(device->device.position_track.cruise_velocity, 0.0f))
+					{
+						magnitude = fabs(device->device.position_velocity) / fabs(device->device.position_track.cruise_velocity);
+					}
+				}
+			}
+			else
+			{
+				match_assert(THIS_FILE, 461, device_definition);
+				if (!realcmp(device_definition->device.powered_position_transition_time, 0.0f))
+				{
+					magnitude = fabs(device->device.position_velocity) / device_definition->device.powered_position_transition_time;
+				}
+			}
+		}
+		break;
+
+	case _string_id_loop:
+		magnitude = device->device.position <= 0.9f;
+		break;
+
+	case _string_id_locked:
+		if (device->device.power == 0.0f)
+		{
+			magnitude = 1.0f;
+		}
+		if (device->object.object_identifier.get_type() == _object_type_machine && device->device.position_group_index != NONE)
+		{
+			machine_datum const *machine = machine_get(device_index);
+			device_group_datum const *position_group = device_group_get(machine->device.position_group_index);
+			if (TEST_BIT(machine->machine.flags, _machine_does_not_operate_automatically_bit)
+				|| TEST_BIT(machine->machine.flags, _machine_one_sided_bit)
+				|| TEST_BIT(machine->machine.flags, _machine_one_sided_for_player_bit))
+			{
+				magnitude = 1.0f;
+			}
+			if (TEST_BIT(position_group->flags, _device_group_can_change_only_once_bit) && TEST_BIT(position_group->flags, _device_group_changed_once_bit))
+			{
+				magnitude = 1.0f;
+			}
+			if (machine->device.position == 1.0f || TEST_BIT(machine->machine.flags, _machine_never_appears_locked_bit))
+			{
+				magnitude = 0.0f;
+			}
+		}
+		break;
+
+	case _string_id_delay:
+		match_assert(THIS_FILE, 506, device_definition);
+		if (device_definition->device.delay_time > 0.0f)
+		{
+			magnitude = game_ticks_to_seconds(device->device.delay_ticks) / device_definition->device.delay_time;
+		}
+		break;
+
+	default:
+		exists = false;
+		break;
+	}
+
+	magnitude = PIN(magnitude, 0.0f, 1.0f);
+	if (exists)
+	{
+		*value = magnitude;
+		*active = magnitude > 0.0f;
+	}
+	return exists;
 }
 
 void device_preprocess_node_orientations(long device_index, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *node_orientations)
@@ -614,6 +907,281 @@ static void clear_device_animation_control(s_device_animation_control *control)
 	control->deceleration_distance = 0.0f;
 }
 
+bool update_device_animation_control(long device_index, s_device_animation_control *control, c_animation_manager const *animation_manager, c_animation_channel *animation_channel, real frame_pos_in, real *frame_pos_out)
+{
+	match_assert(THIS_FILE, 1358, device_index!=NONE);
+
+	real frame_pos = frame_pos_in;
+	device_datum *device = device_get(device_index);
+	bool finished = false;
+
+	if (animation_channel->valid())
+	{
+		real step_size = control->exit_position - control->current_position;
+		real distance_traveled = fabs(control->current_position - control->start_position);
+
+		if (!_realcmp(step_size, 0.0f, k_device_position_epsilon))
+		{
+			real cruising_time = game_tick_length();
+
+			if (distance_traveled < control->acceleration_distance)
+			{
+				real remaining_distance = control->acceleration_distance - distance_traveled;
+				real current_velocity_squared = control->current_velocity * control->current_velocity;
+				real cruise_velocity_squared = control->cruise_velocity * control->cruise_velocity;
+
+				if (!_realcmp(remaining_distance, 0.0f, k_device_position_epsilon))
+				{
+					real acceleration = (cruise_velocity_squared - current_velocity_squared) / (2.0f * remaining_distance);
+
+					control->current_velocity += acceleration * cruising_time;
+				}
+			}
+			else if (distance_traveled > control->deceleration_distance)
+			{
+				real remaining_distance = fabs(step_size);
+
+				if (!_realcmp(remaining_distance, 0.0f, k_device_position_epsilon))
+				{
+					real acceleration = -(control->current_velocity * control->current_velocity) / (2.0f * remaining_distance);
+
+					control->current_velocity += acceleration * cruising_time;
+				}
+			}
+			else
+			{
+				control->current_velocity = control->cruise_velocity;
+			}
+
+			control->current_position += control->current_velocity * cruising_time;
+
+			real movement_delta = control->exit_position - control->current_position;
+			if (SGN(movement_delta) != SGN(step_size))
+			{
+				control->current_position = control->exit_position;
+				finished = true;
+			}
+		}
+		else
+		{
+			control->current_position = control->exit_position;
+			finished = true;
+		}
+
+		control->current_position = PIN(control->current_position, 0.0f, 1.0f);
+		frame_pos = control->current_position;
+		animation_channel->update_fractional_time(frame_pos, animation_manager, object_animation_callback, device_index);
+		SET_BIT(device->device.flags, _device_animation_changed_bit, true);
+	}
+
+	if (frame_pos_out)
+	{
+		*frame_pos_out = frame_pos;
+	}
+
+	return finished;
+}
+
+bool device_set_position_track(long device_index, string_id animation_name, real interpolation_time)
+{
+	bool result = false;
+
+	if (device_index != NONE)
+	{
+		device_datum *device = device_try_and_get(device_index);
+
+		if (device == NULL)
+		{
+			result = false;
+		}
+		else
+		{
+			struct device_definition const *device_definition = device_definition_get(device->definition_index);
+
+			match_assert(THIS_FILE, 1457, device_definition);
+
+			if (device_definition->object.model.index != NONE)
+			{
+				s_model_definition const *device_model = (s_model_definition const *)tag_get(MODEL_DEFINITION_TAG, device_definition->object.model.index);
+
+				if (device_model->render_model.index != NONE)
+				{
+					render_model_definition const *render_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, device_model->render_model.index);
+
+					if (object_has_animation_manager(device_index))
+					{
+						c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(device_index, device, &match_assert_return(THIS_FILE, 1469, device)->object.animation_manager);
+						bool reposition_device = false;
+						real_matrix4x3 desired_object_matrix;
+						real_matrix4x3 original_object_matrix;
+						real world_units_per_sec = 0.0f;
+
+						matrix4x3_from_point_and_vectors(&original_object_matrix, &device->object.relative_position, &device->object.forward, &device->object.up);
+						desired_object_matrix = original_object_matrix;
+
+						if (TEST_BIT(device->device.flags, _device_animation_using_position_track))
+						{
+							c_animation_id current_animation = device->device.position_channel.get_animation_id();
+							real animation_time = device->device.position_channel.get_animation_time();
+							real_matrix4x3 start_matrix;
+							real_matrix4x3 inv_start_matrix;
+							real_matrix4x3 end_matrix;
+							real_matrix4x3 adjustment_matrix;
+
+							animation_manager->animation_get_root_matrix(current_animation, 0.0f, render_model, &start_matrix);
+							animation_manager->animation_get_root_matrix(current_animation, animation_time, render_model, &end_matrix);
+
+							long origin_marker_node = animation_manager->find_node(_string_id_origin_marker);
+							if (origin_marker_node != NONE)
+							{
+								real_matrix4x3 *marker_node = object_get_node_matrix(device_index, (short)origin_marker_node);
+
+								desired_object_matrix = *marker_node;
+							}
+							else
+							{
+								matrix4x3_inverse(&start_matrix, &inv_start_matrix);
+								matrix4x3_multiply(&end_matrix, &inv_start_matrix, &adjustment_matrix);
+								matrix4x3_multiply(&desired_object_matrix, &adjustment_matrix, &desired_object_matrix);
+							}
+							reposition_device = true;
+
+							real elapsed_time = game_tick_length();
+							if (elapsed_time > 0.0f)
+							{
+								real previous_time = animation_time - elapsed_time;
+
+								if (previous_time > 0.0f)
+								{
+									real_matrix4x3 previous_matrix;
+									real_vector3d last_move;
+
+									animation_manager->animation_get_root_matrix(current_animation, previous_time, render_model, &previous_matrix);
+									vector_from_points3d(&previous_matrix.position, &end_matrix.position, &last_move);
+
+									real squared_distance = magnitude_squared3d(&last_move);
+									if (squared_distance > 0.0f)
+									{
+										world_units_per_sec = square_root(squared_distance);
+										world_units_per_sec /= elapsed_time;
+									}
+								}
+							}
+						}
+
+						clear_device_animation_control(&device->device.position_track);
+						device->device.position = 0.0f;
+						device->device.position_velocity = 0.0f;
+
+						if (reposition_device && device->object.parent_object_index == NONE)
+						{
+							real_vector3d forward = desired_object_matrix.forward;
+							real_vector3d up = desired_object_matrix.up;
+
+							normalize3d(&forward);
+							normalize3d(&up);
+
+							if (!(realcmp(original_object_matrix.position.x, desired_object_matrix.position.x) &&
+								realcmp(original_object_matrix.position.y, desired_object_matrix.position.y) &&
+								realcmp(original_object_matrix.position.z, desired_object_matrix.position.z) &&
+								realcmp(original_object_matrix.forward.i, forward.i) &&
+								realcmp(original_object_matrix.forward.j, forward.j) &&
+								realcmp(original_object_matrix.forward.k, forward.k) &&
+								realcmp(original_object_matrix.up.i, up.i) &&
+								realcmp(original_object_matrix.up.j, up.j) &&
+								realcmp(original_object_matrix.up.k, up.k)))
+							{
+								object_set_position(device_index, &desired_object_matrix.position, &forward, &up, NULL);
+
+								if (object_can_interpolate(device_index))
+								{
+#ifdef DEBUG
+									long current_orientation_count;
+									long original_orientation_count;
+#endif
+									object_datum *object = object_get(device_index);
+#ifdef DEBUG
+									long node_matrix_count;
+									real_matrix4x3 *node_matrices = NULL;
+
+									node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_assert_return(THIS_FILE, 1573, object)->object.node_matrices, sizeof(real_matrix4x3), &node_matrix_count);
+
+									real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_assert_return(THIS_FILE, 1575, object)->object.node_orientations, sizeof(real_orientation), &current_orientation_count);
+									real_orientation *original_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(device_index, object, &match_assert_return(THIS_FILE, 1576, object)->object.original_node_orientations, sizeof(real_orientation), &original_orientation_count);
+#else
+									real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET(device_index, object, &object->object.node_orientations);
+									real_orientation *original_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET(device_index, object, &object->object.original_node_orientations);
+#endif
+									real_orientation original_position_orientation;
+									real_matrix4x3 new_object_matrix;
+									real_matrix4x3 inv_new_object_matrix;
+									real_orientation inv_position_orientation;
+
+									match_assert(THIS_FILE, 1577, node_orientations && current_orientation_count>0);
+									match_assert(THIS_FILE, 1578, original_orientations && original_orientation_count>0);
+									match_assert(THIS_FILE, 1579, node_matrices && node_matrix_count>0);
+
+									matrix4x3_to_orientation(&original_object_matrix, &original_position_orientation);
+									orientations_multiply(&original_position_orientation, node_orientations, node_orientations);
+									orientations_multiply(&original_position_orientation, original_orientations, original_orientations);
+
+									matrix4x3_from_point_and_vectors(&new_object_matrix, &device->object.relative_position, &device->object.forward, &device->object.up);
+									matrix4x3_inverse(&new_object_matrix, &inv_new_object_matrix);
+									matrix4x3_to_orientation(&inv_new_object_matrix, &inv_position_orientation);
+									orientations_multiply(&inv_position_orientation, node_orientations, node_orientations);
+									orientations_multiply(&inv_position_orientation, original_orientations, original_orientations);
+								}
+							}
+						}
+
+						if (interpolation_time > 0.0f && object_can_interpolate(device_index))
+						{
+							object_start_interpolation(device_index, interpolation_time);
+						}
+
+						result = device_setup_position_animation_channel(device_index, animation_name);
+						if (!result)
+						{
+							device_setup_position_animation_channel(device_index, _string_id_position);
+						}
+						else if (world_units_per_sec > 0.0f)
+						{
+							c_animation_id current_animation = device->device.position_channel.get_animation_id();
+							real animation_duration = device->device.position_channel.get_animation_duration();
+
+							if (animation_duration > 0.0f)
+							{
+								real_matrix4x3 start_matrix;
+								real_matrix4x3 end_matrix;
+								real_vector3d total_movement;
+
+								animation_manager->animation_get_root_matrix(current_animation, 0.0f, render_model, &start_matrix);
+								animation_manager->animation_get_root_matrix(current_animation, animation_duration, render_model, &end_matrix);
+								vector_from_points3d(&start_matrix.position, &end_matrix.position, &total_movement);
+
+								real squared_distance = magnitude_squared3d(&total_movement);
+								if (squared_distance > 0.0f)
+								{
+									real world_units = square_root(squared_distance);
+
+									device->device.position_track.current_velocity = world_units * world_units_per_sec;
+								}
+							}
+						}
+
+						object_wake(device_index);
+						object_compute_node_matrices(device_index);
+						SET_BIT(device->device.flags, _device_animation_changed_bit, true);
+						SET_BIT(device->device.flags, _device_animation_using_position_track, result);
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
 bool device_set_overlay_track(long device_index, string_id animation_name)
 {
 	bool result = false;
@@ -652,6 +1220,99 @@ void device_animate_position(long device_index, real target_pos, real travel_tim
 			setup_device_animation_control(&device->device.position_track, target_pos, travel_time, acceleration_time, deceleration_time,
 				inherit_current_velocity ? device->device.position_track.current_velocity : 0.0f, 0.0f);
 			object_wake(device_index);
+		}
+	}
+}
+
+void setup_device_animation_control(s_device_animation_control *control, real target_pos, real total_time, real acceleration_time, real deceleration_time, real start_velocity, real end_velocity)
+{
+	match_assert(THIS_FILE, 1245, control);
+	match_assert_valid_real(THIS_FILE, 1246, target_pos);
+	match_assert_valid_real(THIS_FILE, 1247, total_time);
+	match_assert_valid_real(THIS_FILE, 1248, acceleration_time);
+	match_assert_valid_real(THIS_FILE, 1249, deceleration_time);
+	match_assert_valid_real(THIS_FILE, 1250, start_velocity);
+	match_assert_valid_real(THIS_FILE, 1251, end_velocity);
+
+	total_time = MAX(total_time, 0.0f);
+	acceleration_time = MAX(acceleration_time, 0.0f);
+	deceleration_time = MAX(deceleration_time, 0.0f);
+	acceleration_time = MIN(acceleration_time, total_time);
+	deceleration_time = MIN(total_time - acceleration_time, deceleration_time);
+
+	real start_pos = PIN(control->current_position, 0.0f, 1.0f);
+	real end_pos = PIN(target_pos, 0.0f, 1.0f);
+	real total_displacement = end_pos - start_pos;
+
+	control->current_position = end_pos;
+	control->start_position = end_pos;
+	control->exit_position = end_pos;
+	control->acceleration_distance = 0.0f;
+	control->deceleration_distance = 0.0f;
+	control->current_velocity = 0.0f;
+	control->cruise_velocity = 0.0f;
+	control->total_time = total_time;
+
+	if (!realcmp(total_time, 0.0f) && !_realcmp(total_displacement, 0.0f, k_device_position_epsilon))
+	{
+		control->current_position = start_pos;
+		control->start_position = start_pos;
+		control->exit_position = end_pos;
+		control->acceleration_distance = 0.0f;
+		control->deceleration_distance = fabs(total_displacement);
+		control->current_velocity = start_velocity;
+		control->cruise_velocity = 0.0f;
+
+		real cruising_time = total_time - acceleration_time - deceleration_time;
+		real half_accel_time = acceleration_time * 0.5f;
+		real half_decel_time = deceleration_time * 0.5f;
+		real velocity_numerator = total_displacement - half_accel_time * start_velocity - half_decel_time * end_velocity;
+		real velocity_denominator = half_accel_time + cruising_time + half_decel_time;
+
+		if (velocity_denominator != 0.0f)
+		{
+			control->cruise_velocity = velocity_numerator / velocity_denominator;
+		}
+		else
+		{
+			control->cruise_velocity = total_displacement / total_time;
+		}
+
+		real acceleration_displacement = 0.0f;
+		real deceleration_displacement = 0.0f;
+
+		if (acceleration_time > 0.0f)
+		{
+			real acceleration = (control->cruise_velocity - start_velocity) / acceleration_time;
+
+			if (acceleration != 0.0f)
+			{
+				acceleration_displacement = (control->cruise_velocity * control->cruise_velocity - start_velocity * start_velocity) / (2.0f * acceleration);
+				control->acceleration_distance += acceleration_displacement;
+			}
+			else
+			{
+				acceleration_displacement = control->cruise_velocity * acceleration_time;
+			}
+		}
+
+		if (deceleration_time > 0.0f)
+		{
+			real acceleration = (end_velocity - control->cruise_velocity) / deceleration_time;
+
+			if (acceleration != 0.0f)
+			{
+				deceleration_displacement = (end_velocity * end_velocity - control->cruise_velocity * control->cruise_velocity) / (2.0f * acceleration);
+				control->deceleration_distance -= deceleration_displacement;
+			}
+			else
+			{
+				deceleration_displacement = control->cruise_velocity * deceleration_time;
+			}
+
+			real cruising_displacement = control->cruise_velocity * cruising_time;
+			real computed_displacement = acceleration_displacement + cruising_displacement + deceleration_displacement;
+			match_assert(THIS_FILE, 1343, realcmp(computed_displacement, total_displacement));
 		}
 	}
 }

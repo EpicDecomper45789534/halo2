@@ -48,6 +48,137 @@ c_audio_settings_list::c_audio_settings_list(short controller_mask) :
 	}
 }
 
+void c_audio_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 85, item!=NULL);
+
+	c_text_widget *primary_text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
+	c_text_widget *secondary_text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 1, false));
+	string_id primary_string;
+	string_id secondary_string;
+
+	if (primary_text != NULL)
+	{
+		long datum_index = item->get_data_index();
+		short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+		s_player_profile *profile = user_interface_get_edit_player_profile();
+
+		switch (index)
+		{
+		case _audio_settings_list_item_volume:
+			primary_string = _string_id_volume;
+
+			/* the platform counts from the loudest */
+			switch (10 - platform_sound_get_volume())
+			{
+			case 0:
+				secondary_string = _string_id_volume_0;
+				break;
+			case 1:
+				secondary_string = _string_id_volume_1;
+				break;
+			case 2:
+				secondary_string = _string_id_volume_2;
+				break;
+			case 3:
+				secondary_string = _string_id_volume_3;
+				break;
+			case 4:
+				secondary_string = _string_id_volume_4;
+				break;
+			case 5:
+				secondary_string = _string_id_volume_5;
+				break;
+			case 6:
+				secondary_string = _string_id_volume_6;
+				break;
+			case 7:
+				secondary_string = _string_id_volume_7;
+				break;
+			case 8:
+				secondary_string = _string_id_volume_8;
+				break;
+			case 9:
+				secondary_string = _string_id_volume_9;
+				break;
+			case 10:
+				secondary_string = _string_id_volume_10;
+				break;
+			default:
+				secondary_string = _string_id_empty_string;
+				break;
+			}
+			break;
+		case _audio_settings_list_item_speaker_configuration:
+			primary_string = _string_id_speaker_config;
+
+			switch (platform_sound_get_speaker_configuration())
+			{
+			case 0:
+				secondary_string = _string_id_speakers_7;
+				break;
+			case 1:
+				secondary_string = _string_id_headphones;
+				break;
+			case 2:
+				secondary_string = _string_id_speakers_2;
+				break;
+			case 3:
+				secondary_string = _string_id_speakers_4;
+				break;
+			case 4:
+				secondary_string = _string_id_speakers_5;
+				break;
+			default:
+				secondary_string = _string_id_empty_string;
+				break;
+			}
+			break;
+		case _audio_settings_list_item_subtitles:
+			primary_string = _string_id_subtitles_settings;
+
+			switch (profile->subtitle_setting)
+			{
+			case _subtitle_setting_automatic:
+				secondary_string = _string_id_default;
+				break;
+			case _subtitle_setting_enabled:
+				secondary_string = _string_id_on;
+				break;
+			case _subtitle_setting_disabled:
+				secondary_string = _string_id_off;
+				break;
+			default:
+				secondary_string = _string_id_invalid;
+				break;
+			}
+			break;
+		case _audio_settings_list_item_restore_defaults:
+			primary_string = _string_id_restore_audio_defaults;
+			secondary_string = _string_id_empty_string;
+			break;
+		default:
+			match_vassert(THIS_FILE, 163, false, "primary_string is uninitialized and is going to be used");
+			match_vassert(THIS_FILE, 164, secondary_text==NULL, "secondary_string is uninitialized and is going to be used");
+			break;
+		}
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 170, secondary_text==NULL, "secondary_string is uninitialized and is going to be used");
+	}
+
+	if (primary_text != NULL)
+	{
+		primary_text->set_string_from_string_id(primary_string);
+	}
+
+	if (secondary_text != NULL)
+	{
+		secondary_text->set_string_from_string_id(secondary_string);
+	}
+}
+
 void c_audio_settings_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	if (datum_try_and_get(m_list_data, datum_index) != NULL)
@@ -78,4 +209,13 @@ void c_audio_settings_list::setting_selected(s_event_record *const &event, long 
 			break;
 		}
 	}
+}
+
+/* MCC keeps the volume and the speakers elsewhere: both are empty and stand in this file. */
+void audio_settings_read(void)
+{
+}
+
+void audio_settings_write(void)
+{
 }

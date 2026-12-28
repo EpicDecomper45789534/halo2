@@ -5,6 +5,8 @@
 #include "cseries/cseries.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
+#include "memory/ranged_enum.h"
+#include "memory/static_arrays.h"
 
 /* ---------- constants */
 
@@ -91,6 +93,34 @@ public:
 		}
 	}
 
+	template<long k_size_in_bits, typename t_type, typename t_storage_type, long k_minimum_value, long k_maximum_value_plus_one>
+	void write_enum(char const *name, c_enum<t_type, t_storage_type, k_minimum_value, k_maximum_value_plus_one> enum_value)
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h", 239, enum_value.in_range());
+		write_integer(name, static_cast<t_type>(enum_value), k_size_in_bits);
+	}
+
+	template<typename t_type, typename t_storage_type, long k_count>
+	void write_enum(char const *name, c_ranged_enum<t_type, t_storage_type, k_count> enum_value)
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h", 249, enum_value.InRange());
+		write_integer(name, enum_value.get(), enum_ceiling_log2(enum_value.k_maximum_value) + 1);
+	}
+
+	template<long k_size_in_bits, typename t_type, typename t_storage_type, long k_minimum_value, long k_maximum_value_plus_one>
+	void read_enum(char const *name, c_enum<t_type, t_storage_type, k_minimum_value, k_maximum_value_plus_one> *enum_value)
+	{
+		enum_value->set_raw_value(static_cast<t_storage_type>(read_integer(name, k_size_in_bits)));
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h", 390, enum_value->in_range());
+	}
+
+	template<typename t_type, typename t_storage_type, long k_count>
+	void read_enum(char const *name, c_ranged_enum<t_type, t_storage_type, k_count> *enum_value)
+	{
+		enum_value->set((t_storage_type)read_integer(name, enum_ceiling_log2(enum_value->k_maximum_value) + 1));
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h", 427, enum_value->InRange());
+	}
+
 	bool read_only_for_consistency() const;
 	bool reading() const;
 	bool writing() const;
@@ -151,6 +181,7 @@ public:
 	void read_string(char const *debug_string, char *string, long max_string_size);
 	void read_string_utf8(char const *debug_string, char *char_string, long max_string_size);
 	void read_string_wchar(char const *debug_string, wchar_t *string, long max_string_size);
+	void read_uuid(char const *debug_string, s_uuid *uuid);
 	void read_secure_address(char const *debug_string, s_transport_secure_address *address);
 	void read_secure_map_id(void *out_void_secure_map_id);
 	real read_quantized_real(char const *debug_string, real min_value, real max_value, long size_in_bits, bool exact_midpoint);

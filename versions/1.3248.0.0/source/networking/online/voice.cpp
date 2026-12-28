@@ -34,7 +34,45 @@ struct s_voice_globals
 	bool initialized;
 };
 
+/* part of the interface of the program that has loaded the game; the names are ours */
+struct s_voice_host
+{
+	virtual void unknown0(void) = 0;
+	virtual void unknown1(void) = 0;
+	virtual void unknown2(void) = 0;
+	virtual void unknown3(void) = 0;
+	virtual void unknown4(void) = 0;
+	virtual void unknown5(void) = 0;
+	virtual void unknown6(void) = 0;
+	virtual void unknown7(void) = 0;
+	virtual void unknown8(void) = 0;
+	virtual void unknown9(void) = 0;
+	virtual void unknown10(void) = 0;
+	virtual void unknown11(void) = 0;
+	virtual void unknown12(void) = 0;
+	virtual void unknown13(void) = 0;
+	virtual void unknown14(void) = 0;
+	virtual void unknown15(void) = 0;
+	virtual void unknown16(void) = 0;
+	virtual void unknown17(void) = 0;
+	virtual void unknown18(void) = 0;
+	virtual void unknown19(void) = 0;
+	virtual void unknown20(void) = 0;
+	virtual void unknown21(void) = 0;
+	virtual void unknown22(void) = 0;
+	virtual void unknown23(void) = 0;
+	virtual void unknown24(void) = 0;
+	virtual void unknown25(void) = 0;
+	virtual void unknown26(void) = 0;
+	virtual void unknown27(void) = 0;
+	virtual long get_player_voice_state(unsigned __int64 player_xuid) = 0;
+	virtual bool player_hears_player(unsigned __int64 local_player_xuid, unsigned __int64 remote_player_xuid) = 0;
+};
+
 /* ---------- prototypes */
+
+void *shell_get_game_engine(void);
+unsigned __int64 user_interface_squad_get_player_xuid(long player_index);
 
 bool voice_game_is_juggernaut(void);
 
@@ -64,6 +102,10 @@ void voice_dispose(void)
 }
 
 /* Nobody calls this in the game; the name is ours. */
+
+void voice_render(void)
+{
+}
 
 void voice_update(void)
 {
@@ -173,6 +215,22 @@ void network_process_voice_data(void const *voice_data, long size)
 	}
 }
 
+void voice_set_repeater_use(e_voice_repeater_usage voice_repeater_usage)
+{
+	if (g_voice_globals.initialized)
+	{
+		g_voice_routing.set_repeater_usage(voice_repeater_usage);
+	}
+}
+
+void voice_set_voice_repeater_peer_index(long peer_index)
+{
+	if (g_voice_globals.initialized)
+	{
+		g_voice_routing.set_forced_repeater_peer_index(peer_index);
+	}
+}
+
 void voice_set_outgoing_channel_count(long in_game_channel_count, long out_of_game_channel_count)
 {
 	if (g_voice_globals.initialized)
@@ -193,6 +251,46 @@ bool voice_device_is_connected(void)
 	return result;
 }
 
+bool voice_player_is_talking(long player_index)
+{
+	bool result = false;
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		if (voice_player_index_valid(player_index))
+		{
+			if (player_index == voice_get_local_player_index())
+			{
+				result = g_voice_engine.local_player_is_talking();
+			}
+			else
+			{
+				result = g_voice_engine.remote_player_is_talking(player_index);
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("voice: asked to check whether invalid player index %d is talking", player_index));
+		}
+	}
+	else
+	{
+		s_voice_host *host = (s_voice_host *)shell_get_game_engine();
+
+		if (host != NULL)
+		{
+			if (network_life_cycle_get_state() != _life_cycle_state_none && network_life_cycle_in_squad_session(NULL))
+			{
+				unsigned __int64 player_xuid = user_interface_squad_get_player_xuid(player_index);
+
+				return host->get_player_voice_state(player_xuid) == 2;
+			}
+		}
+	}
+
+	return result;
+}
+
 bool voice_player_has_voice_device(long player_index)
 {
 	bool result = false;
@@ -208,6 +306,43 @@ bool voice_player_has_voice_device(long player_index)
 		else
 		{
 			result = g_voice_engine.remote_player_has_voice_device(player_index);
+		}
+	}
+
+	return result;
+}
+
+bool voice_local_player_hears_remote_talking_player(long local_player_index, long remote_player_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 433, voice_player_index_valid(local_player_index));
+	match_assert(THIS_FILE, 434, voice_player_index_valid(remote_player_index));
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		if (g_voice_engine.remote_player_is_talking(remote_player_index))
+		{
+			unsigned long incoming_mask = g_voice_observer.get_incoming_voice_mask();
+			result = TEST_FLAG(incoming_mask, remote_player_index);
+		}
+	}
+	else
+	{
+		s_voice_host *host = (s_voice_host *)shell_get_game_engine();
+
+		if (host != NULL)
+		{
+			if (network_life_cycle_get_state() != _life_cycle_state_none && network_life_cycle_in_squad_session(NULL))
+			{
+				unsigned __int64 local_player_xuid = user_interface_squad_get_player_xuid(local_player_index);
+				unsigned __int64 remote_player_xuid = user_interface_squad_get_player_xuid(remote_player_index);
+
+				if (host->player_hears_player(local_player_xuid, remote_player_xuid) || local_player_xuid == remote_player_xuid)
+				{
+					return host->get_player_voice_state(remote_player_xuid) == 2;
+				}
+			}
 		}
 	}
 
@@ -457,6 +592,23 @@ bool voice_lifecycle_valid(void)
 	{
 		e_voice_lifecycle lifecycle = voice_get_lifecycle();
 		result = lifecycle != _voice_lifecycle_none;
+	}
+
+	return result;
+}
+
+bool voice_lifecycle_in_game(void)
+{
+	bool result = false;
+
+	if (g_voice_globals.initialized && g_voice_engine.initialized())
+	{
+		e_voice_lifecycle lifecycle = voice_get_lifecycle();
+		result = lifecycle == _voice_lifecycle_in_game;
+	}
+	else if (shell_get_game_engine() && network_life_cycle_get_state() == _life_cycle_state_in_game)
+	{
+		return game_in_progress() && simulation_in_progress();
 	}
 
 	return result;

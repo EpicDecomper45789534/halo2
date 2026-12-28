@@ -889,7 +889,7 @@ done:
 	return success;
 }
 
-void c_dsound_source::set_speaker_levels(c_static_array<real_decibel, k_number_of_positional_speakers> const *gain_db)
+void c_dsound_source::set_speaker_levels(c_static_array<real_decibel, k_number_of_positional_speakers> gain_db)
 {
 	if (!is_mono() && !is_weapon_sound())
 	{
@@ -904,15 +904,15 @@ void c_dsound_source::set_speaker_levels(c_static_array<real_decibel, k_number_o
 
 	if (speaker_count == 2)
 	{
-		levels[0] = PIN(real_decibels_to_gain((*gain_db)[0]) + real_decibels_to_gain((*gain_db)[2]) * 0.70710678f, 0.0f, 1.0f);
-		levels[1] = PIN(real_decibels_to_gain((*gain_db)[1]) + real_decibels_to_gain((*gain_db)[3]) * 0.70710678f, 0.0f, 1.0f);
+		levels[0] = PIN(real_decibels_to_gain(gain_db[0]) + real_decibels_to_gain(gain_db[2]) * 0.70710678f, 0.0f, 1.0f);
+		levels[1] = PIN(real_decibels_to_gain(gain_db[1]) + real_decibels_to_gain(gain_db[3]) * 0.70710678f, 0.0f, 1.0f);
 	}
 	else
 	{
-		levels[0] = real_decibels_to_gain((*gain_db)[0]);
-		levels[1] = real_decibels_to_gain((*gain_db)[1]);
-		levels[4] = real_decibels_to_gain((*gain_db)[2]);
-		levels[5] = real_decibels_to_gain((*gain_db)[3]);
+		levels[0] = real_decibels_to_gain(gain_db[0]);
+		levels[1] = real_decibels_to_gain(gain_db[1]);
+		levels[4] = real_decibels_to_gain(gain_db[2]);
+		levels[5] = real_decibels_to_gain(gain_db[3]);
 	}
 
 	AIL_set_sample_channel_levels(m_sample, channels, speakers, levels, speaker_count);

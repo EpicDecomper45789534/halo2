@@ -510,6 +510,12 @@ struct s_ice_cream_flavor_globals
 
 struct s_ice_cream_flavor_configuration
 {
+	s_ice_cream_flavor_configuration() :
+		update(NULL),
+		requires_cooperative(false)
+	{
+	}
+
 	void (*update)(void);
 	bool requires_cooperative;
 };
@@ -520,7 +526,7 @@ void ice_cream_flavor_update_30(void);
 void ice_cream_flavor_update(void);
 void game_engine_apply_ice_cream_flavors(void);
 extern long ice_cream_flavor_sound_index;
-extern s_ice_cream_flavor_configuration ice_cream_flavor_configuration[k_mcc_ice_cream_flavor_count];
+s_ice_cream_flavor_configuration ice_cream_flavor_configuration[k_mcc_ice_cream_flavor_count];
 extern bool ice_cream_flavor_previous_state[k_mcc_ice_cream_flavor_count];
 extern s_ice_cream_flavor_globals *ice_cream_flavor_globals;
 
@@ -597,14 +603,12 @@ private:
 bool ice_cream_flavor_available(long flavor)
 {
 	if (flavor >= 0 && flavor < k_mcc_ice_cream_flavor_count &&
-		(game_is_campaign() || ((s_ice_cream_flavor_flags const *)&ice_cream_flavor_multiplayer_mask)->test(flavor)))
+		(game_is_campaign() || ((s_ice_cream_flavor_flags const *)&ice_cream_flavor_multiplayer_mask)->test(flavor)) &&
+		(!ice_cream_flavor_configuration[flavor].requires_cooperative || ice_cream_flavor_ignore_cooperative || game_is_cooperative()))
 	{
-		if (ice_cream_flavor_configuration[flavor].requires_cooperative && !ice_cream_flavor_ignore_cooperative && !game_is_cooperative())
-		{
-			return false;
-		}
 		return ice_cream_flavor_stocked[flavor];
 	}
+
 	return false;
 }
 
@@ -622,6 +626,7 @@ bool game_in_progress_or_active(void);
 bool game_incident_skull_unlocked(long player_index, long flavor);
 bool unit_definition_is_grunt(long unit_definition_index);
 void ice_cream_player_died(void);
+void cheats_set_skull(long flavor, bool enable);
 
 void cheat_all_chars(void)
 {
@@ -992,6 +997,11 @@ bool ice_cream_flavor_get_scarab_weapon(long weapon_index, weapon_definition **o
 	return false;
 }
 
+void ice_cream_flavor_set_stocked(long flavor, bool stocked)
+{
+	cheats_set_skull(flavor, stocked);
+}
+
 void ice_cream_flavor_stock(long flavor)
 {
 	if (flavor >= 0 && flavor < k_ice_cream_flavor_count)
@@ -1245,6 +1255,8 @@ bool ice_cream_flavor_check_grunt_birthday(long object_index)
 
 bool ice_cream_flavor_check_object_destroy(long object_index, long *out_grenade_type)
 {
+	bool result = false;
+
 	*out_grenade_type = 1;
 
 	if (object_index != NONE && ice_cream_flavor_available(20))
@@ -1256,20 +1268,22 @@ bool ice_cream_flavor_check_object_destroy(long object_index, long *out_grenade_
 			if (game_is_multiplayer())
 			{
 				long player_index = unit->unit.player_index;
+
 				if (player_index == NONE)
 				{
 					player_index = unit->unit.last_player_index;
 				}
-				return player_index != NONE;
+
+				result = player_index != NONE;
 			}
 			else
 			{
-				return unit_definition_is_grunt(unit->definition_index);
+				result = unit_definition_is_grunt(unit->definition_index);
 			}
 		}
 	}
 
-	return false;
+	return result;
 }
 
 bool ice_cream_flavor_is_gravity_throne(long vehicle_definition_index)

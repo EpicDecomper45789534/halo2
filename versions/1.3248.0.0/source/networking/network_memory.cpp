@@ -7,6 +7,9 @@ NETWORK_MEMORY.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef csmemset
+#define csmemset memset
 #include "cache/physical_memory_map.h"
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
@@ -52,7 +55,6 @@ NETWORK_MEMORY.CPP
 #include "simulation/simulation_watcher.h"
 #include "simulation/simulation_world.h"
 
-#undef memset
 #undef memcpy
 
 /* ---------- constants */
@@ -164,7 +166,7 @@ bool memory_pool_block_verify(s_memory_pool *pool, long const *reference);
 long memory_pool_get_block_size(s_memory_pool *pool, long *reference);
 void memory_pool_check_validity(s_memory_pool *pool);
 long memory_pool_get_free_size(s_memory_pool *pool);
-size_t memory_pool_get_used_size(s_memory_pool *pool);
+long memory_pool_get_used_size(s_memory_pool *pool);
 void *memory_pool_block_address(s_memory_pool *pool, long offset);
 size_t memory_pool_block_handle(s_memory_pool *pool, void const *block);
 void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix);
@@ -197,7 +199,7 @@ char const *k_network_memory_block_names[k_network_memory_block_count] =
 };
 
 s_network_base_memory_globals network_base_memory_globals;
-s_network_shared_memory_globals network_shared_memory_globals;
+s_network_shared_memory_globals network_shared_memory_globals = {};
 
 /* ---------- code */
 
@@ -408,7 +410,7 @@ void network_memory_shared_initialize(
 			network_shared_memory_globals.simulation_distributed_world = (c_simulation_distributed_world *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed world", buffer_size, 0, THIS_FILE, 356);
 			match_vassert(THIS_FILE, 357, network_shared_memory_globals.simulation_distributed_world!=NULL, "unable to allocate simulation distributed world");
 			network_memory_track_physical_allocation(buffer_size, network_shared_memory_globals.simulation_distributed_world);
-			new (network_shared_memory_globals.simulation_distributed_world) c_simulation_distributed_world();
+			new (network_shared_memory_globals.simulation_distributed_world) c_simulation_distributed_world;
 		}
 
 		{
@@ -429,12 +431,12 @@ void network_memory_shared_initialize(
 	memory_pool_toggle_allocation_from_anywhere_in_pool(network_shared_memory_globals.pool, true);
 	memory_pool_toggle_verification(network_shared_memory_globals.pool, false);
 
-	csmemset(&network_shared_memory_globals.total_status, 0, sizeof(s_network_memory_status));
+	memset(&network_shared_memory_globals.total_status, 0, sizeof(s_network_memory_status));
 	network_shared_memory_globals.total_status.allocations.initialize(k_network_heap_statistics_period);
 
 	for (long block_type = 0; block_type < k_network_memory_block_count; block_type++)
 	{
-		csmemset(&network_shared_memory_globals.block_status[block_type], 0, sizeof(s_network_memory_status));
+		memset(&network_shared_memory_globals.block_status[block_type], 0, sizeof(s_network_memory_status));
 		network_shared_memory_globals.block_status[block_type].allocations.initialize(k_network_heap_statistics_period);
 	}
 
@@ -998,7 +1000,7 @@ void network_heap_get_status(
 
 	match_assert(THIS_FILE, 1268, network_shared_memory_globals.pool);
 	memory_pool_check_validity(network_shared_memory_globals.pool);
-	long pool_used_bytes = (long)memory_pool_get_used_size(network_shared_memory_globals.pool);
+	long pool_used_bytes = memory_pool_get_used_size(network_shared_memory_globals.pool);
 	long pool_free_bytes = memory_pool_get_free_size(network_shared_memory_globals.pool);
 	long pool_total_bytes = pool_used_bytes + pool_free_bytes;
 	real pool_used_percent = 0.0f;

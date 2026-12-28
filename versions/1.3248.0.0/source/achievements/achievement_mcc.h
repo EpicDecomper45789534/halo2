@@ -88,6 +88,8 @@ public:
 	virtual void handle_event(s_achievement_event const *event);
 
 private:
+	void find_sound(void);
+
 	long m_sound_index;
 	char const *m_sound_name;
 };
@@ -104,11 +106,12 @@ class achievement_zanzibar : public achievement_base
 public:
 	achievement_zanzibar(void);
 	virtual void handle_event(s_achievement_event const *event);
+	static void update_player(long player_index);
 
 private:
-	long m_count;
-	bool m_triggered;
-	long m_object_index;
+	long m_look_start_time;
+	bool m_part_earned;
+	long m_holiday;
 };
 
 class achievement_hes_running_a_marathon : public achievement_base

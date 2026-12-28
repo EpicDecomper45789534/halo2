@@ -78,7 +78,6 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	/* water_mipmapping */ false,
 	/* active_camouflage */ true,
 	/* active_camouflage_multipass */ true,
-	/* plasma_energy */ true,
 	/* lens_flares_occlusion */ true,
 	/* lens_flares_occlusion_debug */ false,
 	/* ray_of_buddha */ true,
@@ -219,12 +218,6 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	/* fog_planar_separate_enabled */ true,
 	/* force_specular */ false,
 	/* fog_planar_give_a_shit */ true,
-	/* rz_mode */ 0,
-	/* rz_gradient_index */ 0,
-	/* rz_amount */ 1.0f,
-	/* rz_0 */ 0.0f,
-	/* unknown2D0 */ 0.0f,
-	/* rz_slope */ 0.0f,
 	/* light_volume_debug */ false,
 	/* light_volume_perspective_midpoints */ true,
 	/* light_offset */ 0.0f,
@@ -374,6 +367,11 @@ void rasterizer_set_bloom_quality(long bloom_quality)
 	}
 }
 
+bool rasterizer_get_is_pal(void)
+{
+	return false;
+}
+
 bool rasterizer_get_is_widescreen(void)
 {
 	if (game_is_available() && game_is_ui_shell())
@@ -412,6 +410,15 @@ void rasterizer_get_screen_bounds(rectangle2d *screen_bounds)
 {
 	match_assert(THIS_FILE, 297, screen_bounds);
 	*screen_bounds = rasterizer_globals.screen_bounds;
+}
+
+// Nothing calls this; the name is a guess.
+void rasterizer_get_display_bounds(rectangle2d *display_bounds)
+{
+	display_bounds->x0 = 0;
+	display_bounds->y0 = 0;
+	display_bounds->x1 = (short)rasterizer_globals.width;
+	display_bounds->y1 = (short)rasterizer_globals.height;
 }
 
 void rasterizer_get_resolution(rectangle2d *resolution)
@@ -559,6 +566,11 @@ void rasterizer_globals_unused(long hud_size, long safe_area)
 		break;
 	}
 #endif
+}
+
+__int64 rasterizer_get_vblank_index(void)
+{
+	return rasterizer_globals.vblank_index;
 }
 
 long rasterizer_get_vblank_rate(void)

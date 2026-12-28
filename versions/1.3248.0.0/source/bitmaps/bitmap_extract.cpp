@@ -168,3 +168,44 @@ void extract_pixels_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *d
 }
 
 bool process_sprites();
+
+bitmap_data *bitmap_convert_to_a8r8g8b8(bitmap_data const *source_bitmap, short mipmap_index)
+{
+	bitmap_data *bitmap = NULL;
+
+	match_assert(THIS_FILE, 3219, source_bitmap);
+	match_assert(THIS_FILE, 3220, source_bitmap->base_address);
+
+	switch (source_bitmap->type)
+	{
+	case _bitmap_type_2d:
+		bitmap = bitmap_2d_new(
+			bitmap_mipmap_get_width(source_bitmap, mipmap_index),
+			bitmap_mipmap_get_height(source_bitmap, mipmap_index),
+			0,
+			_bitmap_format_a8r8g8b8, 0);
+		break;
+	case _bitmap_type_3d:
+		bitmap = bitmap_3d_new(
+			bitmap_mipmap_get_width(source_bitmap, mipmap_index),
+			bitmap_mipmap_get_height(source_bitmap, mipmap_index),
+			bitmap_mipmap_get_depth(source_bitmap, mipmap_index),
+			0,
+			_bitmap_format_a8r8g8b8, 0);
+		break;
+	case _bitmap_type_cube_map:
+		bitmap = bitmap_cube_map_new(bitmap_mipmap_get_width(source_bitmap, mipmap_index), 0, _bitmap_format_a8r8g8b8, 0);
+		break;
+	default:
+		match_vassert(THIS_FILE, 3250, false, "### ERROR unsupported bitmap type");
+		match_unreachable(THIS_FILE, 3251);
+		break;
+	}
+
+	if (bitmap && bitmap->base_address)
+	{
+		extract_pixels_from_mipmap(source_bitmap, bitmap, mipmap_index);
+	}
+
+	return bitmap;
+}

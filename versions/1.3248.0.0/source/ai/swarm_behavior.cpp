@@ -31,15 +31,15 @@ enum
 };
 
 const short k_swarm_root_child_count = 6;
-static short _actor_action_null = -1;
-static short _actor_action_continue = -2;
+static short const _actor_action_null = -1;
+static short const _actor_action_continue = -2;
 
 /* ---------- prototypes */
 
 short infect_get_impulse(long actor_index, behavior_state *new_data);
-bool infect_get_marker(long actor_index, long object_index, object_marker *marker, bool *out_front);
-bool prop_ref_infectable(long pref_index);
-short resurrection_allowed(long actor_index);
+static bool infect_get_marker(long actor_index, long object_index, object_marker *marker, bool *out_front);
+static bool prop_ref_infectable(long pref_index);
+static short resurrection_allowed(long actor_index);
 short behavior_swarm_scatter_get_desire(long actor_index);
 void behavior_swarm_scatter_deactivate(long actor_index, behavior_state *data);
 short behavior_swarm_scatter_next(long actor_index, behavior_state *data, behavior_state *next_data);
@@ -54,13 +54,15 @@ void behavior_support_attack_control(long actor_index, behavior_state *data);
 short behavior_swarm_root_get_desire(long actor_index);
 short behavior_swarm_root_decide(long actor_index, short layer, behavior_state *new_state_data);
 
+__forceinline real distance3d(real_point3d const *a, real_point3d const *b);
+
 /* ---------- globals */
 
-static long swarm_scatter_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
-static long swarm_attack_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const swarm_scatter_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const swarm_attack_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
 
-long support_attack_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
-long infect_impulse_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const support_attack_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const infect_impulse_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
 
 child_entry behavior_swarm_root_children[k_swarm_root_child_count] =
 {
@@ -127,15 +129,176 @@ Mutex_group swarm_root_behavior(
 
 /* ---------- public code */
 
-short infect_get_impulse(long actor_index, behavior_state *new_data);
+short infect_get_impulse(long actor_index, behavior_state *new_data)
+{
+	if (resurrection_allowed(actor_index))
+	{
+		real nearest_distance_sq = k_real_max;
+		long best_pref_index = NONE;
+		short best_front;
+		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+		actor_prop_ref_iterator iterator;
+		prop_ref_datum *pref;
+
+		actor_prop_ref_iterator_new(&iterator, actor_index);
+
+		match_assert(THIS_FILE, 397, actor->meta.swarm && (actor->meta.swarm_index != NONE));
+
+		while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+		{
+			if (prop_ref_infectable(iterator.index))
+			{
+				prop_datum *cprop = prop_get(pref->prop_index);
+
+				if (!cprop->resurrecting)
+				{
+					object_marker marker;
+					bool front;
+
+					if (infect_get_marker(actor_index, pref->object_index, &marker, &front))
+					{
+						real distance_sq = distance_squared3d(&actor->input.position.body_position, &marker.matrix.position);
+
+						if (distance_sq < nearest_distance_sq)
+						{
+							nearest_distance_sq = distance_sq;
+							best_pref_index = iterator.index;
+							best_front = front;
+						}
+					}
+				}
+			}
+		}
+
+		if (best_pref_index != NONE)
+		{
+			prop_ref_datum *pref = DATUM_GET(prop_ref_data, best_pref_index, prop_ref_datum);
+			prop_datum *cprop = prop_get(pref->prop_index);
+			long best_creature_index = NONE;
+			real best_distance_sq = k_real_max;
+			real_point3d origin;
+
+			{
+				swarm_creature_iterator creature_iterator;
+				creature_datum *creature;
+
+				swarm_creature_iterator_new(actor->meta.swarm_index, &creature_iterator);
+				object_get_origin(pref->object_index, &origin);
+
+				while ((creature = swarm_creature_iterator_next(&creature_iterator)) != NULL)
+				{
+					swarm_creature_state *creature_state = creature->creature.ai_state_type == _ai_creature_state_swarm
+						? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(creature_iterator.creature_index, creature, &creature->creature.ai_state_storage)
+						: NULL;
+
+					if (creature_state != NULL
+						&& creature->object.parent_object_index == NONE
+						&& creature_state->infection_target_pref_index == NONE)
+					{
+						real_point3d creature_position;
+
+						object_get_origin(creature_iterator.creature_index, &creature_position);
+
+						real distance_sq = distance_squared3d(&creature_position, &origin);
+
+						if (distance_sq < best_distance_sq)
+						{
+							best_distance_sq = distance_sq;
+							best_creature_index = creature_iterator.creature_index;
+						}
+					}
+				}
+			}
+
+			if (best_creature_index != NONE)
+			{
+				creature_datum *best_creature = creature_get(best_creature_index);
+				swarm_creature_state *creature_state = best_creature->creature.ai_state_type == _ai_creature_state_swarm
+					? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(best_creature_index, best_creature, &best_creature->creature.ai_state_storage)
+					: NULL;
+
+				match_assert(THIS_FILE, 466, creature_state);
+
+				creature_state->infection_target_pref_index = best_pref_index;
+				creature_state->infection_target_type = best_front ? _unit_resurrect_front : _unit_resurrect_back;
+				cprop->resurrecting = true;
+			}
+		}
+	}
+
+	return _actor_action_null;
+}
 
 /* ---------- private code */
 
-bool infect_get_marker(long actor_index, long object_index, object_marker *marker, bool *out_front);
+static bool infect_get_marker(long actor_index, long object_index, object_marker *marker, bool *out_front)
+{
+	bool found = false;
+	bool front = false;
 
-bool prop_ref_infectable(long pref_index);
+	match_assert(THIS_FILE, 301, marker);
 
-short resurrection_allowed(long actor_index);
+	if (object_get_markers_by_string_id(object_index, _string_id_infection_front, marker, 1) > 0
+		&& dot_product3d(&marker->matrix.forward, global_up3d) > 0.0f)
+	{
+		found = true;
+		front = true;
+	}
+
+	if (!found
+		&& object_get_markers_by_string_id(object_index, _string_id_infection_back, marker, 1) > 0
+		&& dot_product3d(&marker->matrix.forward, global_up3d) > 0.0f)
+	{
+		found = true;
+		front = false;
+	}
+
+	if (out_front != NULL)
+	{
+		*out_front = front;
+	}
+
+	return found;
+}
+
+static bool prop_ref_infectable(long pref_index)
+{
+	bool result = false;
+	prop_ref_datum *pref = DATUM_GET(prop_ref_data, pref_index, prop_ref_datum);
+
+	if ((pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned)
+		&& pref->type == _prop_type_friend_body)
+	{
+		object_datum *object = (object_datum *)object_get_and_verify_type(pref->object_index, _object_mask_all);
+
+		if (object->object.damage_flags.test(_object_dead_bit)
+			&& object->object.object_identifier.get_type() == _object_type_biped)
+		{
+			if (object->object.inhibited_flags.test(_object_melee_attack_inhibited_bit)
+				&& object->object.inhibited_flags.test(_object_ranged_attack_inhibited_bit))
+			{
+			}
+			else
+			{
+				result = true;
+			}
+		}
+	}
+
+	return result;
+}
+
+static short resurrection_allowed(long actor_index)
+{
+	bool result = false;
+
+	if (ai_globals->ai_initialized_for_map && ai_globals->active_ai_count <= 13)
+	{
+		result = true;
+	}
+
+	return result;
+}
 
 short behavior_swarm_scatter_get_desire(long actor_index)
 {
@@ -170,15 +333,110 @@ void behavior_swarm_scatter_deactivate(long actor_index, behavior_state *data)
 	}
 }
 
-short behavior_swarm_scatter_next(long actor_index, behavior_state *data, behavior_state *next_data);
+short behavior_swarm_scatter_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	short result = _actor_action_null;
 
-void behavior_swarm_scatter_control(long actor_index, behavior_state *data);
+	if (actor->target.target_prop_index != NONE && actor->meta.swarm_index != NONE)
+	{
+		character_swarm_properties *swarm_properties = character_definition_swarm_multi_properties_get(actor_index);
 
-short behavior_swarm_attack_get_desire(long actor_index);
+		if (swarm_properties != NULL)
+		{
+			result = _actor_action_continue;
 
-short behavior_swarm_attack_next(long actor_index, behavior_state *data, behavior_state *next_data);
+			if (data->scatter.safe)
+			{
+				data->scatter.safe_ticks++;
 
-void behavior_swarm_attack_control(long actor_index, behavior_state *data);
+				if (game_ticks_to_seconds((real)data->scatter.safe_ticks) >= swarm_properties->scatter_time)
+				{
+					result = _actor_action_null;
+				}
+			}
+			else
+			{
+				prop_state *state = prop_state_get(actor->target.target_prop_index);
+				bool safe = true;
+				real min_radius = 0.75f * swarm_properties->scatter_radius;
+				swarm_creature_iterator iterator;
+				creature_datum *creature;
+
+				swarm_creature_iterator_new(actor->meta.swarm_index, &iterator);
+
+				while ((creature = swarm_creature_iterator_next(&iterator)) != NULL)
+				{
+					swarm_creature_state *creature_state = creature->creature.ai_state_type == _ai_creature_state_swarm
+						? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(iterator.creature_index, creature, &creature->creature.ai_state_storage)
+						: NULL;
+
+					if (creature_state != NULL)
+					{
+						real distance = distance3d(&creature_state->position, &state->body_position);
+
+						if (distance < min_radius)
+						{
+							safe = false;
+							break;
+						}
+					}
+				}
+
+				if (safe)
+				{
+					data->scatter.safe = true;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+void behavior_swarm_scatter_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	actor->orders.swarm.action = _swarm_action_scatter;
+	actor->orders.swarm.target_type = _swarm_target_prop;
+	actor->orders.swarm.target_index = actor->target.target_prop_index;
+}
+
+short behavior_swarm_attack_get_desire(long actor_index)
+{
+	short result = _desire_none;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	if (actor->target.target_prop_index != NONE)
+	{
+		result = _desire_important;
+	}
+
+	return result;
+}
+
+short behavior_swarm_attack_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = _actor_action_null;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	if (actor->target.target_prop_index != NONE)
+	{
+		result = _actor_action_continue;
+	}
+
+	return result;
+}
+
+void behavior_swarm_attack_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	actor->orders.swarm.action = _swarm_action_attack_target;
+	actor->orders.swarm.target_type = _swarm_target_prop;
+	actor->orders.swarm.target_index = actor->target.target_prop_index;
+}
 
 short behavior_support_attack_get_desire(long actor_index)
 {
@@ -190,37 +448,6 @@ short behavior_support_attack_get_desire(long actor_index)
 	}
 
 	return desire;
-}
-
-bool support_attackers(long actor_index, real radius);
-
-short behavior_support_attack_next(long actor_index, behavior_state *data, behavior_state *next_data);
-
-void behavior_support_attack_control(long actor_index, behavior_state *data);
-
-short behavior_swarm_root_get_desire(long actor_index);
-
-short behavior_swarm_root_decide(long actor_index, short layer, behavior_state *new_state_data);
-
-
-
-
-void behavior_swarm_scatter_control(long actor_index, behavior_state *data)
-{
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-
-	actor->orders.swarm.action = _swarm_action_scatter;
-	actor->orders.swarm.target_type = _swarm_target_prop;
-	actor->orders.swarm.target_index = actor->target.target_prop_index;
-}
-
-void behavior_swarm_attack_control(long actor_index, behavior_state *data)
-{
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-
-	actor->orders.swarm.action = _swarm_action_attack_target;
-	actor->orders.swarm.target_type = _swarm_target_prop;
-	actor->orders.swarm.target_index = actor->target.target_prop_index;
 }
 
 __declspec(noinline) bool support_attackers(long actor_index, real radius)
@@ -255,6 +482,18 @@ __declspec(noinline) bool support_attackers(long actor_index, real radius)
 	return result;
 }
 
+short behavior_support_attack_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = _actor_action_continue;
+
+	if (!support_attackers(actor_index, 6.0f))
+	{
+		result = _actor_action_null;
+	}
+
+	return result;
+}
+
 void behavior_support_attack_control(long actor_index, behavior_state *data)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
@@ -264,4 +503,18 @@ void behavior_support_attack_control(long actor_index, behavior_state *data)
 	actor->orders.swarm.target_type = _swarm_target_prop;
 	actor->orders.swarm.target_index = actor->target.target_prop_index;
 	actor->orders.swarm.action = _swarm_action_hound;
+}
+
+short behavior_swarm_root_get_desire(long actor_index)
+{
+	return _desire_possible;
+}
+
+short behavior_swarm_root_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	match_assert(THIS_FILE, 503, actor->meta.swarm && (actor->meta.swarm_index != NONE));
+
+	return behavior_decide_prioritized(actor_index, layer, new_state_data);
 }

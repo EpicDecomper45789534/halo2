@@ -5,8 +5,11 @@
 
 /* ---------- headers */
 
-#include "cache/cache_files.h"
 #include "cseries/cseries.h"
+#undef memset
+#undef csmemset
+#define csmemset memset
+#include "cache/cache_files.h"
 #include "architect/h2alang/h2alang.h"
 #include "cseries/progress.h"
 #include "cutscene/cinematics.h"
@@ -30,6 +33,8 @@
 #include "simulation/game_interface/simulation_game_action.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+
+#include <algorithm>
 
 /* ---------- constants */
 
@@ -73,13 +78,20 @@ struct s_object_placement_globals
 /* ---------- prototypes */
 
 s_scenario_object *find_scenario_object(e_object_type object_type, long scenario_datum_index);
-bool object_inside_bsp_transition(long object_index, long bsp_index_key);
+static bool object_inside_bsp_transition(long object_index, long bsp_index_key);
+static bool object_bsp_index_key_compare_lower_bound(s_scenario_bsp_switch_transition_volume const &transition_volume, long bsp_index_key);
+static bool object_bsp_index_key_compare_upper_bound(long bsp_index_key, s_scenario_bsp_switch_transition_volume const &transition_volume);
 bool scenario_object_managed_by_script(s_scenario_object const *scenario_object);
 
 bool object_definition_has_persistent_state(e_object_type object_type, long object_definition_index);
 bool scenario_object_is_placed_globally(s_scenario_object const *scenario_object);
 bool scenario_object_has_persistent_state(s_scenario_object const *scenario_object);
 bool valid_object_creation_position(long object_definition_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale);
+
+static void object_placement_deactivate(long object_index);
+static bool object_exists_in_new_structure_bsp(long object_index, s_scenario_object const *scenario_object, short old_structure_bsp_index, short new_structure_bsp_index);
+static bool test_object_bsp_placement(long object_index, short old_structure_bsp_index, short new_structure_bsp_index);
+static bool object_datum_has_persistent_state(long object_index);
 
 /* ---------- globals */
 
@@ -128,6 +140,64 @@ void object_placement_initialize_for_new_structure_bsp(void)
 	progress_done();
 }
 
+void object_placement_prepare_to_switch_structure_bsp(short new_structure_bsp_index)
+{
+	short old_structure_bsp_index = object_placement_globals->placed_structure_bsp_index;
+
+	match_assert(THIS_FILE, 167, old_structure_bsp_index==NONE || (old_structure_bsp_index>=0 && old_structure_bsp_index<global_scenario_get()->structure_bsp_references.count));
+	match_assert(THIS_FILE, 168, new_structure_bsp_index==NONE || (new_structure_bsp_index>=0 && new_structure_bsp_index<global_scenario_get()->structure_bsp_references.count));
+
+	if (old_structure_bsp_index != new_structure_bsp_index)
+	{
+		c_object_iterator<object_datum> iterator;
+
+		iterator.begin(0, 0);
+		while (iterator.next())
+		{
+			object_datum *object = iterator.get_datum();
+
+			if (object->object.parent_object_index == NONE && object->object.object_identifier.get_source() != _object_source_none)
+			{
+				long object_index = iterator.get_index();
+				s_scenario_object *scenario_object = object->object.object_identifier.is_scenario_object()
+					? find_scenario_object(object->object.object_identifier.get_type(), object->object.scenario_datum_index)
+					: NULL;
+
+				match_assert(THIS_FILE, 192, !object->object.object_identifier.is_scenario_object() || scenario_object!=NULL);
+
+				bool object_was_in_limbo = object->object.flags.test(_object_in_limbo_bit);
+				bool object_should_reconnect = object->object.flags.test(_object_reconnect_to_map_bit);
+				bool object_should_exist = object_exists_in_new_structure_bsp(object_index, scenario_object, old_structure_bsp_index, new_structure_bsp_index);
+
+				if (object_is_or_contains_player(object_index))
+				{
+					object_should_exist = true;
+				}
+
+				if (object_was_in_limbo)
+				{
+					if (object_should_exist && object_should_reconnect)
+					{
+						object_set_in_limbo(object_index, false);
+						object->object.flags.set(_object_reconnect_to_map_bit, false);
+					}
+				}
+				else if (!object_should_exist)
+				{
+					object_placement_deactivate(object_index);
+				}
+
+				if (object_should_exist && new_structure_bsp_index != NONE)
+				{
+					object->object.structure_bsp_index = (char)new_structure_bsp_index;
+				}
+			}
+		}
+	}
+
+	object_placement_globals->placed_structure_bsp_index = new_structure_bsp_index;
+}
+
 void object_placement_reset_from_teleport(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -153,7 +223,148 @@ void object_placement_reset_from_teleport(long object_index)
 	}
 }
 
-__declspec(noinline) s_scenario_object *find_scenario_object(e_object_type object_type, long scenario_datum_index)
+bool object_placement_data_new_from_scenario_object(e_object_type object_type, long scenario_datum_index, s_scenario_object const *scenario_object, tag_block *palette, bool force_physically_simulated_objects_at_rest, object_placement_data *out_placement_data)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 294, out_placement_data);
+
+	bool can_place_object = !scenario_object->object.placement_flags.test(_scenario_object_placement_never_bit);
+	object_type_definition *type_definition = object_type_definition_get(object_type);
+
+	if (object_type == _object_type_scenery && game_is_multiplayer())
+	{
+		s_scenario_scenery const *scenario_scenery = (s_scenario_scenery const *)scenario_object;
+		long game_engine_index = game_options_get()->game_variant.game_engine_index;
+
+		if (scenario_scenery->scenery.game_engine_flags != 0
+			&& scenario_scenery->scenery.game_engine_flags != MASK(k_scenario_scenery_game_engine_flags_count))
+		{
+			switch (game_engine_index)
+			{
+			case _game_engine_type_ctf:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_ctf_bit);
+				break;
+			case _game_engine_type_slayer:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_slayer_bit);
+				break;
+			case _game_engine_type_oddball:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_oddball_bit);
+				break;
+			case _game_engine_type_king:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_king_bit);
+				break;
+			case _game_engine_type_juggernaut:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_juggernaut_bit);
+				break;
+			case _game_engine_type_medic:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_medic_bit);
+				break;
+			case _game_engine_type_headhunter:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_headhunter_bit);
+				break;
+			case _game_engine_type_infection:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_infection_bit);
+				break;
+			case _game_engine_type_vip:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_vip_bit);
+				break;
+			case _game_engine_type_territories:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_territories_bit);
+				break;
+			case _game_engine_type_assault:
+				can_place_object = TEST_FLAG(scenario_scenery->scenery.game_engine_flags, _scenario_scenery_assault_bit);
+				break;
+			}
+		}
+	}
+
+	if (can_place_object
+		&& type_definition != NULL
+		&& scenario_object->header.palette_entry_index != NONE
+		&& IN_RANGE(scenario_object->header.palette_entry_index, 0, palette->count - 1))
+	{
+		scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(palette, scenario_object->header.palette_entry_index, scenario_object_palette_entry);
+
+		if (palette_entry->reference.index != NONE)
+		{
+			object_placement_data_new(out_placement_data, palette_entry->reference.index, NONE, NULL);
+
+			out_placement_data->position = scenario_object->object.position;
+			out_placement_data->scale = scenario_object_get_scale(scenario_object);
+			vectors3d_from_euler_angles3d(&out_placement_data->forward, &out_placement_data->up, &scenario_object->object.rotation);
+			out_placement_data->bsp_placement_policy = get_runtime_object_placement_policy(scenario_object);
+			success = true;
+
+			if (TEST_MASK(FLAG(object_type), _object_mask_has_permutation)
+				&& type_definition->placement_tag_block_element_size >= sizeof(s_scenario_object_with_permutation))
+			{
+				s_scenario_object_with_permutation const *permuted_object = (s_scenario_object_with_permutation const *)scenario_object;
+
+				out_placement_data->variant_name = permuted_object->permutation.variant_name;
+				out_placement_data->change_color_override_mask = permuted_object->permutation.active_change_color_flags;
+				for (long color_index = 0; color_index < k_scenario_object_change_color_count; color_index++)
+				{
+					pixel32_to_real_rgb_color(permuted_object->permutation.change_colors[color_index], &out_placement_data->change_color_overrides[color_index]);
+				}
+
+				if (game_is_campaign() && k_campaign_objects_use_player_appearance)
+				{
+					long player_index = NONE;
+
+					for (long user_index = players_first_active_user(); user_index != NONE && player_index == NONE; user_index = players_next_active_user(user_index))
+					{
+						long unit_index = USER_GET_UNIT_INDEX(user_index);
+
+						if (unit_index != NONE)
+						{
+							object_datum *object = object_get(unit_index);
+
+							if (!object->object.damage_flags.test(_object_dead_bit))
+							{
+								player_index = player_index_from_user_index(user_index);
+							}
+						}
+					}
+
+					if (player_index == NONE)
+					{
+						player_index = player_index_from_user_index(players_first_active_user());
+					}
+
+					if (player_index != NONE)
+					{
+						player_setup_object_appearance(player_index, out_placement_data);
+					}
+				}
+			}
+		}
+
+		{
+			c_object_identifier const *identifier = &scenario_object->object.object_identifier;
+
+			match_assert(THIS_FILE, 419, identifier->get_type()==object_type);
+			match_assert(THIS_FILE, 420, identifier->is_scenario_object());
+			out_placement_data->object_identifier = *identifier;
+		}
+
+		if (force_physically_simulated_objects_at_rest
+			&& TEST_MASK(FLAG(scenario_object->object.object_identifier.get_type()), _object_mask_physically_simulated))
+		{
+			SET_FLAG(out_placement_data->flags, _new_object_at_rest_bit, true);
+		}
+		else
+		{
+			SET_FLAG(out_placement_data->flags, _new_object_at_rest_bit, scenario_object->object.placement_flags.test(_scenario_object_placement_create_at_rest_bit));
+		}
+
+		out_placement_data->scenario_datum_index = scenario_datum_index;
+	}
+
+	return success;
+}
+
+s_scenario_object *find_scenario_object(e_object_type object_type, long scenario_datum_index)
 {
 	s_scenario_object *scenario_object = NULL;
 	object_type_definition *definition = object_type_definition_get(object_type);
@@ -180,9 +391,112 @@ long object_placement_bsp_index_key_from_bsp_indices(long first_bsp_index, long 
 	return MAKE_BSP_INDEX_KEY(min_bsp_index, max_bsp_index);
 }
 
-bool object_inside_bsp_transition(long object_index, long bsp_index_key);
+static void object_placement_deactivate(long object_index)
+{
+	if (object_datum_has_persistent_state(object_index))
+	{
+		object_datum *object = object_get(object_index);
+
+		object_set_in_limbo(object_index, true);
+		object->object.flags.set(_object_reconnect_to_map_bit, true);
+	}
+	else if (!simulation_query_object_is_predicted(object_index))
+	{
+		object_delete_immediately(object_index);
+	}
+}
+
+static bool object_exists_in_new_structure_bsp(long object_index, s_scenario_object const *scenario_object, short old_structure_bsp_index, short new_structure_bsp_index)
+{
+	bool object_exists = false;
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 835, !scenario_object || object->object.object_identifier.is_equal(&scenario_object->object.object_identifier));
+
+	switch (object->object.bsp_placement_policy)
+	{
+	case _object_bsp_placement_policy_always:
+		object_exists = test_object_bsp_placement(object_index, old_structure_bsp_index, new_structure_bsp_index);
+		break;
+	case _object_bsp_placement_policy_only_on_origin_bsp:
+		match_assert(THIS_FILE, 844, scenario_object);
+		object_exists = new_structure_bsp_index == scenario_object->object.object_identifier.get_origin_bsp();
+		break;
+	case _object_bsp_placement_policy_manual_bsp_flags:
+		match_assert(THIS_FILE, 849, scenario_object);
+		object_exists = TEST_FLAG(scenario_object->object.manual_bsp_flags, new_structure_bsp_index);
+		break;
+	case _object_bsp_placement_policy_never:
+		object_exists = false;
+		break;
+	default:
+		match_vassert(THIS_FILE, 858, false, "invalid object bsp placement policy");
+		break;
+	}
+
+	return object_exists;
+}
+
+static bool test_object_bsp_placement(long object_index, short old_structure_bsp_index, short new_structure_bsp_index)
+{
+	bool result = false;
+
+	if (new_structure_bsp_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+		short first_bsp_index = old_structure_bsp_index != object->object.structure_bsp_index ? object->object.structure_bsp_index : old_structure_bsp_index;
+		short second_bsp_index = new_structure_bsp_index;
+		long bsp_pair_key = object_placement_bsp_index_key_from_bsp_indices(first_bsp_index, second_bsp_index);
+
+		result = object->object.structure_bsp_index == second_bsp_index
+			|| object->object.structure_bsp_index == NONE
+			|| object_inside_bsp_transition(object_index, bsp_pair_key);
+	}
+
+	return result;
+}
+
+static bool object_inside_bsp_transition(long object_index, long bsp_index_key)
+{
+	bool found_transition_volume = false;
+	bool inside_transition = false;
+	scenario *scenario = global_scenario_get();
+
+	if (scenario->bsp_switch_transition_volumes.count > 0)
+	{
+		s_scenario_bsp_switch_transition_volume const *transition_volumes = TAG_BLOCK_GET_RANGE(&scenario->bsp_switch_transition_volumes, 0, scenario->bsp_switch_transition_volumes.count, s_scenario_bsp_switch_transition_volume);
+		s_scenario_bsp_switch_transition_volume const *transition_volumes_end = transition_volumes + scenario->bsp_switch_transition_volumes.count;
+		s_scenario_bsp_switch_transition_volume const *first_matching_transition_volume = std::lower_bound(transition_volumes, transition_volumes_end, bsp_index_key, object_bsp_index_key_compare_lower_bound);
+		s_scenario_bsp_switch_transition_volume const *last_matching_volume = std::upper_bound(transition_volumes, transition_volumes_end, bsp_index_key, object_bsp_index_key_compare_upper_bound);
+
+		for (s_scenario_bsp_switch_transition_volume const *transition_volume = first_matching_transition_volume; !inside_transition && transition_volume < last_matching_volume; transition_volume++)
+		{
+			if (transition_volume->trigger_volume_index != NONE)
+			{
+				found_transition_volume = true;
+				inside_transition = scenario_trigger_volume_test_object(transition_volume->trigger_volume_index, object_index);
+			}
+		}
+	}
+
+	if (!found_transition_volume)
+	{
+		inside_transition = true;
+	}
+
+	return inside_transition;
+}
+
+static bool object_bsp_index_key_compare_lower_bound(s_scenario_bsp_switch_transition_volume const &transition_volume, long bsp_index_key)
+{
+	return transition_volume.bsp_index_key < bsp_index_key;
+}
 
 /* The operands are the wrong way round for std::upper_bound. */
+static bool object_bsp_index_key_compare_upper_bound(long bsp_index_key, s_scenario_bsp_switch_transition_volume const &transition_volume)
+{
+	return transition_volume.bsp_index_key < bsp_index_key;
+}
 
 bool object_placement_inside_structure_bsp(e_object_type object_type, s_scenario_object const *scenario_object)
 {
@@ -250,7 +564,100 @@ void object_placement_create_global_objects(long game_mode, bool test_object_exi
 	}
 }
 
-void object_placement_create_bsp_objects(void);
+void object_placement_create_bsp_objects(void)
+{
+	scenario *scenario = global_scenario_get();
+	c_static_flags<k_maximum_scenario_object_datum_count> processed_scenario_object_flags(k_maximum_scenario_object_datum_count, 0);
+	c_static_array<long, NUMBER_OF_OBJECT_TYPES> scenario_object_offsets;
+
+	{
+		/* a guess: it is always true, so the program has no trace of it, but without it the operands of an addition in the last loop change places */
+		match_assert(THIS_FILE, 950, NUMBEROF(g_maximum_scenario_object_datum_counts)==NUMBER_OF_OBJECT_TYPES);
+
+		long next_scenario_flag_offset = 0;
+
+		for (e_object_type object_type = _object_type_biped; object_type < NUMBER_OF_OBJECT_TYPES; ++object_type)
+		{
+			object_type_definition *definition = object_type_definition_get(object_type);
+
+			if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
+			{
+				scenario_object_offsets[object_type] = next_scenario_flag_offset;
+				next_scenario_flag_offset += g_maximum_scenario_object_datum_counts[object_type];
+			}
+			else
+			{
+				scenario_object_offsets[object_type] = NONE;
+			}
+		}
+		match_assert(THIS_FILE, 972, next_scenario_flag_offset==k_maximum_scenario_object_datum_count);
+	}
+
+	{
+		c_object_iterator<object_datum> iterator;
+
+		iterator.begin(0, 0);
+		while (iterator.next())
+		{
+			object_datum *object = iterator.get_datum();
+
+			if (object->object.object_identifier.is_scenario_object())
+			{
+				match_assert(THIS_FILE, 985, object->object.scenario_datum_index!=NONE);
+
+				e_object_type type = object->object.object_identifier.get_type();
+				long placement_index = object->object.scenario_datum_index;
+				long scenario_flag_offset = scenario_object_offsets[type];
+#ifdef DEBUG
+				s_scenario_object *scenario_object = find_scenario_object(type, placement_index);
+
+				match_assert(THIS_FILE, 994, scenario_object);
+				match_assert(THIS_FILE, 995, object->object.object_identifier.is_equal(&scenario_object->object.object_identifier));
+#endif
+				match_assert(THIS_FILE, 996, scenario_flag_offset!=NONE);
+				processed_scenario_object_flags.set(scenario_flag_offset + placement_index, true);
+			}
+		}
+	}
+
+	for (e_object_type object_type = _object_type_biped; object_type < NUMBER_OF_OBJECT_TYPES; ++object_type)
+	{
+		object_type_definition *definition = object_type_definition_get(object_type);
+
+		if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
+		{
+			long scenario_datum_element_size;
+			tag_block *scenario_datums = scenario_get_object_type_scenario_datums(scenario, object_type, &scenario_datum_element_size);
+			tag_block *scenario_palette = scenario_get_object_type_scenario_palette(scenario, object_type);
+			long scenario_flag_offset = scenario_object_offsets[object_type];
+
+			match_assert(THIS_FILE, 1018, scenario_flag_offset!=NONE);
+			objects_memory_compact();
+
+			for (long scenario_datum_index = 0; scenario_datum_index < scenario_datums->count; scenario_datum_index++)
+			{
+				if (!processed_scenario_object_flags.test(scenario_flag_offset + scenario_datum_index))
+				{
+					s_scenario_object *scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, scenario_datum_index, scenario_datum_element_size);
+
+					if (!scenario_object_managed_by_script(scenario_object))
+					{
+						if (!scenario_object_has_persistent_state(scenario_object))
+						{
+							bool can_place_object = scenario_object_can_be_placed_in_active_bsp(object_type, scenario_object, 0);
+
+							if (can_place_object)
+							{
+								object_new_from_scenario(object_type, scenario_datum_index, scenario_object, scenario_palette, true);
+								objects_garbage_collection();
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
 
 tag_block *scenario_get_object_type_scenario_datums(scenario *scenario, e_object_type object_type, long *size)
 {
@@ -323,11 +730,46 @@ object_definition *scenario_object_get_object_definition(scenario *scenario, s_s
 	return object_definition;
 }
 
+bool scenario_object_can_be_placed_in_active_bsp(e_object_type object_type, s_scenario_object const *scenario_object, unsigned long flags)
+{
+	match_assert(THIS_FILE, 1185, scenario_object);
+
+	bool result = false;
+
+	if (!scenario_object->object.placement_flags.test(_scenario_object_placement_not_automatic_bit)
+		|| TEST_FLAG(flags, _scenario_object_placement_include_not_automatically_placed_bit))
+	{
+		if (scenario_object->object.bsp_placement_policy != _scenario_object_bsp_placement_manual_flags)
+		{
+			short origin_bsp_index = scenario_object->object.object_identifier.get_origin_bsp();
+			bool in_active_bsp = origin_bsp_index == NONE || origin_bsp_index == global_structure_bsp_index_get();
+			bool is_global = scenario_object_managed_by_script(scenario_object) || scenario_object_is_placed_globally(scenario_object);
+
+			result = in_active_bsp || is_global;
+		}
+		else
+		{
+			result = TEST_FLAG(scenario_object->object.manual_bsp_flags, global_structure_bsp_index_get());
+		}
+	}
+
+	return result;
+}
+
 bool scenario_object_managed_by_script(s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1243, scenario_object);
 
 	return scenario_object->header.name_index != NONE;
+}
+
+static bool object_datum_has_persistent_state(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	bool persistent_object = object->object.name_index != NONE
+		|| object_definition_has_persistent_state(object->object.object_identifier.get_type(), object->definition_index);
+
+	return persistent_object;
 }
 
 __declspec(noinline) bool object_definition_has_persistent_state(e_object_type object_type, long object_definition_index)
@@ -490,3 +932,7 @@ void object_placement_dispose_from_old_map(void)
 void object_placement_dispose_from_old_structure_bsp(void)
 {
 }
+
+template void c_static_flags<k_maximum_scenario_object_datum_count>::fill(long count, byte value);
+template void c_static_flags<k_maximum_scenario_object_datum_count>::set(long index, bool value);
+template bool c_static_flags<k_maximum_scenario_object_datum_count>::test(long index) const;

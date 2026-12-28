@@ -77,6 +77,7 @@
 
 #undef memset
 #undef memcpy
+#undef strncpy
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cutscene\\cinematics.cpp"
 
 enum
@@ -144,15 +145,13 @@ static_assert(sizeof(s_cinematic_screen_geometry_parameters) == 0xd0);
 void *shell_get_game_engine(void);
 void cinematic_set_unknown_display_option(bool enabled);
 bool cache_file_suppresses_weather_callback(void);
+long font_get_scaled_line_height(e_font_id font);
 void h2a2_sub_180cf8190(void);
 void h2a2_sub_180cf8210(bool enable);
 void h2a2_sub_180cd6d50(void);
-void h2a2_sub_180f8c680(void);
 void main_skip_cinematic(void);
 void rasterizer_get_resolution(rectangle2d *bounds);
-void perf_marker_begin(wchar_t const *name);
-void perf_marker_end(void);
-void new_hud_get_anchor_position_ex(long anchor, real_point2d *out_position, bool apply_safe_area);
+void new_hud_get_anchor_position(long anchor, real_point2d *out_position, bool apply_safe_area);
 e_language get_current_text_language(void);
 e_language get_active_language(void);
 extern "C" __declspec(dllimport) FILE *fopen(char const *filename, char const *mode);
@@ -163,7 +162,7 @@ extern bool (*g_h2a2_is_cinematic_active)(void);
 extern void (*g_h2a2_movie_stop)(bool flag);
 extern void (*g_h2a2_movie_start)(char const *name);
 extern wchar_t const *(*g_h2a2_get_subtitle)(real *out_duration);
-extern real g_subtitle_scale;
+extern real hud_full_screen_scale;
 extern bool g_h2a2_in_outro_transition;
 extern bool g_h2a2_skip_flag_a;
 extern bool g_h2a2_skip_flag_b;
@@ -171,7 +170,6 @@ extern bool g_h2a2_skip_next_cinematic;
 extern bool g_h2a2_cinematic_movie_enabled;
 extern bool g_h2a2_movie_playing;
 extern bool g_h2a2_movie_log_enabled;
-extern bool g_h2a2_skip_button_state;
 extern bool g_h2a2_movie_is_pre_rendered;
 extern bool g_h2a2_movie_needs_resume;
 extern bool g_sound_remastered_audio_enabled;
@@ -180,14 +178,39 @@ extern long g_game_time_ticks;
 extern long g_cinematic_log_start_time;
 extern char g_cinematic_log_name[256];
 
+void profile_render_enter(wchar_t const *name);
+void profile_render_exit(void);
+
+class c_pix_scope_event
+{
+public:
+	c_pix_scope_event(wchar_t const *name)
+	{
+		profile_render_enter(name);
+	}
+
+	~c_pix_scope_event()
+	{
+		profile_render_exit();
+	}
+};
+
+/* only what is needed of the screen, which stands in screen_network_transition_progress.cpp */
+class c_screen_network_transition_progress
+{
+public:
+	static void force_close_global_instance_if_active(void);
+};
+
 /* ---------- prototypes */
 
 static void subtitle_update(void);
 static void subtitle_delete(void);
+static real cinematic_get_letterbox_coverage(void);
 void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound);
 void get_cinematic_bounds_classic(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound);
 void subtitle_compute_colors(real_argb_color *out_text_color, real_argb_color *out_shadow_color, real duration);
-static bool subtitle_should_render(void);
+bool subtitle_should_render(void);
 static void subtitle_render_text(wchar_t const *text, real duration);
 static bool subtitle_try_render_ui(wchar_t const *text, real duration);
 static void h2a2_cinematic_log_end(void);
@@ -202,6 +225,11 @@ c_stop_watch_template<c_game_time_stop_watch_traits> g_time_code_stopwatch(0, tr
 wchar_t g_external_subtitle[512];
 
 /* ---------- helpers */
+
+static inline real absolute_value(real x)
+{
+	return (real)fabs(x);
+}
 
 static inline bool h2a2_is_remastered(void)
 {
@@ -715,17 +743,7 @@ void cinematic_update(void)
 
 void cinematic_render(void)
 {
-	struct s_perf_scope
-	{
-		s_perf_scope(wchar_t const *name)
-		{
-			perf_marker_begin(name);
-		}
-		~s_perf_scope()
-		{
-			perf_marker_end();
-		}
-	} scope(L"cinematic_render");
+	c_pix_scope_event event(L"cinematic_render");
 
 	if (cinematic_globals)
 	{
@@ -783,7 +801,7 @@ void cinematic_render(void)
 						{
 							real_point2d anchor;
 
-							new_hud_get_anchor_position_ex(2, &anchor, false);
+							new_hud_get_anchor_position(2, &anchor, false);
 							bounds.y0 = (short)(anchor.y - bounds.y0 * new_hud_screen_scale + new_hud_safe_area_offset);
 							bounds.y1 = (short)(render.camera.viewport_bounds.y1 - bounds.y1 * new_hud_screen_scale + new_hud_safe_area_offset);
 							bounds.x0 = (short)(anchor.x);
@@ -817,7 +835,7 @@ void cinematic_render(void)
 
 							pixel32_to_real_rgb_color(title->foreground_color, &text_color.rgb);
 
-							if (realcmp(text_color.red, 1.0f) && realcmp(text_color.green, 1.0f) && realcmp(text_color.blue, 1.0f))
+							if (absolute_value(text_color.red - 1.0f) < k_real_epsilon && absolute_value(text_color.green - 1.0f) < k_real_epsilon && absolute_value(text_color.blue - 1.0f) < k_real_epsilon)
 							{
 								text_color.red = MIN(text_color.red, 0.8f);
 								text_color.green = MIN(text_color.green, 0.8f);
@@ -833,7 +851,7 @@ void cinematic_render(void)
 							draw_string_set_format(_text_style_plain, (e_text_justification)title->justification, FLAG(_draw_text_wrap_horizontally_bit), 0);
 							draw_string_set_color(&text_color);
 							draw_string_set_shadow_color(&shadow_color);
-							rasterizer_draw_wchar_string_scaled(&bounds, &bounds, NULL, 0, title_text, g_subtitle_scale, NULL, NULL);
+							rasterizer_draw_wchar_string_scaled(&bounds, &bounds, NULL, 0, title_text, hud_full_screen_scale, NULL, NULL);
 						}
 					}
 				}
@@ -843,7 +861,7 @@ void cinematic_render(void)
 
 	if (subtitle_should_render())
 	{
-		if (ustrnlen(g_external_subtitle, 512) != 0 && cinematic_globals->subtitle.string != 0)
+		if ((long)ustrnlen(g_external_subtitle, 512) != 0 && cinematic_globals->subtitle.string != 0)
 		{
 			subtitle_render_text(g_external_subtitle, cinematic_globals->subtitle.current_duration);
 		}
@@ -856,9 +874,8 @@ void cinematic_render(void)
 
 				if (subtitle)
 				{
-					c_static_wchar_string<512> text;
+					c_static_wchar_string<512> text(subtitle);
 
-					text.set(subtitle);
 					if (!subtitle_try_render_ui(subtitle, duration))
 					{
 						subtitle_render_text(text, duration);
@@ -890,7 +907,7 @@ void cinematic_render(void)
 static void subtitle_render_text(wchar_t const *text, real duration)
 {
 	long total_line_count = 0;
-	long line_height = font_get_line_height(_subtitle_font);
+	long line_height = font_get_scaled_line_height(_subtitle_font);
 	rectangle2d bounds;
 	rectangle2d upper_bound;
 	rectangle2d lower_bound;
@@ -899,8 +916,8 @@ static void subtitle_render_text(wchar_t const *text, real duration)
 	get_cinematic_bounds_classic(&bounds, &upper_bound, &lower_bound);
 	rasterizer_get_resolution(&resolution);
 
-	real horizontal_margin = 100.0f * new_hud_screen_scale;
 	real vertical_margin = 0.03f * (real)(resolution.y1 - resolution.y0);
+	real horizontal_margin = SCALE_SUBTITLE(100.0f);
 
 	bounds.x0 = (short)((real)bounds.x0 + horizontal_margin);
 	bounds.x1 = (short)((real)bounds.x1 - horizontal_margin);
@@ -920,7 +937,7 @@ static void subtitle_render_text(wchar_t const *text, real duration)
 		long total_segments;
 
 		draw_wchar_string_compute_bounds(&bounds, text, &text_bounds, &cursor_bounds, new_hud_screen_scale);
-		total_segments = line_height > 0 ? MAX((text_bounds.y1 - text_bounds.y0) / line_height, 1) : 1;
+		total_segments = line_height > 0 ? MAX(1, (text_bounds.y1 - text_bounds.y0) / line_height) : 1;
 		total_line_count += total_segments;
 	}
 
@@ -960,7 +977,7 @@ void cinematic_start_movie(char const *movie_name)
 
 		g_cinematic_log_start_time = g_game_time_ticks;
 		strncpy(g_cinematic_log_name, movie_name, sizeof(g_cinematic_log_name));
-		g_h2a2_skip_button_state = false;
+		g_cinematic_log_name[sizeof(g_cinematic_log_name) - 1] = 0;
 	}
 
 	char const *const stop_movies[] =
@@ -987,7 +1004,7 @@ void cinematic_start_movie(char const *movie_name)
 
 	if (g_h2a2_movie_start && !cache_file_suppresses_weather_callback())
 	{
-		h2a2_sub_180f8c680();
+		c_screen_network_transition_progress::force_close_global_instance_if_active();
 		g_h2a2_movie_start(movie_name);
 		g_h2a2_movie_playing = true;
 	}
@@ -1190,57 +1207,42 @@ void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectang
 
 	if (cinematic_globals->letter_box_pillarbox)
 	{
-		real offset = coverage * width;
-		real x0 = (real)resolution.x0;
-		real x1 = (real)resolution.x1;
-		real y0 = (real)resolution.y0;
-		real y1 = (real)resolution.y1;
+		bounds->x0 = (short)real_to_long_round((real)resolution.x0 + coverage * width);
+		bounds->x1 = (short)real_to_long_round((real)resolution.x1 - coverage * width);
+		bounds->y0 = (short)real_to_long_round((real)resolution.y0);
+		bounds->y1 = (short)real_to_long_round((real)resolution.y1);
 
-		bounds->x0 = (short)real_to_long_round(x0 + offset);
-		bounds->x1 = (short)real_to_long_round(x1 - offset);
-		bounds->y0 = (short)real_to_long_round(y0);
-		bounds->y1 = (short)real_to_long_round(y1);
+		upper_bound->x0 = (short)real_to_long_round((real)resolution.x0);
+		upper_bound->x1 = (short)real_to_long_round((real)resolution.x0 + coverage * width);
+		upper_bound->y0 = (short)real_to_long_round((real)resolution.y0);
+		upper_bound->y1 = (short)real_to_long_round((real)resolution.y1);
 
-		upper_bound->x0 = (short)real_to_long_round(x0);
-		upper_bound->x1 = (short)real_to_long_round(x0 + offset);
-		upper_bound->y0 = (short)real_to_long_round(y0);
-		upper_bound->y1 = (short)real_to_long_round(y1);
-
-		lower_bound->x0 = (short)real_to_long_round(x1 - offset);
-		lower_bound->x1 = (short)real_to_long_round(x1);
-		lower_bound->y0 = (short)real_to_long_round(y0);
-		lower_bound->y1 = (short)real_to_long_round(y1);
+		lower_bound->x0 = (short)real_to_long_round((real)resolution.x1 - coverage * width);
+		lower_bound->x1 = (short)real_to_long_round((real)resolution.x1);
+		lower_bound->y0 = (short)real_to_long_round((real)resolution.y0);
+		lower_bound->y1 = (short)real_to_long_round((real)resolution.y1);
 	}
 	else
 	{
-		real offset = coverage * height;
-		real x0 = (real)resolution.x0;
-		real x1 = (real)resolution.x1;
-		real y0 = (real)resolution.y0;
-		real y1 = (real)resolution.y1;
+		bounds->x0 = (short)real_to_long_round((real)resolution.x0);
+		bounds->x1 = (short)real_to_long_round((real)resolution.x1);
+		bounds->y0 = (short)real_to_long_round((real)resolution.y0 + coverage * height);
+		bounds->y1 = (short)real_to_long_round((real)resolution.y1 - coverage * height);
 
-		bounds->x0 = (short)real_to_long_round(x0);
-		bounds->x1 = (short)real_to_long_round(x1);
-		bounds->y0 = (short)real_to_long_round(y0 + offset);
-		bounds->y1 = (short)real_to_long_round(y1 - offset);
+		upper_bound->x0 = (short)real_to_long_round((real)resolution.x0);
+		upper_bound->x1 = (short)real_to_long_round((real)resolution.x1);
+		upper_bound->y0 = (short)real_to_long_round((real)resolution.y0);
+		upper_bound->y1 = (short)real_to_long_round((real)resolution.y0 + coverage * height);
 
-		upper_bound->x0 = (short)real_to_long_round(x0);
-		upper_bound->x1 = (short)real_to_long_round(x1);
-		upper_bound->y0 = (short)real_to_long_round(y0);
-		upper_bound->y1 = (short)real_to_long_round(y0 + offset);
-
-		lower_bound->x0 = (short)real_to_long_round(x0);
-		lower_bound->x1 = (short)real_to_long_round(x1);
-		lower_bound->y0 = (short)real_to_long_round(y1 - offset);
-		lower_bound->y1 = (short)real_to_long_round(y1);
+		lower_bound->x0 = (short)real_to_long_round((real)resolution.x0);
+		lower_bound->x1 = (short)real_to_long_round((real)resolution.x1);
+		lower_bound->y0 = (short)real_to_long_round((real)resolution.y1 - coverage * height);
+		lower_bound->y1 = (short)real_to_long_round((real)resolution.y1);
 	}
 }
 
-void get_cinematic_bounds_classic(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound)
+static real cinematic_get_letterbox_coverage(void)
 {
-	rectangle2d resolution;
-	rasterizer_get_resolution(&resolution);
-
 	real percent_coverage = 0.0f;
 
 	if (rasterizer_settings_get_screen_aspect_ratio() == _rasterizer_settings_aspect_ratio_4_by_3)
@@ -1259,21 +1261,30 @@ void get_cinematic_bounds_classic(rectangle2d *bounds, rectangle2d *upper_bound,
 		}
 	}
 
+	return percent_coverage;
+}
+
+void get_cinematic_bounds_classic(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound)
+{
+	rectangle2d resolution;
+	rasterizer_get_resolution(&resolution);
+
+	real percent_coverage = cinematic_get_letterbox_coverage();
 	real height = (real)(resolution.y1 - resolution.y0);
 
 	bounds->x0 = (short)real_to_long_round((real)resolution.x0);
 	bounds->x1 = (short)real_to_long_round((real)resolution.x1);
-	bounds->y0 = (short)real_to_long_round((real)resolution.y0 + height * percent_coverage);
-	bounds->y1 = (short)real_to_long_round((real)resolution.y1 - height * percent_coverage);
+	bounds->y0 = (short)real_to_long_round((real)resolution.y0 + percent_coverage * height);
+	bounds->y1 = (short)real_to_long_round((real)resolution.y1 - percent_coverage * height);
 
 	upper_bound->x0 = (short)real_to_long_round((real)resolution.x0);
 	upper_bound->x1 = (short)real_to_long_round((real)resolution.x1);
 	upper_bound->y0 = (short)real_to_long_round((real)resolution.y0);
-	upper_bound->y1 = (short)real_to_long_round((real)resolution.y0 + height * percent_coverage);
+	upper_bound->y1 = (short)real_to_long_round((real)resolution.y0 + percent_coverage * height);
 
 	lower_bound->x0 = (short)real_to_long_round((real)resolution.x0);
 	lower_bound->x1 = (short)real_to_long_round((real)resolution.x1);
-	lower_bound->y0 = (short)real_to_long_round((real)resolution.y1 - height * percent_coverage);
+	lower_bound->y0 = (short)real_to_long_round((real)resolution.y1 - percent_coverage * height);
 	lower_bound->y1 = (short)real_to_long_round((real)resolution.y1);
 }
 
@@ -1297,10 +1308,10 @@ void subtitle_compute_colors(real_argb_color *out_text_color, real_argb_color *o
 		alpha = powf(duration * 4.0f, 1.9f);
 	}
 
-	out_text_color->alpha = alpha;
 	out_text_color->red = 0.76078433f;
 	out_text_color->green = 0.92941177f;
 	out_text_color->blue = 1.0f;
+	out_text_color->alpha = alpha;
 
 	out_shadow_color->alpha = alpha;
 	out_shadow_color->red = 0.0f;
@@ -1308,7 +1319,7 @@ void subtitle_compute_colors(real_argb_color *out_text_color, real_argb_color *o
 	out_shadow_color->blue = 0.0f;
 }
 
-static bool subtitle_should_render(void)
+bool subtitle_should_render(void)
 {
 	bool render_flag = false;
 	e_language current_language = get_current_text_language();
@@ -1341,32 +1352,30 @@ static bool subtitle_should_render(void)
 
 static bool subtitle_try_render_ui(wchar_t const *text, real duration)
 {
-	bool result = true;
-
-	if (subtitle_should_render())
+	if (!subtitle_should_render())
 	{
-		real_argb_color text_color;
-		real_argb_color shadow_color;
-		subtitle_compute_colors(&text_color, &shadow_color, duration);
-
-		rectangle2d bounds;
-		rectangle2d upper_bound;
-		rectangle2d lower_bound;
-		get_cinematic_bounds_classic(&bounds, &upper_bound, &lower_bound);
-
-		rectangle2d resolution;
-		rasterizer_get_resolution(&resolution);
-
-		real vertical_margin = 0.03f * (real)(resolution.y1 - resolution.y0);
-		bounds.y0 = (short)((real)bounds.y0 + vertical_margin);
-		bounds.y1 = (short)((real)bounds.y1 - vertical_margin);
-
-		void *engine = shell_get_game_engine();
-		result = engine != NULL && ((bool (*)(void *, real_argb_color const *, real_argb_color const *, rectangle2d const *, wchar_t const *, real, long))(*(void ***)engine)[0x2c8 / 8])(
-			engine, &text_color, &shadow_color, &bounds, text, duration, 2);
+		return true;
 	}
 
-	return result;
+	real_argb_color text_color;
+	real_argb_color shadow_color;
+	subtitle_compute_colors(&text_color, &shadow_color, duration);
+
+	rectangle2d bounds;
+	rectangle2d upper_bound;
+	rectangle2d lower_bound;
+	get_cinematic_bounds_classic(&bounds, &upper_bound, &lower_bound);
+
+	rectangle2d resolution;
+	rasterizer_get_resolution(&resolution);
+
+	real vertical_margin = 0.03f * (real)(resolution.y1 - resolution.y0);
+	bounds.y0 = (short)((real)bounds.y0 + vertical_margin);
+	bounds.y1 = (short)((real)bounds.y1 - vertical_margin);
+
+	void *engine = shell_get_game_engine();
+	return engine && ((bool (*)(void *, real_argb_color const *, real_argb_color const *, rectangle2d const *, wchar_t const *, real, long))(*(void ***)engine)[0x2c8 / 8])(
+		engine, &text_color, &shadow_color, &bounds, text, duration, 2);
 }
 
 void hs_subtitle(string_id subtitle_id, real duration)

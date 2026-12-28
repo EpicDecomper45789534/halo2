@@ -3,11 +3,13 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/sort.h"
 #include "cache/texture_cache.h"
 #include "game/game.h"
 #include "game/game_results.h"
 #include "game/game_time.h"
 #include "game/player_control.h"
+#include "main/main_game.h"
 #include "math/random_math.h"
 #include "memory/data_compress.h"
 #include "memory/ring_buffer.h"
@@ -38,6 +40,8 @@
 /* ---------- constants */
 
 #undef memset
+#undef memcpy
+#undef memmove
 #undef memcmp
 
 enum
@@ -51,6 +55,13 @@ enum
 enum
 {
 	k_synchronous_catchup_maximum_gamestate_block_size = 1024
+};
+
+enum
+{
+	k_synchronous_actions_message_type = 44,
+	k_synchronous_update_message_type = 43,
+	MaxSyncUpdatesNum = 256
 };
 
 static long k_synchronous_client_maximum_block_milliseconds = 16000;
@@ -72,6 +83,41 @@ struct s_synchronous_catchup_item_header
 	long item_value;
 };
 
+/* The cooperative game sends its updates over an unreliable channel, again and again until they are acknowledged. */
+struct s_synchronous_update_record
+{
+	long last_send_update_number;
+	long myNumber;
+	s_simulation_update_synchronous update;
+};
+
+struct s_simulation_view_coop_data
+{
+	s_simulation_view_coop_data()
+	{
+		memset(this, 0, sizeof(*this));
+	}
+
+	long syncUpdatesSendedNum;
+	long syncUpdatesRecvNum;
+	long gMyNumber;
+	long unknownC;
+	long unknown10;
+	union
+	{
+		s_synchronous_update_record sended[MaxSyncUpdatesNum];
+		s_synchronous_update_record recv[MaxSyncUpdatesNum];
+	} syncQueue;
+};
+
+struct s_synchronous_update_compare_data
+{
+	c_simulation_view *view;
+};
+
+static_assert(sizeof(s_synchronous_update_record) == 0x170, "s_synchronous_update_record");
+static_assert(sizeof(s_simulation_view_coop_data) == 0x17018, "s_simulation_view_coop_data");
+
 /* ---------- globals */
 
 char const *g_simulation_view_reason_strings[k_simulation_view_reason_count] =
@@ -91,7 +137,132 @@ char const *g_simulation_view_reason_strings[k_simulation_view_reason_count] =
 	"no-longer-authority"
 };
 
+/* ---------- prototypes */
+
+void determinism_debug_manager_save_protocol_failure(long machine_index);
+void simulation_queue_take_global_flags(unsigned long *flags);
+bool simulation_save_and_exit_pending();
+long upper_bound_elements(void const *key_val, void const *base, long count, long element_size, bsearch_elements_compare_function compare, void const *compare_data);
+
+extern void (*h2a2_on_disconect)(long reason);
+
 /* ---------- public code */
+
+inline void *operator new(size_t size, char const *file, long line, long alignment_bits) throw()
+{
+	return debug_malloc(size, alignment_bits, file, line, NULL, NULL, NULL);
+}
+
+inline void operator delete(void *pointer, char const *file, long line, long alignment_bits)
+{
+	debug_free(pointer, file, line);
+}
+
+void c_simulation_view::initialize_view(long view_datum_index, long view_type, c_simulation_distributed_view *distributed_view, s_machine_identifier const *remote_machine_identifier, long remote_machine_index, char const *remote_machine_name)
+{
+	match_assert(THIS_FILE, 93, view_datum_index!=NONE);
+	match_assert(THIS_FILE, 94, view_type>_simulation_view_type_none && view_type<k_simulation_view_type_count);
+	match_assert(THIS_FILE, 95, remote_machine_identifier);
+	match_assert(THIS_FILE, 96, remote_machine_index>=0 && remote_machine_index<k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 98, remote_machine_name);
+	match_assert(THIS_FILE, 101, m_view_type==_simulation_view_type_none);
+
+	m_view_type = (short)view_type;
+	m_view_datum_index = view_datum_index;
+	m_distributed_view = distributed_view;
+	m_remote_machine_identifier = *remote_machine_identifier;
+	m_remote_machine_index = remote_machine_index;
+	csstrnzcpy(m_remote_machine_name, remote_machine_name, NUMBEROF(m_remote_machine_name));
+	m_world = NULL;
+	m_world_view_index = NONE;
+	m_observer = NULL;
+	m_observer_channel_index = NONE;
+	m_view_death_reason = _simulation_view_reason_none;
+	m_view_establishment_mode = _simulation_view_establishment_mode_none;
+	m_view_establishment_identifier = NONE;
+	m_remote_establishment_mode = _simulation_view_establishment_mode_none;
+	m_remote_establishment_identifier = NONE;
+	m_channel_index = NONE;
+	m_channel_connection_identifier = NONE;
+	m_simulation_active = false;
+
+	if (is_client_view())
+	{
+		m_simulation_player_acknowledged_mask = 0;
+	}
+
+	if (is_distributed())
+	{
+		match_assert(THIS_FILE, 141, m_distributed_view);
+	}
+
+	if (m_view_type == _simulation_view_type_synchronous_to_remote_client)
+	{
+		m_synchronous_received_action_number = NONE;
+		m_synchronous_acknowledged_update_number = NONE;
+		m_synchronous_client_blocked = false;
+	}
+	else if (m_view_type == _simulation_view_type_synchronous_to_remote_authority)
+	{
+		m_synchronous_next_action_number = 0;
+	}
+
+	m_coop = NULL;
+}
+
+void c_simulation_view::destroy_view()
+{
+	match_assert(THIS_FILE, 168, exists());
+	match_assert(THIS_FILE, 169, m_world==NULL);
+	match_assert(THIS_FILE, 170, m_observer_channel_index==NONE);
+	match_assert(THIS_FILE, 171, m_channel_index==NONE);
+	match_assert(THIS_FILE, 172, m_channel_connection_identifier==NONE);
+	match_assert(THIS_FILE, 173, m_coop==NULL);
+
+	m_view_type = _simulation_view_type_none;
+}
+
+void c_simulation_view::attach_to_world(c_simulation_world *world)
+{
+	match_assert(THIS_FILE, 201, exists());
+	match_assert(THIS_FILE, 202, world);
+	match_assert(THIS_FILE, 203, m_world==NULL);
+	match_assert(THIS_FILE, 204, m_world_view_index==NONE);
+
+	m_world_view_index = world->attach_view(this);
+	match_assert(THIS_FILE, 207, m_world_view_index!=NONE);
+	m_world = world;
+
+	if (m_view_type == _simulation_view_type_synchronous_to_remote_authority || m_view_type == _simulation_view_type_synchronous_to_remote_client)
+	{
+		match_assert(THIS_FILE, 212, m_coop==NULL);
+		m_coop = new (THIS_FILE, 213, 0) s_simulation_view_coop_data();
+		m_coop->syncUpdatesSendedNum = 0;
+		m_coop->syncUpdatesRecvNum = 0;
+		m_coop->gMyNumber = m_world->get_next_update_number() + 1;
+		match_assert(THIS_FILE, 217, m_coop->gMyNumber > 0);
+		memset(&m_coop->syncQueue, 0, sizeof(m_coop->syncQueue));
+		m_coop->unknownC = 0;
+		m_coop->unknown10 = 0;
+	}
+}
+
+void c_simulation_view::detach_from_world()
+{
+	match_assert(THIS_FILE, 230, exists());
+	match_assert(THIS_FILE, 231, m_world!=NULL);
+	match_assert(THIS_FILE, 232, m_world_view_index!=NONE);
+
+	m_world->detach_view(this, m_world_view_index);
+	m_world_view_index = NONE;
+	m_world = NULL;
+
+	if (m_coop != NULL)
+	{
+		debug_free(m_coop, THIS_FILE, 240);
+		m_coop = NULL;
+	}
+}
 
 char const *c_simulation_view::get_view_description() const
 {
@@ -133,6 +304,19 @@ void c_simulation_view::no_longer_authority()
 }
 #endif
 
+void c_simulation_view::go_out_of_sync()
+{
+	match_assert(THIS_FILE, 536, exists());
+	match_assert(THIS_FILE, 537, m_view_type==_simulation_view_type_synchronous_to_remote_client);
+	match_assert(THIS_FILE, 538, m_world!=NULL);
+
+	NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view: view %s is OUT OF SYNC at update/time [#%d]/[#%d]", get_view_description(), m_world->get_next_update_number(), m_world->get_time()));
+
+	random_seed_debug_out_of_sync();
+	kill_view(_simulation_view_reason_out_of_sync);
+	determinism_debug_manager_save_protocol_failure(get_machine_index());
+}
+
 void c_simulation_view::failed_to_join()
 {
 	match_assert(THIS_FILE, 557, exists());
@@ -166,12 +350,435 @@ void c_simulation_view::force_unacknowledge_player(long player_index)
 	m_world->verify_player_activation();
 }
 
+long c_simulation_view::bsearch_synchronous_updates(void const *key, void const *element, void const *compare_data)
+{
+	long myNumber = ((s_network_message_synchronous_update const *)key)->myNumber;
+	s_synchronous_update_record const *u = (s_synchronous_update_record const *)element;
+
+	match_assert(THIS_FILE, 1089, myNumber > 0);
+	match_assert(THIS_FILE, 1090, u->myNumber > 0);
+
+	return myNumber - u->myNumber;
+}
+
+void c_simulation_view::check_synchronous_updates(s_synchronous_update_record const *syncUpdatesRecv, long count)
+{
+	for (long i = 0; i < count - 1; i++)
+	{
+		match_assert(THIS_FILE, 1099, syncUpdatesRecv[i].myNumber < syncUpdatesRecv[i+1].myNumber);
+	}
+}
+
+bool c_simulation_view::handle_synchronous_update(s_network_message_synchronous_update const *message)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 1111, exists());
+	match_assert(THIS_FILE, 1112, m_view_type==_simulation_view_type_synchronous_to_remote_authority);
+	match_assert(THIS_FILE, 1113, m_world!=NULL);
+	match_assert(THIS_FILE, 1114, &message->update);
+
+	if (m_coop == NULL)
+	{
+		match_assert(THIS_FILE, 1117, 0);
+		return false;
+	}
+
+	if (!m_channel_interface.data_expected() || !active())
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("h2a2: coop: handle_synchronous_update: !m_channel_interface.data_expected(), active %d", active()));
+		return false;
+	}
+
+	if (m_coop->gMyNumber <= message->myNumber)
+	{
+		long idx = upper_bound_elements(message, m_coop->syncQueue.recv, m_coop->syncUpdatesRecvNum, sizeof(m_coop->syncQueue.recv[0]), bsearch_synchronous_updates, NULL);
+
+		match_assert(THIS_FILE, 1131, idx >= 0 && idx <= m_coop->syncUpdatesRecvNum);
+		if (idx == 0 || (idx <= m_coop->syncUpdatesRecvNum && m_coop->syncQueue.recv[idx-1].myNumber != message->myNumber))
+		{
+			match_assert(THIS_FILE, 1136, m_coop->syncUpdatesRecvNum < MaxSyncUpdatesNum);
+			memmove(&m_coop->syncQueue.recv[idx + 1], &m_coop->syncQueue.recv[idx], (m_coop->syncUpdatesRecvNum - idx) * sizeof(m_coop->syncQueue.recv[0]));
+			m_coop->syncQueue.recv[idx].myNumber = message->myNumber;
+			m_coop->syncQueue.recv[idx].update = message->update;
+			memcpy(m_coop->syncQueue.recv[idx].update.synchronous_player_actions, message->update.player_actions, sizeof(m_coop->syncQueue.recv[idx].update.synchronous_player_actions));
+			m_coop->syncUpdatesRecvNum++;
+			check_synchronous_updates(m_coop->syncQueue.recv, m_coop->syncUpdatesRecvNum);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1148, m_coop->syncQueue.recv[idx-1].myNumber == message->myNumber);
+		}
+	}
+
+	NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: recv det inp [%d], update_number %d, myNumber %d, gMyNumber %d, syncUpdatesRecvNum %d", game_time_get(), message->update.update_number, message->myNumber, m_coop->gMyNumber, m_coop->syncUpdatesRecvNum));
+
+	for (long i = 0; i < m_coop->syncUpdatesRecvNum; i++)
+	{
+		if (m_coop->gMyNumber == m_coop->syncQueue.recv[i].myNumber && m_world->time_running())
+		{
+			struct simulation_update update;
+
+			memset(&update, 0, sizeof(update));
+			*(s_simulation_update_synchronous *)&update = m_coop->syncQueue.recv[i].update;
+			update.bookkeeping_simulation_queue.initialize();
+			memcpy(update.player_actions, m_coop->syncQueue.recv[i].update.synchronous_player_actions, sizeof(m_coop->syncQueue.recv[i].update.synchronous_player_actions));
+			success = m_world->handle_synchronous_update(&update);
+			update.bookkeeping_simulation_queue.dispose();
+			if (success)
+			{
+				m_coop->gMyNumber++;
+			}
+		}
+	}
+
+	for (long i = 0; i < m_coop->syncUpdatesRecvNum; i++)
+	{
+		if (m_coop->syncQueue.recv[i].myNumber <= m_coop->gMyNumber)
+		{
+			memmove(&m_coop->syncQueue.recv[i], &m_coop->syncQueue.recv[i + 1], (m_coop->syncUpdatesRecvNum - i - 1) * sizeof(m_coop->syncQueue.recv[0]));
+			m_coop->syncUpdatesRecvNum--;
+			i--;
+		}
+	}
+	check_synchronous_updates(m_coop->syncQueue.recv, m_coop->syncUpdatesRecvNum);
+
+	return success;
+}
+
+bool c_simulation_view::handle_synchronous_actions(s_network_message_synchronous_actions const *message)
+{
+	long action_number = message->action_number;
+	long client_update_number = message->current_update_number;
+	unsigned long valid_user_mask = message->valid_user_mask;
+	player_action const *user_actions = message->user_actions;
+	bool handled = false;
+
+	match_assert(THIS_FILE, 1334, exists());
+	match_assert(THIS_FILE, 1335, m_view_type==_simulation_view_type_synchronous_to_remote_client);
+	match_assert(THIS_FILE, 1336, m_world!=NULL);
+
+	bool simulation_active = active();
+	if (!m_channel_interface.data_expected())
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("h2a2: coop: handle_synchronous_actions: !m_channel_interface.data_expected(), active %s, action#=%d, current_update#=%d valid_user_mask=0x%08X", simulation_active ? "true" : "false", message->action_number, message->current_update_number, message->valid_user_mask));
+		return false;
+	}
+
+	if (m_world->is_playback())
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:view: view %s synchronous-actions discarded, we are a playback view not a game view", get_view_description()));
+	}
+	else if (action_number < m_synchronous_received_action_number || client_update_number < m_synchronous_acknowledged_update_number)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:view: view %s synchronous-actions discarded action/update [#%d]/[#%d] < most recent [#%d]/[#%d]", get_view_description(), action_number, client_update_number, m_synchronous_received_action_number, m_synchronous_acknowledged_update_number));
+	}
+	else if (client_update_number >= m_world->get_next_update_number())
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:view: view [%s] synchronous-actions discarded action/update [#%d]/[#%d] in the future (update/time [#%d]/[#%d])", get_view_description(), action_number, client_update_number, m_world->get_next_update_number(), m_world->get_time()));
+	}
+	else if (m_world->get_state() == _simulation_world_state_active)
+	{
+		m_synchronous_received_action_number = action_number;
+		m_synchronous_acknowledged_update_number = client_update_number;
+		m_world->handle_synchronous_client_actions(&m_remote_machine_identifier, valid_user_mask, user_actions);
+		handled = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s synchronous-actions discarded action/update [#%d]/[#%d], world not active", get_view_description(), action_number, client_update_number));
+		handled = true;
+	}
+
+	if (handled && m_coop != NULL)
+	{
+		NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: recv raw inp (%d), m_synchronous_acknowledged_update_number %d, ackStart %d, ackMask %s", client_update_number, m_synchronous_acknowledged_update_number, message->ack_start, message->ack_mask.get_string().get_string()));
+
+		for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
+		{
+			if (m_coop->syncQueue.sended[i].myNumber <= message->ack_start)
+			{
+				m_coop->syncQueue.sended[i].update.game_simulation_queue.dispose();
+				memmove(&m_coop->syncQueue.sended[i], &m_coop->syncQueue.sended[i + 1], (m_coop->syncUpdatesSendedNum - i - 1) * sizeof(m_coop->syncQueue.sended[0]));
+				m_coop->syncUpdatesSendedNum--;
+				i--;
+			}
+		}
+
+		for (long bit = 0; bit < 256; bit++)
+		{
+			if (message->ack_mask.test(bit))
+			{
+				long myNumber = message->ack_start + 1 + bit;
+
+				for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
+				{
+					if (m_coop->syncQueue.sended[i].myNumber == myNumber)
+					{
+						m_coop->syncQueue.sended[i].update.game_simulation_queue.dispose();
+						memmove(&m_coop->syncQueue.sended[i], &m_coop->syncQueue.sended[i + 1], (m_coop->syncUpdatesSendedNum - i - 1) * sizeof(m_coop->syncQueue.sended[0]));
+						m_coop->syncUpdatesSendedNum--;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+
+	return handled;
+}
+
+void c_simulation_view::dispatch_synchronous_actions(unsigned long valid_user_mask, player_action const *user_actions)
+{
+	match_assert(THIS_FILE, 1444, exists());
+	match_assert(THIS_FILE, 1445, m_view_type==_simulation_view_type_synchronous_to_remote_authority);
+	match_assert(THIS_FILE, 1446, m_world!=NULL);
+	match_assert(THIS_FILE, 1447, !m_world->is_playback());
+
+	if (active())
+	{
+		s_network_message_synchronous_actions message;
+		unsigned long global_flags;
+
+		memset(&message, 0, sizeof(message));
+		message.action_number = m_synchronous_next_action_number++;
+		// the original has this call inlined, which the compiler does here only inside of a loop
+		do
+		{
+			message.current_update_number = m_world->get_next_update_number() - 1;
+		}
+		while (0);
+		message.valid_user_mask = valid_user_mask;
+		for (long user_index = 0; user_index < k_number_of_users; user_index++)
+		{
+			if (TEST_BIT(valid_user_mask, user_index))
+			{
+				message.user_actions[user_index] = user_actions[user_index];
+			}
+		}
+
+		simulation_queue_take_global_flags(&global_flags);
+		message.global_flags = global_flags;
+
+		if (m_coop != NULL)
+		{
+			message.ack_start = m_coop->gMyNumber - 1;
+			memset(&message.ack_mask, 0, sizeof(message.ack_mask));
+			for (long i = 0; i < m_coop->syncUpdatesRecvNum; i++)
+			{
+				if (m_coop->syncQueue.recv[i].myNumber > m_coop->gMyNumber)
+				{
+					long delta = m_coop->syncQueue.recv[i].myNumber - message.ack_start - 1;
+
+					match_assert(THIS_FILE, 1492, delta >= 0);
+					if (delta >= 256)
+					{
+						break;
+					}
+					message.ack_mask.set(delta, true);
+				}
+			}
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1501, 0);
+		}
+
+		NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: send rinp %d, ackStart %d, ackMask %s", message.current_update_number, message.ack_start, message.ack_mask.get_string().get_string()));
+
+		send_message(k_synchronous_actions_message_type, sizeof(message), &message, true);
+	}
+}
+
+bool c_simulation_view::compare_synchronous_updates(void const *a, void const *b, void const *compare_data)
+{
+	long idx1 = *(long const *)a;
+	long idx2 = *(long const *)b;
+	s_synchronous_update_compare_data const *h = (s_synchronous_update_compare_data const *)compare_data;
+
+	match_assert(THIS_FILE, 1528, idx1 >= 0 && idx1 < h->view->m_coop->syncUpdatesSendedNum);
+	match_assert(THIS_FILE, 1529, idx2 >= 0 && idx2 < h->view->m_coop->syncUpdatesSendedNum);
+
+	s_synchronous_update_record const *u1 = &h->view->m_coop->syncQueue.sended[idx1];
+	s_synchronous_update_record const *u2 = &h->view->m_coop->syncQueue.sended[idx2];
+	if (u1->last_send_update_number > u2->last_send_update_number)
+	{
+		return true;
+	}
+	if (u1->last_send_update_number < u2->last_send_update_number)
+	{
+		return false;
+	}
+	return u1->update.update_number > u2->update.update_number;
+}
+
+void c_simulation_view::send_synchronous_updates()
+{
+	long indices[MaxSyncUpdatesNum];
+	s_synchronous_update_compare_data compare_data;
+
+	for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
+	{
+		indices[i] = i;
+	}
+
+	compare_data.view = this;
+	qsort_elements(indices, m_coop->syncUpdatesSendedNum, sizeof(indices[0]), compare_synchronous_updates, &compare_data);
+
+	for (long i = 0; i < 3 && i < m_coop->syncUpdatesSendedNum; i++)
+	{
+		long index = indices[i];
+		s_network_message_synchronous_update message;
+
+		m_coop->syncQueue.sended[index].last_send_update_number = m_world->get_next_update_number();
+		memset(&message, 0, sizeof(message));
+		*(s_simulation_update_synchronous *)&message.update = m_coop->syncQueue.sended[index].update;
+		memcpy(message.update.player_actions, m_coop->syncQueue.sended[index].update.synchronous_player_actions, sizeof(m_coop->syncQueue.sended[index].update.synchronous_player_actions));
+		message.myNumber = m_coop->syncQueue.sended[index].myNumber;
+		message.update.bookkeeping_simulation_queue.initialize();
+
+		NETWORK_EVENT(_network_event_level_verbose, ("h2a2: coop: send det inp [%d], update_number %d, myNumber %d, syncUpdatesSendedNum %d", game_time_get(), message.update.update_number, message.myNumber, m_coop->syncUpdatesSendedNum));
+
+		send_message(k_synchronous_update_message_type, sizeof(message), &message, true);
+		message.update.bookkeeping_simulation_queue.dispose();
+	}
+}
+
+void c_simulation_view::dispatch_synchronous_update(struct simulation_update const *update)
+{
+	match_assert(THIS_FILE, 1581, exists());
+	match_assert(THIS_FILE, 1582, m_view_type==_simulation_view_type_synchronous_to_remote_client);
+	match_assert(THIS_FILE, 1583, m_world!=NULL);
+
+	if (m_coop != NULL)
+	{
+		if (update != NULL)
+		{
+			if (m_view_establishment_mode == _simulation_view_establishment_mode_active)
+			{
+				match_assert(THIS_FILE, 1592, m_coop->syncUpdatesSendedNum < MaxSyncUpdatesNum);
+				memcpy(update->synchronous_player_actions, update->player_actions, sizeof(update->synchronous_player_actions));
+				m_coop->syncQueue.sended[m_coop->syncUpdatesSendedNum].update = *update;
+				m_coop->syncQueue.sended[m_coop->syncUpdatesSendedNum].myNumber = m_coop->gMyNumber++;
+				m_coop->syncQueue.sended[m_coop->syncUpdatesSendedNum].last_send_update_number = NONE;
+				update->game_simulation_queue.uninitialize();
+				m_coop->syncUpdatesSendedNum++;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_verbose, ("networking:simulation:view: view %s not yet in game, skipping synchronous-update [#%d]", get_view_description(), update->update_number));
+			}
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1619, 0);
+	}
+}
+
 long c_simulation_view::synchronous_client_get_acknowledged_update_number()
 {
 	match_assert(THIS_FILE, 1628, exists());
 	match_assert(THIS_FILE, 1629, m_view_type==_simulation_view_type_synchronous_to_remote_client);
 
 	return m_synchronous_acknowledged_update_number;
+}
+
+void c_simulation_view::update_view_activation_state()
+{
+	bool simulation_established = false;
+	bool simulation_active = false;
+	if (m_world != NULL && m_channel_index != NONE && m_view_establishment_identifier == m_remote_establishment_identifier)
+	{
+		simulation_established = m_view_establishment_mode >= _simulation_view_establishment_mode_established && m_remote_establishment_mode >= _simulation_view_establishment_mode_established;
+		simulation_active = m_view_establishment_mode >= _simulation_view_establishment_mode_active && m_remote_establishment_mode >= _simulation_view_establishment_mode_active;
+	}
+
+	match_assert(THIS_FILE, 1717, !(simulation_active && !simulation_established));
+
+	if (simulation_established != established())
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s simulation is now %s", get_view_description(), simulation_established ? "ESTABLISHED" : "NON-ESTABLISHED"));
+		m_channel_interface.set_established(simulation_established);
+
+		if (!simulation_established)
+		{
+			if (is_client_view())
+			{
+				m_simulation_player_acknowledged_mask = 0;
+				if (m_view_type == _simulation_view_type_synchronous_to_remote_client)
+				{
+					m_synchronous_received_action_number = NONE;
+					m_synchronous_acknowledged_update_number = NONE;
+					if (h2a2_on_disconect != NULL && !main_game_change_in_progress())
+					{
+						NETWORK_EVENT(_network_event_level_message, ("h2a2: c_simulation_view::update_view_activation_state() call h2a2_on_disconect() for server"));
+						h2a2_on_disconect(11);
+					}
+				}
+				else if (m_view_type == _simulation_view_type_distributed_to_remote_client)
+				{
+					distributed_join_terminate();
+				}
+			}
+			else
+			{
+				if (game_is_cooperative() && h2a2_on_disconect != NULL && !main_game_change_in_progress())
+				{
+					long reason = 2;
+
+					if (!simulation_save_and_exit_pending())
+					{
+						reason = 11;
+					}
+
+					NETWORK_EVENT(_network_event_level_message, ("h2a2: c_simulation_view::update_view_activation_state() call h2a2_on_disconect(%d) for client", reason));
+					h2a2_on_disconect(reason);
+				}
+				if (m_view_type == _simulation_view_type_synchronous_to_remote_authority)
+				{
+					m_synchronous_next_action_number = 0;
+				}
+			}
+		}
+
+		if (is_distributed())
+		{
+			m_distributed_view->m_game_results_replicator.handle_view_establishment(simulation_established);
+		}
+
+		match_assert(THIS_FILE, 1791, m_world);
+		m_world->handle_view_establishment(this, simulation_established);
+	}
+
+	if (m_simulation_active != simulation_active)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s simulation is now %s", get_view_description(), simulation_active ? "ACTIVE" : "INACTIVE"));
+		m_simulation_active = simulation_active;
+
+		match_assert(THIS_FILE, 1804, m_world);
+		m_world->handle_view_activation(this, m_simulation_active);
+	}
+}
+
+void c_simulation_view::kill_view(long death_reason)
+{
+	if (!is_dead(NULL))
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s dying (%s) in mode %d/%d", get_view_description(), get_death_reason_string(death_reason), m_view_establishment_mode, m_view_establishment_identifier));
+		set_view_establishment(_simulation_view_establishment_mode_none, NONE);
+		m_view_death_reason = death_reason;
+
+		if (m_coop != NULL)
+		{
+			for (long i = 0; i < m_coop->syncUpdatesSendedNum; i++)
+			{
+				m_coop->syncQueue.sended[i].update.game_simulation_queue.dispose();
+			}
+			m_coop->syncUpdatesSendedNum = 0;
+		}
+	}
 }
 
 bool c_simulation_view::distributed_join_initiate()

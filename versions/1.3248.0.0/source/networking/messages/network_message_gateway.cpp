@@ -5,7 +5,7 @@
 #include "cseries/cseries.h"
 #include "memory/bitstream.h"
 #include "networking/delivery/network_link.h"
-#include "network_message_gateway.h"
+#include "networking/messages/network_message_gateway.h"
 #include "networking/messages/network_message_handler.h"
 #include "network_message_type_collection.h"
 #include "networking/network_time.h"

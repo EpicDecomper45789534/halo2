@@ -738,6 +738,10 @@ void geometry_cache_set_blocking(bool blocking)
 	geometry_cache_debug_options.never_block = !blocking;
 }
 
+void geometry_cache_block_for_one_frame(e_geometry_block_type block_type)
+{
+}
+
 bool _geometry_cache_block_query(geometry_block_info *block_info, long flags)
 {
 	c_geometry_cache_profile_scope profile_scope(L"geometry_cache_block_query");

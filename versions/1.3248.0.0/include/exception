@@ -1,0 +1,38 @@
+#pragma once
+
+/* The members of std::exception that the game uses, declared by hand. */
+
+struct __std_exception_data
+{
+	char const *_What;
+	bool _DoFree;
+};
+
+extern "C" void __cdecl __std_exception_copy(__std_exception_data const *from, __std_exception_data *to);
+extern "C" void __cdecl __std_exception_destroy(__std_exception_data *data);
+
+namespace std
+{
+	class exception
+	{
+	public:
+		exception(exception const &other) :
+			_Data()
+		{
+			__std_exception_copy(&other._Data, &_Data);
+		}
+
+		virtual ~exception()
+		{
+			__std_exception_destroy(&_Data);
+		}
+
+		virtual char const *what() const
+		{
+			return _Data._What ? _Data._What : "Unknown exception";
+		}
+
+	private:
+		__std_exception_data _Data;
+	};
+}

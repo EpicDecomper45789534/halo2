@@ -18,3 +18,7 @@ void c_beam::initialize_for_new_map(void)
 void c_beam::dispose_from_old_map(void)
 {
 }
+
+void c_beam::update(real delta_time)
+{
+}

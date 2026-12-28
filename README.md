@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-17%20of%2018-brightgreen?style=for-the-badge" alt="Programs matched"></a>
+  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-17%20of%2019-brightgreen?style=for-the-badge" alt="Programs matched"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0"></a>
 </p>
 
@@ -23,7 +23,8 @@
 
 | Version | Program | Code matched | Functions |
 |---|---|---|--:|
-| **mcc_release** | `halo2_release.dll`, Jul 13 2023 | `███████████░░░░░░░░░` **58.3%** | 15,155 / 19,335 |
+| **mcc_release** | `halo2_release.dll`, Jul 13 2023 | `██████████████████░░` **90.8%** | 21,234 / 21,751 |
+| **may11** | `halo2profile`, May 11 2003 | `████████████████░░░░` **84.7%** | 6,310 / 6,834 |
 
 ### Complete
 
@@ -42,6 +43,7 @@
 for [2003](docs/windows_programs.md#what-is-open) and [2004](docs/windows_programs_2004_open.md); [what a match does not say](docs/vista_2007.md#what-a-match-does-not-say)
 for the Vista tools. [Xbox TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source#function-coverage) counts the functions
 identified by the reconstructed map and its corrections. [MCC](docs/mcc_2023.md#function-coverage) counts only identified original Halo 2 functions.
+The numbers of [`may11`](versions/02.05.11.2132/source) are the ones reported with its latest commits.
 The project does not link a playable game yet.
 
 ## Getting started

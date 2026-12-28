@@ -34,6 +34,9 @@ enum e_message_type
 
 bool message_of_the_day_set_default_callback(c_network_storage_item_interface *interface_item);
 bool message_of_the_day_build_local_file(c_network_storage_item_interface *interface_item);
+bool write_message_of_the_day_to_utility_drive(s_message_of_the_day *message_of_the_day);
+void build_motd_file_reference(s_file_reference *file_reference);
+__forceinline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
 bool load_message_from_disk(e_message_type message_type, c_static_wchar_string<256> *wchar_string_out);
 
 /* ---------- globals */
@@ -57,7 +60,174 @@ static c_network_storage_item_interface g_message_of_the_day_interface(
 	k_motd_download_buffer_max_size,
 	k_motd_scratch_buffer_size + sizeof(s_message_of_the_day));
 
+/* ---------- inline code */
+
+static inline void const *offset_pointer(void const *pointer, unsigned long offset)
+{
+	return (byte const *)pointer + offset;
+}
+
 /* ---------- code */
+
+bool message_of_the_day_set_default_callback(
+	c_network_storage_item_interface *interface_item)
+{
+	match_assert(THIS_FILE, 49, interface_item);
+	return true;
+}
+
+bool message_of_the_day_build_local_file(
+	c_network_storage_item_interface *interface_item)
+{
+	bool success = false;
+
+	if (interface_item->ready() && interface_item->get_last_result() == _network_storage_queue_task_result_success)
+	{
+		byte const *compressed_buffer = interface_item->get_readonly_payload();
+		unsigned long compressed_size = interface_item->get_payload_size();
+
+		match_assert(THIS_FILE, 65, compressed_buffer);
+
+		if (compressed_size > 0 && compressed_size <= k_motd_download_buffer_max_size)
+		{
+			unsigned long decompressed_size = data_decompressed_size(compressed_buffer, compressed_size);
+
+			if (decompressed_size == sizeof(s_message_of_the_day))
+			{
+				s_network_storage_file_header *temp_buffer;
+				unsigned long temp_buffer_size;
+
+				if (interface_item->get_temp_buffer(&temp_buffer, &temp_buffer_size))
+				{
+					long const scratch_size = k_motd_scratch_buffer_size;
+
+					match_assert(THIS_FILE, 90, temp_buffer_size>=k_motd_download_buffer_max_size+scratch_size+decompressed_size);
+
+					void *scratch_buffer = offset_pointer(temp_buffer, k_motd_download_buffer_max_size);
+					s_message_of_the_day *decompressed_buffer = (s_message_of_the_day *)offset_pointer(temp_buffer, k_motd_download_buffer_max_size + scratch_size);
+
+					match_assert(THIS_FILE, 95, offset_pointer(compressed_buffer, compressed_size)<=scratch_buffer);
+					match_assert(THIS_FILE, 96, offset_pointer(scratch_buffer, scratch_size)<=decompressed_buffer);
+
+					unsigned long actual_size = 0;
+
+					if (runtime_data_decompress(
+						compressed_buffer,
+						compressed_size,
+						decompressed_buffer,
+						&actual_size,
+						decompressed_size,
+						scratch_size,
+						scratch_buffer))
+					{
+						match_assert(THIS_FILE, 102, actual_size >= sizeof(s_message_of_the_day));
+
+						if (write_message_of_the_day_to_utility_drive(decompressed_buffer))
+						{
+							success = true;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("logic:storage:motd: motd failed to write file to disk"));
+						}
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_error, ("logic:storage:motd: motd failed to decompress after download"));
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("logic:storage:motd: motd failed to retrieve temp buffer for decompression"));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"logic:storage:motd: error decompressing message of the day (compressed size %d, invalid decompressed size %d != expected %d",
+					compressed_size,
+					decompressed_size,
+					(unsigned long)sizeof(s_message_of_the_day)));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"logic:storage:motd: error decompressing message of the day (invalid compressed size %d outside (0, %d))",
+				compressed_size,
+				k_motd_download_buffer_max_size));
+		}
+	}
+
+	return success;
+}
+
+bool write_message_of_the_day_to_utility_drive(
+	s_message_of_the_day *message_of_the_day)
+{
+#ifdef _XBOX
+	s_file_reference file_reference;
+	{
+		bool success = false;
+
+		build_motd_file_reference(&file_reference);
+
+		if (file_create(&file_reference))
+		{
+			unsigned long error = 0;
+
+			if (file_open(&file_reference, FLAG(_permission_write_bit), &error))
+			{
+				e_language current_language = get_current_language();
+				s_single_message_of_the_day *motd_buffer = &message_of_the_day->motd[current_language];
+
+				if (file_write(&file_reference, sizeof(s_single_message_of_the_day), motd_buffer))
+				{
+					s_match_faq_messages *faq_buffer = &message_of_the_day->faq[current_language];
+
+					if (file_write(&file_reference, sizeof(s_match_faq_messages), faq_buffer))
+					{
+						success = true;
+					}
+				}
+
+				file_close(&file_reference);
+			}
+
+			if (!success)
+			{
+				file_delete(&file_reference);
+			}
+		}
+
+		return success;
+	}
+#else // _XBOX
+	return false;
+#endif // _XBOX
+}
+
+void build_motd_file_reference(
+	s_file_reference *file_reference)
+{
+#ifdef _XBOX
+	match_assert(THIS_FILE, 157, file_reference);
+	file_reference_create_from_path(file_reference, "n:\\", true);
+	file_reference_set_name(file_reference, k_message_of_the_day_file_name);
+#endif // _XBOX
+}
+
+bool message_of_the_day_ready(
+	void)
+{
+	bool ready = g_message_of_the_day_interface.valid() && g_message_of_the_day_interface.ready();
+	return ready;
+}
+
+void message_of_the_day_set_simulation_type(e_network_storage_item_simulation_type simulation_type)
+{
+	g_message_of_the_day_interface.set_simulation_type(simulation_type);
+}
 
 bool load_motd_from_disk(
 	s_single_message_of_the_day *return_buffer)
@@ -85,7 +255,63 @@ bool load_faq_from_disk(
 
 bool load_message_from_disk(
 	e_message_type message_type,
-	c_static_wchar_string<256> *wchar_string_out);
+	c_static_wchar_string<256> *wchar_string_out)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 269, message_type==_message_type_faq || message_type==_message_type_motd);
+	match_assert(THIS_FILE, 271, wchar_string_out);
+
+	s_file_reference file_reference;
+	build_motd_file_reference(&file_reference);
+
+	if (file_exists(&file_reference) && message_of_the_day_ready())
+	{
+		unsigned long error = 0;
+
+		if (file_open(&file_reference, FLAG(_permission_read_bit), &error))
+		{
+			if (file_set_position(&file_reference, 0, true))
+			{
+				if (message_type == _message_type_faq)
+				{
+					unsigned long file_offset = sizeof(s_single_message_of_the_day);
+					s_match_faq_messages faq_messages;
+
+					file_set_position(&file_reference, file_offset, true);
+
+					if (file_read(&file_reference, sizeof(s_match_faq_messages), true, &faq_messages) &&
+						faq_messages.count <= k_maximum_match_faq_messages)
+					{
+						long index = _random_range(
+							get_local_random_seed_address(),
+							NULL,
+							THIS_FILE,
+							294,
+							0,
+							(short)faq_messages.count);
+						wchar_string_out->set(faq_messages.messages[index]);
+						success = true;
+					}
+				}
+				else
+				{
+					wchar_t buffer[256] = { 0 };
+
+					if (file_read(&file_reference, sizeof(buffer), true, buffer))
+					{
+						wchar_string_out->set(buffer);
+						success = true;
+					}
+				}
+			}
+
+			file_close(&file_reference);
+		}
+	}
+
+	return success;
+}
 
 #ifdef DEBUG
 void build_default_message_of_the_day(

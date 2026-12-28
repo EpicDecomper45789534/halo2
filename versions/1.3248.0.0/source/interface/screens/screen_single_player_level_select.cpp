@@ -21,15 +21,47 @@
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "saved_games/game_state.h"
+#include "shell/halo_guid.h"
 #include <windows.h>
 
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_single_player_level_select.cpp"
 
+/* ---------- types */
+
+struct s_mcc_level_handle_datum
+{
+	short identifier;
+	unsigned short flags;
+	s_halo_guid mcc_map_id;
+};
+static_assert(sizeof(s_mcc_level_handle_datum) == 0x14, "s_mcc_level_handle_datum");
+
+/* ---------- prototypes */
+
+s_data_array *levels_get_campaign_map_handles(s_halo_guid const &campaign_id);
+s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+s_halo_guid legacy_map_id_to_guid(long map_id);
+bool user_interface_game_settings_set_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
+void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
+void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id);
+
 /* ---------- globals */
 
+extern e_map_id const k_first_coop_map_id;
+
+
 bool g_force_campaign_maps_unlocked = false;
+
+/* ---------- inline code */
+
+/* the only place where the original has the code of it inline */
+inline bool s_halo_guid::IsBuiltInMapAndInsertionPointPair() const
+{
+	return data3 == 0x8888 && tail() == 0;
+}
 
 /* ---------- public code */
 
@@ -40,45 +72,43 @@ c_single_player_level_list::c_single_player_level_list(short controller_mask, bo
 	m_coop(coop),
 	m_has_persistent_storage(false)
 {
-	e_campaign_id campaign = _campaign_id_default;
+	s_halo_guid campaign = g_default_campaign_id;
 	s_data_array *campaign_level_handles = levels_get_campaign_map_handles(campaign);
-	e_map_id highest_completed = user_interface_get_highest_completed_solo_level();
-	if (get_coop())
+	if (campaign.is_empty())
 	{
-		highest_completed = MAX(highest_completed, (e_map_id)(_map_id_first_coop - 1));
+		error(_error_silent, "### ERROR c_single_player_level_list: couldn't find any campaigns");
 	}
+	else
+	{
+		user_interface_set_selected_campaign_id(campaign);
+	}
+	match_assert(THIS_FILE, 56, campaign_level_handles);
 
-	user_interface_set_selected_campaign_id(campaign);
-	match_assert(THIS_FILE, 62, campaign_level_handles);
-
-	m_list_data = user_interface_data_new_tracked("campaign level handles", campaign_level_handles->count, sizeof(s_level_handle_datum), THIS_FILE, 67);
-	match_assert(THIS_FILE, 68, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("campaign level handles", campaign_level_handles->count, sizeof(s_mcc_level_handle_datum), THIS_FILE, 61);
+	match_assert(THIS_FILE, 62, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
-	c_data_iterator<s_level_handle_datum> iterator;
+	c_data_iterator<s_mcc_level_handle_datum> iterator;
 	iterator.begin(campaign_level_handles);
 	while (iterator.next())
 	{
-		s_level_handle_datum *datum = iterator.get_datum();
-		if (get_coop() && datum->map_id < _map_id_first_coop)
+		s_mcc_level_handle_datum *datum = iterator.get_datum();
+		e_map_id map_id = (e_map_id)legacy_map_id_from_guid(datum->mcc_map_id);
+		if (get_coop() && map_id < k_first_coop_map_id)
 		{
 			/* not available in co-op */
 		}
 		else
 		{
 			long index = datum_new(m_list_data);
-			s_level_handle_datum *list_datum = DATUM_GET(m_list_data, index, s_level_handle_datum);
-			s_campaign_ui_level_definition const *level_def = levels_get_ui_campaign_map(_campaign_id_default, datum->map_id);
-			list_datum->requires_unlock = datum->requires_unlock;
-			list_datum->map_id = datum->map_id;
-			m_last_map_id = datum->map_id;
+			s_mcc_level_handle_datum *list_datum = DATUM_GET(m_list_data, index, s_mcc_level_handle_datum);
+			s_campaign_ui_level_definition const *level_def = levels_get_ui_campaign_map(g_default_campaign_id, datum->mcc_map_id);
+			list_datum->flags = 0;
+			list_datum->mcc_map_id = datum->mcc_map_id;
+			m_last_map_id = map_id;
 			if (level_def != NULL && level_def->bitmap.index != NONE)
 			{
 				user_interface_precache_bitmaps_from_tag(level_def->bitmap.index);
-			}
-			if (!g_force_campaign_maps_unlocked && datum->map_id > highest_completed)
-			{
-				break;
 			}
 		}
 	}
@@ -115,6 +145,24 @@ bool c_single_player_level_list::handle_event(s_event_record *event)
 	return handled;
 }
 
+void c_single_player_level_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 167, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	if (datum_index != NONE)
+	{
+		s_mcc_level_handle_datum *datum = DATUM_GET(m_list_data, datum_index, s_mcc_level_handle_datum);
+		s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(g_default_campaign_id, datum->mcc_map_id);
+		if (level != NULL)
+		{
+			c_text_widget *text = item->try_and_get_nth_text_widget(0);
+			match_assert(THIS_FILE, 178, text!=NULL);
+			text->set_string(campaign_ui_level_definition_get_name(level));
+		}
+	}
+}
+
 void c_single_player_level_list::single_player_level_selected(s_event_record *const &event, long const &datum_index)
 {
 	if (datum_index != NONE)
@@ -140,8 +188,10 @@ void c_single_player_level_list::single_player_level_selected(s_event_record *co
 
 		if (m_has_persistent_storage || get_coop())
 		{
-			s_level_handle_datum *datum = DATUM_GET(m_list_data, datum_index, s_level_handle_datum);
-			s_campaign_runtime_level_definition const *level_data = levels_get_runtime_campaign_map(_campaign_id_default, datum->map_id);
+			s_mcc_level_handle_datum *level_handle = DATUM_GET(m_list_data, datum_index, s_mcc_level_handle_datum);
+			match_assert(THIS_FILE, 217, level_handle->mcc_map_id.IsBuiltInMapAndInsertionPointPair());
+
+			s_campaign_runtime_level_definition const *level_data = levels_get_runtime_campaign_map(_campaign_id_default, (e_map_id)legacy_map_id_from_guid(level_handle->mcc_map_id));
 			wchar_t scenario_path[256];
 
 			match_assert(THIS_FILE, 220, level_data);
@@ -150,12 +200,13 @@ void c_single_player_level_list::single_player_level_selected(s_event_record *co
 				error(_error_silent, "Fail to change scenario_path from char to wchar!");
 			}
 
-			user_interface_set_selected_campaign_map_id(level_data->map_id);
+			s_halo_guid map_id = legacy_map_id_to_guid(level_data->map_id);
+			user_interface_set_selected_campaign_map_id(map_id);
 			if (user_interface_squad_is_leader())
 			{
-				user_interface_game_settings_set_map(_campaign_id_default, level_data->map_id);
+				user_interface_game_settings_set_map(g_default_campaign_id, map_id);
 			}
-			user_interface_set_last_campaign_level(level_data->map_id);
+			user_interface_set_last_campaign_level(map_id);
 			main_load_map(scenario_path, _map_load_type_precache);
 			if (get_coop())
 			{
@@ -177,4 +228,27 @@ void c_single_player_level_list::single_player_level_selected(s_event_record *co
 	{
 		error(_error_silent, "invalid single player level selected");
 	}
+}
+
+void c_screen_single_player_level_select::update()
+{
+	long focused_index = m_list.get_focused_item_index();
+	s_mcc_level_handle_datum *datum = static_cast<s_mcc_level_handle_datum *>(datum_try_and_get(m_list.get_list_data(), focused_index));
+	if (datum != NULL)
+	{
+		s_campaign_ui_level_definition const *level_definition = levels_get_ui_campaign_map(g_default_campaign_id, datum->mcc_map_id);
+		if (level_definition != NULL)
+		{
+			c_bitmap_widget *level_bitmap = try_and_get_nth_bitmap_widget(0);
+			c_text_widget *level_description = try_and_get_nth_text_widget(2);
+			if (level_bitmap != NULL)
+			{
+				bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(level_definition->bitmap.index, 0);
+				level_bitmap->set_bitmap(bitmap);
+			}
+			level_description->set_string(campaign_ui_level_definition_get_description(level_definition));
+		}
+	}
+
+	c_user_interface_widget::update();
 }

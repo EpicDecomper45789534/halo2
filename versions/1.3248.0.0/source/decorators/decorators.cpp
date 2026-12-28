@@ -236,3 +236,21 @@ bool c_decorator_cache_block::loaded_in_cache() const
 void c_decorator_cache_block::prepare_for_cache(long owner_tag_index)
 {
 }
+
+void c_decorator_cache_block::delete_sprite_index_buffer()
+{
+	if (m_sprite_index_buffer != NONE)
+	{
+		rasterizer_index_buffer_delete(m_sprite_index_buffer);
+		m_sprite_index_buffer = NONE;
+	}
+}
+
+void c_decorator_cache_block::delete_decal_index_buffer()
+{
+	if (m_decal_index_buffer != NONE)
+	{
+		rasterizer_index_buffer_delete(m_decal_index_buffer);
+		m_decal_index_buffer = NONE;
+	}
+}

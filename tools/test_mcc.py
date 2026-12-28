@@ -45,6 +45,30 @@ class MccTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unmapped reference"):
                 list(mcc.linked_functions(obj, addresses, {"caller"}, 0x180000000))
 
+    @staticmethod
+    def coff(names):
+        """An AMD64 object with one code section of a single ret and function symbols at (name, offset)."""
+        code, strings, symbols = b"\xc3", bytes(4), b""
+        for name, offset in names:
+            symbols += struct.pack("<2I", 0, len(strings)) + struct.pack("<IhH2B", offset, 1, 0x20, 2, 0)
+            strings += name.encode() + b"\0"
+        strings = struct.pack("<I", len(strings)) + strings[4:]
+        header = struct.pack("<2H3I2H", 0x8664, 1, 0, 60 + len(code), len(names), 0, 0)
+        section = struct.pack("<8s6I2HI", b".text$x", 0, 0, len(code), 60, 0, 0, 0, 0, 0x60501020)
+        return header + section + code + symbols + strings
+
+    def test_second_name_of_a_catch_funclet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.obj"
+            catch, alias = "?catch$4@?0??f@@YAXXZ@4HA", "__catch$?f@@YAXXZ$0"
+            for names in ([(catch, 0), (alias, 0)], [(alias, 0), (catch, 0)]):
+                path.write_bytes(self.coff(names))
+                self.assertEqual([(n, c) for n, c, _ in mcc.object_functions(path)], [(catch, b"\xc3")])
+            for names in ([(alias, 0)], [("?f@@YAXXZ", 0), (alias, 0)], [(catch, 0), (alias, 1)], [(catch, 0), ("?g@@YAXXZ", 0)]):
+                path.write_bytes(self.coff(names))
+                with self.assertRaises(ValueError):
+                    list(mcc.object_functions(path))
+
     def test_pooled_literal_must_match_even_with_correct_displacement(self):
         header = struct.pack("<2H3I2H", 0x8664, 2, 0, 122, 2, 0, 0)
         section = struct.Struct("<8s6I2HI")

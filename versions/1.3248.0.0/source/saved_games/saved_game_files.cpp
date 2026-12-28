@@ -103,6 +103,13 @@ struct s_saved_game_file_default
 	} data;
 };
 
+/* a saved game that the launcher holds in memory */
+struct s_external_save_data
+{
+	unsigned long size;
+	void const *data;
+};
+
 struct s_in_game_saved_game_file
 {
 	long saved_game_file_index;
@@ -239,8 +246,7 @@ inline ENUM_PREFIX_INCREMENT(e_saved_game_file_type)
 inline ENUM_POSTFIX_INCREMENT(e_saved_game_file_type)
 
 static long g_autosave_saved_game_file_index = NONE;
-unsigned long g_external_save_data_size;
-void const *g_external_save_data;
+extern s_external_save_data g_external_save_data;
 s_saved_game_files_main_menu_globals *g_saved_game_main_menu_globals = NULL;
 c_wrapped_array<char const *> g_memory_unit_mapfile_pathname(k_memory_unit_mapfile_pathnames, NUMBEROF(k_memory_unit_mapfile_pathnames));
 s_saved_game_files_globals g_saved_game_files_globals = { 0 };
@@ -906,6 +912,14 @@ bool saved_game_file_write_blocking(long saved_game_file_index, wchar_t const *n
 	return success;
 }
 
+void saved_game_file_write_non_roamable_title_data(void const *buffer, long size, bool volatile *done)
+{
+}
+
+void saved_game_file_read_non_roamable_title_data(void *buffer, long size, bool volatile *done)
+{
+}
+
 bool saved_game_file_read_nonblocking(long saved_game_file_index, void *buffer, long size, s_saved_game_io_completion *in_out_completion)
 {
 	bool success = false;
@@ -1269,41 +1283,52 @@ long saved_game_file_create_autosave(wchar_t const *display_name)
 
 	wchar_t directory_path[MAX_PATH] = L"";
 
-	if (shell_get_save_path(directory_path, NUMBEROF(directory_path)))
+	if (!shell_get_save_path(directory_path, NUMBEROF(directory_path)))
 	{
-		local_swprintf(directory_path, NUMBEROF(directory_path), L"%s%s", directory_path, L"autosave");
+		return saved_game_file_index;
+	}
 
-		if (saved_game_create_directory_recursive(directory_path))
+	local_swprintf(directory_path, NUMBEROF(directory_path), L"%s%s", directory_path, L"autosave");
+
+	if (!saved_game_create_directory_recursive(directory_path))
+	{
+		return saved_game_file_index;
+	}
+
+	c_static_wchar_string<256> full_path(directory_path);
+
+	full_path.append(L"\\");
+	full_path.append(display_name);
+
+	s_enumerated_saved_game_file enumerated_file;
+
+	memset(&enumerated_file, 0, sizeof(enumerated_file));
+	enumerated_file.display_name.set(display_name);
+	enumerated_file.type = _saved_game_file_type_game_variant_slayer;
+	enumerated_file.original_language = get_current_language();
+	enumerated_file.directory_path.set(directory_path);
+
+	c_static_string<256> full_path_char(full_path.get_string());
+	s_file_reference file_ref;
+
+	if (!file_reference_create_from_path(&file_ref, full_path_char, false))
+	{
+		return saved_game_file_index;
+	}
+
+	if (!file_create(&file_ref))
+	{
+		return saved_game_file_index;
+	}
+
+	long profile_index;
+
+	if (append_cached_saved_game_file_entry(_memory_unit_hard_drive, &enumerated_file, &profile_index))
+	{
+		saved_game_file_index = build_saved_game_file_index(enumerated_file.type, _memory_unit_hard_drive, profile_index, g_saved_game_main_menu_globals->saved_game_file_index_salt, false);
+		if (saved_game_file_index != NONE)
 		{
-			c_static_wchar_string<256> full_path(directory_path);
-			s_enumerated_saved_game_file enumerated_file;
-			s_file_reference file_ref;
-
-			full_path.append(L"\\");
-			full_path.append(display_name);
-
-			memset(&enumerated_file, 0, sizeof(enumerated_file));
-			enumerated_file.display_name.set(display_name);
-			enumerated_file.type = _saved_game_file_type_game_variant_slayer;
-			enumerated_file.original_language = get_current_language();
-			enumerated_file.directory_path.set(directory_path);
-
-			c_static_string<256> full_path_char(full_path.get_string());
-
-			if (file_reference_create_from_path(&file_ref, full_path_char, false) &&
-				file_create(&file_ref))
-			{
-				long profile_index;
-
-				if (append_cached_saved_game_file_entry(_memory_unit_hard_drive, &enumerated_file, &profile_index))
-				{
-					saved_game_file_index = build_saved_game_file_index(enumerated_file.type, _memory_unit_hard_drive, profile_index, g_saved_game_main_menu_globals->saved_game_file_index_salt, false);
-					if (saved_game_file_index != NONE)
-					{
-						g_autosave_saved_game_file_index = saved_game_file_index;
-					}
-				}
-			}
+			g_autosave_saved_game_file_index = saved_game_file_index;
 		}
 	}
 
@@ -2073,48 +2098,56 @@ bool saved_game_file_read_auxilary_data_nonblocking(long saved_game_file_index, 
 
 	bool success = false;
 
-	if (g_external_save_data)
+	do
 	{
-		success = true;
-		if (header)
+		if (g_external_save_data.data)
 		{
-			if (header_size <= g_external_save_data_size)
+			success = true;
+
+			if (header)
 			{
-				memcpy(header, g_external_save_data, header_size);
+				if (header_size <= g_external_save_data.size)
+				{
+					memcpy(header, g_external_save_data.data, header_size);
+				}
+				else
+				{
+					error(_error_silent, "game_state: external save data length (%d) is less than header_size (%d)! game save will not be ignored and NOT continued from", g_external_save_data.size, header_size);
+					success = false;
+				}
 			}
-			else
+
+			if (data)
 			{
-				error(_error_silent, "game_state: external save data length (%d) is less than header_size (%d)! game save will not be ignored and NOT continued from", g_external_save_data_size, header_size);
-				success = false;
+				if (data_size == g_external_save_data.size)
+				{
+					memcpy(data, g_external_save_data.data, data_size);
+				}
+				else
+				{
+					error(_error_silent, "game_state: external save data length (%d) does not match k_game_state_size (%d)! game save will not be ignored and NOT continued from", g_external_save_data.size, data_size);
+					success = false;
+				}
 			}
+
+			completion->done = true;
+			completion->success = success;
+			completion->error = _saved_game_file_error_none;
+			break;
 		}
 
-		if (data)
+		if (shell_get_game_engine())
 		{
-			if (data_size == g_external_save_data_size)
-			{
-				memcpy(data, g_external_save_data, data_size);
-			}
-			else
-			{
-				error(_error_silent, "game_state: external save data length (%d) does not match k_game_state_size (%d)! game save will not be ignored and NOT continued from", g_external_save_data_size, data_size);
-				success = false;
-			}
+			break;
 		}
 
-		completion->done = true;
-		completion->success = success;
-		completion->error = _saved_game_file_error_none;
-	}
-	else if (shell_get_game_engine() == NULL)
-	{
 		c_static_wchar_string<256> auxilary_filename;
 
 		if (saved_game_file_get_auxilary_file_path(saved_game_file_index, &auxilary_filename))
 		{
 			success = saved_game_async_queue_auxilary_read(auxilary_filename, header, header_size, data, data_size, false, completion);
 		}
-	}
+	} while (0);
 
 	return success;
 }

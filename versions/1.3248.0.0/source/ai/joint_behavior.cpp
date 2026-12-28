@@ -20,6 +20,11 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\joint_behavior.cpp"
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 /* ---------- prototypes */
 
 bool joint_state_update(long actor_index, behavior_state *data, long jindex, short min_participants, short max_participants);
@@ -28,6 +33,9 @@ void joint_primitive_behavior_deactivate(long actor_index, behavior_state *data)
 bool joint_primitive_behavior_perform(long actor_index, behavior_state *data);
 void joint_primitive_behavior_update(long actor_index, behavior_state *data);
 void joint_primitive_behavior_control(long actor_index, behavior_state *data);
+bool joint_mutex_group_activate(long actor_index, behavior_state *data);
+void joint_mutex_group_deactivate(long actor_index, behavior_state *data);
+short joint_mutex_group_decide(long actor_index, short layer, behavior_state *new_data);
 short find_invitation_index(long actor_index, long jindex);
 short find_empty_invitation_index(long actor_index, short priority);
 void joint_submit_invitation_all(long inviting_actor_index, invitation_data *invitation);
@@ -37,9 +45,7 @@ invitation_data *actor_get_invitation(long actor_index, short invitation_index);
 
 /* ---------- globals */
 
-static short _actor_action_null = NONE;
-static profile_section ai_action_selection_joint_activate_primitive = { "ai_action_selection_joint_activate", NONE, true };
-static profile_section ai_action_selection_joint_activate_mutex = { "ai_action_selection_joint_activate", NONE, true };
+static short const _actor_action_null = NONE;
 
 s_data_array *joint_data;
 
@@ -135,10 +141,114 @@ Joint_primitive_behavior::Joint_primitive_behavior(
 	this->joint = true;
 }
 
+Joint_mutex_group::Joint_mutex_group(
+	short index,
+	long condition_flags,
+	short (*get_desire)(long),
+	short (*next)(long, behavior_state *, behavior_state *),
+	long (*activate)(long, behavior_state *),
+	void (*deactivate)(long, behavior_state *, joint_state_datum *),
+	short parent,
+	short (*decide)(long, short, behavior_state *, joint_state_datum *),
+	short num_children,
+	child_entry *children,
+	short (*select_actors)(long, long, behavior_state *, ai_information_data *),
+	short min,
+	short max,
+	real wait_seconds) :
+	Mutex_group(
+		index,
+		condition_flags,
+		get_desire,
+		next,
+		joint_mutex_group_activate,
+		joint_mutex_group_deactivate,
+		parent,
+		joint_mutex_group_decide,
+		num_children,
+		children)
+{
+	this->joint_activate = activate;
+	this->joint_deactivate = deactivate;
+	this->joint_decide = decide;
+	this->select_actors = select_actors;
+	this->min_participants = min;
+	this->max_participants = max;
+	this->wait_seconds = wait_seconds;
+	this->joint = true;
+}
+
+Joint_mutex_group::Joint_mutex_group(
+	short index,
+	long condition_flags,
+	short (*get_desire)(long),
+	short (*next)(long, behavior_state *, behavior_state *),
+	long (*activate)(long, behavior_state *),
+	void (*deactivate)(long, behavior_state *, joint_state_datum *),
+	short parent,
+	short (*decide)(long, short, behavior_state *, joint_state_datum *),
+	short num_children,
+	child_entry *children,
+	short (*select_actors)(long, long, behavior_state *, ai_information_data *),
+	short min,
+	short max,
+	real wait_seconds,
+	void (*flush_actor)(long, behavior_state *, long),
+	void (*flush_prop)(long, behavior_state *, long),
+	void (*flush_object)(long, behavior_state *, long),
+	void (*flush_structure_indices)(long, behavior_state *),
+	void (*flush_firing_position_indices)(long, behavior_state *, bool),
+	void (*behavior_debug)(long, behavior_state *)) :
+	Mutex_group(
+		index,
+		condition_flags,
+		get_desire,
+		next,
+		joint_mutex_group_activate,
+		joint_mutex_group_deactivate,
+		parent,
+		joint_mutex_group_decide,
+		num_children,
+		children,
+		flush_actor,
+		flush_prop,
+		flush_object,
+		flush_structure_indices,
+		flush_firing_position_indices,
+		behavior_debug)
+{
+	this->joint_activate = activate;
+	this->joint_deactivate = deactivate;
+	this->joint_decide = decide;
+	this->select_actors = select_actors;
+	this->min_participants = min;
+	this->max_participants = max;
+	this->wait_seconds = wait_seconds;
+	this->joint = true;
+}
+
 void joint_behavior_initialize(void)
 {
 	joint_data = data_new("joint state", 20, sizeof(joint_state_datum), 0, THIS_FILE, 240, g_gamestate_allocation);
 	match_assert(THIS_FILE, 241, joint_data);
+}
+
+void joint_behavior_initialize_for_new_map(void)
+{
+	data_make_valid(joint_data);
+}
+
+void joint_behavior_create_for_new_map(void)
+{
+}
+
+void joint_behavior_dispose(void)
+{
+}
+
+void joint_behavior_dispose_from_old_map(void)
+{
+	data_make_invalid(joint_data);
 }
 
 bool joint_state_update(long actor_index, behavior_state *data, long jindex, short min_participants, short max_participants)
@@ -208,7 +318,7 @@ bool joint_primitive_behavior_activate(long actor_index, behavior_state *data)
 	bool result = true;
 	long jindex = NONE;
 
-	profile_enter(ai_action_selection_joint_activate_primitive);
+	profile_enter(L"ai_action_selection_joint_activate");
 
 	Joint_primitive_behavior *behavior = (Joint_primitive_behavior *)global_behavior_list[data->behavior_index];
 	if (behavior->joint_activate != NULL)
@@ -247,7 +357,7 @@ bool joint_primitive_behavior_activate(long actor_index, behavior_state *data)
 		data->joint.status = jstate->status;
 	}
 
-	profile_exit(ai_action_selection_joint_activate_primitive);
+	profile_exit();
 	return result;
 }
 
@@ -302,6 +412,87 @@ void joint_primitive_behavior_control(long actor_index, behavior_state *data)
 		joint_state_datum *jstate = DATUM_GET(joint_data, data->joint.jindex, joint_state_datum);
 		joint_behavior->joint_control(actor_index, data, jstate);
 	}
+}
+
+bool joint_mutex_group_activate(long actor_index, behavior_state *data)
+{
+	bool result = true;
+	long jindex = NONE;
+
+	profile_enter(L"ai_action_selection_joint_activate");
+
+	Joint_mutex_group *joint_group = (Joint_mutex_group *)global_behavior_list[data->behavior_index];
+	if (joint_group->joint_activate != NULL)
+	{
+		jindex = joint_group->joint_activate(actor_index, data);
+	}
+
+	if (jindex == NONE)
+	{
+		result = false;
+	}
+	else if (data->joint.initiator)
+	{
+		ai_information_data info = { _ai_information_joint_invitation, NONE };
+		long wait_ticks = _tmpl_MAX(game_seconds_to_ticks_round(joint_group->wait_seconds), 2L);
+		info.invitation.jindex = jindex;
+		info.invitation.invited_to_join = data->behavior_index;
+		info.invitation.expiration_time = game_time_get() + wait_ticks;
+
+		short invited = joint_group->select_actors(actor_index, jindex, data, &info);
+		result = invited + 1 >= joint_group->min_participants;
+		if (result)
+		{
+			data->joint.timer = (short)wait_ticks;
+			joint_submit_invitation_all(actor_index, &info.invitation);
+		}
+		else
+		{
+			joint_mutex_group_deactivate(actor_index, data);
+		}
+	}
+
+	if (result)
+	{
+		joint_state_datum *jstate = DATUM_GET(joint_data, jindex, joint_state_datum);
+		data->joint.status = jstate->status;
+	}
+
+	profile_exit();
+	return result;
+}
+
+void joint_mutex_group_deactivate(long actor_index, behavior_state *data)
+{
+	joint_state_datum *jstate = DATUM_GET(joint_data, data->joint.jindex, joint_state_datum);
+	if (jstate != NULL)
+	{
+		Joint_mutex_group *jmg = (Joint_mutex_group *)global_behavior_list[data->behavior_index];
+		if (jmg->joint_deactivate != NULL)
+		{
+			jmg->joint_deactivate(actor_index, data, jstate);
+		}
+		joint_withdraw(actor_index, data);
+	}
+}
+
+short joint_mutex_group_decide(long actor_index, short layer, behavior_state *new_data)
+{
+	short result = _actor_action_null;
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *data = &actor->state.behavior_states[layer];
+	Joint_mutex_group *mutex = (Joint_mutex_group *)global_behavior_list[data->behavior_index];
+	if (joint_state_update(actor_index, data, data->joint.jindex, mutex->min_participants, mutex->max_participants))
+	{
+		joint_state_datum *jstate = DATUM_GET(joint_data, data->joint.jindex, joint_state_datum);
+		result = mutex->joint_decide(actor_index, layer, new_data, jstate);
+	}
+	return result;
+}
+
+bool clump_allow_group_behavior(long clump_index, short behavior_index)
+{
+	return true;
 }
 
 short find_invitation_index(long actor_index, long jindex)
@@ -654,6 +845,17 @@ bool actor_invited(long actor_index, short behavior_index)
 void joint_state_iterator_new(joint_state_iterator *iterator)
 {
 	iterator->iterator.begin(joint_data);
+}
+
+joint_state_datum *joint_state_iterator_next(joint_state_iterator *iterator)
+{
+	joint_state_datum *joint = NULL;
+	if (iterator->iterator.next())
+	{
+		joint = iterator->iterator.get_datum();
+	}
+	iterator->index = iterator->iterator.get_index();
+	return joint;
 }
 
 void joint_invitation_iterator_new(long actor_index, short behavior_index, joint_invitation_iterator *iterator)

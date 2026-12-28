@@ -9,6 +9,9 @@
 
 #include <stdarg.h>
 
+#undef memcmp
+#undef memcpy
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\tools\\http_stream.cpp"
@@ -85,6 +88,88 @@ void c_http_stream::add_header(char const *key, char const *value)
 	m_extra_headers.append_print("%s: \"%s\"\r\n", key, value);
 }
 
+bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 136, buffer);
+	match_assert(THIS_FILE, 137, bytes_read);
+
+	byte *position = buffer;
+	long bytes_to_read = buffer_max_length;
+
+	if (verify_nescessary_state_is_set())
+	{
+		if (m_overall_position == 0)
+		{
+			build_headers();
+		}
+		success = true;
+		while (!at_end() && bytes_to_read > 0)
+		{
+			long item_offset = m_overall_position;
+			if (item_offset < m_http_header_length)
+			{
+				bytes_to_read = MIN(bytes_to_read, m_http_header_length - item_offset);
+				memcpy(position, &m_http_header.get_string()[item_offset], bytes_to_read);
+			}
+			else
+			{
+				item_offset -= m_http_header_length;
+				if (item_offset < m_mime_header_length)
+				{
+					bytes_to_read = MIN(bytes_to_read, m_mime_header_length - item_offset);
+					memcpy(position, &m_mime_header.get_string()[item_offset], bytes_to_read);
+				}
+				else
+				{
+					item_offset -= m_mime_header_length;
+					if (item_offset < m_contents_length)
+					{
+						bytes_to_read = MIN(bytes_to_read, m_contents_length - item_offset);
+						if (m_source_type == _contents_source_buffer)
+						{
+							memcpy(position, &m_contents_buffer[item_offset], bytes_to_read);
+						}
+						else
+						{
+							match_assert(THIS_FILE, 192, bytes_to_read <= buffer_max_length-(position-buffer));
+							if (!file_read_from_position(m_contents_file, item_offset, bytes_to_read, false, position))
+							{
+								success = false;
+							}
+						}
+					}
+					else
+					{
+						item_offset -= m_contents_length;
+						if (item_offset < m_mime_footer_length)
+						{
+							bytes_to_read = MIN(bytes_to_read, m_mime_footer_length - item_offset);
+							memcpy(position, &m_mime_footer.get_string()[item_offset], bytes_to_read);
+						}
+						else
+						{
+							match_vassert(
+								THIS_FILE,
+								211,
+								!at_end(),
+								"c_http_stream::read: Read past the maximum length of the stream.");
+							success = false;
+							break;
+						}
+					}
+				}
+			}
+			position += bytes_to_read;
+			m_overall_position += bytes_to_read;
+			bytes_to_read = buffer_max_length - (position - buffer);
+		}
+		*bytes_read = position - buffer;
+	}
+	return success;
+}
+
 long c_http_stream::get_length()
 {
 	return m_http_header_length + m_mime_header_length + m_contents_length + m_mime_footer_length;
@@ -107,6 +192,60 @@ bool c_http_stream::reset()
 		}
 	}
 	m_overall_position = 0;
+	return success;
+}
+
+bool c_http_stream::unit_test()
+{
+	bool success = false;
+
+	c_static_string<1024> contents;
+	contents.set("01234567890123456789012345678901234567890123456789012345678901234567890123456789-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------640");
+
+	c_static_string<1024> expected;
+	expected.print(
+		"POST /webstats/stats.ashx HTTP/1.0\r\n"
+		"Content-type: multipart/form-data; boundary=BUNGIEr0x0rz\r\n"
+		"Content-Length: 780\r\n"
+		"random-header: \"I'm a header!\"\r\n"
+		"\r\n"
+		"--BUNGIEr0x0rz\r\n"
+		"Content-Disposition: form-data; name=\"upload\"; filename=\"blob\"\r\n"
+		"Content-Type: application/x-halo2pcr\r\n"
+		"\r\n"
+		"%s\r\n"
+		"--BUNGIEr0x0rz--\r\n",
+		contents.get_string());
+
+	byte buffer[64] = { 0 };
+	long bytes_read = 0;
+	long position = 0;
+
+	c_http_stream stream;
+	stream.set_source_as_buffer((byte const *)contents.get_string(), contents.length());
+	stream.set_url("/webstats/stats.ashx");
+	stream.set_content_type("application/x-halo2pcr");
+	stream.add_header("random-header", "I'm a header!");
+
+	while (position < expected.length())
+	{
+		if (stream.read(buffer, NUMBEROF(buffer), &bytes_read))
+		{
+			if (memcmp(buffer, &expected.get_string()[position], bytes_read) != 0)
+			{
+				break;
+			}
+			if (position + bytes_read == expected.length())
+			{
+				success = true;
+			}
+			position += bytes_read;
+		}
+		else
+		{
+			break;
+		}
+	}
 	return success;
 }
 

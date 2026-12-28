@@ -44,6 +44,14 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\items\\items.cpp"
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+extern long scavenger_hunt_objects_get_index_from_object_index(long object_index);
+extern void scavenger_hunt_objects_handle_pickup(long scavenger_hunt_object_index);
+
 /* The asserts of this file use it on c_flags. */
 #undef TEST_FLAG
 #define TEST_FLAG(flags, bit) ((flags).test(bit))
@@ -64,8 +72,6 @@ static void item_translate(long item_index);
 static void item_update_collsion_effects(long item_index, real_point3d const *new_position, real_vector3d const *new_velocity, collision_result const *collision);
 
 /* ---------- globals */
-
-static profile_section item_move_section = { "item_move", NONE, true };
 
 /* ---------- code */
 
@@ -125,12 +131,12 @@ void item_maintain_z_up(long item_index)
 {
 	item_datum *item = item_get(item_index);
 	item_definition const *item_definition = item_definition_get(item->definition_index);
-	match_assert(THIS_FILE, 230, item_definition);
+	match_assert(THIS_FILE, 232, item_definition);
 
 	if (item->object.parent_object_index == NONE &&
 		!item->object.flags.test(_object_in_limbo_bit) &&
 		item_definition->item.flags.test(_item_always_maintains_z_up_bit) &&
-		!realcmp(item->object.up.k, 1.0f))
+		!((real)fabs(item->object.up.k - 1.0f) < k_real_epsilon))
 	{
 		real_vector3d left;
 
@@ -294,12 +300,12 @@ static void item_translate(long item_index)
 	item_datum *item = item_get(item_index);
 	item_definition const *item_definition = item_definition_get(item->definition_index);
 
-	profile_enter(item_move_section);
-	collision_log_begin_user(THIS_FILE, 406, _collision_user_items);
+	profile_enter(L"item_move");
+	collision_log_begin_user(THIS_FILE, 408, _collision_user_items);
 
 	if (item->object.flags.test(_object_connected_to_map_bit))
 	{
-		match_assert(THIS_FILE, 411, item->object.parent_object_index==NONE);
+		match_assert(THIS_FILE, 413, item->object.parent_object_index==NONE);
 
 		if (!object_node_orientations_frozen(item_index))
 		{
@@ -416,7 +422,7 @@ static void item_translate(long item_index)
 
 					default:
 					{
-						match_unreachable(THIS_FILE, 533);
+						match_unreachable(THIS_FILE, 535);
 						break;
 					}
 					}
@@ -582,8 +588,8 @@ static void item_translate(long item_index)
 		}
 	}
 
-	collision_log_end_user(THIS_FILE, 701);
-	profile_exit(item_move_section);
+	collision_log_end_user(THIS_FILE, 703);
+	profile_exit();
 }
 
 static void item_set_in_motion(long item_index)
@@ -670,6 +676,137 @@ bool dangerous_items_near_player(long *dangerous_object_index)
 	return dangerous;
 }
 
+void item_in_unit_inventory(long item_index, long owner_unit_index)
+{
+	item_datum *item = item_get(item_index);
+
+	if (owner_unit_index != NONE)
+	{
+		if (object_node_orientations_frozen(item_index))
+		{
+			object_freeze_node_orientations(item_index, false);
+		}
+
+		match_assert(THIS_FILE, 811, item->object.parent_object_index==NONE);
+		match_assert(THIS_FILE, 812, !TEST_FLAG(item->object.flags, _object_in_limbo_bit));
+		match_assert(THIS_FILE, 813, item->item.inventory_unit_index==NONE);
+		match_assert(THIS_FILE, 814, !TEST_FLAG(item->item.flags, _item_in_unit_inventory_bit));
+		match_assert(THIS_FILE, 815, !TEST_FLAG(item->item.flags, _item_hidden_in_unit_inventory_bit));
+
+		item->item.flags.set(_item_in_unit_inventory_bit, true);
+		item->item.flags.set(_item_ever_in_unit_inventory_bit, true);
+		item->item.inventory_unit_index = owner_unit_index;
+
+		object_set_hidden(item_index, false);
+		item->item.flags.set(_item_hidden_in_unit_inventory_bit, false);
+		object_set_garbage(item_index, false, NONE);
+
+		item->item.flags.set(_item_on_structure_bit, false);
+		item->item.flags.set(_item_on_object_bit, false);
+		item->item.flags.set(_item_does_not_accelerate_bit, false);
+		scenario_location_clear(&item->object.location);
+
+		item_adjust_scale(item_index);
+		simulation_action_object_delete(item_index);
+
+		if (FLAG(object_get_type(item_index)) & _object_mask_weapon)
+		{
+			weapon_datum const *weapon = (weapon_datum const *)item;
+
+			if (weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit))
+			{
+				game_engine_multiplayer_weapon_picked_up(item_index, owner_unit_index);
+			}
+		}
+	}
+	else
+	{
+		long previous_unit_index = item->item.inventory_unit_index;
+
+		match_assert(THIS_FILE, 865, TEST_FLAG(item->item.flags, _item_in_unit_inventory_bit));
+		match_assert(THIS_FILE, 866, !TEST_FLAG(item->item.flags, _item_hidden_in_unit_inventory_bit));
+		match_assert(THIS_FILE, 867, previous_unit_index!=NONE);
+
+		if (game_is_campaign())
+		{
+			bool garbage = true;
+
+			if (item->item.flags.test(_item_belongs_to_player_bit) && object_get_type(item_index) == _object_type_weapon)
+			{
+				if (!weapon_can_be_fired(item_index))
+				{
+					/* nobody will come back for an empty weapon */
+				}
+				else if (item->item.flags.test(_item_infinite_supply_bit))
+				{
+					/* there are more where this one came from */
+				}
+				else
+				{
+					garbage = false;
+				}
+			}
+
+			object_set_garbage(item_index, garbage, game_seconds_to_ticks_round(k_item_drop_garbage_time));
+		}
+
+		item_mark_relevance(item_index);
+
+		item->item.flags.set(_item_in_unit_inventory_bit, false);
+		item->item.flags.set(_item_belongs_to_player_bit, false);
+		item->item.inventory_unit_index = NONE;
+
+		item_adjust_scale(item_index);
+		simulation_action_object_create(item_index);
+
+		if (FLAG(object_get_type(item_index)) & _object_mask_weapon)
+		{
+			weapon_datum const *weapon = (weapon_datum const *)item;
+
+			if (weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit))
+			{
+				game_engine_multiplayer_weapon_dropped(item_index, previous_unit_index);
+			}
+		}
+	}
+
+	item_update_player_inventory(item_index);
+}
+
+void item_update_player_inventory(long item_index)
+{
+	item_datum *item = item_get(item_index);
+	bool player_inventory = false;
+
+	if (item->item.flags.test(_item_in_unit_inventory_bit))
+	{
+		unit_datum const *unit = unit_get(item->item.inventory_unit_index);
+
+		player_inventory = unit->unit.player_index != NONE;
+
+		{
+			long scavenger_hunt_object_index = scavenger_hunt_objects_get_index_from_object_index(item_index);
+
+			if (scavenger_hunt_object_index != NONE)
+			{
+				scavenger_hunt_objects_handle_pickup(scavenger_hunt_object_index);
+			}
+		}
+	}
+
+	item->item.flags.set(_item_belongs_to_player_bit, player_inventory);
+
+	if (FLAG(object_get_type(item_index)) & _object_mask_weapon)
+	{
+		weapon_datum const *weapon = (weapon_datum const *)item;
+
+		if (weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit))
+		{
+			game_engine_multiplayer_weapon_handle_player_change(item_index);
+		}
+	}
+}
+
 void item_hide_inventory(long item_index)
 {
 	item_datum *item = item_get(item_index);
@@ -749,7 +886,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 	{
 		item_definition const *item_definition = item_definition_get(item->definition_index);
 
-		collision_log_begin_user(THIS_FILE, 1068, _collision_user_items);
+		collision_log_begin_user(THIS_FILE, 1077, _collision_user_items);
 
 		if (item->object.parent_object_index == NONE && !item->item.flags.test(_item_in_unit_inventory_bit))
 		{
@@ -757,7 +894,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 
 			if (detonates_explosives
 				&& !game_is_multiplayer()
-				&& match_assert_return(THIS_FILE, 1078, item_definition)->item.flags.test(_item_destroyed_by_explosions_bit))
+				&& match_assert_return(THIS_FILE, 1087, item_definition)->item.flags.test(_item_destroyed_by_explosions_bit))
 			{
 				item_detonate(item_index);
 			}
@@ -801,7 +938,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 					up = *global_up3d;
 				}
 
-				scale_vector3d(&up, _real_random_range(get_random_seed_address(), "item-spin", THIS_FILE, 1134, -0.5f * _pi, 0.5f * _pi), &angular_acceleration);
+				scale_vector3d(&up, _real_random_range(get_random_seed_address(), "item-spin", THIS_FILE, 1143, -0.5f * _pi, 0.5f * _pi), &angular_acceleration);
 			}
 			else
 			{
@@ -809,17 +946,17 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 
 				if (magnitude < _real_epsilon)
 				{
-					magnitude = _real_random(get_random_seed_address(), "item-rotation-magnitude", THIS_FILE, 1143);
+					magnitude = _real_random(get_random_seed_address(), "item-rotation-magnitude", THIS_FILE, 1152);
 				}
 
 				cross_product3d(global_up3d, acceleration, &angular_acceleration);
 
 				if (!(normalize3d(&angular_acceleration) > 0.0f))
 				{
-					_random_direction3d(get_random_seed_address(), "item-rotation-axis", THIS_FILE, 1149, &angular_acceleration);
+					_random_direction3d(get_random_seed_address(), "item-rotation-axis", THIS_FILE, 1158, &angular_acceleration);
 				}
 
-				scale_vector3d(&angular_acceleration, _real_random(get_random_seed_address(), "item-rotation-magnitude", THIS_FILE, 1152) * (0.5f * _pi) * magnitude, &angular_acceleration);
+				scale_vector3d(&angular_acceleration, _real_random(get_random_seed_address(), "item-rotation-magnitude", THIS_FILE, 1161) * (0.5f * _pi) * magnitude, &angular_acceleration);
 			}
 
 			{
@@ -834,7 +971,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 			item_adjust_for_angular_velocity_change(item_index);
 		}
 
-		collision_log_end_user(THIS_FILE, 1169);
+		collision_log_end_user(THIS_FILE, 1178);
 	}
 }
 

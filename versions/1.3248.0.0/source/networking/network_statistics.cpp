@@ -12,6 +12,8 @@ NETWORK_STATISTICS.CPP
 
 /* ---------- macros */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\network_statistics.cpp"
 
 /* ---------- public code */
@@ -34,10 +36,10 @@ void c_network_time_statistics::reset(
 	m_total_events = 0;
 	m_total_values = 0;
 	m_current_interval_start_timestamp = 0;
-	csmemset(&m_current_interval, 0, sizeof(m_current_interval));
+	memset(&m_current_interval, 0, sizeof(m_current_interval));
 	m_next_interval_index = 0;
-	csmemset(m_stored_intervals, 0, sizeof(m_stored_intervals));
-	csmemset(&m_stored_total, 0, sizeof(m_stored_total));
+	memset(m_stored_intervals, 0, sizeof(m_stored_intervals));
+	memset(&m_stored_total, 0, sizeof(m_stored_total));
 }
 
 void c_network_time_statistics::add_event(
@@ -50,6 +52,12 @@ void c_network_time_statistics::add_event(
 	m_total_values += value;
 	m_current_interval.events++;
 	m_current_interval.total_values += value;
+}
+
+unsigned __int64 c_network_time_statistics::total_events(
+	void) const
+{
+	return m_total_events;
 }
 
 unsigned __int64 c_network_time_statistics::total_values(
@@ -96,7 +104,7 @@ void c_network_time_statistics::check_interval_rollover(
 		/* an original bug: m_current_interval is not cleared, so its old events count for the new period */
 		m_stored_total.events = 0;
 		m_stored_total.total_values = 0;
-		csmemset(m_stored_intervals, 0, sizeof(m_stored_intervals));
+		memset(m_stored_intervals, 0, sizeof(m_stored_intervals));
 		m_current_interval_start_timestamp = current_timestamp;
 	}
 	else
@@ -172,6 +180,12 @@ long c_network_window_statistics::window_size(
 {
 	match_assert(THIS_FILE, 229, m_window_size>0);
 	return m_window_size;
+}
+
+long c_network_window_statistics::window_aperture_msec(
+	void) const
+{
+	return m_window_aperture_msec;
 }
 
 real c_network_window_statistics::average_values_in_window(

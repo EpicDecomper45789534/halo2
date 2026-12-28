@@ -14,6 +14,7 @@
 #include "game/game_engine.h"
 #include "game/game_engine_multiplayer_sounds.h"
 #include "game/game_globals.h"
+#include "game/game_options.h"
 #include "game/game_portals.h"
 #include "game/game_time.h"
 #include "game/players.h"
@@ -64,7 +65,13 @@
 #include "units/lipsync_animation.h"
 #include "units/unit_scripting.h"
 #include "units/units.h"
+#include "game_sound_impulse_datum.h"
 #include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+#undef memcpy
+extern "C" void *memcpy(void *dest, void const *src, size_t size);
 
 /* ---------- constants */
 
@@ -118,7 +125,14 @@ enum
 {
 	k_game_sound_maximum_scripted_sounds = 16,
 	k_game_sound_maximum_portals = 128,
-	k_scripted_dialog_tick_pad = 20
+	k_scripted_dialog_tick_pad = 10
+};
+
+/* The remastered audio of MCC plays instead of the original. The names of the flags are guesses. */
+enum
+{
+	_sound_definition_classic_only_bit = 10,
+	_sound_definition_remastered_only_bit
 };
 
 /* The type of a playback designator is in its two high bits, the index is in the others. */
@@ -290,19 +304,6 @@ struct game_looping_sound_datum
 	};
 };
 
-struct s_game_sound_impulse_datum
-{
-	long sound_definition_index;
-	long start_time;
-	union
-	{
-		long sound_impulse_index;
-		long attached_to_object_index;
-	};
-	s_game_sound_deterministic_permutation deterministic_permutation;
-	bool fake_cinematic_lipsync;
-};
-
 struct s_game_sound_listener
 {
 	long cluster_loop_index;
@@ -361,6 +362,50 @@ struct s_active_background_sound
 	bool use_alternate_track;
 };
 
+/* The interface of the MCC shell, only the functions that the subtitles need. Their names are guesses. */
+struct s_sound_game_engine
+{
+#define SOUND_ENGINE_SLOT(n) virtual void unknown_##n() = 0
+#define SOUND_ENGINE_SLOTS(n) \
+	SOUND_ENGINE_SLOT(n##0); SOUND_ENGINE_SLOT(n##1); SOUND_ENGINE_SLOT(n##2); SOUND_ENGINE_SLOT(n##3); SOUND_ENGINE_SLOT(n##4); \
+	SOUND_ENGINE_SLOT(n##5); SOUND_ENGINE_SLOT(n##6); SOUND_ENGINE_SLOT(n##7); SOUND_ENGINE_SLOT(n##8); SOUND_ENGINE_SLOT(n##9)
+	SOUND_ENGINE_SLOTS(0);
+	SOUND_ENGINE_SLOTS(1);
+	SOUND_ENGINE_SLOTS(2);
+	SOUND_ENGINE_SLOTS(3);
+	SOUND_ENGINE_SLOTS(4);
+	SOUND_ENGINE_SLOT(50);
+	virtual bool get_setting(long index, bool *enabled, long controller) = 0;
+	SOUND_ENGINE_SLOT(52);
+	SOUND_ENGINE_SLOT(53);
+	SOUND_ENGINE_SLOT(54);
+	SOUND_ENGINE_SLOT(55);
+	SOUND_ENGINE_SLOT(56);
+	SOUND_ENGINE_SLOT(57);
+	virtual bool get_sound_subtitle(char const *sound_name, long pitch_range_index, long permutation_index, wchar_t *text, size_t maximum_character_count) = 0;
+	SOUND_ENGINE_SLOT(59);
+	SOUND_ENGINE_SLOTS(6);
+	SOUND_ENGINE_SLOTS(7);
+	SOUND_ENGINE_SLOT(80);
+	SOUND_ENGINE_SLOT(81);
+	SOUND_ENGINE_SLOT(82);
+	SOUND_ENGINE_SLOT(83);
+	SOUND_ENGINE_SLOT(84);
+	SOUND_ENGINE_SLOT(85);
+	SOUND_ENGINE_SLOT(86);
+	SOUND_ENGINE_SLOT(87);
+	SOUND_ENGINE_SLOT(88);
+	virtual bool draw_subtitle(real_argb_color const *text_color, real_argb_color const *shadow_color, rectangle2d const *bounds, wchar_t const *text, real duration, long mode) = 0;
+#undef SOUND_ENGINE_SLOTS
+#undef SOUND_ENGINE_SLOT
+};
+
+struct s_remastered_sound_reference
+{
+	unsigned long flags;
+	long definition_index;
+};
+
 template<typename t_palette_entry, tag_reference t_palette_entry::*k_reference, tag_block structure_bsp::*k_palette>
 class c_game_sound_structure_palette_helper
 {
@@ -389,6 +434,14 @@ typedef c_game_sound_structure_palette_helper<structure_sound_environment_palett
 /* ---------- prototypes */
 
 sound_class_definition const *sound_class_get(sound_definition const *definition);
+bool sound_is_first_person(long owner_object_index);
+long game_ticks_to_scaled_ticks(long ticks);
+long ice_cream_flavor_get_sound_index(void);
+void game_sound_notify_impulse_achievement(long definition_index);
+bool subtitle_should_render(void);
+void subtitle_compute_colors(real_argb_color *out_text_color, real_argb_color *out_shadow_color, real duration);
+void *shell_get_game_engine(void);
+s_remastered_sound_reference *sound_definition_try_and_get_remastered_sound_reference(sound_definition const *definition);
 
 static bool sound_definition_link_to_owner(long definition_index, long object_index);
 static void object_impulse_sound_initialize_attachment_data(long definition_index, long object_index, short node_index, real_point3d const *position, real_vector3d const *forward, s_sound_attachment_data *out_attachment_data);
@@ -446,6 +499,10 @@ void game_sound_find_cluster_attributes(
 	long *out_attribute_count);
 
 /* ---------- globals */
+
+extern bool g_sound_remastered_audio_enabled;
+extern bool (*g_h2a2_is_classic)(void);
+extern bool (*g_h2a2_is_cinematic_active)(void);
 
 s_game_sound_globals *game_sound_globals;
 s_data_array *game_looping_sound_data;
@@ -1115,6 +1172,41 @@ void scripted_sound_new_with_effect_id(long definition_index, long source_object
 	scripted_sound_new_internal(definition_index, source_object_index, scale, k_maximum_sound_gain_db, k_maximum_sound_gain_db, playback_id, out_play_time_seconds);
 }
 
+static inline bool h2a2_is_remastered(void)
+{
+	return g_h2a2_is_classic && !g_h2a2_is_classic();
+}
+
+static inline bool map_id_is_built_in(s_halo_guid const &map_id)
+{
+	return map_id.data3 == 0x8888 && !map_id.tail();
+}
+
+static inline void scripted_sound_render_subtitle(long definition_index, long permutation_index, real play_time_seconds)
+{
+	if (subtitle_should_render())
+	{
+		s_sound_game_engine *engine = static_cast<s_sound_game_engine *>(shell_get_game_engine());
+		bool enabled = false;
+
+		if (engine && engine->get_setting(5, &enabled, 0) && enabled)
+		{
+			wchar_t text[1024];
+
+			text[0] = 0;
+
+			if (engine->get_sound_subtitle(tag_get_name(definition_index), 0, permutation_index, text, NUMBEROF(text)))
+			{
+				real_argb_color text_color;
+				real_argb_color shadow_color;
+
+				subtitle_compute_colors(&text_color, &shadow_color, play_time_seconds);
+				engine->draw_subtitle(&text_color, &shadow_color, NULL, text, play_time_seconds, 0);
+			}
+		}
+	}
+}
+
 static void scripted_sound_new_internal(long definition_index, long source_object_index, real scale, real_decibel positional_gain, real_decibel first_person_gain, string_id playback_label, real *out_play_time_seconds)
 {
 	if (sound_is_disabled())
@@ -1136,10 +1228,30 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 		if (scripted_sound_index != NONE)
 		{
 			s_game_sound_impulse_datum *scripted_impulse_sound = &game_sound_globals->scripted_impulses[scripted_sound_index];
+			real play_time_seconds = game_sound_deterministic_get_permutation_playing_time(definition_index, &scripted_impulse_sound->deterministic_permutation);
 
 			if (out_play_time_seconds)
 			{
-				*out_play_time_seconds = game_sound_deterministic_get_permutation_playing_time(definition_index, &scripted_impulse_sound->deterministic_permutation);
+				*out_play_time_seconds = play_time_seconds;
+			}
+
+			if (sound_class_get(sound_definition_get(definition_index))->is_speech() && map_id_is_built_in(game_options_get()->map_guid))
+			{
+				char subtitle_path[512];
+
+				sprintf_s(subtitle_path, sizeof(subtitle_path), "subtitles\\%S", tag_name_strip_path(game_options_get()->scenario_path));
+
+				char *extension = strstr(subtitle_path, ".");
+
+				if (extension)
+				{
+					*extension = 0;
+				}
+
+				if (!g_h2a2_is_cinematic_active || !g_h2a2_is_cinematic_active() || !h2a2_is_remastered())
+				{
+					scripted_sound_render_subtitle(definition_index, scripted_impulse_sound->deterministic_permutation.permutation_index, play_time_seconds);
+				}
 			}
 
 			if (!movie_recording())
@@ -1147,11 +1259,6 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 				s_sound_override_playback_location const *override_location = sound_definition_try_and_get_override_location(
 					sound_definition_get(definition_index));
 				bool use_relative_override = override_location && override_location->override_flags.test(_sound_override_location_azimuth_bit);
-
-				if (data_mine_tracking_event(_event_sp_audio_scripted_sound_start))
-				{
-					data_mine_insert_sp_audio_event(_event_sp_audio_scripted_sound_start, definition_index, source_object_index, scale);
-				}
 
 				scale = PIN(scale, 0.0f, 1.0f);
 
@@ -1185,7 +1292,7 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 						game_sound_find_platform_playback_by_label(playback_label),
 						&scripted_impulse_sound->deterministic_permutation);
 
-					if (sound_index != NONE && source_object_index != NONE)
+					if (source_object_index != NONE)
 					{
 						object_type_notify_impulse_sound(source_object_index, definition_index, sound_index);
 					}
@@ -1217,9 +1324,12 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 				scripted_impulse_sound->attached_to_object_index = source_object_index;
 			}
 		}
+		else if (out_play_time_seconds)
+		{
+			*out_play_time_seconds = 0.0f;
+		}
 	}
-
-	if (sound_index == NONE && out_play_time_seconds)
+	else if (out_play_time_seconds)
 	{
 		*out_play_time_seconds = 0.0f;
 	}
@@ -1313,68 +1423,117 @@ static long game_sound_impulse_new_internal(long definition_index, s_game_sound_
 
 	if (definition_index != NONE)
 	{
-		unsigned long playback_flags = 0;
 		sound_definition *definition = sound_definition_get(definition_index);
 
-		match_assert(THIS_FILE, 1785, definition);
+		game_sound_notify_impulse_achievement(definition_index);
 
-		SET_BIT(playback_flags, _sound_playback_first_person_bit, true);
-		SET_BIT(playback_flags, _sound_playback_3d_bit, internal_impulse_parameters->source.spatialization_mode != _sound_spatialization_mode_none);
-
-		s_sound_impulse_definition impulse_definition;
-
-		impulse_definition.valid_flags = FLAG(_sound_impulse_playback_flags_valid_bit) | FLAG(_sound_impulse_source_valid_bit);
-		SET_BIT(impulse_definition.valid_flags, _sound_impulse_tracking_valid_bit, internal_impulse_parameters->tracker != NULL);
-		SET_BIT(impulse_definition.valid_flags, _sound_impulse_identifier_valid_bit, internal_impulse_parameters->object_index != NONE);
-		SET_BIT(impulse_definition.valid_flags, _sound_impulse_playback_designator_valid_bit, internal_impulse_parameters->playback_designator != NONE);
-		impulse_definition.sound_playback_flags = playback_flags;
-		impulse_definition.source = internal_impulse_parameters->source;
-		impulse_definition.source_identifier = internal_impulse_parameters->object_index;
-		impulse_definition.sound_tracker = internal_impulse_parameters->tracker;
-		impulse_definition.playback_designator = internal_impulse_parameters->playback_designator;
-
-		if (sound_class_get(definition->class_index)->always_use_speakers() &&
-			!TEST_BIT(definition->flags, _sound_definition_disrespect_sound_class_speaker_bit))
+		if (g_sound_remastered_audio_enabled)
 		{
-			impulse_definition.source.flags.set(_sound_source_always_use_speakers_bit, true);
-		}
+			s_remastered_sound_reference const *remastered_sound = sound_definition_try_and_get_remastered_sound_reference(definition);
 
-		if (internal_impulse_parameters->attachment_data)
-		{
-			csmemcpy(impulse_definition.track_data, internal_impulse_parameters->attachment_data, sizeof(s_sound_attachment_data));
-			impulse_definition.track_data_size = sizeof(s_sound_attachment_data);
+			if (remastered_sound && remastered_sound->definition_index != NONE)
+			{
+				definition_index = remastered_sound->definition_index;
+			}
+			else if (TEST_BIT(definition->flags, _sound_definition_classic_only_bit))
+			{
+				definition_index = NONE;
+			}
 		}
 		else
 		{
-			impulse_definition.track_data_size = 0;
-		}
+			bool ice_cream_flavor_sound = false;
 
-		if (internal_impulse_parameters->deterministic_permutation &&
-			game_sound_deterministic_permutation_valid(internal_impulse_parameters->deterministic_permutation))
-		{
-			SET_BIT(impulse_definition.valid_flags, _sound_impulse_pitch_range_and_permutation_valid_bit, true);
-			impulse_definition.override_pitch_range_index = (short)internal_impulse_parameters->deterministic_permutation->pitch_range_index;
-			impulse_definition.override_permutation_index = (short)internal_impulse_parameters->deterministic_permutation->permutation_index;
-		}
-
-		game_sound_index = sound_effect_manager_create_impulse(definition_index, &impulse_definition);
-
-		if (game_sound_index != NONE)
-		{
-			long sound_class_index = definition->class_index;
-
-			if (sound_class_get((short)sound_class_index)->is_scripted_speech())
+			if (definition_index == ice_cream_flavor_get_sound_index())
 			{
-				long duration_ticks = game_seconds_to_ticks_round(definition->maximum_play_milliseconds / 1000.0f);
-				long stop_tick = game_time_get() + duration_ticks + k_scripted_dialog_tick_pad;
+				ice_cream_flavor_sound = true;
+			}
 
-				game_sound_globals->scripted_dialog_stop_tick = MAX(stop_tick, game_sound_globals->scripted_dialog_stop_tick);
+			if (TEST_BIT(definition->flags, _sound_definition_remastered_only_bit) && !ice_cream_flavor_sound)
+			{
+				definition_index = NONE;
+			}
+		}
 
-				if (impulse_definition.source.flags.test(_sound_source_radioize_hack_bit) ||
-					impulse_definition.source.flags.test(_sound_source_always_use_speakers_bit) ||
-					impulse_definition.source.spatialization_mode == _sound_spatialization_mode_none)
+		if (definition_index != NONE)
+		{
+			unsigned long playback_flags = 0;
+			definition = sound_definition_get(definition_index);
+
+			match_assert(THIS_FILE, 1908, definition);
+
+			SET_BIT(playback_flags, _sound_playback_first_person_bit, true);
+			SET_BIT(playback_flags, _sound_playback_3d_bit, internal_impulse_parameters->source.spatialization_mode != _sound_spatialization_mode_none);
+
+			s_sound_impulse_definition impulse_definition;
+
+			impulse_definition.valid_flags = FLAG(_sound_impulse_playback_flags_valid_bit) | FLAG(_sound_impulse_source_valid_bit);
+			SET_BIT(impulse_definition.valid_flags, _sound_impulse_tracking_valid_bit, internal_impulse_parameters->tracker != NULL);
+			SET_BIT(impulse_definition.valid_flags, _sound_impulse_identifier_valid_bit, internal_impulse_parameters->object_index != NONE);
+			SET_BIT(impulse_definition.valid_flags, _sound_impulse_playback_designator_valid_bit, internal_impulse_parameters->playback_designator != NONE);
+
+			if (sound_is_first_person(internal_impulse_parameters->object_index))
+			{
+				SET_BIT(playback_flags, 7, true);
+			}
+
+			impulse_definition.sound_playback_flags = playback_flags;
+			impulse_definition.source = internal_impulse_parameters->source;
+			impulse_definition.source_identifier = internal_impulse_parameters->object_index;
+			impulse_definition.sound_tracker = internal_impulse_parameters->tracker;
+			impulse_definition.playback_designator = internal_impulse_parameters->playback_designator;
+
+			if (sound_class_get(definition)->always_use_speakers() &&
+				!TEST_BIT(definition->flags, _sound_definition_disrespect_sound_class_speaker_bit))
+			{
+				impulse_definition.source.flags.set(_sound_source_always_use_speakers_bit, true);
+			}
+
+			if (internal_impulse_parameters->attachment_data)
+			{
+				memcpy(impulse_definition.track_data, internal_impulse_parameters->attachment_data, sizeof(s_sound_attachment_data));
+				impulse_definition.track_data_size = sizeof(s_sound_attachment_data);
+			}
+			else
+			{
+				impulse_definition.track_data_size = 0;
+			}
+
+			if (internal_impulse_parameters->deterministic_permutation &&
+				game_sound_deterministic_permutation_valid(internal_impulse_parameters->deterministic_permutation))
+			{
+				SET_BIT(impulse_definition.valid_flags, _sound_impulse_pitch_range_and_permutation_valid_bit, true);
+				impulse_definition.override_pitch_range_index = (short)internal_impulse_parameters->deterministic_permutation->pitch_range_index;
+				impulse_definition.override_permutation_index = (short)internal_impulse_parameters->deterministic_permutation->permutation_index;
+
+				/* The permutation was picked for the original sound, the remastered one may have fewer. */
+				impulse_definition.override_pitch_range_index = (short)PIN(impulse_definition.override_pitch_range_index, 0, sound_definition_get_pitch_range_count(definition) - 1);
+
+				s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(definition, impulse_definition.override_pitch_range_index);
+
+				if (impulse_definition.override_permutation_index >= sound_pitch_range_get_permutation_count(pitch_range))
 				{
-					game_sound_globals->dialog_ducker_stop_tick = MAX(stop_tick, game_sound_globals->dialog_ducker_stop_tick);
+					impulse_definition.override_permutation_index = (short)(sound_pitch_range_get_permutation_count(pitch_range) - 1);
+				}
+			}
+
+			game_sound_index = sound_effect_manager_create_impulse(definition_index, &impulse_definition);
+
+			if (game_sound_index != NONE)
+			{
+				if (sound_class_get(definition)->is_scripted_speech())
+				{
+					long duration_ticks = game_seconds_to_ticks_round(definition->maximum_play_milliseconds / 1000.0f);
+					long stop_tick = duration_ticks + game_ticks_to_scaled_ticks(k_scripted_dialog_tick_pad) + game_time_get();
+
+					game_sound_globals->scripted_dialog_stop_tick = MAX(stop_tick, game_sound_globals->scripted_dialog_stop_tick);
+
+					if (impulse_definition.source.flags.test(_sound_source_radioize_hack_bit) ||
+						impulse_definition.source.flags.test(_sound_source_always_use_speakers_bit) ||
+						impulse_definition.source.spatialization_mode == _sound_spatialization_mode_none)
+					{
+						game_sound_globals->dialog_ducker_stop_tick = MAX(stop_tick, game_sound_globals->dialog_ducker_stop_tick);
+					}
 				}
 			}
 		}
@@ -2994,8 +3153,6 @@ game_looping_sound_datum *remastered_looping_sound_get(long sound_index)
 	return NULL;
 }
 
-#undef memcpy
-extern "C" void *memcpy(void *dest, void const *src, size_t size);
 
 long remastered_looping_sound_new(long sound_index)
 {
@@ -4116,7 +4273,6 @@ void game_looping_sound_get_source(long game_looping_sound_index, s_sound_source
 	}
 }
 
-long game_ticks_to_scaled_ticks(long ticks);
 
 static long generate_game_looping_sound_controller_identifier(long game_looping_sound_index, long object_index)
 {

@@ -23,6 +23,7 @@
 #include "physics/havok.h"
 #include "physics/havok_collision_damage.h"
 #include "physics/havok_component.h"
+#include "physics/havok_shapes.h"
 #include "render/render.h"
 #include "render/render_debug.h"
 #include "scenario/scenario.h"
@@ -41,6 +42,7 @@ enum
 static real const k_game_damage_minimum_acceleration_fraction = 0.25f;
 static real const k_minimum_game_damage_speed = 1.5f;
 static real const k_minimum_velocity_for_absolute_damage = 4.0f;
+static real const k_minimum_breakable_surface_instantaneous_acceleration = 0.4f;
 
 struct s_breakable_surface_damage_cache
 {
@@ -367,6 +369,11 @@ bool havok_collision_damage_can_apply_to_object(long object_index)
 	return !havok_collision_damage_object_is_running_melee_physics(object_index);
 }
 
+bool havok_collision_damage_game_can_apply_to_object(long object_index_a, long object_index_b)
+{
+	return !havok_collision_damage_object_is_running_melee_physics(object_index_a) && !havok_collision_damage_object_is_running_melee_physics(object_index_b);
+}
+
 bool havok_collision_damage_object_is_running_melee_physics(long object_index)
 {
 	bool melee_phyiscs = false;
@@ -631,6 +638,94 @@ void havok_collision_damage_update_havok_component_collision_damage(long havok_c
 	}
 }
 
+bool havok_collision_damage_apply_breakable_surface_damage(long object_index, long contact_point_index, s_breakable_surface_damage_cache *breakable_surface_damage_cach)
+{
+	object_datum *object = object_get(object_index);
+	c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+	c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
+	bool result = false;
+
+	match_assert(THIS_FILE, 412, breakable_surface_damage_cach!=NULL);
+
+	if (contact_point->get_instantaneous_acceleration_applied() > k_minimum_breakable_surface_instantaneous_acceleration)
+	{
+		long instanced_geometry_index = NONE;
+		long breakable_surface_index = NONE;
+		long surface_index = NONE;
+		long index_value;
+		long sub_index_value;
+		long identifier_value;
+
+		values_from_shape_key(&index_value, &sub_index_value, &identifier_value, contact_point->get_environment_shape_key());
+
+		switch (identifier_value)
+		{
+		case c_environment_surface_shape::_identifier_key_surface:
+		{
+			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&global_collision_bsp_get()->surfaces, index_value, collision_surface);
+			match_assert(THIS_FILE, 431, surface);
+
+			match_assert(THIS_FILE, 432, TEST_BIT(surface->flags, _collision_surface_breakable_bit));
+
+			breakable_surface_index = surface->breakable_surface_index;
+			surface_index = index_value;
+		}
+		break;
+		case c_environment_surface_shape::_identifier_key_virtual_poop_surface:
+		{
+			structure_instanced_geometry_instance *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_value, structure_instanced_geometry_instance);
+			match_assert(THIS_FILE, 442, instanced_geometry_instance);
+			structure_instanced_geometry_definition *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
+			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, sub_index_value, collision_surface);
+
+			match_assert(THIS_FILE, 446, TEST_BIT(surface->flags, _collision_surface_breakable_bit));
+
+			instanced_geometry_index = index_value;
+			breakable_surface_index = surface->breakable_surface_index;
+			surface_index = sub_index_value;
+		}
+		break;
+		default:
+			match_unreachable(THIS_FILE, 455);
+			break;
+		}
+
+		{
+			s_game_globals_collision_damage *collision_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->collision_damage, 0, s_game_globals_collision_damage);
+			match_assert(THIS_FILE, 461, collision_damage);
+
+			damage_data_new(&breakable_surface_damage_cach->damage_data, collision_damage->collision_damage.index);
+			breakable_surface_damage_cach->damage_data.epicenter = *contact_point->get_position();
+			breakable_surface_damage_cach->damage_data.origin = breakable_surface_damage_cach->damage_data.epicenter;
+			breakable_surface_damage_cach->damage_data.direction = *contact_point->get_normal();
+			normalize3d_with_default(&breakable_surface_damage_cach->damage_data.direction, global_forward3d);
+			breakable_surface_damage_cach->damage_data.damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_collision_damage, _damage_reporting_modifier_none);
+			breakable_surface_damage_cach->damage_data.global_material_type = contact_point->get_global_material_type_b();
+			breakable_surface_damage_cach->damage_data.location = object->object.location;
+			SET_BIT(breakable_surface_damage_cach->damage_data.flags, _damage_collision_bit, true);
+			breakable_surface_damage_cach->instanced_geometry_instance_index = instanced_geometry_index;
+			breakable_surface_damage_cach->breakable_surface_index = breakable_surface_index;
+			breakable_surface_damage_cach->surface_index = surface_index;
+		}
+
+		result = true;
+	}
+
+	return result;
+}
+
+/* offset_vector4d of real_math.h for three components. The compiler drops the check, so its real line is not known. */
+inline real_vector3d *offset_vector3d(real_vector3d const *u, real_vector3d const *v, real t, real_vector3d *result)
+{
+	match_assert(THIS_FILE, __LINE__, v);
+
+	result->i = v->i * t + u->i;
+	result->j = v->j * t + u->j;
+	result->k = v->k * t + u->k;
+
+	return result;
+}
+
 bool havok_collision_damage_apply_game_damage(real_point3d const *origin, long object_index_a, real object_velocity_magnitude_a, real_vector3d const *object_velocity_a, long object_index_b, real object_acceleration_maximum, real environment_acceleration_maximum)
 {
 	object_datum *object_a = object_get(object_index_a);
@@ -659,7 +754,9 @@ bool havok_collision_damage_apply_game_damage(real_point3d const *origin, long o
 
 				if (dot > 0.0f)
 				{
-					point_from_line3d((real_point3d *)&object_velocity_b, object_velocity_a, -dot / (object_velocity_magnitude_a * object_velocity_magnitude_a), (real_point3d *)&object_velocity_b);
+					real speed_squared = object_velocity_magnitude_a * object_velocity_magnitude_a;
+
+					offset_vector3d(&object_velocity_b, object_velocity_a, -dot / speed_squared, &object_velocity_b);
 				}
 			}
 
@@ -739,7 +836,9 @@ bool havok_collision_damage_apply_game_damage(real_point3d const *origin, long o
 						}
 					}
 
-					if (object_definition_a->object.type == _object_type_biped && object_definition_b->object.type == _object_type_vehicle)
+					bool const hit_by_vehicle = object_definition_a->object.type == _object_type_biped && object_definition_b->object.type == _object_type_vehicle;
+
+					if (hit_by_vehicle)
 					{
 						biped_stun(object_index_a);
 					}

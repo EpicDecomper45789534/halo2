@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 
 #include "input/input_abstraction.h"
+#include "input/input_preset_options.h"
 #include "input/input_xbox.h"
 #include "interface/screens/screen_advanced_keyboard_settings.h"
 #include "interface/screens/screen_error_dialog.h"
@@ -24,6 +25,34 @@
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_advanced_keyboard_settings.cpp"
+
+#define VK_CLEAR 0x0C
+#define VK_PAUSE 0x13
+#define VK_CAPITAL 0x14
+#define VK_KANA 0x15
+#define VK_KANJI 0x19
+#define VK_CONVERT 0x1C
+#define VK_NONCONVERT 0x1D
+#define VK_END 0x23
+#define VK_HOME 0x24
+#define VK_LWIN 0x5B
+#define VK_RWIN 0x5C
+#define VK_NUMLOCK 0x90
+#define VK_PROCESSKEY 0xE5
+#define VK_OEM_ATTN 0xF0
+#define VK_OEM_FINISH 0xF1
+#define VK_OEM_COPY 0xF2
+#define VK_OEM_AUTO 0xF3
+#define VK_OEM_ENLW 0xF4
+#define VK_OEM_BACKTAB 0xF5
+#define VK_ATTN 0xF6
+#define VK_CRSEL 0xF7
+#define VK_EXSEL 0xF8
+#define VK_EREOF 0xF9
+#define VK_PLAY 0xFA
+#define VK_ZOOM 0xFB
+#define VK_NONAME 0xFC
+#define VK_PA1 0xFD
 
 enum
 {
@@ -171,6 +200,33 @@ c_text_widget *c_advanced_keyboard_settings_edit_list::get_button_text_widget(c_
 	return item->try_and_get_nth_text_widget(column + 1);
 }
 
+__declspec(noinline) bool c_advanced_keyboard_settings_edit_list::select_column_at_cursor(c_user_interface_widget *item, bool start_binding)
+{
+	point2d cursor;
+	user_interface_get_cursor_position(&cursor);
+	bool selected = false;
+
+	for (long column = 0; column <= k_last_visible_button_of_control; column++)
+	{
+		c_text_widget *text_widget = get_button_text_widget(item, column);
+
+		if (text_widget != NULL && text_widget->point_in_mouse_region(&cursor))
+		{
+			if (start_binding && column == m_column)
+			{
+				m_binding_state = _keyboard_binding_state_waiting;
+			}
+
+			m_column = column;
+			m_displayed_column = column;
+			selected = true;
+			break;
+		}
+	}
+
+	return selected;
+}
+
 void c_advanced_keyboard_settings_edit_list::pre_initialize()
 {
 	/* c_list_widget::pre_initialize would step through the items with the size of their base class */
@@ -226,6 +282,56 @@ void c_advanced_keyboard_settings_edit_list::update()
 	}
 
 	c_list_widget::update();
+}
+
+bool c_advanced_keyboard_settings_edit_list::button_can_be_bound(long button, long control, long device)
+{
+	bool result = true;
+	long group = get_control_group(control);
+	long controls[k_maximum_conflicting_controls];
+
+	keyboard_settings_find_controls(button, device, &m_preferences, controls, k_maximum_conflicting_controls);
+
+	for (unsigned long i = 0; i < NUMBEROF(controls); i++)
+	{
+		long other_control = controls[i];
+		long other_group = get_control_group(other_control);
+
+		if ((other_group <= k_control_group_exclusive || group <= k_control_group_exclusive) && other_control != NONE)
+		{
+			if (!controls_can_share_button(control, other_control))
+			{
+				result = false;
+			}
+			else if (other_group == k_control_group_exclusive && !controls_can_share_button(control, other_control))
+			{
+				result = false;
+			}
+		}
+	}
+
+	if (!result)
+	{
+		/* a button that the screen does not show may be bound again */
+		for (long column = k_last_visible_button_of_control + 1; column < MAX_BUTTONS_PER_CONTROL; column++)
+		{
+			long button_index = keyboard_settings_find_button(column, (char)controls[0], &m_preferences, false);
+
+			if (button_index != NONE && m_preferences.game_controls_to_hardware[controls[0]].buttons[button_index].button == button)
+			{
+				result = true;
+				break;
+			}
+		}
+
+		if (!result)
+		{
+			stop_binding();
+			display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_double_mapping_actions, _console_window, NONE, NULL, NULL);
+		}
+	}
+
+	return result;
 }
 
 void c_advanced_keyboard_settings_edit_list::stop_binding()
@@ -302,6 +408,221 @@ void c_screen_advanced_keyboard_settings_menu::update()
 	c_screen_with_menu::update();
 }
 
+bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
+{
+	bool handled = false;
+	bool select_item = false;
+
+	if (handle_delete_event(event))
+	{
+		m_modified = true;
+		handled = true;
+	}
+	else if (m_binding_state == _keyboard_binding_state_waiting)
+	{
+		long setting = get_focused_item_index();
+
+		if (setting == NONE)
+		{
+			return false;
+		}
+
+		long control = get_control_for_setting(DATUM_INDEX_TO_ABSOLUTE_INDEX(setting));
+
+		if (event_cancels_binding(event))
+		{
+			stop_binding();
+			handled = true;
+		}
+		else if (event->type == _event_type_key_captured &&
+			key_can_be_bound(event->component) &&
+			button_can_be_bound(event->component, control, _input_device_keyboard) &&
+			m_new_button_start_time == 0)
+		{
+			m_new_button = input_abstraction_get_localized_key(event->component);
+			m_new_button_msec_held = 0;
+			m_new_device = _input_device_keyboard;
+			m_new_button_controls[0] = control;
+			add_linked_controls();
+			m_new_button_start_time = user_interface_milliseconds();
+			handled = true;
+		}
+		else if (event->type == _event_type_mouse_captured &&
+			button_can_be_bound(event->event_value, control, _input_device_mouse) &&
+			m_new_button_start_time == 0)
+		{
+			if (event->event_value < k_first_mouse_movement)
+			{
+				m_new_button = event->event_value;
+				m_new_button = input_abstraction_get_localized_key(event->event_value);
+				m_new_button_msec_held = 0;
+				m_new_device = _input_device_mouse;
+				m_new_button_controls[0] = control;
+				add_linked_controls();
+				m_new_button_start_time = user_interface_milliseconds();
+				remove_new_mouse_button_from_hidden_buttons();
+				handled = true;
+			}
+			else
+			{
+				m_new_button = event->event_value;
+				m_new_button = input_abstraction_get_localized_key(event->event_value);
+				m_new_button_msec_held = 0;
+				m_new_device = _input_device_mouse;
+				m_new_button_controls[0] = control;
+				add_linked_controls();
+				bind_new_button();
+				stop_binding();
+				m_modified = true;
+
+				s_player_profile *profile = user_interface_get_edit_player_profile();
+				match_assert(THIS_FILE, 172, profile);
+				profile->controller_settings.keyboard_preset = k_keyboard_preset_custom;
+				input_abstraction_preferences_to_controller_settings(&m_preferences, &profile->controller_settings);
+				return true;
+			}
+		}
+	}
+
+	if (m_binding_state == _keyboard_binding_state_waiting)
+	{
+		return true;
+	}
+
+	if (!handled)
+	{
+		switch (event->type)
+		{
+		case _event_type_tab_up:
+		case _event_type_scroll_up:
+			advance_list(-1);
+			m_displayed_column = 1;
+			skip_headers(get_focused_setting(), -1);
+			m_column_change_time = user_interface_milliseconds();
+			handled = true;
+			break;
+		case _event_type_tab_down:
+		case _event_type_scroll_down:
+			advance_list(1);
+			m_displayed_column = 1;
+			skip_headers(get_focused_setting(), 1);
+			m_column_change_time = user_interface_milliseconds();
+			handled = true;
+			break;
+		case _event_type_tab_left:
+			m_column = m_column == 0 ? 0 : m_column - 1;
+			handled = true;
+			break;
+		case _event_type_tab_right:
+			m_column = m_column == k_last_visible_button_of_control ? k_last_visible_button_of_control : m_column + 1;
+			handled = true;
+			break;
+		case _event_type_button_press:
+			switch (event->component)
+			{
+			case _controller_component_button_a:
+			case _controller_component_button_start:
+				{
+					m_binding_state = _keyboard_binding_state_waiting;
+					long setting = get_focused_item_index();
+
+					if (setting != NONE)
+					{
+						c_user_interface_widget *item = get_list_item_widget_from_item_data_index(setting);
+
+						if (!setting_is_header(setting))
+						{
+							m_binding_state = _keyboard_binding_state_waiting;
+							show_indicators(item, m_column);
+						}
+						else
+						{
+							select_item = true;
+						}
+					}
+					else
+					{
+						select_item = true;
+					}
+				}
+				break;
+			case _controller_component_button_b:
+				if (required_controls_have_buttons())
+				{
+					g_keyboard_settings_window_index = get_render_window();
+					g_keyboard_settings_channel = get_channel();
+
+					if (!m_modified)
+					{
+						user_interface_go_back_multiple(get_channel(), get_render_window(), 2);
+					}
+					else
+					{
+						display_error_dialog_ok_cancel(
+							_user_interface_channel_game_error,
+							_ui_error_overwrite_custom_keyboard_mappings,
+							_console_window,
+							0xFF,
+							confirmed_overwrite_custom_keyboard_mappings,
+							declined_overwrite_custom_keyboard_mappings,
+							NULL,
+							backed_out_of_overwrite_custom_keyboard_mappings);
+					}
+				}
+				else
+				{
+					display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_keyboard_mapping, _console_window, FLAG(event->controller), NULL, NULL);
+				}
+				handled = true;
+				break;
+			}
+			break;
+		case _event_type_mouse_click:
+			select_item = true;
+			break;
+		}
+	}
+
+	m_displayed_column = m_column;
+
+	if (select_item && !widget_has_other_interface_overlayed())
+	{
+		c_user_interface_widget *item = get_focused_child();
+
+		if (item != NULL)
+		{
+			m_item_selected_signal.send(event, get_list_item_data_index(item));
+		}
+		else
+		{
+			for (long i = 0; i < k_number_of_advanced_keyboard_settings_list_items; i++)
+			{
+				c_advanced_keyboard_settings_edit_list_item *list_item = &m_list_items[i];
+
+				if (list_item->get_clicked())
+				{
+					select_column_at_cursor(list_item, false);
+					break;
+				}
+			}
+		}
+
+		handled = true;
+	}
+
+	if (!handled)
+	{
+		handled = c_list_widget::handle_event(event);
+
+		if (!handled)
+		{
+			handled = c_user_interface_widget::handle_event(event);
+		}
+	}
+
+	return handled;
+}
+
 void c_advanced_keyboard_settings_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
 	match_assert(THIS_FILE, 348, item!=NULL);
@@ -366,6 +687,39 @@ void c_advanced_keyboard_settings_edit_list::format_item(c_list_item_widget *ite
 
 			set_bitmap_widgets_visible(item, true, 0);
 			set_bitmap_widgets_visible(item, false, 2);
+		}
+	}
+}
+
+void c_advanced_keyboard_settings_edit_list::update_from_profile(long unused)
+{
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	match_assert(THIS_FILE, 588, profile);
+
+	if (profile->controller_settings.keyboard_preset != k_keyboard_preset_custom)
+	{
+		s_input_preset_options options = { false, 0 };
+
+		options.initialize(&profile->controller_settings);
+		input_abstraction_get_default_preferences(
+			&m_preferences,
+			profile->controller_settings.joystick_preset,
+			profile->controller_settings.button_preset,
+			profile->controller_settings.keyboard_preset,
+			&options,
+			unused,
+			false);
+	}
+	else
+	{
+		input_abstraction_controller_settings_to_preferences(&m_preferences, &profile->controller_settings);
+	}
+
+	for (long i = 0; i < k_number_of_advanced_keyboard_settings_list_items; i++)
+	{
+		for (long column = 0; column <= k_last_visible_button_of_control; column++)
+		{
+			update_button_text(&m_list_items[i], i, column);
 		}
 	}
 }
@@ -543,23 +897,173 @@ string_id c_advanced_keyboard_settings_edit_list::get_setting_string_id(long set
 	return string;
 }
 
-void c_advanced_keyboard_settings_edit_list::set_bitmap_widgets_visible(c_user_interface_widget *item, bool visible, long first_index)
+long c_advanced_keyboard_settings_edit_list::get_control_for_setting(long setting)
 {
-	c_bitmap_widget *widget;
-
-	for (long i = first_index; (widget = item->try_and_get_nth_bitmap_widget(i)) != NULL; i++)
+	if (setting_is_header(setting))
 	{
-		widget->set_visible(visible);
+		return NONE;
 	}
+
+	char control;
+
+	switch (setting)
+	{
+	case _advanced_keyboard_setting_strafe_left:
+		control = _extended_button_strafe_left;
+		break;
+	case _advanced_keyboard_setting_strafe_right:
+		control = _extended_button_strafe_right;
+		break;
+	case _advanced_keyboard_setting_move_forward:
+		control = _extended_button_move_forward;
+		break;
+	case _advanced_keyboard_setting_move_back:
+		control = _extended_button_move_backward;
+		break;
+	case _advanced_keyboard_setting_jump:
+		control = _button_jump;
+		break;
+	case _advanced_keyboard_setting_crouch:
+		control = _button_crouch;
+		break;
+	case _advanced_keyboard_setting_look_up:
+		control = _extended_button_mouse_pitch_forward;
+		break;
+	case _advanced_keyboard_setting_look_down:
+		control = _extended_button_mouse_pitch_backward;
+		break;
+	case _advanced_keyboard_setting_look_left:
+		control = _extended_button_mouse_yaw_left;
+		break;
+	case _advanced_keyboard_setting_look_right:
+		control = _extended_button_mouse_yaw_right;
+		break;
+	case _advanced_keyboard_setting_fire:
+		control = _button_fire;
+		break;
+	case _advanced_keyboard_setting_throw_grenade:
+		control = _button_throw_grenade;
+		break;
+	case _advanced_keyboard_setting_switch_grenade:
+		control = _button_switch_grenade;
+		break;
+	case _advanced_keyboard_setting_switch_weapon:
+		control = _button_switch_weapon;
+		break;
+	case _advanced_keyboard_setting_melee_attack:
+		control = _button_melee_attack;
+		break;
+	case _advanced_keyboard_setting_pickup_weapon:
+		control = _button_pick_up_primary_weapon;
+		break;
+	case _advanced_keyboard_setting_reload:
+		control = _button_reload;
+		break;
+	case _advanced_keyboard_setting_dual_left_weapon:
+		control = _button_dual_wield_secondary_fire;
+		break;
+	case _advanced_keyboard_setting_dual_pickup:
+		control = _button_pick_up_secondary_weapon;
+		break;
+	case _advanced_keyboard_setting_exchange_weapon:
+		control = _button_trade_weapon;
+		break;
+	case _advanced_keyboard_setting_drop_weapon:
+		control = _button_put_away_or_drop_secondary_weapon;
+		break;
+	case _advanced_keyboard_setting_enter_vehicle:
+		control = _button_enter_vehicle;
+		break;
+	case _advanced_keyboard_setting_exit_vehicle:
+		control = _button_exit_vehicle;
+		break;
+	case _advanced_keyboard_setting_brake:
+		control = _button_brake;
+		break;
+	case _advanced_keyboard_setting_emergency_brake:
+		control = _button_e_brake;
+		break;
+	case _advanced_keyboard_setting_banshee_roll:
+		control = _button_trick;
+		break;
+	case _advanced_keyboard_setting_vehicle_primary:
+		control = _button_vehicle_primary_fire;
+		break;
+	case _advanced_keyboard_setting_vehicle_secondary:
+		control = _button_vehicle_secondary_fire;
+		break;
+	case _advanced_keyboard_setting_flip_vehicle:
+		control = _button_flip_vehicle;
+		break;
+	case _advanced_keyboard_setting_ghost_boost:
+		control = _button_speed_boost;
+		break;
+	case _advanced_keyboard_setting_using_device:
+		control = _button_touch_device;
+		break;
+	case _advanced_keyboard_setting_flashlight:
+		control = _button_flashlight;
+		break;
+	case _advanced_keyboard_setting_zoom:
+		control = _button_scope_zoom;
+		break;
+	case _advanced_keyboard_setting_zoom_in:
+		control = _button_scope_zoom_in;
+		break;
+	case _advanced_keyboard_setting_zoom_out:
+		control = _button_scope_zoom_out;
+		break;
+	case _advanced_keyboard_setting_global_chat:
+		control = _button_text_chat_toggle;
+		break;
+	case _advanced_keyboard_setting_team_chat:
+		control = _button_text_chat_team;
+		break;
+	case _advanced_keyboard_setting_multiplayer_scoreboard:
+		control = _button_back;
+		break;
+	case _advanced_keyboard_setting_push_to_talk:
+		control = _button_team_voice;
+		break;
+	default:
+		control = NUMBER_OF_EXTENDED_CONTROL_BUTTONS;
+		break;
+	}
+
+	return control;
 }
 
-void c_advanced_keyboard_settings_edit_list::set_text_widgets_visible(c_user_interface_widget *item, bool visible, long first_index)
+void c_advanced_keyboard_settings_edit_list::add_linked_controls()
 {
-	c_text_widget *widget;
+	long count = 1;
 
-	for (long i = first_index; (widget = item->try_and_get_nth_text_widget(i)) != NULL; i++)
+	switch (m_new_button_controls[0])
 	{
-		widget->set_visible(visible);
+	case _button_pick_up_secondary_weapon:
+		m_new_button_controls[1] = _button_pick_up_secondary_multiplayer_weapon;
+		count = 2;
+		break;
+	case _button_pick_up_primary_weapon:
+		m_new_button_controls[1] = _button_pick_up_primary_multiplayer_weapon;
+		count = 2;
+		break;
+	case _button_enter_vehicle:
+		m_new_button_controls[1] = _button_board_vehicle;
+		count = 2;
+		break;
+	case _button_vehicle_secondary_fire:
+		m_new_button_controls[1] = _button_banshee_bomb;
+		count = 2;
+		break;
+	case _button_fire:
+		m_new_button_controls[1] = _button_dual_wield_primary_fire;
+		count = 2;
+		break;
+	}
+
+	for (long i = count; i < k_maximum_controls_per_setting; i++)
+	{
+		m_new_button_controls[i] = NONE;
 	}
 }
 
@@ -592,31 +1096,24 @@ __declspec(noinline) void c_advanced_keyboard_settings_edit_list::bind_new_butto
 	}
 }
 
-__declspec(noinline) bool c_advanced_keyboard_settings_edit_list::select_column_at_cursor(c_user_interface_widget *item, bool start_binding)
+void c_advanced_keyboard_settings_edit_list::set_bitmap_widgets_visible(c_user_interface_widget *item, bool visible, long first_index)
 {
-	point2d cursor;
-	user_interface_get_cursor_position(&cursor);
-	bool selected = false;
+	c_bitmap_widget *widget;
 
-	for (long column = 0; column <= k_last_visible_button_of_control; column++)
+	for (long i = first_index; (widget = item->try_and_get_nth_bitmap_widget(i)) != NULL; i++)
 	{
-		c_text_widget *text_widget = get_button_text_widget(item, column);
-
-		if (text_widget != NULL && text_widget->point_in_mouse_region(&cursor))
-		{
-			if (start_binding && column == m_column)
-			{
-				m_binding_state = _keyboard_binding_state_waiting;
-			}
-
-			m_column = column;
-			m_displayed_column = column;
-			selected = true;
-			break;
-		}
+		widget->set_visible(visible);
 	}
+}
 
-	return selected;
+void c_advanced_keyboard_settings_edit_list::set_text_widgets_visible(c_user_interface_widget *item, bool visible, long first_index)
+{
+	c_text_widget *widget;
+
+	for (long i = first_index; (widget = item->try_and_get_nth_text_widget(i)) != NULL; i++)
+	{
+		widget->set_visible(visible);
+	}
 }
 
 long c_advanced_keyboard_settings_edit_list::get_focused_setting()
@@ -673,6 +1170,128 @@ bool c_advanced_keyboard_settings_edit_list::required_controls_have_buttons()
 		m_preferences.game_controls_to_hardware[_button_vehicle_secondary_fire].button_count > 0)
 	{
 		result = true;
+	}
+
+	return result;
+}
+
+bool c_advanced_keyboard_settings_edit_list::key_can_be_bound(long key_code)
+{
+	bool result = true;
+
+	switch (key_code)
+	{
+	case VK_CLEAR:
+	case VK_PAUSE:
+	case VK_CAPITAL:
+	case VK_KANA:
+	case VK_KANJI:
+	case VK_ESCAPE:
+	case VK_CONVERT:
+	case VK_NONCONVERT:
+	case VK_END:
+	case VK_HOME:
+	case VK_LWIN:
+	case VK_RWIN:
+	case VK_NUMLOCK:
+	case VK_PROCESSKEY:
+	case VK_OEM_ATTN:
+	case VK_OEM_FINISH:
+	case VK_OEM_COPY:
+	case VK_OEM_AUTO:
+	case VK_OEM_ENLW:
+	case VK_OEM_BACKTAB:
+	case VK_ATTN:
+	case VK_CRSEL:
+	case VK_EXSEL:
+	case VK_EREOF:
+	case VK_PLAY:
+	case VK_ZOOM:
+	case VK_NONAME:
+	case VK_PA1:
+		result = false;
+		break;
+	}
+
+	return result;
+}
+
+long c_advanced_keyboard_settings_edit_list::get_control_group(long control)
+{
+	long group = k_control_group_other;
+	struct
+	{
+		long control;
+		byte group;
+	} const control_groups[] =
+	{
+		{ _button_fire, 1 },
+		{ _extended_button_mouse_pitch_backward, 1 },
+		{ _extended_button_mouse_pitch_forward, 1 },
+		{ _extended_button_mouse_yaw_right, 1 },
+		{ _extended_button_mouse_yaw_left, 1 },
+		{ _extended_button_move_forward, 1 },
+		{ _extended_button_move_backward, 1 },
+		{ _extended_button_strafe_left, 1 },
+		{ _extended_button_strafe_right, 1 },
+		{ _button_jump, 1 },
+		{ _button_crouch, 1 },
+		{ _button_dual_wield_secondary_fire, 2 },
+		{ _button_throw_grenade, 2 },
+		{ _button_pick_up_primary_weapon, 2 },
+		{ _button_switch_weapon, 2 },
+		{ _button_touch_device, 2 },
+		{ _button_flashlight, 2 }
+	};
+
+	for (long i = 0; i < NUMBEROF(control_groups); i++)
+	{
+		if (control_groups[i].control == control)
+		{
+			group = control_groups[i].group;
+			break;
+		}
+	}
+
+	return group;
+}
+
+bool c_advanced_keyboard_settings_edit_list::controls_can_share_button(long control, long other_control)
+{
+	bool result = false;
+
+	switch (control)
+	{
+	case _button_jump:
+		if (other_control == _button_trick)
+		{
+			result = true;
+		}
+		else
+		{
+			result = other_control == _button_brake;
+		}
+		break;
+	case _button_trick:
+	case _button_brake:
+		result = other_control == _button_jump;
+		break;
+	case _button_fire:
+		result = other_control == _button_vehicle_primary_fire;
+		break;
+	case _button_vehicle_primary_fire:
+		result = other_control == _button_fire;
+		break;
+	}
+
+	if (!result)
+	{
+		result = other_control == _button_accept;
+	}
+
+	if (!result)
+	{
+		result = other_control == control;
 	}
 
 	return result;

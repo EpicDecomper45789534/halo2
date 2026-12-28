@@ -3,6 +3,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include <string.h>
+#undef memset
+#undef csmemset
+#define csmemset memset
 #include "animations/animation_constants.h"
 #include "animations/animation_data.h"
 #include "animations/animation_definitions.h"
@@ -20,8 +24,6 @@
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
-
-#include <string.h>
 
 /* ---------- constants */
 
@@ -1269,12 +1271,9 @@ void *find_named_block_entry_with_size(tag_block const *block, string_id label, 
 	long high = count - 1;
 	bool done = false;
 
-	while (!done && high >= low)
+	while (!result && !done && high >= low)
 	{
-		if (high == low)
-		{
-			done = true;
-		}
+		done = high == low;
 
 		long mid = (high + low) >> 1;
 		void *entry = tag_block_get_element_with_size(block, mid, size);
@@ -1291,11 +1290,6 @@ void *find_named_block_entry_with_size(tag_block const *block, string_id label, 
 		else if (entry_name < label)
 		{
 			low = mid + 1;
-		}
-
-		if (result != NULL)
-		{
-			break;
 		}
 	}
 
@@ -1492,6 +1486,13 @@ void c_model_animation_graph::build_left_arm_node_flags()
 	}
 }
 
+/* a function of its own, as the flags are set by calls; the name is ours */
+static inline void set_arm_node(c_model_animation_runtime_data *runtime_data, long node_index, bool left_arm_node)
+{
+	runtime_data->left_arm_bit_vector.set(node_index, left_arm_node);
+	runtime_data->right_arm_bit_vector.set(node_index, !left_arm_node);
+}
+
 void c_model_animation_graph::build_runtime_arm_node_bit_vectors()
 {
 	runtime_data.left_arm_bit_vector.clear();
@@ -1502,10 +1503,8 @@ void c_model_animation_graph::build_runtime_arm_node_bit_vectors()
 	for (long node_index = 0; node_index < get_node_count(); node_index++)
 	{
 		animation_graph_node const *node = get_node(node_index);
-		bool left_arm_node = TEST_FLAG(node->model_flags, k_animation_node_model_left_arm_bit);
 
-		runtime_data.left_arm_bit_vector.set(node_index, left_arm_node);
-		runtime_data.right_arm_bit_vector.set(node_index, !left_arm_node);
+		set_arm_node(&runtime_data, node_index, TEST_FLAG(node->model_flags, k_animation_node_model_left_arm_bit));
 	}
 }
 

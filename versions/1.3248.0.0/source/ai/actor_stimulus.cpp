@@ -48,6 +48,9 @@
 
 /* ---------- prototypes */
 
+__forceinline real _real_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line);
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
+
 void vocalize_found_prop(long actor_index, long pref_index);
 void actor_stimulus_prop_sighted(long actor_index, long pref_index, bool initial);
 void actor_stimulus_friend_body_sighted(long actor_index, long prop_index);
@@ -162,6 +165,64 @@ void actor_stimulus_surprise(long actor_index, short surprise_level, long prop_i
 					}
 				}
 			}
+		}
+	}
+}
+
+void actor_stimulus_prop_acknowledged(long actor_index, long prop_index, bool first_acknowledgement)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = PROP_REF_GET(prop_index);
+
+	if (first_acknowledgement && pref->type == _prop_type_danger_zone)
+	{
+		actor_stimulus_acknowledged_danger_zone(actor_index, prop_index);
+	}
+	else if (pref->visibility > _actor_perception_none)
+	{
+		actor_stimulus_prop_sighted(actor_index, prop_index, first_acknowledgement);
+	}
+	else if (_glance_priority_look >= actor->control.glance_priority)
+	{
+		actor->control.glance_timer = (short)game_seconds_to_ticks_round(1.0f);
+		actor->control.glance_direction.type = _direction_specification_prop;
+		actor->control.glance_direction.prop_index = prop_index;
+		actor->control.glance_priority = _glance_priority_look;
+	}
+
+#ifdef DEBUG
+	prop_state *state = prop_state_get(pref);
+	prop_datum *cprop = PROP_GET(pref->prop_index);
+
+	if (cprop->player && cprop->enemy && !state->dead && actor->meta.type != _actor_mounted_weapon && cheat.medusa)
+	{
+		actor_kill(actor_index, false, true);
+	}
+#endif
+
+	{
+		prop_state *state = prop_state_get(pref);
+		prop_datum *cprop = PROP_GET(pref->prop_index);
+
+		if (cprop->player && cprop->enemy && !state->dead)
+		{
+			s_achievement_event_player_noticed event(actor_index);
+
+			achievement_manager::get()->handle_event(&event);
+		}
+	}
+
+	if (pref->type == _prop_type_enemy && first_acknowledgement)
+	{
+		character_perception_properties *perception_properties = actor_perception_properties_get(actor_index);
+
+		if (perception_properties != NULL && pref->distance < perception_properties->first_acknowledgement_surprise_distance)
+		{
+			prop_state *state = prop_state_get(pref);
+			real_vector3d surprise_vector;
+
+			vector_from_points3d(&actor->input.position.body_position, &state->body_position, &surprise_vector);
+			actor_stimulus_surprise(actor_index, _actor_surprise_unprepared_enemy_close, prop_index, &surprise_vector);
 		}
 	}
 }
@@ -501,6 +562,42 @@ void actor_stimulus_acknowledged_danger_zone(long actor_index, long pref_index)
 	}
 }
 
+void actor_stimulus_switched_danger_zone(long actor_index, long pref_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	long object_index = pref->object_index;
+
+	if (pref_index == actor->danger_zone.pref_index)
+	{
+		match_assert(THIS_FILE, 693, actor->danger_zone.object_index == object_index);
+
+		if (actor->danger_zone.attached_to_us)
+		{
+			actor->danger_zone.allow_dive_evasion = false;
+			actor_say(_dialogue_panic_grenade_attached, actor_index, object_index, NONE, NULL);
+		}
+		else if (actor->danger_zone.hostility != _actor_danger_hostility_enemy
+			|| actor->danger_zone.danger_type == _actor_danger_zone_suicide
+			|| actor->danger_zone.danger_type == _actor_danger_vehicle_explosion)
+		{
+			actor->danger_zone.allow_dive_evasion = true;
+		}
+		else
+		{
+			character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+			if (movement_properties)
+			{
+				actor->danger_zone.allow_dive_evasion = _real_random(get_random_seed_address(), "ai-dive-evasion", THIS_FILE, 714) < movement_properties->grenade_dive_chance;
+			}
+			else
+			{
+				actor->danger_zone.allow_dive_evasion = false;
+			}
+		}
+	}
+}
+
 void actor_stimulus_damage(long actor_index, short damage_type, long prop_index, real damage_fraction, real_vector3d const *damage_velocity)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -584,6 +681,10 @@ void actor_stimulus_environmental_noise(long actor_index, long object_index, rea
 	}
 }
 
+void actor_stimulus_weapon_impact(long actor_index, long object_index, real_point3d const *position, short count)
+{
+}
+
 void actor_stimulus_weapon_detonation(long actor_index, long object_index, real_point3d const *position, short count)
 {
 	prop_perceive(actor_index, object_index, _perception_modality_sound, NONE, NONE, NONE);
@@ -663,6 +764,52 @@ void actor_stimulus_heard_shooting(long actor_index, long prop_index, long actor
 			}
 		}
 	}
+}
+
+void actor_stimulus_prop_just_killed(long actor_index, long prop_index, long prop_actor_index)
+{
+	bool enemy = false;
+	actor_datum *actor = actor_get(actor_index);
+	actor_datum *other_actor = actor_get(prop_actor_index);
+	prop_ref_datum *pref = NULL;
+
+	match_assert(THIS_FILE, 928, prop_actor_index != NONE);
+
+	if (prop_index != NONE)
+	{
+		pref = PROP_REF_GET(prop_index);
+		enemy = PROP_GET(pref->prop_index)->enemy;
+	}
+	else
+	{
+		enemy = game_team_is_enemy(actor->meta.team_index, other_actor->meta.team_index);
+	}
+
+	if (!enemy)
+	{
+		if (distance_squared3d(&other_actor->input.position.body_position, &actor->input.position.body_position) < 64.0f && other_actor != NULL)
+		{
+			actor_type_definition *type_definition = actor_type_definition_get(actor->meta.type);
+
+			if (other_actor->meta.type == type_definition->leader_type)
+			{
+				behavior_stimulus_register(actor_index, _leader_dead_retreat_impulse, 1, _desire_important, _root_behavior, _dive_impulse, _custom_entry_type_after);
+			}
+			else if (other_actor->meta.type == actor->meta.type)
+			{
+				behavior_stimulus_register(actor_index, _peer_dead_retreat_impulse, 1, _desire_important, _root_behavior, _dive_impulse, _custom_entry_type_after);
+			}
+		}
+
+		if (other_actor != NULL && other_actor->meta.type == actor->meta.type)
+		{
+			behavior_stimulus_register(actor_index, _last_man_berserk_impulse, 1, _desire_important, _root_behavior, NONE, _custom_entry_type_pre);
+		}
+	}
+}
+
+void actor_stimulus_prop_fleeing(long actor_index, long friend_index)
+{
 }
 
 void actor_stimulus_vehicle_eviction(long actor_index, long player_index)

@@ -55,6 +55,7 @@ struct s_user_interface_storage_context : public s_saved_game_io_completion
 		s_player_profile profile;
 		s_game_variant variant;
 	} data;
+	s_game_variant_autosave_data variant_autosave_data;
 };
 
 class c_user_interface_storage_work_pool
@@ -80,7 +81,12 @@ private:
 
 s_user_interface_storage_context *user_interface_storage_allocate_internal(c_user_interface_storage_work_pool *work_pool, e_user_interface_storage_type type);
 void user_interface_storage_free_internal(s_user_interface_storage_context *context);
-void user_interface_storage_block_input_on_completion(e_controller_index controller_index, string_id title, s_saved_game_io_completion *completion);
+static void user_interface_storage_block_input_on_completion(e_controller_index controller_index, string_id title, s_saved_game_io_completion *completion);
+static e_saved_game_dialog_result user_interface_storage_update_callback(size_t context_data, string_id *out_title, real *out_progress, e_saved_game_file_error *out_error);
+static void user_interface_storage_finished_callback(size_t context_data);
+static e_saved_game_dialog_result user_interface_storage_work_pool_update_callback(size_t context_data, string_id *out_title, real *out_progress, e_saved_game_file_error *out_error);
+static void user_interface_storage_work_pool_finished_callback(size_t context_data);
+static bool user_interface_storage_timeout_complete(unsigned long elapsed_ms);
 
 /* ---------- globals */
 
@@ -88,6 +94,44 @@ long g_user_interface_storage_allocation_count;
 bool g_ui_force_long_progress;
 
 /* ---------- code */
+
+void user_interface_storage_save_game_variant(e_controller_index controller_index, long variant_index, s_game_variant *variant, c_user_interface_storage_work_pool *work_pool, s_mcc_game_variant const *variant_data)
+{
+	match_assert(THIS_FILE, 106, variant);
+
+	s_user_interface_storage_context *context = user_interface_storage_allocate_internal(work_pool, _user_interface_storage_type_game_variant);
+
+	if (context != NULL)
+	{
+		context->data.variant = *variant;
+
+		s_game_variant_autosave_data *variant_autosave_data = NULL;
+
+		if (variant_data != NULL)
+		{
+			variant_autosave_data = &context->variant_autosave_data;
+			*variant_autosave_data = s_game_variant_autosave_data(variant, variant_data);
+		}
+
+		if (game_variant_save_nonblocking(variant_index, &context->data.variant, context, variant_autosave_data))
+		{
+			if (work_pool == NULL && variant_data == NULL)
+			{
+				user_interface_storage_block_input_on_completion(controller_index, _string_id_saving_game_variant, context);
+			}
+		}
+		else if (work_pool == NULL)
+		{
+			user_interface_storage_free_internal(context);
+			context = NULL;
+		}
+	}
+
+	if (context == NULL && variant_data == NULL)
+	{
+		game_variant_save_blocking(variant_index, variant);
+	}
+}
 
 void user_interface_storage_save_player_profile(e_controller_index controller_index, long profile_index, s_player_profile *profile, c_user_interface_storage_work_pool *work_pool)
 {
@@ -126,6 +170,38 @@ s_saved_game_io_completion *user_interface_storage_allocate_io_completion(c_user
 	return user_interface_storage_allocate_internal(work_pool, _user_interface_storage_type_none);
 }
 
+bool user_interface_storage_io_in_progress(void)
+{
+	return g_user_interface_storage_allocation_count > 0;
+}
+
+s_user_interface_storage_context *user_interface_storage_allocate_internal(c_user_interface_storage_work_pool *work_pool, e_user_interface_storage_type type)
+{
+	s_user_interface_storage_context *context = NULL;
+
+	if (game_in_progress())
+	{
+		context = UI_NEW(THIS_FILE, 208) s_user_interface_storage_context;
+
+		if (context != NULL)
+		{
+			context->done = true;
+			context->success = false;
+			context->error = _saved_game_file_error_unknown;
+			context->type = type;
+			context->start_time_ms = user_interface_milliseconds();
+			g_user_interface_storage_allocation_count++;
+		}
+
+		if (work_pool != NULL && context != NULL)
+		{
+			work_pool->add_storage_context(context);
+		}
+	}
+
+	return context;
+}
+
 void user_interface_storage_free_internal(s_user_interface_storage_context *context)
 {
 	if (context != NULL)
@@ -134,6 +210,22 @@ void user_interface_storage_free_internal(s_user_interface_storage_context *cont
 		ui_track_delete(context);
 		g_user_interface_storage_allocation_count--;
 	}
+}
+
+static void user_interface_storage_block_input_on_completion(e_controller_index controller_index, string_id title, s_saved_game_io_completion *completion)
+{
+	s_user_interface_storage_context *context = (s_user_interface_storage_context *)completion;
+
+	context->controller_index = controller_index;
+	display_save_game_dialog(
+		(game_in_progress() && game_is_ui_shell()) ?
+			_console_window :
+			user_interface_controller_get_player_specific_render_window(controller_index),
+		(short)FLAG(controller_index),
+		title,
+		user_interface_storage_update_callback,
+		user_interface_storage_finished_callback,
+		(size_t)completion);
 }
 
 c_user_interface_storage_work_pool::c_user_interface_storage_work_pool()
@@ -153,6 +245,23 @@ c_user_interface_storage_work_pool::~c_user_interface_storage_work_pool()
 			match_assert(THIS_FILE, 282, m_tracked_contexts[context_index]==NULL);
 		}
 	}
+}
+
+void c_user_interface_storage_work_pool::add_storage_context(s_user_interface_storage_context *context)
+{
+	bool added = false;
+
+	for (long context_index = 0; context_index < m_tracked_contexts.get_count(); context_index++)
+	{
+		if (m_tracked_contexts[context_index] == NULL)
+		{
+			m_tracked_contexts[context_index] = context;
+			added = true;
+			break;
+		}
+	}
+
+	match_vassert(THIS_FILE, 304, added, "ui storage work queue cannot track another storage context");
 }
 
 e_user_interface_storage_work_pool_state c_user_interface_storage_work_pool::update()
@@ -206,7 +315,97 @@ void c_user_interface_storage_work_pool::dispose_context(s_user_interface_storag
 	*context = NULL;
 }
 
-bool user_interface_storage_io_in_progress(void)
+static e_saved_game_dialog_result user_interface_storage_update_callback(size_t context_data, string_id *out_title, real *out_progress, e_saved_game_file_error *out_error)
 {
-	return g_user_interface_storage_allocation_count > 0;
+	e_saved_game_dialog_result result = _saved_game_dialog_notdone;
+	s_user_interface_storage_context *io_context = (s_user_interface_storage_context *)context_data;
+	unsigned long elapsed_time = user_interface_milliseconds() - io_context->start_time_ms;
+
+	if (io_context->done && user_interface_storage_timeout_complete(elapsed_time))
+	{
+		if (io_context->success)
+		{
+			*out_error = _saved_game_file_error_none;
+		}
+		else
+		{
+			*out_error = io_context->error;
+		}
+
+		result = _saved_game_dialog_done;
+	}
+	else
+	{
+		result = _saved_game_dialog_notdone;
+		*out_title = _string_id_message_saving_file;
+	}
+
+	return result;
+}
+
+static void user_interface_storage_finished_callback(size_t context_data)
+{
+	s_user_interface_storage_context *context = (s_user_interface_storage_context *)context_data;
+
+	async_yield_until_done(&context->done, true);
+	user_interface_storage_free_internal(context);
+}
+
+c_user_interface_storage_work_pool *user_interface_storage_work_pool_create(void)
+{
+	return UI_NEW(THIS_FILE, 414) c_user_interface_storage_work_pool();
+}
+
+void user_interface_storage_block_input_on_work_pool_completion(c_user_interface_storage_work_pool *work_pool, bool pause_game)
+{
+	match_assert(THIS_FILE, 421, work_pool);
+
+	if (pause_game && !game_time_get_paused())
+	{
+		game_time_set_paused(true);
+	}
+
+	display_save_game_dialog(
+		_console_window,
+		user_interface_controller_get_signed_in_controllers_mask(),
+		_string_id_empty_string,
+		user_interface_storage_work_pool_update_callback,
+		user_interface_storage_work_pool_finished_callback,
+		(size_t)work_pool);
+}
+
+static e_saved_game_dialog_result user_interface_storage_work_pool_update_callback(size_t context_data, string_id *out_title, real *out_progress, e_saved_game_file_error *out_error)
+{
+	c_user_interface_storage_work_pool *work_pool = (c_user_interface_storage_work_pool *)context_data;
+	e_saved_game_dialog_result result = _saved_game_dialog_notdone;
+	bool done = (work_pool->update() == _user_interface_storage_work_pool_state_done);
+	unsigned long elapsed_time = work_pool->get_elapsed_milliseconds();
+
+	if (done && user_interface_storage_timeout_complete(elapsed_time))
+	{
+		result = _saved_game_dialog_done;
+	}
+
+	if (elapsed_time <= k_ui_storage_work_pool_long_message_ms)
+	{
+		*out_title = _string_id_saving_progress_short;
+	}
+	else
+	{
+		*out_title = _string_id_saving_progress_long;
+	}
+
+	return result;
+}
+
+static void user_interface_storage_work_pool_finished_callback(size_t context_data)
+{
+	c_user_interface_storage_work_pool *work_pool = (c_user_interface_storage_work_pool *)context_data;
+
+	ui_track_delete(work_pool);
+}
+
+static bool user_interface_storage_timeout_complete(unsigned long elapsed_ms)
+{
+	return (!g_ui_force_long_progress && elapsed_ms <= k_ui_storage_short_timeout_ms) || elapsed_ms >= k_ui_storage_long_timeout_ms;
 }

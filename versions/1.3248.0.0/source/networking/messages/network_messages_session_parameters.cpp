@@ -1,6 +1,6 @@
-#define write_uuid(...) write_uuid(__VA_ARGS__); void read_uuid(char const *debug_string, s_uuid *uuid)
+#define CSERIES_ASSERT_ACTION_LOOP
+
 #include "memory/bitstream.h"
-#undef write_uuid
 #include "networking/messages/network_message_type_collection.h"
 #include "networking/messages/network_messages_session_parameters.h"
 

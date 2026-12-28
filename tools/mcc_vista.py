@@ -13,6 +13,18 @@ ASSERT_ROOT = r'c:\\mcc\\main\\h2\\prjh2a2\\original\\source'
 INCLUDES = re.compile(r'^\s*#\s*include\s+"([\w./-]+)"', re.MULTILINE)
 ID = re.compile(r'\b_string_id_\w+')
 ID_FILE = 'tag_files/string_ids.h'
+# MCC inserted string IDs in a few places, so the shift only grows. Between two proven IDs with the same shift nothing was inserted.
+# First and last proven Vista index, shift in MCC.
+STATIC_ID_SHIFTS = (
+    (0x12A, 0x15D, 4),
+    (0x181, 0x1D1, 7),
+    (0x1D2, 0x1DB, 10),
+    (0x1DC, 0x279, 13),
+    (0x282, 0x6F0, 14),
+    (0x6F4, 0x72E, 17),
+    (0x72F, 0x783, 19),
+    (0x784, 0x986, 23),
+)
 
 
 def assert_paths(text):
@@ -37,6 +49,11 @@ def adapt_header(name, text):
     if name == "networking/network_memory.h":
         # network_heap_allocate_block checks all 64 bits of the fourth argument.
         text = text.replace("long block_type, long block_size);", "long block_type, size_t block_size);")
+        text = text.replace("_network_memory_block_simulation_synchronous_client,",
+                            "_network_memory_block_forward_simulation_queue,\n\t_network_memory_block_forward_gamestate,\n\t_network_memory_block_simulation_synchronous_client,")
+        text = text.replace("_network_memory_block_logic_session_array,",
+                            "_network_memory_block_simulation_queue_element,\n\t_network_memory_block_logic_session_array,")
+        text = text.replace("c_fixed_memory_rockall_heap *get_networking_rockall_heap(void);", "bool network_memory_shared_initialized(void);")
     if name == "objects/damage_owner.h":
         # The grenade placement code sign-extends the unit's team and stores a full dword.
         text = text.replace("short damage_owner_team_index;\n\tshort pad;", "long damage_owner_team_index;")
@@ -57,11 +74,11 @@ def adapt_header(name, text):
         text = text.replace("static real_decibel const k_minimum_sound_gain_db = { -64.0f };",
                             "extern real_decibel const k_minimum_sound_gain_db;")
     if name == "networking/messages/network_messages_simulation_synchronous.h":
-        text = text.replace("struct simulation_update update;", "long my_number;\n\tstruct simulation_update update;")
+        text = text.replace("struct simulation_update update;", "long myNumber;\n\tstruct simulation_update update;")
         text = text.replace("\tbool out_of_sync;\n", "")
         text = text.replace("player_action user_actions[k_number_of_users];",
                             "player_action user_actions[k_number_of_users];\n"
-                            "\tunsigned long global_flags;\n\tlong ack_start;\n\tunsigned long ack_mask[8];")
+                            "\tunsigned long global_flags;\n\tlong ack_start;\n\tc_synchronous_ack_mask ack_mask;")
         text += '\nstatic_assert(sizeof(s_network_message_synchronous_update) == 0x14B8);\n'
         text += 'static_assert(sizeof(s_network_message_synchronous_actions) == 0x1B8);\n'
     if name == "networking/messages/network_message_handler.h":
@@ -98,11 +115,30 @@ def adapt_header(name, text):
         text = text.replace("bool compare_messages(",
                             "void dispose_message(long message_type, long message_storage_size, void *message_storage) const;\n\tbool compare_messages(")
         text += '\nstatic_assert(sizeof(c_network_message_type_collection) == 0xC00);\n'
+    if name == "memory/sliding_window.h":
+        text = text.replace("c_sliding_window(long window_size)", "c_sliding_window(long window_size, char const *name = NULL)")
+        text = text.replace("m_window(window_size)", "m_window(window_size), m_name(name)")
+        text = text.replace("c_ring_buffer m_window;", "c_ring_buffer m_window;\n\tchar const *m_name;")
+        text += '\nstatic_assert(sizeof(c_sliding_window) == 0x28);\n'
     if name == "networking/messages/network_message_queue.h":
-        for direction in ("incoming", "outgoing"):
-            window = f"c_sliding_window m_{direction}_window;"
-            text = text.replace(window, f"alignas(8) {window}\n\tbyte m_unknown_after_{direction}_window[0x28 - sizeof(c_sliding_window)];")
+        text = text.replace('m_incoming_window(k_network_message_queue_window_size)', 'm_incoming_window(k_network_message_queue_window_size, "min")')
+        text = text.replace('m_outgoing_window(k_network_message_queue_window_size)', 'm_outgoing_window(k_network_message_queue_window_size, "mout")')
         text += '\nstatic_assert(sizeof(c_network_message_queue) == 0x6080);\n'
+    if name == "networking/delivery/network_connection.h":
+        text = text.replace('m_incoming_window(k_network_connection_sliding_window_size)', 'm_incoming_window(k_network_connection_sliding_window_size, "pin")')
+        text = text.replace('m_outgoing_window(k_network_connection_sliding_window_size)', 'm_outgoing_window(k_network_connection_sliding_window_size, "pout")')
+        text += '\nstatic_assert(sizeof(c_network_connection) == 0x9B0);\n'
+    if name == "simulation/simulation_view.h":
+        begin = text.index("\tlong m_synchronous_catchup_attempt_count;")
+        end = text.index("\tlong m_synchronous_next_action_number;", begin)
+        text = text[:begin] + text[end:].replace("long m_synchronous_next_action_number;", "long m_synchronous_next_action_number;\n\tvoid *m_unknown108;")
+        text += '\nstatic_assert(sizeof(c_simulation_view) == 0x110);\n'
+    if name == "networking/delivery/network_channel.h":
+        text = text.replace("csmemset(&m_remote_address, 0, sizeof(m_remote_address));",
+                            "csmemset(&m_remote_address, 0, sizeof(m_remote_address));\n\t\tcsmemset(&m_session_id, 0, sizeof(m_session_id));")
+        text = re.sub(r"(?m)^(\t+)csmemset\(([^;]+)\);$",
+                      r'#pragma push_macro("memset")\n#undef memset\n\1memset(\2);\n#pragma pop_macro("memset")', text)
+        text = text.replace("\t~c_network_channel_simulation_gatekeeper(void)\n\t{\n\t}\n", "")
     if name == "networking/messages/network_messages.h":
         text = text.replace("struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;",
                             "struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;\n\tbyte boot_reason;")
@@ -133,11 +169,6 @@ def adapt_header(name, text):
                             "bool get_remote_address(transport_address *address, s_transport_secure_identifier *session_id = NULL) const")
         text = text.replace("*address = m_remote_address;",
                             "*address = m_remote_address;\n\t\t\tif (session_id)\n\t\t\t\t*session_id = m_session_id;")
-    if name == "networking/delivery/network_connection.h":
-        # MCC sliding windows occupy 0x28 bytes in the connection and the message queue.
-        for direction in ("incoming", "outgoing"):
-            window = f"c_sliding_window m_{direction}_window;"
-            text = text.replace(window, f"alignas(8) {window}\n\tbyte m_unknown_after_{direction}_window[0x28 - sizeof(c_sliding_window)];")
     if name == "sound/sound_definitions.h":
         text = text.replace("long cache_block_index;", "long uncompressed_sample_size;\n\tlong cache_block_index;")
     if name == "sound/sound_cache_file_definitions.h":
@@ -309,11 +340,18 @@ def adapt_header(name, text):
         text = text.replace("virtual bool create_game_entity(",
                             "virtual void unknown_slot_24();\n\tvirtual void unknown_slot_25();\n\tvirtual bool create_game_entity(")
     if name in ("simulation/game_interface/simulation_game_engine_globals.h",
-                "simulation/game_interface/simulation_game_engine_player.h"):
+                "simulation/game_interface/simulation_game_engine_player.h",
+                "simulation/game_interface/simulation_game_statborg.h",
+                "simulation/game_interface/simulation_game_damage.h"):
         text = text.replace("virtual bool entity_can_be_created(",
                             "virtual bool check_gameworld_attachment(long gamestate_index);\n\tvirtual bool entity_can_be_created(")
     if name.startswith("simulation/") and name.endswith(".h"):
         text = re.sub(r"(virtual (?:bool|void) event_payload_(?:decode|encode)\([^;]+?c_bitstream \*packet)\)", r"\1, bool unknown)", text)
+    if name == "simulation/game_interface/simulation_game_statborg.h":
+        text = text.replace("class c_simulation_game_statborg_entity_definition :",
+                            "class c_simulation_game_statborg_entity_definition final :")
+    if name == "items/projectiles.h":
+        text = text.replace("short model_target_index;", "long model_target_index;")
     if name == "simulation/simulation_event_definition.h":
         text = text.replace("virtual bool apply_game_event(",
                             "virtual void prepare_event_payload(long payload_size, void *payload);\n\tvirtual bool apply_game_event(")
@@ -391,6 +429,18 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("log10(gain)", "log10f(gain)")
     if name == "sound/sound_dsound_pc_mixbin_config.h":
         text = text.replace("SOUND_DSOUND_PC_MIXBIN_CONFIG_H, 31,", "SOUND_DSOUND_PC_MIXBIN_CONFIG_H, 33,")
+    if name == "shaders/shader_definitions.h":
+        text = text.replace("\tk_shader_level_of_detail_bias_count\n", "\t_shader_level_of_detail_bias_unknown7,\n\tk_shader_level_of_detail_bias_count\n")
+        text = text.replace("unsigned long runtime_shaders[k_pixel_shader_version_count];", "void *runtime_shaders[k_pixel_shader_version_count];")
+    if name == "shaders/shader_postprocess_definitions.h":
+        # MCC chooses shader platform data for both template and pass lookups.
+        text = "extern long g_vertex_shader_platform;\n" + text
+        text = text.replace("->postprocess_definition, 0, s_shader_template_postprocess_definition_new",
+                            "->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new")
+        text = text.replace("->postprocess_definition, 0, s_shader_pass_postprocess_definition_new",
+                            "->postprocess_definition, g_vertex_shader_platform, s_shader_pass_postprocess_definition_new")
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1061,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1069,")
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1063,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1071,")
     if name == "game/game_globals.h":
         text = text.replace("755, gg);", "676, gg);")
     if name == "sound/sound_manager_internals.h":
@@ -568,6 +618,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text += '\nstatic_assert(sizeof(rasterizer_vertex_buffer) == 0x20, "rasterizer_vertex_buffer");\n'
         text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "objects/objects.h":
+        text = text.replace("object_get_function_value_simple(long object_index,", "object_get_function_value_simple(ptrdiff_t object_index,")
         # object_get_bounding_sphere reports its center assertion on line 797.
         text = text.replace("match_header_line_base(773);", "match_header_line_base(794);")
         # The MCC simulation attachment assertions use gamestate_index.
@@ -1110,6 +1161,7 @@ struct simulation_update
     elif name == "render/shader_extern_info.h":
         # add_object_geometry_sections_to_be_rendered compares the full context values.
         text = text.replace("long context;", "ptrdiff_t context;")
+        text = text.replace("(*context_interface)(long context,", "(*context_interface)(ptrdiff_t context,")
     elif name == "visibility/visibility_collection.h":
         # Flags are at +0x2A80, the sphere center at +0x2A88 and collection type at +0x2A98.
         text = text.replace("s_visible_items m_items;", "s_visible_items m_items;\n\tlong unknown2A7C;")
@@ -1156,6 +1208,17 @@ inline int least_significant_bit(int value)
         end = text.index("\n}", start) + 2
         text = text[:start] + """extern "C" unsigned __int64 __rdtsc();
 inline __int64 RDTSC(void) { return __rdtsc(); }""" + text[end:]
+    if name == "bitmaps/bitmaps.h":
+        text = text.replace("\tlong tag_index;\n\tvoid *hardware_format;", "\tvoid *hardware_format;")
+        text = text.replace("\tlong cache_pixels_offset[k_texture_size_count];", """\tunion
+\t{
+\t\tlong tag_index;
+\t\tlong cache_pixels_offset[k_texture_size_count];
+\t};""")
+        text = text.replace("byte unknown2c[20];", "byte unknown2c[24];")
+    if name == "cache/texture_cache.h":
+        text = text.replace("void *texture_cache_malloc(long size,", "void *texture_cache_malloc(size_t size,")
+
     return text
 
 
@@ -1205,119 +1268,9 @@ def include_options(source, build, version):
         def remap_static_id(match):
             value = int(match[2], 16)
             index = value & 0xffffff
-            if index in (0x12A, 0x12D, 0x12E, 0x135, 0x136, 0x137, 0x138, 0x13C, 0x13D, 0x13E, 0x13F, 0x146, 0x147):
-                return f"{match[1]}0x{value + 4:08x}"
-            if (
-                0x182 <= index <= 0x185
-                or 0x1A5 <= index <= 0x1B0
-                or 0x1BE <= index <= 0x1C7
-                or index in (
-                    0x196, 0x19A, 0x19B, 0x19D, 0x19E, 0x1B4, 0x1B5, 0x1B6, 0x1B8, 0x1BA, 0x1BB, 0x1BC,
-                )
-            ):
-                return f"{match[1]}0x{value + 7:08x}"
-            if (
-                index in (
-                    0x1DC, 0x1E0, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x22D, 0x22E, 0x22F, 0x234,
-                )
-            ):
-                return f"{match[1]}0x{value + 13:08x}"
-            if (
-                0x30A <= index <= 0x36D
-                or 0x36F <= index <= 0x3CE
-                or 0x447 <= index <= 0x450
-                or 0x455 <= index <= 0x458
-                or 0x461 <= index <= 0x51D
-                or 0x53A <= index <= 0x53F
-                or 0x543 <= index <= 0x548
-                or 0x599 <= index <= 0x5A1
-                or 0x5AB <= index <= 0x5B7
-                or 0x5C7 <= index <= 0x5D2
-                or 0x5F8 <= index <= 0x5FE
-                or 0x605 <= index <= 0x614
-                or 0x618 <= index <= 0x61C
-                or 0x677 <= index <= 0x67E
-                or 0x69E <= index <= 0x6A3
-                or 0x6A8 <= index <= 0x6AB
-                or 0x6BD <= index <= 0x6CA
-                or 0x6E7 <= index <= 0x6F0
-                or index in (
-                    0x282, 0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
-                    0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x535, 0x536, 0x537, 0x540, 0x541,
-                    0x549, 0x54A, 0x54C, 0x54D, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
-                    0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x69B, 0x6B0, 0x6B1, 0x6CB,
-                )
-                or index in (
-                    0x2EF, 0x2F0, 0x2F1, 0x2F5, 0x2F6, 0x2F7, 0x2F8, 0x2F9, 0x2FA, 0x2FB,
-                    0x2FC, 0x2FD, 0x2FE, 0x308, 0x309, 0x3D9, 0x3DA, 0x3DB, 0x3DC, 0x3DF,
-                    0x3E0, 0x3E1, 0x3E4, 0x3E5, 0x3E6, 0x423, 0x424, 0x425, 0x42C, 0x42E,
-                    0x431, 0x432, 0x433, 0x434, 0x441,
-                )
-            ):
-                return f"{match[1]}0x{value + 14:08x}"
-            if 0x6F4 <= index <= 0x701 or index == 0x713:
-                return f"{match[1]}0x{value + 17:08x}"
-            if (
-                0x761 <= index <= 0x76D
-                or index in (0x77B, 0x77C)
-            ):
-                return f"{match[1]}0x{value + 19:08x}"
-            if (
-                0x789 <= index <= 0x795
-                or 0x7CE <= index <= 0x7DF
-                or 0x7E1 <= index <= 0x804
-                or 0x80F <= index <= 0x817
-                or 0x819 <= index <= 0x81D
-                or 0x87B <= index <= 0x889
-                or 0x8CD <= index <= 0x8D5
-                or 0x8D7 <= index <= 0x8DB
-                or 0x8E2 <= index <= 0x8EA
-                or 0x922 <= index <= 0x925
-                or 0x927 <= index <= 0x92A
-                or index in (0x80A, 0x91C, 0x983)
-                or index in (
-                    0x784, 0x785, 0x799, 0x7B9, 0x7C3, 0x7C4, 0x7C5, 0x806, 0x82D, 0x83F, 0x840, 0x841,
-                    0x843, 0x844, 0x8AA, 0x8AB, 0x901, 0x902, 0x936, 0x957, 0x95D, 0x977,
-                )
-                or index in (
-                    0x79B, 0x79C, 0x79D, 0x79E, 0x79F, 0x7A0, 0x7A1, 0x7C2, 0x7C7, 0x81F,
-                    0x820, 0x82E, 0x82F, 0x830, 0x831, 0x832, 0x833, 0x834, 0x835, 0x836,
-                    0x837, 0x838, 0x83B, 0x83C, 0x83D, 0x83E, 0x846, 0x847, 0x848, 0x853,
-                    0x855, 0x856, 0x857, 0x858, 0x859, 0x85A, 0x85C, 0x85E, 0x85F, 0x861,
-                    0x862, 0x864, 0x865, 0x866, 0x867, 0x868, 0x869, 0x86B, 0x86C, 0x86D,
-                    0x86E, 0x86F, 0x876, 0x88A, 0x895, 0x896, 0x897, 0x899, 0x89A, 0x89C,
-                    0x89D, 0x89F, 0x8A0, 0x8A1, 0x8AC, 0x8AD, 0x8AE, 0x8AF, 0x8B0, 0x8B1,
-                    0x8B2, 0x8B3, 0x8B4, 0x8B5, 0x8B6, 0x8B7, 0x8B8, 0x8B9, 0x8BA, 0x8BB,
-                    0x8BC, 0x8BD, 0x8BE, 0x8BF, 0x8C0, 0x8DC, 0x907, 0x92B, 0x92C, 0x92D,
-                    0x956, 0x95F, 0x960, 0x961, 0x962, 0x963, 0x978, 0x979, 0x97A, 0x97E,
-                    0x97F,
-                )
-            ):
-                return f"{match[1]}0x{value + 23:08x}"
-            if index in (
-                0x279,
-            ):
-                return f"{match[1]}0x{value + 13:08x}"
-            if index in (
-                0x721, 0x722, 0x723, 0x724, 0x726, 0x727, 0x728, 0x729, 0x72B, 0x72C,
-                0x72D, 0x72E,
-            ):
-                return f"{match[1]}0x{value + 17:08x}"
-            if index in (
-                0x72F, 0x730, 0x731, 0x732, 0x733, 0x734, 0x735, 0x736, 0x737, 0x738,
-                0x739, 0x73A, 0x73D, 0x73E, 0x757, 0x758, 0x759, 0x75A, 0x75B,
-            ):
-                return f"{match[1]}0x{value + 19:08x}"
-            if index in (0x233, 0x238):
-                return f"{match[1]}0x{value + 13:08x}"
-            if index == 0x437:
-                return f"{match[1]}0x{value + 14:08x}"
-            if index == 0x717:
-                return f"{match[1]}0x{value + 17:08x}"
-            if 0x777 <= index <= 0x77A:
-                return f"{match[1]}0x{value + 19:08x}"
-            if index == 0x906:
-                return f"{match[1]}0x{value + 23:08x}"
+            for first, last, shift in STATIC_ID_SHIFTS:
+                if first <= index <= last:
+                    return f"{match[1]}0x{value + shift:08x}"
             return match[0]
 
         header = re.sub(r"(_string_id_\w+\s*=\s*)(0x[0-9a-fA-F]+)", remap_static_id, header)

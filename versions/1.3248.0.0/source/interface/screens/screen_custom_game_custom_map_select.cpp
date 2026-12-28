@@ -66,6 +66,44 @@ c_custom_game_custom_map_list::c_custom_game_custom_map_list(short controller_ma
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_custom_game_custom_map_list::initialize()
+{
+	c_list_widget::initialize();
+
+	if (!m_editing_playlist)
+	{
+		try_setting_list_to_last_used_map();
+	}
+}
+
+void c_custom_game_custom_map_list::try_setting_list_to_last_used_map()
+{
+	s_map_id const *last_map_id = global_preferences_get_last_used_custom_game_map_id();
+
+	if (last_map_id != NULL && m_list_data != NULL)
+	{
+		if (m_list_data->actual_count != 0)
+		{
+			restore_focused_list_item_by_absolute_index(0);
+		}
+
+		c_data_iterator<s_map_id> iterator;
+		iterator.begin(m_list_data);
+		while (iterator.next())
+		{
+			/* the original compares nothing: the parenthesis is in the wrong place */
+#pragma push_macro("memcmp")
+#undef memcmp
+			if (memcmp(iterator.get_datum(), last_map_id, sizeof(s_map_id) == 0))
+#pragma pop_macro("memcmp")
+			{
+				restore_focused_list_item_by_datum_index(iterator.get_index());
+				break;
+			}
+		}
+	}
+}
+
 void c_custom_game_custom_map_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
 	match_assert(THIS_FILE, 116, item!=NULL);
@@ -79,5 +117,49 @@ void c_custom_game_custom_map_list::format_item(c_list_item_widget *item, e_list
 		{
 			text->set_string(datum->map_name);
 		}
+	}
+}
+
+void c_custom_game_custom_map_list::custom_map_selected(s_event_record *const &event, long const &datum_index)
+{
+	if (datum_index != NONE)
+	{
+		s_map_id *map_id = DATUM_GET(m_list_data, datum_index, s_map_id);
+		if (m_editing_playlist)
+		{
+			console_printf("playlist support removed");
+			user_interface_go_back_to_screen(get_channel(), get_render_window(), _screen_playlist_edit);
+		}
+		else
+		{
+			if (user_interface_squad_session_class_is_xbox_live())
+			{
+				c_screen_multiplayer_pregame_lobby::validate_custom_map(map_id);
+				c_screen_multiplayer_pregame_lobby::set_replace_invalid_map_and_variant(false);
+			}
+			else if (!user_interface_game_settings_set_custom_map(map_id))
+			{
+				error(_error_silent, "### ERROR unable to change map in game settings");
+			}
+
+			if (m_for_player_search)
+			{
+				s_player_profile *profile = user_interface_get_edit_player_profile();
+				profile->search.maps = _player_profile_search_maps_specific_custom;
+				profile->search.map_id = _map_id_none;
+				profile->search.custom_map_id = *map_id;
+				wcscpy_s(profile->search.custom_map_name, NUMBEROF(profile->search.custom_map_name), map_id->map_name);
+				user_interface_save_edit_player_profile_nonblocking();
+			}
+
+			c_screen_widget *screen = get_parent_screen();
+			e_user_interface_channel channel = screen->get_channel();
+			e_window_index window = screen->get_render_window();
+			user_interface_go_back(channel, window);
+		}
+	}
+	else
+	{
+		error(_error_silent, "!!! INVALID MAP !!!");
 	}
 }

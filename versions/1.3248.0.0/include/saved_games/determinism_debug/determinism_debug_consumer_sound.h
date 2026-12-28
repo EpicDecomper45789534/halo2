@@ -1,0 +1,21 @@
+#ifndef __DETERMINISM_DEBUG_CONSUMER_SOUND_H__
+#define __DETERMINISM_DEBUG_CONSUMER_SOUND_H__
+#pragma once
+
+/* ---------- headers */
+
+#include "saved_games/determinism_debug/determinism_debug_consumers.h"
+
+/* ---------- types */
+
+/* the types of the items have to be defined before */
+struct s_game_sound_impulse_datum;
+
+class c_game_state_consumer_game_sound_scripted_impulses : public c_game_state_consumer_generic<s_game_sound_impulse_datum, 16>
+{
+public:
+	virtual unsigned long checksum(unsigned long initial_checksum, long index, void *game_state_base_address);
+	virtual void get_item(long index, void *game_state_base_address, void *data_out, long max_size, long *size_out);
+};
+
+#endif // __DETERMINISM_DEBUG_CONSUMER_SOUND_H__

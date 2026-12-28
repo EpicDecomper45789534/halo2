@@ -1282,9 +1282,9 @@ real c_impact::calculate_score(real_point3d const *position, e_states state)
 			{
 				real_vector3d score_vector;
 				vector_from_points3d(position, &unit->object.relative_position, &score_vector);
-				scale_vector3d(&score_vector, get_impact_state_score_scale(state), &score_vector);
 
-				best_score = MIN(magnitude_squared3d(&score_vector), best_score);
+				real score = get_impact_state_score_scale(state) * magnitude_squared3d(&score_vector);
+				best_score = MIN(score, best_score);
 			}
 		}
 	}
@@ -1327,11 +1327,11 @@ void c_impact::update_effects(long impact_datum_index, long rigid_body_index_a, 
 	{
 		long impulse_effect_index_a = NONE;
 		long impulse_effect_index_b = NONE;
-		s_effect_vector effect_vectors;
+		s_effect_vector effect_vectors[1];
 
-		effect_vectors.name = static_cast<string_id>(0x06000239) /* impact */;
-		effect_vectors.position = *get_world_space_position();
-		effect_vectors.forward = *get_normal();
+		effect_vectors[0].name = static_cast<string_id>(0x06000239) /* impact */;
+		effect_vectors[0].position = *get_world_space_position();
+		effect_vectors[0].forward = *get_normal();
 
 		if (m_queued_collision &&
 			get_havok_constants()->havok_play_impact_effects &&
@@ -1373,17 +1373,17 @@ void c_impact::update_effects(long impact_datum_index, long rigid_body_index_a, 
 			{
 				if (effect_definition_index != NONE)
 				{
-					impulse_effect_index_a = effect_new_unattached_from_markers(effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+					impulse_effect_index_a = effect_new_unattached_from_markers(effect_definition_index, NULL, NULL, 1, effect_vectors, scale, _effect_not_deterministic);
 				}
 
 				if (sweetener_effect_definition_index != NONE)
 				{
-					impulse_effect_index_b = effect_new_unattached_from_markers(sweetener_effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+					impulse_effect_index_b = effect_new_unattached_from_markers(sweetener_effect_definition_index, NULL, NULL, 1, effect_vectors, scale, _effect_not_deterministic);
 				}
 
 				if (secondary_effect_definition_index != NONE)
 				{
-					impulse_effect_index_b = effect_new_unattached_from_markers(secondary_effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+					impulse_effect_index_b = effect_new_unattached_from_markers(secondary_effect_definition_index, NULL, NULL, 1, effect_vectors, scale, _effect_not_deterministic);
 				}
 			}
 
@@ -1481,13 +1481,13 @@ void c_impact::update_effects(long impact_datum_index, long rigid_body_index_a, 
 					if (effect_definition_index != NONE)
 					{
 						g_impact_effect_object_index = havok_component_a->get_object_index();
-						m_effect_index_a = effect_new_unattached_from_markers(effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+						m_effect_index_a = effect_new_unattached_from_markers(effect_definition_index, NULL, NULL, 1, effect_vectors, scale, _effect_not_deterministic);
 						g_impact_effect_object_index = NONE;
 					}
 
 					if (sweetener_effect_definition_index != NONE)
 					{
-						m_effect_index_b = effect_new_unattached_from_markers(sweetener_effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+						m_effect_index_b = effect_new_unattached_from_markers(sweetener_effect_definition_index, NULL, NULL, 1, effect_vectors, scale, _effect_not_deterministic);
 					}
 				}
 

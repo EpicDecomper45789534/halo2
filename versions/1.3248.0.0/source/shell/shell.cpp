@@ -1364,7 +1364,7 @@ bool shell_flag_14(void)
 	return (g_shell_launch_parameters.flags_high & FLAG(6)) != 0;
 }
 
-byte shell_launch_option(void)
+long shell_launch_option(void)
 {
 	return g_shell_launch_parameters.option;
 }
@@ -1458,7 +1458,7 @@ void shell_reset_network_timeouts(void)
 	}
 }
 
-bool network_connection_player_booted_return_to_uui(void)
+bool network_connection_player_booted_return_to_uui(e_controller_index controller_index)
 {
 	static c_network_event event;
 	if (event.query(_network_event_level_message))
@@ -1516,7 +1516,7 @@ void network_set_external_launch(bool enabled);
 extern void (*g_shell_update_external_launch)(void);
 extern void (*h2a2_on_disconect)(long);
 extern void (*g_shell_reset_network_timeouts)(void);
-extern bool (*g_shell_player_booted)(void);
+extern bool (*g_shell_player_booted)(e_controller_index controller_index);
 extern long (*g_shell_launch_player_team)(unsigned __int64);
 extern bool g_shell_external_launch;
 extern bool g_shell_launch_active;
@@ -2728,11 +2728,11 @@ struct s_shell_launch_header
 	byte mcc_game_variant[0x408];
 };
 
-struct s_shell_map_pair
+/* a saved game that the launcher holds in memory */
+struct s_external_save_data
 {
-	long value0;
-	long unknown4;
-	__int64 value8;
+	unsigned long size;
+	void const *data;
 };
 
 struct s_campaign_level_id
@@ -2759,7 +2759,7 @@ void levels_load_ugc_campaign(s_campaign_level_id const *level_id);
 void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
 void user_interface_set_selected_campaign_difficulty(long difficulty);
 void shell_unknown_180f72f30(s_halo_guid const *map_guid);
-void global_preferences_set_last_used_custom_game_map(s_campaign_level_id level_id);
+void global_preferences_set_last_used_custom_game_map(s_campaign_level_id const &level_id);
 void levels_load_ugc_scenario(s_campaign_level_id const *level_id);
 bool game_engine_variant_validate(s_game_variant *variant);
 wchar_t *ustrnzcpy(wchar_t *dst, wchar_t const *src, long count);
@@ -2776,8 +2776,8 @@ extern bool g_shell_flag_183b36b8c;
 extern bool g_shell_flag_183b36b8d;
 extern bool (*g_shell_initialize_session_callback)(void);
 extern void (*main_loop_exit_callback)(void);
-extern s_shell_map_pair g_shell_map_pair_src;
-extern s_shell_map_pair g_shell_map_pair_dst;
+extern s_external_save_data g_shell_external_save_data;
+extern s_external_save_data g_external_save_data;
 
 static __forceinline bool shell_is_custom_map(s_halo_guid const &guid)
 {
@@ -2838,8 +2838,8 @@ void shell_configure_launch(s_shell_launch_parameters const *parameters)
 	}
 	else
 	{
-		g_shell_map_pair_dst.value8 = g_shell_map_pair_src.value8;
-		g_shell_map_pair_dst.value0 = g_shell_map_pair_src.value0;
+		g_external_save_data.data = g_shell_external_save_data.data;
+		g_external_save_data.size = g_shell_external_save_data.size;
 		options->difficulty = launch->difficulty;
 		options->game_mode = 1;
 		options->scenario_type = 1;

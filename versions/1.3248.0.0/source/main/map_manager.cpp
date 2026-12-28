@@ -44,6 +44,12 @@ static inline void copy_map_name(wchar_t *destination, size_t capacity, wchar_t 
 	}
 }
 
+/* ---------- globals */
+
+c_map_manager g_map_manager;
+
+/* ---------- code */
+
 c_map_manager::c_map_manager(void)
 {
 	wcsncpy_s(m_map_path, L"", (size_t)-1);

@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#define RASTERIZER_DX11_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11.h"
+
 // D3D11 declarations used by the original engine.
 enum D3D11_USAGE
 {
@@ -48,7 +50,30 @@ struct D3D11_INPUT_ELEMENT_DESC;
 
 struct ID3D11GeometryShader;
 struct ID3D11PixelShader;
+struct ID3D11HullShader;
+struct ID3D11DomainShader;
+struct ID3D11ComputeShader;
+struct ID3D11BlendState;
+struct ID3D11DepthStencilState;
+struct ID3D11RasterizerState;
+struct ID3D11SamplerState;
+struct ID3D11Query;
 struct D3D11_SO_DECLARATION_ENTRY;
+struct D3D11_BLEND_DESC;
+struct D3D11_DEPTH_STENCIL_DESC;
+struct D3D11_RASTERIZER_DESC;
+struct D3D11_SAMPLER_DESC;
+
+enum D3D11_QUERY
+{
+	D3D11_QUERY_OCCLUSION = 1
+};
+
+struct D3D11_QUERY_DESC
+{
+	D3D11_QUERY Query;
+	unsigned int MiscFlags;
+};
 
 struct ID3D11Device : IUnknown
 {
@@ -65,6 +90,15 @@ struct ID3D11Device : IUnknown
 	STDMETHOD(CreateGeometryShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11GeometryShader **) = 0;
 	STDMETHOD(CreateGeometryShaderWithStreamOutput)(void const *, size_t, D3D11_SO_DECLARATION_ENTRY const *, UINT, UINT const *, UINT, UINT, ID3D11ClassLinkage *, ID3D11GeometryShader **) = 0;
 	STDMETHOD(CreatePixelShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11PixelShader **) = 0;
+	STDMETHOD(CreateHullShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11HullShader **) = 0;
+	STDMETHOD(CreateDomainShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11DomainShader **) = 0;
+	STDMETHOD(CreateComputeShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11ComputeShader **) = 0;
+	STDMETHOD(CreateClassLinkage)(ID3D11ClassLinkage **) = 0;
+	STDMETHOD(CreateBlendState)(D3D11_BLEND_DESC const *, ID3D11BlendState **) = 0;
+	STDMETHOD(CreateDepthStencilState)(D3D11_DEPTH_STENCIL_DESC const *, ID3D11DepthStencilState **) = 0;
+	STDMETHOD(CreateRasterizerState)(D3D11_RASTERIZER_DESC const *, ID3D11RasterizerState **) = 0;
+	STDMETHOD(CreateSamplerState)(D3D11_SAMPLER_DESC const *, ID3D11SamplerState **) = 0;
+	STDMETHOD(CreateQuery)(D3D11_QUERY_DESC const *, ID3D11Query **) = 0;
 };
 
 ID3D11Device **rasterizer_get_d3d_device(void);

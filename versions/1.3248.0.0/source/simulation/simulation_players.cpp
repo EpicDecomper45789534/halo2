@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "achievements/achievement_manager.h"
 #include "game/aim_assist.h"
 #include "game/game.h"
 #include "game/game_engine.h"
@@ -56,6 +57,69 @@ void c_simulation_player::destroy()
 	m_player_datum_index = NONE;
 	m_player_type = NONE;
 	m_world = NULL;
+}
+
+void c_simulation_player::handle_local_input(player_action const *action)
+{
+	match_assert(THIS_FILE, 156, action);
+	match_assert(THIS_FILE, 157, exists());
+	match_assert(THIS_FILE, 158, is_local());
+
+	if (m_player_type == _simulation_player_type_local_predicted || m_player_type == _simulation_player_type_local_zombie)
+	{
+		c_replication_control_view *control_view = NULL;
+
+		{
+			c_simulation_view *view = m_world->get_authority_view();
+			if (view != NULL)
+			{
+				control_view = view->get_control_view();
+			}
+		}
+
+		m_current_action_time = game_time_get();
+		m_current_action = *action;
+
+		{
+			s_player_motion player_motion;
+			s_player_prediction player_prediction;
+			bool motion_valid = build_motion_data(&m_current_action, true, &player_motion);
+			bool prediction_valid = simulation_game_build_player_prediction(m_player_datum_index, &player_prediction);
+
+			if (control_view != NULL)
+			{
+				long control_index = get_control_index();
+
+				if (motion_valid)
+				{
+					control_view->send_motion(control_index, &player_motion);
+				}
+
+				if (m_player_type == _simulation_player_type_local_predicted && prediction_valid)
+				{
+					control_view->send_prediction(control_index, &player_prediction);
+				}
+			}
+		}
+	}
+
+	{
+		byte temporary_storage[sizeof(player_action)];
+		c_bitstream temporary_stream(temporary_storage, sizeof(temporary_storage));
+
+		temporary_stream.begin_writing(1, 0, network_globals.enable_bitstream_structure_capture);
+		player_action_encode(&temporary_stream, action);
+		temporary_stream.finish_writing(NULL);
+
+		temporary_stream.begin_reading();
+		bool decode_success = player_action_decode(&temporary_stream, &m_current_action);
+		match_assert(THIS_FILE, 231, !temporary_stream.error_occurred());
+		temporary_stream.finish_reading();
+
+		match_assert(THIS_FILE, 235, decode_success);
+
+		m_current_action_time = game_time_get();
+	}
 }
 
 void c_simulation_player::handle_remote_synchronous_input(player_action const *action)
@@ -836,6 +900,187 @@ bool simulation_player_update_apply_remove(simulation_player_update const *playe
 	else
 	{
 		NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-remove: simulation asked us to remove unknown player [#%d]", player_update->player_index));
+	}
+
+	return success;
+}
+
+bool simulation_player_update_apply_added(simulation_player_update const *player_update)
+{
+	player_datum const *player = (player_datum const *)datum_try_and_get_absolute(player_data, player_update->player_index);
+	bool success = false;
+	bool player_update_valid = false;
+	long player_update_machine_index = NONE;
+
+	match_assert(THIS_FILE, 1151, player_update->update_type==_simulation_player_update_type_added);
+
+	if (player_update->player_left_game)
+	{
+		player_update_valid = true;
+	}
+	else if (player_update->user_index >= 0 && player_update->user_index < k_number_of_users &&
+		player_update->controller_index >= 0 && player_update->controller_index < k_number_of_controllers)
+	{
+		player_update_valid = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-added: invalid player [#%d] (in-game, user/controller [#%d]/[#%d])", player_update->player_index, player_update->user_index, player_update->controller_index));
+	}
+
+	if (player_update_valid && !player_update->player_left_game)
+	{
+		unsigned long machine_valid_mask;
+		s_machine_identifier machine_identifiers[k_maximum_machines];
+
+		players_get_machines(&machine_valid_mask, machine_identifiers);
+
+		for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+		{
+			if (TEST_BIT(machine_valid_mask, machine_index) &&
+				memcmp(&player_update->machine_identifier, &machine_identifiers[machine_index], sizeof(s_machine_identifier)) == 0)
+			{
+				player_update_machine_index = machine_index;
+				break;
+			}
+		}
+
+		if (player_update_machine_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-added: player [#%d] has unknown machine identifier (valid_machines [0x%04X])", player_update->player_index, machine_valid_mask));
+
+			player_update_valid = false;
+		}
+	}
+
+	if (player_update_valid)
+	{
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum const *test_player = player_iterator.get_datum();
+
+			if (player_iterator.get_absolute_index() != player_update->player_index &&
+				memcmp(&test_player->player_identifier, &player_update->player_identifier, sizeof(s_player_identifier)) == 0)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-added: player identifier collision [#%d] with [#%d] (machine/user/controller [#%d]/[#%d]/[#%d] [#%d]/[#%d]/[#%d])",
+					player_update->player_index, player_iterator.get_absolute_index(),
+					player_update_machine_index, player_update->user_index, player_update->controller_index,
+					test_player->machine_index, test_player->user_index, test_player->controller_index));
+
+				player_update_valid = false;
+				break;
+			}
+		}
+	}
+
+	if (player_update_valid && !player_update->player_left_game)
+	{
+		match_assert(THIS_FILE, 1231, player_update_machine_index!=NONE);
+
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum const *test_player = player_iterator.get_datum();
+
+			if (test_player->machine_index == player_update_machine_index && player_iterator.get_absolute_index() != player_update->player_index)
+			{
+				match_assert(THIS_FILE, 1243, !TEST_BIT(test_player->flags, _player_left_game_bit));
+				match_assert(THIS_FILE, 1244, memcmp(&test_player->machine_identifier, &player_update->machine_identifier, sizeof(test_player->machine_identifier))==0);
+
+				if (test_player->user_index == player_update->user_index || test_player->controller_index == player_update->controller_index)
+				{
+					NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-added: player control collision [#%d] with [#%d] (machine/user/controller [#%d]/[#%d]/[#%d] [#%d]/[#%d]/[#%d])",
+						player_update->player_index, player_iterator.get_absolute_index(),
+						player_update_machine_index, player_update->user_index, player_update->controller_index,
+						test_player->machine_index, test_player->user_index, test_player->controller_index));
+
+					player_update_valid = false;
+					break;
+				}
+			}
+		}
+	}
+
+	if (player_update_valid)
+	{
+		game_options const *game_options = game_options_get();
+		game_player_options player_options;
+		long player_index;
+
+		memset(&player_options, 0, sizeof(player_options));
+		player_options.valid = true;
+		player_options.player_left_game = player_update->player_left_game;
+
+		if (!player_options.player_left_game)
+		{
+			player_options.machine_identifier = player_update->machine_identifier;
+			player_options.user_index = (short)player_update->user_index;
+			player_options.controller_index = player_update->controller_index;
+		}
+		else
+		{
+			player_options.user_index = NONE;
+			player_options.controller_index = k_no_controller;
+		}
+
+		memcpy(&player_options.player_identifier, &player_update->player_identifier, sizeof(player_options.player_identifier));
+		memcpy(&player_options.configuration, &player_update->player_data, sizeof(player_options.configuration));
+
+		if (player_options.configuration.team_index == _game_team_none)
+		{
+		}
+		else if (game_options->game_variant.game_engine_flags.test(_game_engine_teams_enabled_bit))
+		{
+			player_options.configuration.team_index = PIN(player_options.configuration.team_index, _multiplayer_team_red, _multiplayer_team_grey);
+		}
+		else
+		{
+			player_options.configuration.team_index = (char)player_update->player_index;
+		}
+
+		NETWORK_EVENT(_network_event_level_message, ("simulation:players: apply-added: player [#%d] added, remapped team_index %d -> %d", player_update->player_index, player_update->player_data.team_index, player_options.configuration.team_index));
+
+		if (player == NULL)
+		{
+			player_index = player_new(player_update->player_index, &player_options);
+			if (player_index != NONE)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("simulation:players: apply-added: player [#%d] created", player_update->player_index));
+
+				achievement_manager::get()->update_local_player_indices();
+				success = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-added: player_new failed to create player [#%d]", player_update->player_index));
+			}
+		}
+		else
+		{
+			if (memcmp(&player->player_identifier, &player_options.player_identifier, sizeof(s_player_identifier)) == 0)
+			{
+				if (TEST_BIT(player->flags, _player_left_game_bit))
+				{
+					long player_datum_index = datum_absolute_index_to_index(player_data, player_update->player_index);
+					player_rejoined_game(player_datum_index, &player_options);
+
+					NETWORK_EVENT(_network_event_level_message, ("simulation:players: apply-added: player [#%d] rejoined game", player_update->player_index));
+
+					success = true;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-added: tried to rejoin player [#%d] but they never left", player_update->player_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:players: apply-added: tried to add player [#%d] over a different identifier", player_update->player_index));
+			}
+		}
 	}
 
 	return success;

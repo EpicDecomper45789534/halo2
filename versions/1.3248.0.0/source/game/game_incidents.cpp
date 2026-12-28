@@ -379,14 +379,14 @@ struct s_incident_host
 
 void *shell_get_game_engine(void);
 
-long game_time_get_unknown24(void);
+long game_time_get_rally_point(void);
 
 void game_incidents_update(void)
 {
 	if (game_is_campaign() && !cinematic_in_progress())
 	{
 		g_game_incidents_counter++;
-		long elapsed_ticks = g_game_incidents_counter - game_time_get_unknown24();
+		long elapsed_ticks = g_game_incidents_counter - game_time_get_rally_point();
 		s_incident_host *host = (s_incident_host *)shell_get_game_engine();
 		if (host && host->get_listener())
 		{
@@ -999,7 +999,7 @@ struct s_object_header_datum
 };
 
 bool game_globals_unknown_180c84f60(void);
-bool game_engine_unknown_180c9d050(void);
+bool game_engine_is_special_variant(void);
 void game_campaign_results_stat_increment_pair(long player_index, long other_player_index);
 void game_campaign_results_unknown_180c88f40(long player_index, long object_index, byte flag, bool is_ally);
 s_campaign_metagame_bucket const *object_get_metagame_bucket(long object_index);
@@ -1016,7 +1016,7 @@ void sound_manager_prepare_for_tag_reload(void);
 void main_set_load_complete_pending(bool pending);
 void shell_unknown_18061b3d0(void);
 void shell_unknown_18061b4c0(void);
-void network_loading_unknown_180ff3090(void);
+void network_loading_dispose(void);
 bool network_loading_initialized(void);
 void movie_set_unknown_180100070(bool flag);
 real_point3d *object_get_origin(long object_index, real_point3d *origin);
@@ -1501,7 +1501,7 @@ bool game_incidents_report_damage_kill_internal(long player_index, long victim_o
 		{
 			unit_datum *victim = (unit_datum *)object_try_and_get_and_verify_type(victim_object_index, NONE);
 			if (victim && (victim->object.damage_flags.get_unsafe() >> 15) &&
-				(game_time_get() - victim->object.magic_number) <= game_seconds_to_ticks_round(3.0f))
+				(game_time_get() - victim->object.shield_overloaded_time) <= game_seconds_to_ticks_round(3.0f))
 			{
 				flags |= 0x20;
 			}
@@ -1613,7 +1613,7 @@ void game_incidents_notify_load_completed(void)
 	}
 	if (game_is_campaign() && network_loading_initialized())
 	{
-		network_loading_unknown_180ff3090();
+		network_loading_dispose();
 	}
 	g_game_incidents_loading = false;
 	NETWORK_EVENT(_network_event_level_message, ("h2a2: GameEngineEvent_LoadCompleted"));
@@ -1652,7 +1652,7 @@ void game_incidents_notify_load_started(void)
 		NETWORK_EVENT(_network_event_level_message, ("h2a2: GameEngineEvent_LoadStarted"));
 		shell_unknown_18061b3d0();
 		g_game_incidents_loading = true;
-		if (game_engine_unknown_180c9d050())
+		if (game_engine_is_special_variant())
 		{
 			engine->set_game_state(13);
 		}
@@ -1665,7 +1665,7 @@ void game_incidents_notify_load_started(void)
 	}
 }
 
-bool game_incident_vehicle_travel_impl(long player_index, long vehicle_object_index, long time_seconds, real distance)
+bool game_incident_vehicle_travel(long player_index, long vehicle_object_index, long time_seconds, real distance)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
 	if (engine && engine->get_listener())
@@ -1680,6 +1680,11 @@ bool game_incident_vehicle_travel_impl(long player_index, long vehicle_object_in
 				long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
 				s_campaign_metagame_bucket const *bucket = object_get_metagame_bucket(vehicle_object_index);
 				match_assert(THIS_FILE, 1576, bucket);
+				if (!bucket)
+				{
+					return false;
+				}
+
 				long vehicle_type = bucket->type;
 				match_assert(THIS_FILE, 1581, vehicle_type!=halo_interface::_campaign_metagame_bucket_type_brute);
 				match_assert(THIS_FILE, 1582, vehicle_type!=halo_interface::_campaign_metagame_bucket_type_none);
@@ -1784,7 +1789,7 @@ bool game_incidents_set_mission_segment(char const *segment)
 	return true;
 }
 
-bool game_incidents_notify_skull(long player_index, long skull_index)
+bool game_incident_skull_unlocked(long player_index, long skull_index)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
 	if (engine && engine->get_listener())
@@ -1794,6 +1799,7 @@ bool game_incidents_notify_skull(long player_index, long skull_index)
 		if (player && online_get_controller_xuid(player->controller_index, &xuid))
 		{
 			_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
+			wchar_t const *user_id = incident_user_id;
 			byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
 			long skull_id;
 			switch (skull_index)
@@ -1819,7 +1825,7 @@ bool game_incidents_notify_skull(long player_index, long skull_index)
 				break;
 			}
 			void *session = engine->get_listener()->get_session();
-			engine->get_listener()->skull(incident_user_id, session, L"Halo2", skull_id, (char)difficulty);
+			engine->get_listener()->skull(user_id, session, L"Halo2", skull_id, (char)difficulty);
 			return true;
 		}
 	}

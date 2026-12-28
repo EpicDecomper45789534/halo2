@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 #include "memory/bitstream.h"
 #include "networking/messages/network_message_type_collection.h"
 
@@ -113,13 +114,38 @@ void c_network_message_type_collection::encode_message(c_bitstream *packet, long
 
 	encode_message_header(packet, message_type, message_storage_size);
 
-	t_encode_function encode = type_definition->encode_function;
-	if (!encode)
+	match_assert(THIS_FILE, 132, type_definition->encode_function);
+
+	type_definition->encode_function(packet, message_storage_size, message_storage);
+}
+
+bool c_network_message_type_collection::decode_message(c_bitstream *packet, long *message_type, long *message_storage_size, void *message_storage) const
+{
+	bool message_success = false;
+
+	match_assert(THIS_FILE, 146, packet);
+	match_assert(THIS_FILE, 147, message_type);
+	match_assert(THIS_FILE, 148, message_storage_size);
+	match_assert(THIS_FILE, 149, message_storage);
+
+	if (decode_message_header(packet, message_type, message_storage_size))
 	{
-		match_vassert(THIS_FILE, 132, false, "type_definition->encode_function");
-		encode = type_definition->encode_function;
+		s_message_type const *type_definition = &m_message_types[*message_type];
+
+		match_assert(THIS_FILE, 157, *message_type>=0 && *message_type<k_network_message_type_count);
+		match_assert(THIS_FILE, 158, type_definition->initialized);
+		match_assert(THIS_FILE, 159, *message_storage_size>=0 && *message_storage_size<=k_network_message_maximum_size);
+		match_assert(THIS_FILE, 160, *message_storage_size>=type_definition->message_size);
+		match_assert(THIS_FILE, 161, *message_storage_size<=type_definition->message_size_maximum);
+
+		memset(message_storage, 0, *message_storage_size);
+
+		match_assert(THIS_FILE, 169, type_definition->decode_function);
+
+		message_success = type_definition->decode_function(packet, *message_storage_size, message_storage);
 	}
-	encode(packet, message_storage_size, message_storage);
+
+	return message_success;
 }
 
 void c_network_message_type_collection::dispose_message(long message_type, long message_storage_size, void *message_storage) const

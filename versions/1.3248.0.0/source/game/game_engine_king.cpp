@@ -35,10 +35,18 @@
 #include "simulation/game_interface/simulation_game_engine_king.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
+#include "units/units.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_king.cpp"
+
+enum
+{
+	_king_last_player_none = NONE,
+	_king_last_player_left_hill = -2,
+	_king_last_player_hill_ended = -3
+};
 
 /* ---------- types */
 
@@ -73,6 +81,14 @@ word teams_in_hill_from_players_in_hill(word players_in_hill);
 void king_hill_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long user_data, s_rendered_geometry const *geometry);
 void get_hill_color(long player_index, real_rgb_color *color);
 void king_engine_update_scoring(void);
+void king_hill_transparent_render_proc(byte *data);
+void king_engine_handle_hill_messages(long old_players_in_hill, long new_players_in_hill);
+static long find_next_hill(long current_hill_index);
+static __forceinline void king_engine_handle_hill_end(void);
+static void bezier_curve_interpolate(real_point3d const *control_points, real t, real_point3d *result);
+void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+void game_engine_send_medal_event_with_effect(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+void game_engine_raise_player_results_statistic(long player_index, bool pass_to_team, long statistic, long value);
 
 /* ---------- globals */
 
@@ -85,6 +101,178 @@ static short king_hill_indices[k_maximum_hills];
 
 /* ---------- code */
 
+bool c_king_engine::initialize_for_new_round() const
+{
+	king_globals->hill_index = 0;
+	king_globals->hill_timer = game_seconds_integer_to_ticks(current_game_variant()->game_engine_variant.king.hill_move_time);
+	king_globals->hill.initialize(king_globals->hill_index);
+	king_globals->last_player_in_hill_index = _king_last_player_none;
+
+	return true;
+}
+
+void c_king_engine::render(long player_index) const
+{
+	if (king_globals->hill.valid())
+	{
+		king_globals->hill.render();
+	}
+}
+
+void c_king_engine::player_update(long player_index) const
+{
+	c_game_engine::player_update(player_index);
+
+	player_datum *player = player_get(player_index);
+
+	if (player->unit_index != NONE && !game_is_finished() && !game_is_predicted() && king_globals->hill.player_in_hill(player_index))
+	{
+		player->multiplayer.king_player_info.ticks_on_hill++;
+		player->multiplayer.king_player_info.consecutive_ticks_on_hill++;
+	}
+	else
+	{
+		player->multiplayer.king_player_info.ticks_on_hill = 0;
+		player->multiplayer.king_player_info.consecutive_ticks_on_hill = 0;
+	}
+
+	long vehicle_medal_ticks = game_seconds_to_ticks_round(5.0f);
+
+	if (player->unit_index != NONE && unit_is_in_vehicle(player->unit_index) && player->multiplayer.king_player_info.consecutive_ticks_on_hill == vehicle_medal_ticks)
+	{
+		game_engine_send_medal_event(player_index, NONE, _game_results_medal_king_5_seconds_on_hill_in_vehicle);
+	}
+}
+
+void c_king_engine::update() const
+{
+	if (!game_is_predicted())
+	{
+		if (!game_is_finished())
+		{
+			word new_players_in_hill = 0;
+			c_player_with_unit_iterator player_iterator;
+
+			player_iterator.begin();
+			while (player_iterator.next())
+			{
+				if (player_iterator.get_datum()->multiplayer.king_player_info.ticks_on_hill != 0)
+				{
+					SET_BIT(new_players_in_hill, DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), true);
+
+					long seconds_on_hill = (long)game_ticks_to_seconds(player_iterator.get_datum()->multiplayer.king_player_info.consecutive_ticks_on_hill);
+
+					game_engine_raise_player_results_statistic(player_iterator.get_index(), false, _game_results_statistic_king_unused2, seconds_on_hill);
+				}
+				else if (player_iterator.get_index() == king_globals->last_player_in_hill_index)
+				{
+					king_globals->last_player_in_hill_index = _king_last_player_left_hill;
+				}
+			}
+
+			if (new_players_in_hill != king_globals->players_in_hill)
+			{
+				king_engine_handle_hill_messages(king_globals->players_in_hill, new_players_in_hill);
+				king_globals->players_in_hill = new_players_in_hill;
+				simulation_action_game_engine_globals_update(FLAG(_simulation_king_update_players_in_hill_bit));
+			}
+
+			king_engine_update_scoring();
+		}
+
+		if (!game_is_finished())
+		{
+			if (current_game_variant()->game_engine_variant.king.hill_move_time != 0)
+			{
+				king_globals->hill_timer--;
+				if (king_globals->hill_timer <= 0)
+				{
+					king_globals->hill_timer = game_seconds_integer_to_ticks(current_game_variant()->game_engine_variant.king.hill_move_time);
+
+					while (true)
+					{
+						long next_hill_index = find_next_hill(king_globals->hill_index);
+
+						if (next_hill_index == NONE)
+						{
+							break;
+						}
+
+						king_globals->hill.initialize(next_hill_index);
+						if (king_globals->hill.valid())
+						{
+							if (king_globals->hill_index != next_hill_index)
+							{
+								s_game_engine_event_data event_data;
+
+								game_engine_initialize_event(_game_engine_event_type_king, _game_engine_king_event_hill_move, &event_data);
+								game_engine_send_event(&event_data);
+								king_globals->hill_index = next_hill_index;
+								king_engine_handle_hill_end();
+							}
+
+							break;
+						}
+
+						if (next_hill_index != NONE)
+						{
+							error(_error_silent, "failed to find hill #%d most likely bad point placement", king_globals->hill_index);
+						}
+					}
+
+					simulation_action_game_engine_globals_update(FLAG(_simulation_king_update_hill_index_bit));
+				}
+			}
+		}
+		else
+		{
+			king_engine_handle_hill_end();
+		}
+	}
+}
+
+static __forceinline void king_engine_handle_hill_end(void)
+{
+	if (king_globals->last_player_in_hill_index != _king_last_player_none &&
+		king_globals->last_player_in_hill_index != _king_last_player_left_hill &&
+		king_globals->last_player_in_hill_index != _king_last_player_hill_ended)
+	{
+		player_datum *player = player_get(king_globals->last_player_in_hill_index);
+
+		if (player->unit_index != NONE && unit_is_in_vehicle(player->unit_index))
+		{
+			game_engine_send_medal_event(king_globals->last_player_in_hill_index, NONE, _game_results_medal_king_last_player_in_hill_in_vehicle);
+		}
+		else
+		{
+			game_engine_send_medal_event(king_globals->last_player_in_hill_index, NONE, _game_results_medal_king_last_player_in_hill);
+		}
+	}
+
+	if (king_globals->last_player_in_hill_index != _king_last_player_none)
+	{
+		king_globals->last_player_in_hill_index = _king_last_player_hill_ended;
+	}
+}
+
+static long find_next_hill(long current_hill_index)
+{
+	long next_hill = NONE;
+	short random_index = _random_range(get_random_seed_address(), "king-next-hill", THIS_FILE, 129, 0, king_hill_count);
+
+	for (short index = 0; index < king_hill_count; index++)
+	{
+		short hill_index = (index + random_index) % king_hill_count;
+
+		if (current_hill_index != king_hill_indices[hill_index])
+		{
+			next_hill = king_hill_indices[hill_index];
+			break;
+		}
+	}
+
+	return next_hill;
+}
 
 void c_king_engine::player_activated(long player_index) const
 {
@@ -93,6 +281,81 @@ void c_king_engine::player_activated(long player_index) const
 	game_engine_initialize_event(_game_engine_event_type_king, _game_engine_king_event_game_start, &event_data);
 	event_data.audience_player_index = player_index;
 	game_engine_send_event(&event_data);
+}
+
+void king_engine_handle_hill_messages(long old_players_in_hill, long new_players_in_hill)
+{
+	word old_teams_in_hill = teams_in_hill_from_players_in_hill((word)old_players_in_hill);
+	word new_teams_in_hill = teams_in_hill_from_players_in_hill((word)new_players_in_hill);
+
+	if (old_teams_in_hill != new_teams_in_hill)
+	{
+		if (new_teams_in_hill != 0 && (new_teams_in_hill & (new_teams_in_hill - 1)) == 0)
+		{
+			long player_in_hill_index = NONE;
+			c_player_with_unit_iterator player_iterator;
+			s_game_engine_event_data event_data;
+
+			player_iterator.begin();
+			while (player_iterator.next())
+			{
+				if (player_iterator.get_datum()->multiplayer.king_player_info.ticks_on_hill != 0 &&
+					player_iterator.get_datum()->configuration.team_index != NONE &&
+					TEST_BIT(new_teams_in_hill, player_iterator.get_datum()->configuration.team_index))
+				{
+					player_in_hill_index = player_iterator.get_index();
+					break;
+				}
+			}
+
+			game_engine_initialize_event(_game_engine_event_type_king, game_engine_has_teams() ? _game_engine_king_event_hill_controlled_team : _game_engine_king_event_hill_controlled, &event_data);
+			if (player_in_hill_index != NONE)
+			{
+				game_engine_set_event_cause_player_and_team(player_in_hill_index, &event_data);
+			}
+			if (king_globals->last_player_in_hill_index == _king_last_player_none || king_globals->last_player_in_hill_index == _king_last_player_hill_ended)
+			{
+				if (king_globals->last_player_in_hill_index == _king_last_player_none)
+				{
+					game_engine_send_medal_event(player_in_hill_index, NONE, _game_results_medal_king_first_player_in_hill);
+				}
+				king_globals->last_player_in_hill_index = player_in_hill_index;
+			}
+			game_engine_send_event(&event_data);
+		}
+
+		if (new_teams_in_hill != 0 && (new_teams_in_hill & (new_teams_in_hill - 1)) != 0 &&
+			old_teams_in_hill != 0 && (old_teams_in_hill & (old_teams_in_hill - 1)) == 0)
+		{
+			word contesting_teams = new_teams_in_hill ^ old_teams_in_hill;
+
+			if (contesting_teams != 0)
+			{
+				long player_in_hill_index = NONE;
+				c_player_with_unit_iterator player_iterator;
+				s_game_engine_event_data event_data;
+
+				player_iterator.begin();
+				while (player_iterator.next())
+				{
+					if (player_iterator.get_datum()->multiplayer.king_player_info.ticks_on_hill != 0 &&
+						player_iterator.get_datum()->configuration.team_index != NONE &&
+						TEST_BIT(contesting_teams, player_iterator.get_datum()->configuration.team_index))
+					{
+						player_in_hill_index = player_iterator.get_index();
+						break;
+					}
+				}
+
+				game_engine_initialize_event(_game_engine_event_type_king, game_engine_has_teams() ? _game_engine_king_event_hill_contested_team : _game_engine_king_event_hill_contested, &event_data);
+				if (player_in_hill_index != NONE)
+				{
+					game_engine_set_event_cause_player_and_team(player_in_hill_index, &event_data);
+				}
+				game_engine_send_event(&event_data);
+			}
+		}
+	}
 }
 
 word teams_in_hill_from_players_in_hill(word players_in_hill)
@@ -142,6 +405,52 @@ void c_king_engine::render_nav_points(long user_index) const
 					draw_waypoint_group(&arrow_data);
 				}
 			}
+		}
+	}
+}
+
+void c_king_engine::player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const
+{
+	if (player_get(dead_player_index)->multiplayer.king_player_info.ticks_on_hill > 0 && !friendly_fire &&
+		killing_player_index != NONE && killing_player_index != dead_player_index)
+	{
+		game_engine_adjust_player_results_statistic(killing_player_index, game_engine_has_teams(), _game_results_statistic_king_kills_to_hill, 1);
+	}
+
+	if (killing_player_index != NONE)
+	{
+		if (!friendly_fire && killing_player_index != dead_player_index &&
+			player_get(killing_player_index)->multiplayer.king_player_info.ticks_on_hill > 0)
+		{
+			game_engine_adjust_player_results_statistic(killing_player_index, game_engine_has_teams(), _game_results_statistic_king_kills_from_hill, 1);
+		}
+
+		long killing_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+
+		if (!friendly_fire && killing_player_index != dead_player_index &&
+			player_get(killing_player_index)->multiplayer.king_player_info.ticks_on_hill > 0)
+		{
+			king_globals->consecutive_kills_from_hill[killing_player_absolute_index]++;
+			if (dead_player_index != NONE && player_get(dead_player_index)->multiplayer.king_player_info.ticks_on_hill <= 0)
+			{
+				game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, _game_results_medal_king_killed_player_outside_hill);
+			}
+			if (king_globals->consecutive_kills_from_hill[killing_player_absolute_index] == 5)
+			{
+				game_engine_send_medal_event_with_effect(killing_player_index, NONE, _game_results_medal_king_5_kills_from_hill);
+			}
+		}
+		else
+		{
+			king_globals->consecutive_kills_from_hill[killing_player_absolute_index] = 0;
+		}
+
+		player_datum *dead_player = player_get(dead_player_index);
+
+		if (!friendly_fire && killing_player_index != dead_player_index && dead_player->multiplayer.king_player_info.ticks_on_hill > 0 &&
+			dead_player->multiplayer.king_player_info.consecutive_ticks_on_hill > player_get(killing_player_index)->multiplayer.king_player_info.consecutive_ticks_on_hill)
+		{
+			game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, _game_results_medal_king_killed_player_longer_in_hill);
 		}
 	}
 }
@@ -227,6 +536,157 @@ void c_king_hill::get_netpoint_positions(real_point3d positions[])
 	}
 }
 
+void c_king_hill::get_spline_control_points(real_point3d const positions[], long spline_index, real_point3d *control_points)
+{
+	long index_0 = 2 * spline_index - 1;
+	long index_1 = 2 * spline_index;
+	long index_2 = 2 * spline_index + 1;
+	long index_3 = 2 * spline_index + 2;
+
+	if (index_0 < 0)
+	{
+		index_0 += m_netpoint_count;
+	}
+
+	if (index_3 >= m_netpoint_count)
+	{
+		index_3 -= m_netpoint_count;
+	}
+
+	real_point3d const *point_0 = &positions[index_0];
+	real_point3d const *point_1 = &positions[index_1];
+	real_point3d const *point_2 = &positions[index_2];
+	real_point3d const *point_3 = &positions[index_3];
+
+	add_vectors3d((real_vector3d const *)point_0, (real_vector3d const *)point_1, (real_vector3d *)&control_points[0]);
+	scale_vector3d((real_vector3d const *)&control_points[0], 0.5f, (real_vector3d *)&control_points[0]);
+	control_points[1] = *point_1;
+	control_points[2] = *point_2;
+	add_vectors3d((real_vector3d const *)point_2, (real_vector3d const *)point_3, (real_vector3d *)&control_points[3]);
+	scale_vector3d((real_vector3d const *)&control_points[3], 0.5f, (real_vector3d *)&control_points[3]);
+}
+
+void c_king_hill::compute_test_shell(long hill_index)
+{
+	long spline_count = m_netpoint_count / 2;
+	long destination_point_index = 0;
+	real_point3d netpoint_positions[k_maximum_hill_netpoints];
+	long spline_index;
+
+	get_netpoint_positions(netpoint_positions);
+	for (spline_index = 0; spline_index < spline_count; spline_index++)
+	{
+		long point_count = m_spline_point_counts[spline_index];
+		real_point3d curve_control_points[4];
+		long point_index;
+
+		get_spline_control_points(netpoint_positions, spline_index, curve_control_points);
+		for (point_index = 0; point_index < point_count; point_index++)
+		{
+			real t = (real)point_index / (real)point_count;
+			real_point3d point;
+
+			match_assert(THIS_FILE, 947, destination_point_index<k_maximum_hill_points);
+
+			bezier_curve_interpolate(curve_control_points, t, &point);
+			m_points[destination_point_index].x = point.x;
+			m_points[destination_point_index].y = point.y;
+			destination_point_index++;
+		}
+	}
+
+	m_perimeter = 0.0f;
+	for (long point_index = 0; point_index < k_maximum_hill_points; point_index++)
+	{
+		long previous_point_index = point_index != 0 ? point_index - 1 : k_maximum_hill_points - 1;
+
+		m_perimeter += distance2d(&m_points[point_index], &m_points[previous_point_index]);
+	}
+
+	{
+		long netpoint_count = m_netpoint_count;
+		long netpoint_index;
+
+		m_center = *global_origin3d;
+		for (netpoint_index = 0; netpoint_index < netpoint_count; netpoint_index++)
+		{
+			m_center.x = m_center.x + netpoint_positions[netpoint_index].x;
+			m_center.y = m_center.y + netpoint_positions[netpoint_index].y;
+			m_center.z = m_center.z + netpoint_positions[netpoint_index].z;
+		}
+		scale_vector3d((real_vector3d const *)&m_center, 1.0f / (real)netpoint_count, (real_vector3d *)&m_center);
+
+		m_radius = 0.0f;
+		for (netpoint_index = 0; netpoint_index < netpoint_count; netpoint_index++)
+		{
+			real distance_squared = distance_squared2d((real_point2d const *)&m_center, (real_point2d const *)&netpoint_positions[netpoint_index]);
+
+			m_radius = MAX(m_radius, distance_squared);
+		}
+		m_radius = sqrtf(m_radius);
+	}
+
+	{
+		long netpoint_count = m_netpoint_count;
+		long netpoint_index;
+
+		m_bottom = m_center.z;
+		m_top = m_center.z;
+		for (netpoint_index = 0; netpoint_index < netpoint_count; netpoint_index++)
+		{
+			m_bottom = MIN(m_bottom, netpoint_positions[netpoint_index].z);
+			m_top = MAX(m_top, netpoint_positions[netpoint_index].z);
+		}
+	}
+
+	{
+		long const maximum_height_netpoints = 8;
+		long height_indices[maximum_height_netpoints];
+		long height_netpoint_count = find_netpoints(NULL, 0.0f, 0.0f, hill_index + _netpoint_type_hill_first, _netpoint_team_none, 1, maximum_height_netpoints, height_indices);
+		long height_netpoint_index;
+
+		for (height_netpoint_index = 0; height_netpoint_index < height_netpoint_count; height_netpoint_index++)
+		{
+			real_point3d position;
+
+			scenario_netpoint_get_position_and_facing(height_indices[height_netpoint_index], &position, NULL);
+			m_bottom = MIN(m_bottom, position.z);
+			m_top = MAX(m_top, position.z);
+		}
+	}
+
+	m_bottom = m_bottom - 0.1f;
+	m_top = m_top + 0.8f;
+}
+
+static void bezier_curve_interpolate(real_point3d const *control_points, real t, real_point3d *result)
+{
+	real t_vector[4] = { t * t * t, t * t, t, 1.0f };
+	real basis_matrix[4][4] =
+	{
+		{ -1.0f, 3.0f, -3.0f, 1.0f },
+		{ 3.0f, -6.0f, 3.0f, 0.0f },
+		{ -3.0f, 3.0f, 0.0f, 0.0f },
+		{ 1.0f, 0.0f, 0.0f, 0.0f }
+	};
+	real weights[4];
+	long i;
+
+	for (i = 0; i < 4; i++)
+	{
+		weights[i] = 0.0f;
+		for (long j = 0; j < 4; j++)
+		{
+			weights[i] += t_vector[j] * basis_matrix[i][j];
+		}
+	}
+
+	*result = *global_origin3d;
+	result->x = weights[0] * control_points[0].x + weights[1] * control_points[1].x + weights[2] * control_points[2].x + weights[3] * control_points[3].x;
+	result->y = weights[0] * control_points[0].y + weights[1] * control_points[1].y + weights[2] * control_points[2].y + weights[3] * control_points[3].y;
+	result->z = weights[0] * control_points[0].z + weights[1] * control_points[1].z + weights[2] * control_points[2].z + weights[3] * control_points[3].z;
+}
+
 void king_hill_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long user_data, s_rendered_geometry const *geometry)
 {
 	c_king_hill *hill = &king_globals->hill;
@@ -302,6 +762,74 @@ void get_hill_color(long player_index, real_rgb_color *color)
 	}
 }
 
+void king_hill_transparent_render_proc(byte *data)
+{
+	render_submit_render_transparent(data, widgets_render_build_default, king_hill_opaque_render_proc);
+}
+
+void c_king_hill::render()
+{
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1158, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1159, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+
+	render_submit_shader_and_part_to_primitive(0, match_assert_return(THIS_FILE, 1160, constants)->hill_shader.index, NONE, 640.0f, widgets_render_build_default, king_hill_opaque_render_proc, king_hill_transparent_render_proc, NONE, NONE, &m_center, NULL);
+}
+
+bool c_king_hill::player_in_hill(long player_index)
+{
+	bool inside = false;
+
+	if (player_index != NONE && valid())
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			real_point3d position;
+
+			object_get_origin(player->unit_index, &position);
+			if (position.z >= m_bottom && position.z <= m_top &&
+				distance_squared2d((real_point2d const *)&position, (real_point2d const *)&m_center) < SQR(m_radius))
+			{
+				long crossing_count = 0;
+				real_point2d test_position;
+
+				test_position.x = position.x;
+				test_position.y = position.y;
+				for (long point_index = 0; point_index < k_maximum_hill_points; point_index++)
+				{
+					real ua;
+					real ub;
+					real_point2d *point1;
+					long last_index = point_index != 0 ? point_index - 1 : k_maximum_hill_points - 1;
+					real_point2d *point0 = &m_points[last_index];
+					real denom;
+
+					point1 = &m_points[point_index];
+					denom = -(point1->y - point0->y) * 100.0f;
+
+					if ((real)fabs(denom) > 0.0001f)
+					{
+						ua = ((point0->y - test_position.y) * 100.0f) / denom;
+						ub = ((point0->y - test_position.y) * (point1->x - point0->x) - (point0->x - test_position.x) * (point1->y - point0->y)) / denom;
+
+						if (ua >= 0.0f && ua < 1.0f && ub >= 0.0f && ub < 1.0f)
+						{
+							crossing_count++;
+						}
+					}
+				}
+
+				inside = crossing_count & 1;
+			}
+		}
+	}
+
+	return inside;
+}
+
 bool c_king_hill::valid()
 {
 	return m_netpoint_count >= 4 && (m_netpoint_count & 1) == 0;
@@ -353,59 +881,6 @@ void c_king_hill::render_nav_points(long user_index)
 		arrow_data.icons[0].player_index = NONE;
 		draw_waypoint_group(&arrow_data);
 	}
-}
-
-bool c_king_hill::player_in_hill(long player_index)
-{
-	bool inside = false;
-
-	if (player_index != NONE && valid())
-	{
-		player_datum *player = player_get(player_index);
-
-		if (player->unit_index != NONE)
-		{
-			real_point3d position;
-
-			object_get_origin(player->unit_index, &position);
-			if (position.z >= m_bottom && position.z <= m_top &&
-				distance_squared2d((real_point2d const *)&position, (real_point2d const *)&m_center) < SQR(m_radius))
-			{
-				long crossing_count = 0;
-				real_point2d test_position;
-
-				test_position.x = position.x;
-				test_position.y = position.y;
-				for (long point_index = 0; point_index < k_maximum_hill_points; point_index++)
-				{
-					real ua;
-					real ub;
-					real_point2d *point1;
-					long last_index = point_index != 0 ? point_index - 1 : k_maximum_hill_points - 1;
-					real_point2d *point0 = &m_points[last_index];
-					real denom;
-
-					point1 = &m_points[point_index];
-					denom = -(point1->y - point0->y) * 100.0f;
-
-					if (fabs(denom) > 0.0001f)
-					{
-						ua = ((point0->y - test_position.y) * 100.0f) / denom;
-						ub = ((point0->y - test_position.y) * (point1->x - point0->x) - (point0->x - test_position.x) * (point1->y - point0->y)) / denom;
-
-						if (ua >= 0.0f && ua < 1.0f && ub >= 0.0f && ub < 1.0f)
-						{
-							crossing_count++;
-						}
-					}
-				}
-
-				inside = crossing_count & 1;
-			}
-		}
-	}
-
-	return inside;
 }
 
 void c_king_hill::build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers)

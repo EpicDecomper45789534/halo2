@@ -160,7 +160,7 @@ def object_functions(path, wanted=None, *, literals=None):
     if machine != 0x8664 or optional:
         raise ValueError(f"{path} is not an AMD64 object")
     strings = table + total * 18
-    symbols, functions = {}, {}
+    symbols, functions, catches = {}, {}, {}
     i = 0
     while i < total:
         raw, offset, section, kind, _, aux = struct.unpack_from("<8sIhH2B", data, table + i * 18)
@@ -175,11 +175,18 @@ def object_functions(path, wanted=None, *, literals=None):
             if offset or not pos or not size or pos + size > len(data):
                 raise ValueError(f"{name}: unsupported literal layout")
             literals[name] = data[pos:pos + size]
-        if section > 0 and kind == 0x20:
+        if section > 0 and kind == 0x20 and name.startswith("__catch$"):
+            # MSVC also names the place behind the prologue of a catch block's funclet.
+            catches[section] = name, offset
+        elif section > 0 and kind == 0x20:
             if section > count or section in functions or offset:
                 raise ValueError(f"{name}: expected one function per section, compile with /Gy")
             functions[section] = name
         i += 1 + aux
+    for section, (name, offset) in catches.items():
+        size, = struct.unpack_from("<I", data, 20 + (section - 1) * 40 + 16)
+        if not functions.get(section, "").startswith("?catch$") or offset >= size:
+            raise ValueError(f"{name}: not inside a catch funclet")
 
     for section, name in functions.items():
         if wanted is not None and name not in wanted:

@@ -139,3 +139,27 @@ public:
 private:
 	t_storage m_flags;
 };
+
+template<typename t_type, typename t_storage_type, long k_minimum_value, long k_maximum_value_plus_one>
+class c_enum
+{
+public:
+	operator t_type() const
+	{
+		return static_cast<t_type>(m_value);
+	}
+
+	bool in_range() const
+	{
+		return m_value >= k_minimum_value && m_value < k_maximum_value_plus_one;
+	}
+
+	void set_raw_value(t_storage_type value)
+	{
+		m_value = value;
+		match_assert(STATIC_ARRAYS_H, 602, in_range());
+	}
+
+private:
+	t_storage_type m_value;
+};

@@ -17,8 +17,13 @@ struct window_data
 	long unknown20;
 	long display_width;
 	long display_height;
+	HWND__ *hWndPresentTarget;
+	int nCmdShow;
+	void *MainWndProc;
+	wchar_t class_name[64];
+	wchar_t window_title[64];
 };
 
 extern window_data window_globals;
 
-static_assert(sizeof(window_data) == 0x30, "window_data");
+static_assert(sizeof(window_data) == 0x148, "window_data");

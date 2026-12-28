@@ -52,6 +52,37 @@ c_saved_game_file_actions_list::c_saved_game_file_actions_list(short controller_
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_saved_game_file_actions_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 57, item!=NULL);
+
+	c_text_widget *text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
+	if (text != NULL)
+	{
+		string_id action_string_id;
+		long datum_index = item->get_data_index();
+		short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+
+		switch (index)
+		{
+		case _saved_game_file_action_edit:
+			action_string_id = _string_id_edit;
+			break;
+		case _saved_game_file_action_rename:
+			action_string_id = _string_id_rename;
+			break;
+		case _saved_game_file_action_delete:
+			action_string_id = _string_id_delete;
+			break;
+		default:
+			action_string_id = _string_id_invalid;
+			break;
+		}
+
+		text->set_string_from_string_id(action_string_id);
+	}
+}
+
 void c_saved_game_file_actions_list::item_selected(s_event_record *const &event, long const &datum_index)
 {
 	if (datum_index != NONE)
@@ -262,6 +293,28 @@ void c_saved_game_file_actions_list::delete_variant(e_controller_index controlle
 			&c_screen_variant_editing_options::delete_edit_variant_confirmation_callback,
 			_ui_error_confirm_delete_variant);
 	}
+}
+
+c_screen_widget *c_screen_saved_game_file_actions::load_for_player_profile(c_screen_widget_setup_parameters *parameters)
+{
+	c_screen_saved_game_file_actions *screen = UI_NEW(THIS_FILE, 386)
+		c_screen_saved_game_file_actions(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+	match_assert(THIS_FILE, 387, screen != NULL);
+	screen->set_allocated(true);
+	screen->set_saved_game_file_type(_saved_game_file_type_player_profile);
+	user_interface_advance_to_screen(screen, parameters);
+	return screen;
+}
+
+c_screen_widget *c_screen_saved_game_file_actions::load_for_multiplayer_variant(c_screen_widget_setup_parameters *parameters)
+{
+	c_screen_saved_game_file_actions *screen = UI_NEW(THIS_FILE, 398)
+		c_screen_saved_game_file_actions(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+	match_assert(THIS_FILE, 399, screen != NULL);
+	screen->set_allocated(true);
+	screen->set_saved_game_file_type(_saved_game_file_type_game_variant_slayer);
+	user_interface_advance_to_screen(screen, parameters);
+	return screen;
 }
 
 c_screen_saved_game_file_actions::c_screen_saved_game_file_actions(e_user_interface_channel channel, e_window_index window_index, short controller_mask) :

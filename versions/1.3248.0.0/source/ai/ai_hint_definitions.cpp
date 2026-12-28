@@ -125,7 +125,58 @@ short ai_hint_get_vault_markers(long object_index, object_marker *markers, short
 	return current_index;
 }
 
-bool ai_hint_find_vault_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref);
+bool ai_hint_find_vault_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref)
+{
+	bool result = false;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+	if (movement_properties == NULL)
+	{
+		result = false;
+	}
+	else
+	{
+		real_point3d best_point;
+		short num_markers = 0;
+		short best_marker_index = NONE;
+		real best_score = k_real_max;
+		object_marker markers[k_max_object_hint_markers];
+		match_assert(THIS_FILE, 2648, marker_ref);
+		num_markers = ai_hint_get_vault_markers(object_index, markers, NUMBEROF(markers), movement_properties->movement_hint_flags);
+		for (short marker_index = 0; marker_index < num_markers; marker_index++)
+		{
+			if (ai_hint_marker_valid(&markers[marker_index]))
+			{
+				real_vector3d temp_point_to_actor;
+				real temp_dot;
+				real_point3d temp_point;
+				real temp_distance;
+				real temp_score;
+				ai_hint_find_closest_point(&markers[marker_index], &actor->input.position.body_position, radius, &temp_point);
+				vector_from_points3d(&temp_point, &actor->input.position.body_position, &temp_point_to_actor);
+				temp_distance = normalize3d(&temp_point_to_actor);
+				temp_dot = fabs(dot_product3d(&temp_point_to_actor, &markers[marker_index].matrix.left));
+				temp_score = temp_distance * (3.0f / (1.0f + 2.0f * temp_dot));
+				if (temp_score < best_score)
+				{
+					best_score = temp_score;
+					best_marker_index = marker_index;
+					best_point = temp_point;
+				}
+			}
+		}
+		if (best_marker_index != NONE)
+		{
+			*marker_ref = markers[best_marker_index];
+			if (point_ref)
+			{
+				*point_ref = best_point;
+			}
+			result = true;
+		}
+	}
+	return result;
+}
 
 short ai_hint_get_mount_markers(long object_index, object_marker *markers, short max_mount_hints, short movement_flags)
 {
@@ -415,7 +466,9 @@ void user_hint_render_parallelogram(user_hint_parallelogram *parallelogram)
 	add_vectors3d((real_vector3d const *)&wp0, (real_vector3d const *)&wp1, (real_vector3d *)&mean);
 	add_vectors3d((real_vector3d const *)&mean, (real_vector3d const *)&wp2, (real_vector3d *)&mean);
 	add_vectors3d((real_vector3d const *)&mean, (real_vector3d const *)&wp3, (real_vector3d *)&mean);
-	scale_vector3d((real_vector3d const *)&mean, 0.25f, (real_vector3d *)&mean);
+	mean.x *= 0.25f;
+	mean.y *= 0.25f;
+	mean.z *= 0.25f;
 	render_debug_string_at_point(&mean, "parallelogram", global_real_argb_blue);
 }
 
@@ -440,8 +493,6 @@ void render_flight_hint(user_flight_hint *flight_hint)
 }
 
 void render_flight_hints(void);
-
-void ai_render_user_hints(void);
 
 void render_jump_hint(pathfinding_data *pf_data, long hint_index);
 
@@ -519,6 +570,33 @@ void ai_render_object_hints(bool active_only)
 		render_vault_hints(iterator.index, flags, active_only);
 		render_mount_hints(iterator.index, flags, active_only);
 	}
+}
+
+void ai_render_object_properties(void)
+{
+#ifdef TAG_BUILD
+	s_object_iterator iterator;
+	object_datum *object;
+
+	object_iterator_begin(&iterator, _object_mask_biped | _object_mask_vehicle | _object_mask_crate, 0);
+	while ((object = object_iterator_next(&iterator)) != NULL)
+	{
+		object_definition *definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		if (definition->object.ai_properties.count > 0)
+		{
+			object_ai_properties *properties = TAG_BLOCK_GET_ELEMENT(&definition->object.ai_properties, 0, object_ai_properties);
+			char string[200];
+
+			ai_debug_drawstack_setup(&object->object.bounding_sphere_center);
+			render_debug_string_at_point(
+				ai_debug_drawstack(),
+				csnzprintf(string, sizeof(string), "leap size: %s", character_jump_height_enum_strings[properties->leap_jump_speed]),
+				global_real_argb_blue);
+			render_debug_string_at_point(ai_debug_drawstack(), object_ai_size_enum_strings[properties->ai_size], global_real_argb_blue);
+		}
+	}
+#endif
 }
 
 void ai_render_object_properties(void);
@@ -929,6 +1007,37 @@ void render_flight_hints(void)
 			user_flight_hint *flight_hint = TAG_BLOCK_GET_ELEMENT(&user->flight_hints, flight_hint_index, user_flight_hint);
 			render_flight_hint(flight_hint);
 		}
+	}
+}
+
+void ai_render_user_hints(void)
+{
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+	if (pf_data && pf_data->user_hints.count > 0)
+	{
+		user_hint_data *hints = TAG_BLOCK_GET_ELEMENT(&pf_data->user_hints, 0, user_hint_data);
+		for (short point_index = 0; point_index < hints->point_geometry.count; point_index++)
+		{
+			user_hint_render_point(TAG_BLOCK_GET_ELEMENT(&hints->point_geometry, point_index, user_hint_point));
+		}
+		for (short ray_index = 0; ray_index < hints->ray_geometry.count; ray_index++)
+		{
+			user_hint_render_ray(TAG_BLOCK_GET_ELEMENT(&hints->ray_geometry, ray_index, user_hint_ray));
+		}
+		for (short line_segment_index = 0; line_segment_index < hints->line_segment_geometry.count; line_segment_index++)
+		{
+			user_hint_render_line_segment(TAG_BLOCK_GET_ELEMENT(&hints->line_segment_geometry, line_segment_index, user_hint_line_segment));
+		}
+		for (short parallelogram_index = 0; parallelogram_index < hints->parallelogram_geometry.count; parallelogram_index++)
+		{
+			user_hint_render_parallelogram(TAG_BLOCK_GET_ELEMENT(&hints->parallelogram_geometry, parallelogram_index, user_hint_parallelogram));
+		}
+		for (short polygon_index = 0; polygon_index < hints->polygon_geometry.count; polygon_index++)
+		{
+			user_hint_render_polygon(TAG_BLOCK_GET_ELEMENT(&hints->polygon_geometry, polygon_index, user_hint_polygon));
+		}
+		render_well_hints(pf_data);
+		render_flight_hints();
 	}
 }
 

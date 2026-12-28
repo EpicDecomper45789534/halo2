@@ -51,6 +51,8 @@
 /* the program loads this number from a variable of this file; the name is ours */
 static real const k_maximum_melee_target_distance_squared = 4.0f;
 
+#define BITSTREAM_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h"
+
 /* ---------- types */
 
 struct s_simulation_unit_creation_data
@@ -109,6 +111,28 @@ static real const k_active_camouflage_regrowth_maximum = 1.0f;
 static real const k_melee_damage_scale_minimum = 0.0f;
 static real const k_melee_damage_scale_maximum = 1.0f;
 
+/* ---------- private code */
+
+template<long k_size_in_bits, size_t k_maximum_count>
+void write_enum(c_bitstream *packet, char const *name, short value)
+{
+	match_assert(BITSTREAM_H, 331, value!=NONE);
+	match_assert(BITSTREAM_H, 332, VALID_INDEX(value, k_maximum_count));
+
+	packet->write_integer(name, value, k_size_in_bits);
+}
+
+template<long k_size_in_bits, size_t k_maximum_count>
+long read_enum(c_bitstream *packet, char const *name)
+{
+	long value = packet->read_integer(name, k_size_in_bits);
+
+	match_assert(BITSTREAM_H, 505, value!=NONE);
+	match_assert(BITSTREAM_H, 506, VALID_INDEX(value, k_maximum_count));
+
+	return value;
+}
+
 /* ---------- public code */
 
 bool c_simulation_unit_entity_definition::object_required_to_join_game(long unit_index)
@@ -149,6 +173,65 @@ void c_simulation_unit_entity_definition::write_creation_description_to_string(
 	csnzprintf(buffer, buffer_length, "unit creation: relevance=%5.3f", relevance);
 }
 
+void c_simulation_unit_entity_definition::entity_creation_encode(
+	long creation_data_size,
+	void const *creation_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_unit_creation_data const *unit_creation_data = (s_simulation_unit_creation_data const *)creation_data;
+
+	match_assert(THIS_FILE, 883, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 884, creation_data);
+	match_assert(THIS_FILE, 885, packet);
+
+	packet->push_structure("unit-creation", NONE, 0);
+	object_creation_encode(&unit_creation_data->object_creation, packet, use_entity_index);
+	player_appearance_encode(packet, &unit_creation_data->player_appearance);
+	packet->write_bool("team-valid", unit_creation_data->team_index != NONE);
+	if (unit_creation_data->team_index != NONE)
+	{
+		packet->write_integer("team", unit_creation_data->team_index, 4);
+	}
+	packet->pop_structure("unit-creation", NONE);
+}
+
+bool c_simulation_unit_entity_definition::entity_creation_decode(
+	long creation_data_size,
+	void *creation_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_unit_creation_data *unit_creation_data = (s_simulation_unit_creation_data *)creation_data;
+	bool decode_success;
+	bool object_success;
+	bool appearance_success;
+
+	match_assert(THIS_FILE, 916, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 917, creation_data);
+	match_assert(THIS_FILE, 918, packet);
+
+	packet->push_structure("unit-creation", NONE, 0);
+	object_success = object_creation_decode(&unit_creation_data->object_creation, packet, use_entity_index);
+	appearance_success = player_appearance_decode(packet, &unit_creation_data->player_appearance);
+	if (packet->read_bool("team-valid"))
+	{
+		unit_creation_data->team_index = (short)packet->read_integer("team", 4);
+	}
+	else
+	{
+		unit_creation_data->team_index = NONE;
+	}
+	packet->pop_structure("unit-creation", NONE);
+
+	decode_success = !packet->overflowed();
+	decode_success = decode_success && object_success;
+	decode_success = decode_success && appearance_success;
+
+	return decode_success;
+}
+
 void c_simulation_unit_entity_definition::write_update_description_to_string(
 	s_simulation_entity const *entity,
 	s_entity_update_data const *update_data,
@@ -164,6 +247,358 @@ void c_simulation_unit_entity_definition::write_update_description_to_string(
 	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "unit update:%srelevance=%5.3f:period=%d", object_description, relevance, update_period);
+}
+
+bool c_simulation_unit_entity_definition::entity_update_encode(
+	bool initial_update,
+	unsigned long update_mask,
+	unsigned long *update_mask_written,
+	long state_data_size,
+	void const *state_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	long must_leave_space_bits,
+	bool use_entity_index)
+{
+	s_simulation_unit_state_data const *unit_state_data = (s_simulation_unit_state_data const *)state_data;
+	bool wrote_update = false;
+	unsigned long object_update_mask;
+	long object_must_leave_space_bits;
+
+	match_assert(THIS_FILE, 1241, update_mask!=0);
+	match_assert(THIS_FILE, 1242, (update_mask & ~MASK(k_simulation_unit_update_flag_count))==0);
+	match_assert(THIS_FILE, 1243, update_mask_written);
+	match_assert(THIS_FILE, 1244, *update_mask_written==0);
+	match_assert(THIS_FILE, 1245, state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 1246, state_data);
+	match_assert(THIS_FILE, 1247, packet);
+
+	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	object_must_leave_space_bits = must_leave_space_bits + 14;
+	packet->push_structure("unit-update", NONE, 0);
+	if (object_update_encode(initial_update, object_update_mask, update_mask_written, &unit_state_data->object_state, packet, object_must_leave_space_bits, ensure_object_position_update_quantization_inside_bsp(), use_entity_index))
+	{
+		c_entity_update_encode_helper update;
+		long first_update_flag = k_simulation_object_update_flag_count;
+		long update_flag_count = k_simulation_unit_update_flag_count - first_update_flag;
+		unsigned long unit_update_mask = update_mask & (MASK(update_flag_count) << first_update_flag);
+
+		if (update.make_room_for_update(packet, must_leave_space_bits, first_update_flag, update_flag_count, unit_update_mask))
+		{
+			if (update.write_component_header(_simulation_unit_update_control_bit, "control-exists"))
+			{
+				packet->write_bool("controlling-player-exists", unit_state_data->controlling_player_absolute_index != NONE);
+				if (unit_state_data->controlling_player_absolute_index != NONE)
+				{
+					packet->write_integer("controlling-player-index", unit_state_data->controlling_player_absolute_index, 4);
+				}
+
+				packet->write_bool("controlling-actor-exists", unit_state_data->controlling_simulation_actor_index != NONE);
+				if (unit_state_data->controlling_simulation_actor_index != NONE)
+				{
+					packet->write_integer("controlling-actor-index", unit_state_data->controlling_simulation_actor_index, 4);
+				}
+			}
+			update.finish_component();
+
+			if (update.write_component_header(_simulation_unit_update_parent_vehicle_bit, "parent-vehicle-exists"))
+			{
+				if (use_entity_index)
+				{
+					bool update_possible = true;
+
+					if (unit_state_data->parent_vehicle_entity_index != NONE && telemetry_data)
+					{
+						match_assert(THIS_FILE, 1301, telemetry_data->provider);
+						update_possible = telemetry_data->provider->entity_is_active(unit_state_data->parent_vehicle_entity_index);
+					}
+
+					if (update_possible)
+					{
+						packet->write_bool("parent-vehicle-exists", unit_state_data->parent_vehicle_entity_index != NONE);
+						if (unit_state_data->parent_vehicle_entity_index != NONE)
+						{
+							replication_entity_index_encode(packet, unit_state_data->parent_vehicle_entity_index);
+							packet->write_integer("parent-seat", unit_state_data->parent_seat_index, 5);
+						}
+					}
+					else
+					{
+						update.skip_component();
+					}
+				}
+				else
+				{
+					packet->write_bool("parent-gamestate-exists", unit_state_data->parent_vehicle_gamestate_index != NONE);
+					if (unit_state_data->parent_vehicle_gamestate_index != NONE)
+					{
+						packet->write_integer("parent-gamestate-index", unit_state_data->parent_vehicle_gamestate_index, SIZEOF_BITS(unit_state_data->parent_vehicle_gamestate_index));
+						packet->write_integer("parent-seat", unit_state_data->parent_seat_index, 5);
+					}
+				}
+			}
+			update.finish_component();
+
+			if (update.write_component_header(_simulation_unit_update_desired_aiming_vector_bit, "desired-aiming-vector-exists"))
+			{
+				packet->write_unit_vector("desired-aiming-vector", &unit_state_data->desired_aiming_vector);
+			}
+			update.finish_component();
+
+			if (update.write_component_header(_simulation_unit_update_desired_weapon_bit, "desired-weapon-set-exists"))
+			{
+				packet->write_integer("desired-weapon-set-identifier", unit_state_data->desired_weapon_set.set_identifier + 1, 5);
+				packet->write_integer("desired-primary-weapon", unit_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] + 1, 3);
+				packet->write_integer("desired-secondary-weapon", unit_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] + 1, 3);
+			}
+			update.finish_component();
+
+			for (long weapon_num = 0; weapon_num < NUMBEROF(unit_state_data->weapons); weapon_num++)
+			{
+				if (update.write_component_header(_simulation_unit_update_first_weapon_type_bit + weapon_num, "weapon-type-exists"))
+				{
+					s_simulation_unit_weapon_state_data const *weapon_state_data = &unit_state_data->weapons[weapon_num];
+
+					simulation_definition_index_encode("weapon-definition-index", packet, weapon_state_data->weapon_definition_index);
+					packet->write_integer("multiplayer-team-index", weapon_state_data->multiplayer_weapon_identifier + 1, 4);
+				}
+				update.finish_component();
+
+				if (update.write_component_header(_simulation_unit_update_first_weapon_state_bit + weapon_num, "weapon-state-exists"))
+				{
+					s_simulation_unit_weapon_state_data const *weapon_state_data = &unit_state_data->weapons[weapon_num];
+
+					packet->write_integer("rounds-loaded", weapon_state_data->rounds_loaded, 8);
+					packet->write_integer("rounds-inventory", weapon_state_data->rounds_inventory, 11);
+					packet->write_quantized_real("age", weapon_state_data->age, k_weapon_age_minimum, k_weapon_age_maximum, 7, true);
+				}
+				update.finish_component();
+			}
+
+			if (update.write_component_header(_simulation_unit_update_grenade_counts_bit, "grenade-counts-exists"))
+			{
+				packet->write_raw_data("grenade-counts", unit_state_data->grenade_counts, SIZEOF_BITS(unit_state_data->grenade_counts));
+			}
+			update.finish_component();
+
+			if (update.write_component_header(_simulation_unit_update_active_camouflage_bit, "active-camo-exists"))
+			{
+				packet->write_bool("active-camo-active", unit_state_data->active_camouflage_active);
+				packet->write_quantized_real("active-camo", unit_state_data->active_camouflage, k_active_camouflage_minimum, k_active_camouflage_maximum, 6, true);
+				packet->write_quantized_real("active-camo-regrowth", unit_state_data->active_camouflage_regrowth_rate, k_active_camouflage_regrowth_minimum, k_active_camouflage_regrowth_maximum, 6, true);
+			}
+			update.finish_component();
+
+			update.finish_update(update_mask_written);
+			wrote_update = true;
+		}
+	}
+	packet->pop_structure("unit-update", NONE);
+
+	return wrote_update;
+}
+
+bool c_simulation_unit_entity_definition::entity_update_decode(
+	bool initial_update,
+	unsigned long *update_mask,
+	long state_data_size,
+	void *state_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_unit_state_data *unit_state_data = (s_simulation_unit_state_data *)state_data;
+	bool decode_success = true;
+	bool object_success;
+
+	match_assert(THIS_FILE, 1420, update_mask);
+	match_assert(THIS_FILE, 1421, *update_mask==0);
+	match_assert(THIS_FILE, 1422, state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 1423, state_data);
+	match_assert(THIS_FILE, 1424, packet);
+
+	packet->push_structure("unit-update", NONE, 0);
+	object_success = object_update_decode(initial_update, update_mask, &unit_state_data->object_state, packet, use_entity_index);
+	decode_success = decode_success && object_success;
+	if (!decode_success)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode object"));
+	}
+
+	if (packet->read_bool("control-exists"))
+	{
+		if (packet->read_bool("controlling-player-exists"))
+		{
+			unit_state_data->controlling_player_absolute_index = (short)packet->read_integer("controlling-player-index", 4);
+			decode_success = decode_success && IN_RANGE_INCLUSIVE(unit_state_data->controlling_player_absolute_index, 0, k_maximum_players);
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode controlling player index"));
+			}
+		}
+		else
+		{
+			unit_state_data->controlling_player_absolute_index = NONE;
+		}
+
+		if (packet->read_bool("controlling-actor-exists"))
+		{
+			unit_state_data->controlling_simulation_actor_index = (short)packet->read_integer("controlling-actor-index", 4);
+			decode_success = decode_success && IN_RANGE_INCLUSIVE(unit_state_data->controlling_simulation_actor_index, 0, k_maximum_players);
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode controlling actor index"));
+			}
+		}
+		else
+		{
+			unit_state_data->controlling_simulation_actor_index = NONE;
+		}
+
+		decode_success = decode_success && (unit_state_data->controlling_player_absolute_index == NONE || unit_state_data->controlling_simulation_actor_index == NONE);
+		if (!decode_success)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, bad controlling_player_absolute_index/controlling_simulation_actor_index"));
+		}
+
+		SET_FLAG(*update_mask, _simulation_unit_update_control_bit, true);
+	}
+
+	if (packet->read_bool("parent-vehicle-exists"))
+	{
+		if (packet->read_bool("parent-vehicle-exists"))
+		{
+			if (use_entity_index)
+			{
+				replication_entity_index_decode(packet, &unit_state_data->parent_vehicle_entity_index);
+			}
+			else
+			{
+				unit_state_data->parent_vehicle_gamestate_index = packet->read_integer("parent-gamestate-index", SIZEOF_BITS(unit_state_data->parent_vehicle_gamestate_index));
+			}
+			unit_state_data->parent_seat_index = (short)packet->read_integer("parent-seat", 5);
+		}
+		else
+		{
+			unit_state_data->parent_vehicle_gamestate_index = NONE;
+			unit_state_data->parent_vehicle_entity_index = NONE;
+			unit_state_data->parent_seat_index = NONE;
+		}
+
+		SET_FLAG(*update_mask, _simulation_unit_update_parent_vehicle_bit, true);
+
+		if ((use_entity_index && unit_state_data->parent_vehicle_entity_index == NONE) || (!use_entity_index && unit_state_data->parent_vehicle_gamestate_index == NONE))
+		{
+			decode_success = decode_success && unit_state_data->parent_seat_index == NONE;
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, bad parent seat index"));
+			}
+		}
+		else
+		{
+			decode_success = decode_success && unit_state_data->parent_seat_index >= 0 && unit_state_data->parent_seat_index < MAXIMUM_SEATS_PER_UNIT_DEFINITION;
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, bad parent seat index range"));
+			}
+		}
+	}
+
+	if (packet->read_bool("desired-aiming-vector-exists"))
+	{
+		packet->read_unit_vector("desired-aiming-vector", &unit_state_data->desired_aiming_vector);
+		SET_FLAG(*update_mask, _simulation_unit_update_desired_aiming_vector_bit, true);
+		decode_success = decode_success && valid_realcmp(magnitude_squared3d(&unit_state_data->desired_aiming_vector), 1.0f);
+		if (!decode_success)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, desired aiming vector bit"));
+		}
+	}
+
+	if (packet->read_bool("desired-weapon-set-exists"))
+	{
+		unit_state_data->desired_weapon_set.set_identifier = (short)(packet->read_integer("desired-weapon-set-identifier", 5) - 1);
+		unit_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = (char)(packet->read_integer("desired-primary-weapon", 3) - 1);
+		unit_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = (char)(packet->read_integer("desired-secondary-weapon", 3) - 1);
+		SET_FLAG(*update_mask, _simulation_unit_update_desired_weapon_bit, true);
+
+		if (unit_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE && unit_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] == unit_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary])
+		{
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, duplicate weapon index!"));
+			}
+			decode_success = false;
+		}
+	}
+
+	for (long weapon_num = 0; weapon_num < NUMBEROF(unit_state_data->weapons); weapon_num++)
+	{
+		if (packet->read_bool("weapon-type-exists"))
+		{
+			s_simulation_unit_weapon_state_data *weapon_state_data = &unit_state_data->weapons[weapon_num];
+
+			weapon_state_data->weapon_definition_index = simulation_definition_index_decode("weapon-definition-index", packet);
+			weapon_state_data->multiplayer_weapon_identifier = (short)(packet->read_integer("multiplayer-team-index", 4) - 1);
+			SET_FLAG(*update_mask, _simulation_unit_update_first_weapon_type_bit + weapon_num, true);
+
+			/* an original bug: the test of the index is always true; a bad index is only caught in apply_object_update */
+			decode_success = decode_success && (weapon_state_data->weapon_definition_index == NONE || weapon_state_data->weapon_definition_index != NONE);
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, bad weapon definition index"));
+			}
+
+			decode_success = decode_success && (weapon_state_data->multiplayer_weapon_identifier == NONE || (weapon_state_data->multiplayer_weapon_identifier >= 0 && weapon_state_data->multiplayer_weapon_identifier < k_multiplayer_maximum_weapon_identifiers));
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, bad multiplayer_weapon_identifier"));
+			}
+		}
+
+		if (packet->read_bool("weapon-state-exists"))
+		{
+			s_simulation_unit_weapon_state_data *weapon_state_data = &unit_state_data->weapons[weapon_num];
+
+			weapon_state_data->rounds_loaded = (short)packet->read_integer("rounds-loaded", 8);
+			weapon_state_data->rounds_inventory = (short)packet->read_integer("rounds-inventory", 11);
+			weapon_state_data->age = packet->read_quantized_real("age", k_weapon_age_minimum, k_weapon_age_maximum, 7, true);
+			SET_FLAG(*update_mask, _simulation_unit_update_first_weapon_state_bit + weapon_num, true);
+		}
+	}
+
+	if (packet->read_bool("grenade-counts-exists"))
+	{
+		packet->read_raw_data("grenade-counts", unit_state_data->grenade_counts, SIZEOF_BITS(unit_state_data->grenade_counts));
+		SET_FLAG(*update_mask, _simulation_unit_update_grenade_counts_bit, true);
+
+		for (long grenade_num = 0; grenade_num < k_unit_grenade_types_count; grenade_num++)
+		{
+			decode_success = decode_success && unit_state_data->grenade_counts[grenade_num] >= 0;
+			if (!decode_success)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, bad grenade count"));
+			}
+		}
+	}
+
+	if (packet->read_bool("active-camo-exists"))
+	{
+		unit_state_data->active_camouflage_active = packet->read_bool("active-camo-active");
+		unit_state_data->active_camouflage = packet->read_quantized_real("active-camo", k_active_camouflage_minimum, k_active_camouflage_maximum, 6, true);
+		unit_state_data->active_camouflage_regrowth_rate = packet->read_quantized_real("active-camo-regrowth", k_active_camouflage_regrowth_minimum, k_active_camouflage_regrowth_maximum, 6, true);
+		SET_FLAG(*update_mask, _simulation_unit_update_active_camouflage_bit, true);
+	}
+
+	packet->pop_structure("unit-update", NONE);
+
+	decode_success = decode_success && !packet->overflowed();
+	if (!decode_success)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:units: failed to decode, overflowed!"));
+	}
+
+	return decode_success;
 }
 
 long c_simulation_unit_enter_vehicle_event_definition::payload_size()
@@ -200,7 +635,8 @@ real c_simulation_unit_enter_vehicle_event_definition::calculate_relevance(
 void c_simulation_unit_enter_vehicle_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_enter_vehicle_event_data const *unit_enter_vehicle_data = (s_simulation_unit_enter_vehicle_event_data const *)payload;
 
@@ -214,7 +650,8 @@ void c_simulation_unit_enter_vehicle_event_definition::event_payload_encode(
 bool c_simulation_unit_enter_vehicle_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_enter_vehicle_event_data *unit_enter_vehicle_data = (s_simulation_unit_enter_vehicle_event_data *)payload;
 
@@ -225,6 +662,10 @@ bool c_simulation_unit_enter_vehicle_event_definition::event_payload_decode(
 	unit_enter_vehicle_data->parent_seat_index = packet->read_integer("parent-seat-index", 5);
 
 	return true;
+}
+
+void c_simulation_unit_enter_vehicle_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_unit_exit_vehicle_event_definition::payload_size()
@@ -261,7 +702,8 @@ real c_simulation_unit_exit_vehicle_event_definition::calculate_relevance(
 void c_simulation_unit_exit_vehicle_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_exit_vehicle_event_data const *unit_exit_vehicle_data = (s_simulation_unit_exit_vehicle_event_data const *)payload;
 
@@ -275,7 +717,8 @@ void c_simulation_unit_exit_vehicle_event_definition::event_payload_encode(
 bool c_simulation_unit_exit_vehicle_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_exit_vehicle_event_data *unit_exit_vehicle_data = (s_simulation_unit_exit_vehicle_event_data *)payload;
 
@@ -286,6 +729,10 @@ bool c_simulation_unit_exit_vehicle_event_definition::event_payload_decode(
 	unit_exit_vehicle_data->parent_seat_index = packet->read_integer("parent-seat-index", 5);
 
 	return true;
+}
+
+void c_simulation_unit_exit_vehicle_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_unit_board_vehicle_event_definition::payload_size()
@@ -321,7 +768,8 @@ real c_simulation_unit_board_vehicle_event_definition::calculate_relevance(
 void c_simulation_unit_board_vehicle_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_board_vehicle_event_data const *unit_board_vehicle_data = (s_simulation_unit_board_vehicle_event_data const *)payload;
 
@@ -335,7 +783,8 @@ void c_simulation_unit_board_vehicle_event_definition::event_payload_encode(
 bool c_simulation_unit_board_vehicle_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_board_vehicle_event_data *unit_board_vehicle_data = (s_simulation_unit_board_vehicle_event_data *)payload;
 
@@ -346,6 +795,10 @@ bool c_simulation_unit_board_vehicle_event_definition::event_payload_decode(
 	unit_board_vehicle_data->boarding_seat_index = packet->read_integer("boarding-seat-index", 5);
 
 	return true;
+}
+
+void c_simulation_unit_board_vehicle_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_unit_grenade_initiate_event_definition::payload_size()
@@ -382,7 +835,8 @@ real c_simulation_unit_grenade_initiate_event_definition::calculate_relevance(
 void c_simulation_unit_grenade_initiate_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_grenade_initiate_event_data const *unit_grenade_initiate_data = (s_simulation_unit_grenade_initiate_event_data const *)payload;
 
@@ -391,13 +845,14 @@ void c_simulation_unit_grenade_initiate_event_definition::event_payload_encode(
 	match_assert(THIS_FILE, 2555, packet);
 
 	match_assert(THIS_FILE, 2557, unit_grenade_initiate_data->grenade_type>=0 && unit_grenade_initiate_data->grenade_type<k_unit_grenade_types_count);
-	packet->write_integer("grenade-type", unit_grenade_initiate_data->grenade_type, 1);
+	write_enum<1, k_unit_grenade_types_count>(packet, "grenade-type", unit_grenade_initiate_data->grenade_type);
 }
 
 bool c_simulation_unit_grenade_initiate_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_grenade_initiate_event_data *unit_grenade_initiate_data = (s_simulation_unit_grenade_initiate_event_data *)payload;
 	bool decode_success = true;
@@ -406,10 +861,14 @@ bool c_simulation_unit_grenade_initiate_event_definition::event_payload_decode(
 	match_assert(THIS_FILE, 2573, payload);
 	match_assert(THIS_FILE, 2574, packet);
 
-	unit_grenade_initiate_data->grenade_type = (short)packet->read_integer("grenade-type", 1);
+	unit_grenade_initiate_data->grenade_type = (short)read_enum<1, k_unit_grenade_types_count>(packet, "grenade-type");
 	decode_success = decode_success && unit_grenade_initiate_data->grenade_type >= 0 && unit_grenade_initiate_data->grenade_type < k_unit_grenade_types_count;
 
 	return decode_success;
+}
+
+void c_simulation_unit_grenade_initiate_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_unit_grenade_release_event_definition::payload_size()
@@ -446,7 +905,8 @@ real c_simulation_unit_grenade_release_event_definition::calculate_relevance(
 void c_simulation_unit_grenade_release_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_grenade_release_event_data const *unit_grenade_release_data = (s_simulation_unit_grenade_release_event_data const *)payload;
 
@@ -455,7 +915,7 @@ void c_simulation_unit_grenade_release_event_definition::event_payload_encode(
 	match_assert(THIS_FILE, 2753, packet);
 
 	match_assert(THIS_FILE, 2755, unit_grenade_release_data->grenade_type>=0 && unit_grenade_release_data->grenade_type<k_unit_grenade_types_count);
-	packet->write_integer("grenade-type", unit_grenade_release_data->grenade_type, 1);
+	write_enum<1, k_unit_grenade_types_count>(packet, "grenade-type", unit_grenade_release_data->grenade_type);
 	simulation_write_quantized_position(packet, &unit_grenade_release_data->aiming_origin, 16, false);
 	packet->write_unit_vector("aiming-vector", &unit_grenade_release_data->aiming_vector);
 }
@@ -463,7 +923,8 @@ void c_simulation_unit_grenade_release_event_definition::event_payload_encode(
 bool c_simulation_unit_grenade_release_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_grenade_release_event_data *unit_grenade_release_data = (s_simulation_unit_grenade_release_event_data *)payload;
 	bool decode_success = true;
@@ -472,12 +933,16 @@ bool c_simulation_unit_grenade_release_event_definition::event_payload_decode(
 	match_assert(THIS_FILE, 2776, payload);
 	match_assert(THIS_FILE, 2777, packet);
 
-	unit_grenade_release_data->grenade_type = (short)packet->read_integer("grenade-type", 1);
+	unit_grenade_release_data->grenade_type = (short)read_enum<1, k_unit_grenade_types_count>(packet, "grenade-type");
 	simulation_read_quantized_position(packet, &unit_grenade_release_data->aiming_origin, 16);
 	packet->read_unit_vector("aiming-vector", &unit_grenade_release_data->aiming_vector);
 	decode_success = decode_success && unit_grenade_release_data->grenade_type >= 0 && unit_grenade_release_data->grenade_type < k_unit_grenade_types_count;
 
 	return decode_success;
+}
+
+void c_simulation_unit_grenade_release_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_unit_melee_damage_event_definition::payload_size()
@@ -515,7 +980,8 @@ real c_simulation_unit_melee_damage_event_definition::calculate_relevance(
 void c_simulation_unit_melee_damage_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_melee_damage_event_data const *unit_melee_damage_data = (s_simulation_unit_melee_damage_event_data const *)payload;
 
@@ -544,7 +1010,8 @@ void c_simulation_unit_melee_damage_event_definition::event_payload_encode(
 bool c_simulation_unit_melee_damage_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_melee_damage_event_data *unit_melee_damage_data = (s_simulation_unit_melee_damage_event_data *)payload;
 	bool success = true;
@@ -578,6 +1045,10 @@ bool c_simulation_unit_melee_damage_event_definition::event_payload_decode(
 	unit_melee_damage_data->damage_reporting_info = (byte)packet->read_integer("damage-reporting-info", 8);
 
 	return success;
+}
+
+void c_simulation_unit_melee_damage_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_unit_melee_initiate_event_definition::payload_size()
@@ -614,7 +1085,8 @@ real c_simulation_unit_melee_initiate_event_definition::calculate_relevance(
 void c_simulation_unit_melee_initiate_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_melee_initiate_event_data const *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data const *)payload;
 
@@ -629,7 +1101,8 @@ void c_simulation_unit_melee_initiate_event_definition::event_payload_encode(
 bool c_simulation_unit_melee_initiate_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_melee_initiate_event_data *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data *)payload;
 	bool success = true;
@@ -642,6 +1115,10 @@ bool c_simulation_unit_melee_initiate_event_definition::event_payload_decode(
 	success = success && unit_melee_initiate_data->player_melee_type > _unit_melee_player_type_none && unit_melee_initiate_data->player_melee_type < k_unit_melee_player_type_count;
 
 	return success;
+}
+
+void c_simulation_unit_melee_initiate_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_vehicle_flip_event_definition::payload_size()
@@ -678,7 +1155,8 @@ real c_simulation_vehicle_flip_event_definition::calculate_relevance(
 void c_simulation_vehicle_flip_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	match_assert(THIS_FILE, 3458, payload_size==0);
 	match_assert(THIS_FILE, 3459, payload==NULL);
@@ -688,13 +1166,18 @@ void c_simulation_vehicle_flip_event_definition::event_payload_encode(
 bool c_simulation_vehicle_flip_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	match_assert(THIS_FILE, 3474, payload_size==0);
 	match_assert(THIS_FILE, 3475, payload==NULL);
 	match_assert(THIS_FILE, 3476, packet);
 
 	return true;
+}
+
+void c_simulation_vehicle_flip_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_vehicle_trick_event_definition::payload_size()
@@ -731,7 +1214,8 @@ real c_simulation_vehicle_trick_event_definition::calculate_relevance(
 void c_simulation_vehicle_trick_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_vehicle_trick_event_data const *simulation_vehicle_trick_event_data = (s_simulation_vehicle_trick_event_data const *)payload;
 
@@ -744,7 +1228,8 @@ void c_simulation_vehicle_trick_event_definition::event_payload_encode(
 bool c_simulation_vehicle_trick_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_vehicle_trick_event_data *simulation_vehicle_trick_event_data = (s_simulation_vehicle_trick_event_data *)payload;
 
@@ -754,6 +1239,10 @@ bool c_simulation_vehicle_trick_event_definition::event_payload_decode(
 	simulation_vehicle_trick_event_data->vehicle_trick_type = (e_vehicle_trick_type)packet->read_integer("vehicle-trick-type", 2);
 
 	return true;
+}
+
+void c_simulation_vehicle_trick_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 long c_simulation_unit_pickup_event_definition::payload_size()
@@ -800,7 +1289,8 @@ real c_simulation_unit_pickup_event_definition::calculate_relevance(
 void c_simulation_unit_pickup_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_pickup_event_data const *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data const *)payload;
 
@@ -818,7 +1308,8 @@ void c_simulation_unit_pickup_event_definition::event_payload_encode(
 bool c_simulation_unit_pickup_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet, bool unknown)
+	c_bitstream *packet,
+	bool use_entity_index)
 {
 	s_simulation_unit_pickup_event_data *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data *)payload;
 
@@ -833,6 +1324,10 @@ bool c_simulation_unit_pickup_event_definition::event_payload_decode(
 	}
 
 	return true;
+}
+
+void c_simulation_unit_pickup_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
 }
 
 char const *c_simulation_unit_entity_definition::entity_type_name()
@@ -1638,6 +2133,37 @@ unsigned long c_simulation_unit_entity_definition::handle_object_update(
 
 #pragma pop_macro("realcmp")
 
+void c_simulation_unit_entity_definition::prepare_creation_data_for_gameworld(long creation_data_size, void *creation_data)
+{
+}
+
+void c_simulation_unit_entity_definition::prepare_state_data_for_gameworld(unsigned long update_mask, long state_data_size, void *state_data)
+{
+	s_simulation_unit_state_data *unit_state_data = (s_simulation_unit_state_data *)state_data;
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+
+	match_assert(THIS_FILE, 494, state_data_size == c_simulation_unit_entity_definition::state_data_size());
+	match_assert(THIS_FILE, 495, state_data);
+
+	if (object_update_mask != 0)
+	{
+		object_prepare_state_data_for_gameworld(object_update_mask, &unit_state_data->object_state);
+	}
+
+	if (TEST_FLAG(update_mask, _simulation_unit_update_parent_vehicle_bit))
+	{
+		unit_state_data->parent_vehicle_gamestate_index = simulation_entity_get_gamestate_index(unit_state_data->parent_vehicle_entity_index);
+		if (unit_state_data->parent_vehicle_entity_index != NONE && unit_state_data->parent_vehicle_gamestate_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game:units: failed to get parent vehicle gamestate index for entity 0x%08X", unit_state_data->parent_vehicle_entity_index));
+		}
+	}
+	else
+	{
+		unit_state_data->parent_vehicle_gamestate_index = NONE;
+	}
+}
+
 void c_simulation_unit_entity_definition::apply_object_update(
 	long unit_index,
 	unsigned long update_mask,
@@ -2414,7 +2940,7 @@ bool c_simulation_unit_melee_damage_event_definition::apply_game_event(
 
 	damage_reporting_info.info = unit_melee_damage_data->damage_reporting_info;
 	/* MCC adds 2 damage reporting types beyond Vista (44 vs 42). */
-	if (damage_reporting_info.type < 0 || damage_reporting_info.type >= k_damage_reporting_type_count + 2)
+	if (damage_reporting_info.type < 0 || damage_reporting_info.type >= k_damage_reporting_type_count)
 	{
 		damage_reporting_info.type = _damage_reporting_type_unknown;
 	}

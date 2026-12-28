@@ -159,6 +159,38 @@ void rasterizer_vertex_write_real_point2d(
 	}
 }
 
+void rasterizer_vertex_write_real_vector3d(
+	rasterizer_vertex_register_mapping const *register_mapping,
+	real_vector3d const *vector,
+	void **data)
+{
+	match_assert(THIS_FILE, 90, register_mapping);
+	match_assert(THIS_FILE, 91, vector);
+	match_assert(THIS_FILE, 92, data && *data);
+
+	switch (register_mapping->format)
+	{
+	case _vertex_element_type_float3:
+		*(real_vector3d *)*data= *vector;
+		*data= (real_vector3d *)*data + 1;
+		break;
+	case _vertex_element_type_normalized_short3:
+		*(short *)*data= compress_real_to_int16_clamp(vector->i);
+		*data= (short *)*data + 1;
+		*(short *)*data= compress_real_to_int16_clamp(vector->j);
+		*data= (short *)*data + 1;
+		*(short *)*data= compress_real_to_int16_clamp(vector->k);
+		*data= (short *)*data + 1;
+		break;
+	case _vertex_element_type_normalized_packed3:
+		*(unsigned long *)*data= compress_real_vector3d_to_int32_clamp(vector);
+		*data= (unsigned long *)*data + 1;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 108);
+	}
+}
+
 void rasterizer_vertex_write_color(
 	rasterizer_vertex_register_mapping const *register_mapping,
 	unsigned long color,
@@ -222,6 +254,46 @@ void rasterizer_vertex_write_node_indices(
 	}
 }
 
+void rasterizer_vertex_write_node_weights(
+	rasterizer_vertex_register_mapping const *register_mapping,
+	real const *node_weights,
+	void **data)
+{
+	match_assert(THIS_FILE, 175, register_mapping);
+	match_assert(THIS_FILE, 176, node_weights);
+	match_assert(THIS_FILE, 177, data && *data);
+
+	switch (register_mapping->format)
+	{
+	case _vertex_element_type_byte2:
+		*(byte *)*data= compress_real_to_int8_clamp(node_weights[0]);
+		*data= (byte *)*data + 1;
+		*(byte *)*data= UNSIGNED_CHAR_MAX;
+		*data= (byte *)*data + 1;
+		break;
+	case _vertex_element_type_byte3:
+		*(byte *)*data= compress_real_to_int8_clamp(node_weights[0]);
+		*data= (byte *)*data + 1;
+		*(byte *)*data= compress_real_to_int8_clamp(node_weights[1]);
+		*data= (byte *)*data + 1;
+		*(byte *)*data= UNSIGNED_CHAR_MAX;
+		*data= (byte *)*data + 1;
+		break;
+	case _vertex_element_type_byte4:
+		*(byte *)*data= compress_real_to_int8_clamp(node_weights[0]);
+		*data= (byte *)*data + 1;
+		*(byte *)*data= compress_real_to_int8_clamp(node_weights[1]);
+		*data= (byte *)*data + 1;
+		*(byte *)*data= compress_real_to_int8_clamp(node_weights[2]);
+		*data= (byte *)*data + 1;
+		*(byte *)*data= UNSIGNED_CHAR_MAX;
+		*data= (byte *)*data + 1;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 197);
+	}
+}
+
 bool rasterizer_vertex_type_is_always_compressed(
 	long type)
 {
@@ -241,6 +313,20 @@ bool rasterizer_vertex_type_is_always_compressed(
 	}
 
 	return always_compressed;
+}
+
+byte compress_real_to_int8(
+	real z)
+{
+	match_assert(THIS_FILE, 1500, z>=0.0f && z<=1.0f);
+
+	return (byte)real_to_long_round(z*255.0f);
+}
+
+byte compress_real_to_int8_clamp(
+	real z)
+{
+	return (byte)real_to_long_round(PIN(z, 0.0f, 1.0f)*255.0f);
 }
 
 short compress_real_to_int16_clamp(
@@ -270,6 +356,41 @@ short compress_real_to_int16(
 	match_assert(THIS_FILE, 1513, z>=-1.0f && z<=1.0f);
 
 	return (short)real_to_long_floor(z*32767.5f);
+}
+
+unsigned long compress_real_vector3d_to_int32(
+	real_vector3d const *v)
+{
+	long i;
+	long j;
+	long k;
+
+	match_assert(THIS_FILE, 1527, v);
+	match_vassert(THIS_FILE, 1536, v->i>=-1.0f && v->i<=1.0f && v->j>=-1.0f && v->j<=1.0f && v->k>=-1.0f && v->k<=1.0f,
+		csnzprintf(temporary, sizeof(temporary), "invalid vector= [%f %f %f] 0x%x%x%x", v->i, v->j, v->k,
+		*(unsigned long *)&v->i, *(unsigned long *)&v->j, *(unsigned long *)&v->k));
+
+	i= real_to_long_floor(v->i*1023.5f)&0x7ff;
+	j= real_to_long_floor(v->j*1023.5f)&0x7ff;
+	k= real_to_long_floor(v->k*511.5f)&0x3ff;
+
+	return (k<<22) | (j<<11) | i;
+}
+
+unsigned long compress_real_vector3d_to_int32_clamp(
+	real_vector3d const *v)
+{
+	long i;
+	long j;
+	long k;
+
+	match_assert(THIS_FILE, 1564, v);
+
+	i= real_to_long_floor(PIN(v->i, -1.0f, 1.0f)*1023.5f)&0x7ff;
+	j= real_to_long_floor(PIN(v->j, -1.0f, 1.0f)*1023.5f)&0x7ff;
+	k= real_to_long_floor(PIN(v->k, -1.0f, 1.0f)*511.5f)&0x3ff;
+
+	return (k<<22) | (j<<11) | i;
 }
 
 void uncompress_int32_to_real_vector3d(

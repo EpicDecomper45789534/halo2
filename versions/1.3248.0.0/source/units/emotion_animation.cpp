@@ -23,9 +23,17 @@
 
 /* ---------- constants */
 
+#undef memset
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\emotion_animation.cpp"
 
 /* ---------- prototypes */
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
 
 static byte pack_weight_value(real weight);
 static real unpack_weight_value(byte packed_weight);
@@ -53,10 +61,19 @@ string_id const k_emotion_state_names[k_emotion_state_count] =
 static real const k_weight_scale = 128.0f;
 static real const k_inverse_weight_scale = 1.0f / k_weight_scale;
 
-static profile_section profile_section_animation_process_emotion_data = { "animation_process_emotion_data", NONE, true };
-static profile_section profile_section_animation_apply_emotion_data = { "animation_apply_emotion_data", NONE, true };
 
 /* ---------- code */
+
+void setup_emotional_data(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 63, unit)->object.animation_manager);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 64, unit)->unit.animation_storage);
+
+	memset(&unit_animation_data->emotional_data, 0, sizeof(unit_animation_data->emotional_data));
+	unit_animation_data->emotional_data.current_emotion = NONE;
+	unit_animation_data->emotional_data.animation_id = animation_manager->find_emotion_animation();
+}
 
 void unit_set_emotional_state_by_name(long unit_index, string_id emotion_name, real weight, real seconds)
 {
@@ -139,9 +156,101 @@ short unit_get_emotional_state(long unit_index)
 	return unit_animation_data->emotional_data.current_emotion;
 }
 
+bool unit_update_emotional_state(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 157, unit)->unit.animation_storage);
+	bool updated = false;
+
+	profile_enter(L"animation_process_emotion_data");
+
+	if (unit_animation_data->emotional_data.transition_rate > 0.0f)
+	{
+		unit_animation_data->emotional_data.transition_ticks++;
+
+		real ratio = unit_animation_data->emotional_data.transition_ticks * unit_animation_data->emotional_data.transition_rate;
+		ratio = PIN(ratio, 0.0f, 1.0f);
+		real inverse_ratio = 1.0f - ratio;
+
+		for (long index = 0; index < k_emotion_state_count; index++)
+		{
+			real weight = unpack_weight_value(unit_animation_data->emotional_data.weights[index]);
+
+			if (index == unit_animation_data->emotional_data.current_emotion)
+			{
+				real delta = unit_animation_data->emotional_data.desired_weight - weight;
+				weight = delta * ratio + weight;
+			}
+			else
+			{
+				weight = weight * inverse_ratio;
+			}
+
+			unit_animation_data->emotional_data.weights[index] = pack_weight_value(weight);
+		}
+
+		if (realcmp(ratio, 1.0f))
+		{
+			unit_animation_data->emotional_data.transition_rate = 0.0f;
+			unit_animation_data->emotional_data.transition_ticks = 0.0f;
+		}
+
+		updated = true;
+	}
+
+	profile_exit();
+
+	return updated;
+}
+
 static real unpack_weight_value(byte packed_weight)
 {
 	return packed_weight * k_inverse_weight_scale;
+}
+
+void unit_animation_apply_emotional_state(long unit_index, c_animation_manager *animation_manager, render_model_definition const *render_model, c_static_flags<255> const *node_flags, long node_count, real_orientation *node_orientations, c_static_flags<255> *animated_node_flags)
+{
+	profile_enter(L"animation_apply_emotion_data");
+
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 220, unit)->unit.animation_storage);
+	c_animation_id anim_id = unit_animation_data->emotional_data.animation_id;
+
+	if (anim_id.valid())
+	{
+		c_animation_channel emotion_channel;
+
+		if (animation_manager->setup_animation_channel_by_index(&emotion_channel, anim_id, FLAG(_animation_playback_force_subframe_interpolation)))
+		{
+			c_model_animation const *animation = emotion_channel.get_animation();
+			bool applied = false;
+
+			for (long index = 0; index < k_emotion_state_count; index++)
+			{
+				/* Every emotion has two frames, one for each end of the speak scale. */
+				real frame_time = index * 2.0f + unit_animation_data->lipsync_data.speak_scale;
+
+				if (frame_time >= 0.0f && frame_time < animation->get_frame_count() && unit_animation_data->emotional_data.weights[index])
+				{
+					real weight = unpack_weight_value(unit_animation_data->emotional_data.weights[index]);
+
+					emotion_channel.set_frame_time(frame_time);
+					emotion_channel.apply_weighted_node_orientations(render_model, weight, node_flags, node_count, node_orientations, object_profile_record_animation_timing, unit_index);
+					applied = true;
+				}
+			}
+
+			if (applied)
+			{
+				c_animation_data animation_data;
+
+				emotion_channel.get_animation_data(&animation_data);
+				animation_data.flag_nodes_used_by_animation(animated_node_flags);
+			}
+		}
+	}
+
+	profile_exit();
 }
 
 bool unit_has_active_emotional_state(long unit_index)

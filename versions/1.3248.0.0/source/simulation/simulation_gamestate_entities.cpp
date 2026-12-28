@@ -229,6 +229,8 @@ void simulation_gamestate_entities_delete_by_flags(c_static_flags<k_maximum_simu
 
 #undef memset
 
+template void c_static_flags<k_maximum_simulation_gamestate_entities>::set(long index, bool value);
+
 void simulation_gamestate_entities_build_delete_flags(c_static_flags<k_maximum_simulation_gamestate_entities> *flags)
 {
 	long count = 0;

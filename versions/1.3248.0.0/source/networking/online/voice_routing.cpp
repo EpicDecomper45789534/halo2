@@ -36,6 +36,22 @@ void c_voice_routing::initialize()
 	m_initialized = true;
 }
 
+void c_voice_routing::dispose()
+{
+	if (m_initialized)
+	{
+		m_initialized = false;
+	}
+}
+
+void c_voice_routing::update()
+{
+	if (m_initialized)
+	{
+		update_repeater_peer_index();
+	}
+}
+
 void c_voice_routing::get_voice_route_by_player_mask(
 	unsigned long player_mask,
 	s_voice_route *voice_route)
@@ -167,6 +183,18 @@ void c_voice_routing::get_voice_route_by_peer_mask(
 	}
 }
 
+long c_voice_routing::get_repeater_peer_index()
+{
+	long repeater_peer_index = 0;
+
+	if (m_initialized)
+	{
+		repeater_peer_index = m_repeater_peer_index;
+	}
+
+	return repeater_peer_index;
+}
+
 void c_voice_routing::set_repeater_usage(
 	e_voice_repeater_usage repeater_usage)
 {
@@ -231,6 +259,68 @@ void c_voice_routing::set_outgoing_channel_count(
 		else
 		{
 			NETWORK_EVENT(_network_event_level_error, ("voice:routing: failed to set out-of-game outgoing channel count to invalid value %d", out_of_game_channel_count));
+		}
+	}
+}
+
+void c_voice_routing::update_repeater_peer_index()
+{
+	c_network_session *session;
+
+	m_repeater_peer_index = NONE;
+
+	match_assert(THIS_FILE, 331, m_initialized);
+
+	session = NULL;
+	if (voice_get_active_session(&session))
+	{
+		s_network_session_membership const *membership = voice_get_active_session_membership();
+		long peer_index = voice_get_local_peer_index();
+		long host_peer_index = voice_get_host_peer_index();
+
+		if (membership != NULL && peer_index != NONE && host_peer_index != NONE)
+		{
+			if (peer_index == host_peer_index)
+			{
+				long best_repeater_peer_index = NONE;
+				long best_upstream_bandwidth = 0;
+
+				for (long candidate_peer_index = 0; candidate_peer_index < membership->peer_count; candidate_peer_index++)
+				{
+					s_network_session_peer const *peer = &membership->peers[candidate_peer_index];
+					if (peer_index != candidate_peer_index &&
+						peer->properties.nat_type != _online_nat_type_strict &&
+						peer->properties.estimated_downstream_bandwidth_bps >= g_network_configuration.bandwidth.minimum_voice_repeater_downstream_bandwidth_bps &&
+						peer->properties.estimated_upstream_bandwidth_bps >= g_network_configuration.bandwidth.minimum_voice_repeater_upstream_bandwidth_bps &&
+						peer->properties.connectivity.connectivity_mask == (unsigned long)(FLAG_64(membership->peer_count) - 1) &&
+						peer->properties.estimated_upstream_bandwidth_bps > best_upstream_bandwidth)
+					{
+						best_repeater_peer_index = candidate_peer_index;
+						best_upstream_bandwidth = peer->properties.estimated_upstream_bandwidth_bps;
+					}
+				}
+
+				if (best_repeater_peer_index == NONE && !voice_lifecycle_in_game())
+				{
+					best_repeater_peer_index = peer_index;
+				}
+
+				if (m_forced_repeater_peer_index != NONE)
+				{
+					best_repeater_peer_index = m_forced_repeater_peer_index;
+				}
+
+				if (session->get_voice_repeater_peer_index() != best_repeater_peer_index)
+				{
+					session->host_parameters_set_voice_repeater_index(best_repeater_peer_index);
+				}
+
+				m_repeater_peer_index = best_repeater_peer_index;
+			}
+			else
+			{
+				m_repeater_peer_index = session->get_voice_repeater_peer_index();
+			}
 		}
 	}
 }

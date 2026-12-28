@@ -116,7 +116,7 @@ static long read_player_index(c_bitstream *packet, char const *name)
 	return value;
 }
 
-bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits)
+bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, bool use_entity_index)
 {
 	s_ctf_engine_state_data const *ctf_state_data = (s_ctf_engine_state_data const *)state_data;
 	bool wrote_update = false;
@@ -216,7 +216,7 @@ bool c_simulation_ctf_engine_globals_definition::entity_update_encode(bool initi
 	return wrote_update;
 }
 
-bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet)
+bool c_simulation_ctf_engine_globals_definition::entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet, bool use_entity_index)
 {
 	s_ctf_engine_state_data *ctf_state_data = (s_ctf_engine_state_data *)state_data;
 	unsigned long update_mask_read = 0;

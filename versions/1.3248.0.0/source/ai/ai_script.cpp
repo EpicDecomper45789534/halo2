@@ -1109,6 +1109,8 @@ void ai_scripting_set_blind(long ai_index, bool blind)
 	}
 }
 
+template void c_static_flags<20>::set(long index, bool value);
+
 void ai_magically_see(long ai_index, long target_ai_index)
 {
 	ai_index_actor_iterator iterator;

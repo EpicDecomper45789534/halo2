@@ -16,26 +16,59 @@
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
-#include "rasterizer_dx11_constants.h"
+#include "rasterizer_dx11_constants.inl"
 #undef memset
+#undef memcpy
 #include "render/render.h"
 #include "shell/shell.h"
 #include "saved_games/game_state.h"
 #include "saved_games/game_state_allocation.h"
 #include "tag_files/tag_groups.h"
 
+/* only the setter of the pixel shader constants is expanded in this file */
+template<>
+bool c_shader_constants<256>::set(unsigned int index, void const *values, unsigned int count);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_decals.cpp"
 
 void **rasterizer_get_device_address(void);
 void rasterizer_submit_renderstate(unsigned long state, unsigned long value);
+void rasterizer_submit_sampler_state(unsigned long sampler_stage, unsigned long state, unsigned long value);
+void rasterizer_submit_global_vertex_shader(long global_vertex_shader_index);
+void rasterizer_submit_stream_and_declaration_flush(void);
+void rasterizer_shader_submit_reset(void);
+bool rasterizer_submit_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration);
 #define global_d3d_device (*rasterizer_get_device_address())
 
 enum
 {
+	D3DBLEND_ONE = 2,
+	D3DBLEND_SRCCOLOR = 3,
+	D3DBLEND_DESTCOLOR = 9,
+	D3DBLENDOP_MAX = 5,
+	D3D11_MAP_WRITE_NO_OVERWRITE = 5
+};
+
+enum
+{
 	k_maximum_decal_vertices = 10240,
+	k_vertex_shader_input_constants = 192,
+	_rasterizer_global_vertex_shader_decal = 3,
 	_rasterizer_profile_decals = 43,
 	k_local_pixel_shader_count = 5
 };
+
+/* local_pixel_shaders */
+enum
+{
+	_shader_decal_layer_add = 0,
+	_shader_decal_layer_error,
+	_shader_decal_layer_lit_alpha_blend,
+	_shader_decal_layer_max,
+	_shader_decal_layer_multiply
+};
+
+extern char const *k_decal_layer_names[k_decal_layer_count];
 
 #ifdef DEBUG
 static long last_decal_index_queried_by_lruv_cache= NONE;
@@ -57,6 +90,10 @@ static long local_decal_indices[MAXIMUM_DECALS_PER_MAP];
 static ID3D11Buffer *local_d3d_vertex_buffer;
 static ID3D11PixelShader *local_pixel_shaders[k_local_pixel_shader_count];
 static s_lruv_cache *local_vertex_cache;
+static long local_bitmap_group_index;
+static long local_bitmap_index;
+extern bool local_color_dirty;
+extern pixel32 local_color;
 extern byte local_decal_vertex_data[k_maximum_decal_vertices * sizeof(decal_vertex)];
 extern bool local_decal_vertices_dirty;
 
@@ -239,6 +276,10 @@ void rasterizer_decal_vertices_begin_update(void)
 	lruv_idle(local_vertex_cache);
 }
 
+void rasterizer_decal_vertices_end_update(void)
+{
+}
+
 long rasterizer_decal_vertices_new(long cache_size)
 {
 	match_assert(THIS_FILE, 358, cache_size>sizeof(struct decal_vertex));
@@ -273,6 +314,155 @@ void rasterizer_decal_check_index(long decal_index)
 
 	match_assert(THIS_FILE, 427, decal->master_decal_index==decal_index);
 	match_assert(THIS_FILE, 428, decal_index==local_decal_indices[DATUM_INDEX_TO_ABSOLUTE_INDEX(cache_index)]);
+}
+
+void rasterizer_decals_begin(long layer)
+{
+	bool success= true;
+	long draw_layer= layer;
+
+	match_assert(THIS_FILE, 542, global_d3d_device);
+	match_assert(THIS_FILE, 543, layer>=0 && layer<k_decal_layer_count);
+
+	x_local_decal_layer= layer;
+	local_bitmap_group_index= NONE;
+	local_bitmap_index= 0;
+	local_color= 0;
+	local_color_dirty= true;
+
+	if (rasterizer_debug_options.decal_debug_draw_grid < 0)
+	{
+		draw_layer= PIN(-(rasterizer_debug_options.decal_debug_draw_grid + 1), 0, k_decal_layer_count - 1);
+	}
+
+	match_assert(THIS_FILE, 558, x_local_decal_layer>=0 && x_local_decal_layer<NUMBEROF(k_decal_profiles));
+	rasterizer_profile_begin(k_decal_profiles[x_local_decal_layer]);
+	rasterizer_profile_insert_section_begin(k_decal_layer_names[x_local_decal_layer], NULL);
+
+	rasterizer_shader_submit_reset();
+
+	if (!rasterizer_debug_options.mode && rasterizer_debug_options.decals)
+	{
+		if (local_decal_vertices_dirty)
+		{
+			D3D11_MAPPED_SUBRESOURCE mapped;
+
+			local_decal_vertices_dirty= false;
+			rasterizer_profile_lock_begin(_rasterizer_lock_decal_vertices);
+
+			HRESULT result= rasterizer_get_context()->Map((ID3D11Resource *)local_d3d_vertex_buffer, 0, D3D11_MAP_WRITE_NO_OVERWRITE, 0, &mapped);
+			success= success && result >= 0;
+			if (!success)
+			{
+				rasterizer_dx11_error(result, "global_d3d_device->Map(local_d3d_vertex_buffer, 0, D3D11_MAP_WRITE_NO_OVERWRITE, 0, &mapped)");
+			}
+			else
+			{
+				memcpy(mapped.pData, local_decal_vertex_data, sizeof(local_decal_vertex_data));
+				rasterizer_get_context()->Unmap((ID3D11Resource *)local_d3d_vertex_buffer, 0);
+			}
+			rasterizer_profile_lock_end();
+		}
+
+		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
+		rasterizer_set_texture(0, _bitmap_type_2d, _bitmap_usage_multiplicative, NONE, 0, 0.0f);
+
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+
+		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+
+		real depth_bias= rasterizer_debug_options.decal_depth_bias;
+		real depth_bias_slope_scale= rasterizer_debug_options.decal_depth_bias_slope_scale;
+
+		if (draw_layer != _decal_layer_error)
+		{
+			rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_CCW);
+			rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
+			rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+			rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+			rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, *(DWORD *)&depth_bias);
+			rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, *(DWORD *)&depth_bias_slope_scale);
+		}
+		else
+		{
+			rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+			rasterizer_submit_renderstate(D3DRS_ZENABLE, FALSE);
+			rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+			rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, *(DWORD *)&depth_bias);
+			rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, *(DWORD *)&depth_bias_slope_scale);
+		}
+
+		real c0_register[4]= { 0.0f, 0.0f, 0.0f, 0.0f };
+
+		switch (draw_layer)
+		{
+		case _decal_layer_lit_alpha_blend_prelight:
+		case _decal_layer_lit_alpha_blend:
+			rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_lit_alpha_blend], NULL, 0);
+
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+			rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+			break;
+		case _decal_layer_double_multiply:
+		case _decal_layer_multiply:
+			rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_multiply], NULL, 0);
+
+			c0_register[0]= draw_layer == _decal_layer_double_multiply ? 0.5f : 1.0f;
+			g_pixel_shader_constants.set(0, c0_register, 1);
+
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, draw_layer == _decal_layer_double_multiply ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+			rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+			break;
+		case _decal_layer_max:
+			rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_max], NULL, 0);
+
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ONE);
+			rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_MAX);
+			break;
+		case _decal_layer_add:
+			rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_add], NULL, 0);
+
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+			rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+			break;
+		default:
+			rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_error], NULL, 0);
+
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+			break;
+		}
+
+		if (rasterizer_debug_options.decal_z_offset_slopescale_enabled && draw_layer != _decal_layer_error)
+		{
+			/* The render states for this are those of the Xbox. */
+		}
+
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_decal);
+		rasterizer_submit_stream_and_declaration(local_d3d_vertex_buffer, sizeof(decal_vertex), 0, rasterizer_vertex_get_declaration(_rasterizer_vertex_declaration_decal));
+		rasterizer_submit_stream_and_declaration_flush();
+	}
+
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_decals_begin failed");
+	}
 }
 
 void rasterizer_decals_end(void)
@@ -336,11 +526,6 @@ void rasterizer_decals_initialize(void)
 	memset(local_decal_indices, NONE, sizeof(local_decal_indices));
 }
 
-enum { k_vertex_shader_input_constants = 192 };
-static long local_bitmap_group_index;
-static long local_bitmap_index;
-extern bool local_color_dirty;
-extern pixel32 local_color;
 bool rasterizer_submit_primitive(unsigned long type, short start_vertex, long primitive_count);
 
 void rasterizer_decals_draw(long cluster_index, short flags)

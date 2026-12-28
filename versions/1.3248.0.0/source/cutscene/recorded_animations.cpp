@@ -224,7 +224,7 @@ static bool recorded_animation_play_internal(long unit_index, short animation_in
 					thread->event_stream_offset = 0;
 
 #ifdef DEBUG
-					animation_thread_debug *thread_debug = &animation_threads_debug[DATUM_INDEX_TO_ABSOLUTE_INDEX(thread_index)];
+					animation_thread_debug *thread_debug = animation_threads_debug + DATUM_INDEX_TO_ABSOLUTE_INDEX(thread_index);
 
 					thread_debug->valid = true;
 					thread_debug->event_stream_start_offset = thread->event_stream_offset;

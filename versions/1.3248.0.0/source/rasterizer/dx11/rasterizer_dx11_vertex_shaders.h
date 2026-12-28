@@ -26,6 +26,11 @@ public:
 		return m_handle;
 	}
 
+	unsigned long get_instruction_count(void) const
+	{
+		return m_compiled_shader.size >> 4;
+	}
+
 private:
 	friend class c_vertex_shader_definition;
 	ID3D11VertexShader *m_handle;
@@ -52,6 +57,11 @@ public:
 	c_vertex_shader_classification *get_classification(unsigned long classification_index) const
 	{
 		return TAG_BLOCK_GET_ELEMENT(&m_classifications[g_vertex_shader_platform], classification_index, c_vertex_shader_classification);
+	}
+
+	bool get_classification_exists(unsigned long classification_index) const
+	{
+		return classification_index < (unsigned long)m_classifications[g_vertex_shader_platform].count && get_classification(classification_index)->get_instruction_count() > 0;
 	}
 
 private:

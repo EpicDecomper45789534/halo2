@@ -120,6 +120,14 @@ class __declspec(align(16)) hkVector4_layout
 public:
 	hkVector4_layout() {}
 	hkVector4_layout(real x, real y, real z) : m_x(x), m_y(y), m_z(z), m_w(0.0f) {}
+	hkVector4_layout &operator=(hkVector4_layout const &v)
+	{
+		m_x = v.m_x;
+		m_y = v.m_y;
+		m_z = v.m_z;
+		m_w = v.m_w;
+		return *this;
+	}
 	real length3() const
 	{
 		return sqrtf(m_x * m_x + m_y * m_y + m_z * m_z);
@@ -143,6 +151,11 @@ class __declspec(align(16)) hkTransform_layout
 public:
 	hkRotation m_rotation;
 	hkVector4_layout m_translation;
+
+	void setTranslation(hkVector4_layout const &translation)
+	{
+		m_translation = translation;
+	}
 
 	void setMul(hkTransform_layout const &a, hkTransform_layout const &b);
 };
@@ -374,59 +387,44 @@ static inline hkRigidBody *hkGetRigidBody_layout(hkCdBody_layout const *collidab
 	return collidable && collidable->type == 1 ? collidable->rigid_body : NULL;
 }
 
-class hkArrayMemory
-{
-public:
-	virtual void unknown_slot_00() = 0;
-	virtual void unknown_slot_08() = 0;
-	virtual void unknown_slot_10() = 0;
-	virtual void unknown_slot_18() = 0;
-	virtual void unknown_slot_20() = 0;
-	virtual void deallocate(void *ptr, long bytes, long id) = 0;
-};
-
-extern hkArrayMemory *g_visibility_query_memory;
-
 struct hkRootCdPoint_layout
 {
-	hkRootCdPoint_layout();
+	hkRootCdPoint_layout() {}
 	hkContactPoint_layout m_contact;
 	hkCdBody_layout const *m_rootCollidableA;
 	unsigned int m_shapeKeyA;
-	byte opaque2c[4];
 	hkCdBody_layout const *m_rootCollidableB;
 	unsigned int m_shapeKeyB;
-	byte opaque3c[4];
 };
 static_assert(sizeof(hkRootCdPoint_layout) == 0x40);
 
 class hkAllCdPointCollector : public hkCdPointCollector
 {
 public:
-	hkAllCdPointCollector() :
-		m_data(m_storage),
-		m_size(0),
-		m_capacityAndFlags(static_cast<long>(0x80000008u))
+	hkAllCdPointCollector()
 	{
-		m_earlyOutDistance = k_real_max;
-		m_size = 0;
+		reset();
 	}
 
-	~hkAllCdPointCollector()
+	virtual ~hkAllCdPointCollector()
 	{
-		if (m_capacityAndFlags >= 0)
-		{
-			long cap = m_capacityAndFlags & 0x3FFFFFFF;
-			g_visibility_query_memory->deallocate(m_data, cap * static_cast<long>(sizeof(hkRootCdPoint_layout)), 0x12);
-		}
 	}
 
 	virtual void addCdPoint(hkCdPoint_layout const &point);
 
-	hkRootCdPoint_layout *m_data;
-	long m_size;
-	long m_capacityAndFlags;
-	hkRootCdPoint_layout m_storage[8];
+	void reset()
+	{
+		m_hits.clear();
+		m_earlyOutDistance = k_real_max;
+	}
+
+	hkArray<hkRootCdPoint_layout> const &getHits() const
+	{
+		return m_hits;
+	}
+
+private:
+	hkInplaceArray<hkRootCdPoint_layout, 8> m_hits;
 };
 static_assert(sizeof(hkAllCdPointCollector) == 0x220);
 
@@ -434,9 +432,10 @@ class hkCollisionDispatcher_layout;
 struct hkCollisionInput_layout
 {
 	hkCollisionDispatcher_layout *m_dispatcher;
-	byte opaque08[8];
+	void const *unknown08;
 	real m_tolerance;
-	byte opaque14[0x20 - 0x14];
+	long unknown14;
+	void const *unknown18;
 };
 static_assert(sizeof(hkCollisionInput_layout) == 0x20);
 
@@ -445,12 +444,17 @@ typedef void (*GetClosestPointsFunc_layout)(hkCdBody_layout const &, hkCdBody_la
 class hkCollisionDispatcher_layout
 {
 public:
+	enum
+	{
+		k_maximum_shape_types = 32
+	};
+
 	byte opaque00[0x2B8];
-	GetClosestPointsFunc_layout const *m_getClosestPointsFunc;
+	GetClosestPointsFunc_layout const (*m_getClosestPointsFunc)[k_maximum_shape_types];
 
 	GetClosestPointsFunc_layout getGetClosestPointsFunc(hkShapeType a, hkShapeType b) const
 	{
-		return m_getClosestPointsFunc[(static_cast<long>(a) << 5) + static_cast<long>(b)];
+		return m_getClosestPointsFunc[a][b];
 	}
 };
 
@@ -490,8 +494,8 @@ struct hkSimpleShapePhantomCinfo_layout
 	{
 		if (m_propertiesCapacity >= 0)
 		{
-			long cap = m_propertiesCapacity & 0x3FFFFFFF;
-			g_visibility_query_memory->deallocate(m_properties, cap * 8, 0x12);
+			long cap = m_propertiesCapacity & 0x7FFFFFFF;
+			g_visibility_query_memory->chunkFree(m_properties, cap * 8, 0x12);
 		}
 	}
 	byte opaque00[8];
@@ -518,8 +522,6 @@ public:
 	hkCdBody_layout m_collidable;
 	byte opaque58[0x100 - 0x58];
 };
-
-hkCdBody_layout *havok_component_get_rigid_body_collidable(c_havok_component *component, long rigid_body_index);
 
 static real calculate_bounding_sphere_recursive(hkShape const *shape, real current_radius, hkTransform_layout const &transform, real *minimum_dimension, real *mimimum_dimension_of_largest_shape);
 
@@ -953,25 +955,14 @@ void hkMatrix3_from_matrix3x3(hkMatrix3 *rotation, real_matrix3x3 const *matrix)
 	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(reinterpret_cast<real *>(rotation) + 8), &matrix->up);
 }
 
-static inline void hkTransform_set_translation(hkTransform *transform, real x, real y, real z)
-{
-	real *dst = reinterpret_cast<real *>(transform) + 12;
-	dst[0] = x;
-	dst[1] = y;
-	dst[2] = z;
-	dst[3] = 0.0f;
-}
-
 void hkTransform_from_matrix4x3(hkTransform *transform, real_matrix4x3 const *matrix)
 {
 	match_assert(THIS_FILE, 536, transform && matrix);
 	match_assert_valid_real_matrix4x3(THIS_FILE, 537, matrix);
 
+	hkTransform_layout *havok_transform = reinterpret_cast<hkTransform_layout *>(transform);
 	hkMatrix3_from_matrix3x3(reinterpret_cast<hkMatrix3 *>(transform), &matrix->matrix3x3);
-	real x = matrix->position.x;
-	real y = matrix->position.y;
-	real z = matrix->position.z;
-	hkTransform_set_translation(transform, x, y, z);
+	havok_transform->setTranslation(hkVector4_layout(matrix->position.x, matrix->position.y, matrix->position.z));
 }
 
 void hkQuaternion_from_real_quaternion(hkQuaternion *havok_quaternion, real_quaternion const *quaternion)
@@ -1688,8 +1679,8 @@ bool calculate_closest_points_between_havok_components(long havok_component_inde
 				for (long rigid_body_index_b = 0; rigid_body_index_b < havok_component_b->get_rigid_body_count(); rigid_body_index_b++)
 				{
 					hkAllCdPointCollector point_collector;
-					hkCdBody_layout *collidable_a = havok_component_get_rigid_body_collidable(havok_component_a, rigid_body_index_a);
-					hkCdBody_layout *collidable_b = havok_component_get_rigid_body_collidable(havok_component_b, rigid_body_index_b);
+					hkCdBody_layout const *collidable_a = reinterpret_cast<hkCdBody_layout const *>(havok_component_a->get_rigid_body_collidable(rigid_body_index_a));
+					hkCdBody_layout const *collidable_b = reinterpret_cast<hkCdBody_layout const *>(havok_component_b->get_rigid_body_collidable(rigid_body_index_b));
 
 					match_assert(THIS_FILE, 1375, collidable_a!=NULL);
 					match_assert(THIS_FILE, 1376, collidable_b!=NULL);
@@ -1703,9 +1694,9 @@ bool calculate_closest_points_between_havok_components(long havok_component_inde
 					GetClosestPointsFunc_layout get_closest_points_function = query_input.m_dispatcher->getGetClosestPointsFunc(shape_a->getType(), shape_b->getType());
 					get_closest_points_function(*collidable_a, *collidable_b, query_input, point_collector);
 
-					for (long contact_point_index = 0; contact_point_index < point_collector.m_size; contact_point_index++)
+					for (long contact_point_index = 0; contact_point_index < point_collector.getHits().getSize(); contact_point_index++)
 					{
-						hkContactPoint_layout const &contact_point = point_collector.m_data[contact_point_index].m_contact;
+						hkContactPoint_layout const &contact_point = point_collector.getHits()[contact_point_index].m_contact;
 						if (contact_point.position.m_w < *distance)
 						{
 							real_vector3d vector;
@@ -1765,7 +1756,7 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 			if (!havok_component->get_rigid_body_is_fixed(rigid_body_index))
 			{
 				hkAllCdPointCollector point_collector;
-				hkCdBody_layout *collidable = havok_component_get_rigid_body_collidable(havok_component, rigid_body_index);
+				hkCdBody_layout const *collidable = reinterpret_cast<hkCdBody_layout const *>(havok_component->get_rigid_body_collidable(rigid_body_index));
 
 				match_assert(THIS_FILE, 1459, collidable!=NULL);
 
@@ -1776,9 +1767,9 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 				GetClosestPointsFunc_layout get_closest_points_function = query_input.m_dispatcher->getGetClosestPointsFunc(origin_shape->getType(), rigid_body_shape->getType());
 				get_closest_points_function(*origin_collidable, *collidable, query_input, point_collector);
 
-				for (long contact_point_index = 0; contact_point_index < point_collector.m_size; contact_point_index++)
+				for (long contact_point_index = 0; contact_point_index < point_collector.getHits().getSize(); contact_point_index++)
 				{
-					hkContactPoint_layout const &contact_point = point_collector.m_data[contact_point_index].m_contact;
+					hkContactPoint_layout const &contact_point = point_collector.getHits()[contact_point_index].m_contact;
 					if (contact_point.position.m_w < distance)
 					{
 						distance = contact_point.position.m_w;

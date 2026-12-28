@@ -22,7 +22,80 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\game_interface\\simulation_game_entities.cpp"
 
+/* ---------- prototypes */
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+void simulation_gamestate_entity_set_simulation_entity_index(long gamestate_index, long entity_index);
+
 /* ---------- public code */
+
+long simulation_entity_create(long entity_type, long object_index, long gamestate_index)
+{
+	c_simulation_world *world = simulation_get_world();
+	long entity_index = NONE;
+
+	if (world->is_distributed() && world->is_authority())
+	{
+		c_simulation_entity_database *entity_database = world->get_entity_database();
+
+		entity_index = entity_database->entity_create(entity_type);
+		if (entity_index != NONE)
+		{
+			s_simulation_entity *entity = entity_database->entity_get(entity_index);
+			match_assert(THIS_FILE, 41, gamestate_index != NONE);
+			entity->gamestate_index = gamestate_index;
+			simulation_gamestate_entity_set_simulation_entity_index(gamestate_index, entity->entity_index);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:entities: failed to create entity (type %d/%s object [0x%08x])", entity_type, simulation_entity_type_get_name(entity_type), object_index));
+		}
+	}
+
+	return entity_index;
+}
+
+void simulation_entity_delete(long entity_index, long object_index, long gamestate_index)
+{
+	c_simulation_world *world = simulation_get_world();
+
+	if (world->is_distributed())
+	{
+		c_simulation_entity_database *entity_database = world->get_entity_database();
+		s_simulation_entity *entity = entity_database->entity_get(entity_index);
+
+		match_assert(THIS_FILE, 114, gamestate_index != NONE);
+		match_assert(THIS_FILE, 115, entity->gamestate_index == gamestate_index);
+		match_assert(THIS_FILE, 116, simulation_gamestate_entity_get_object_index(entity->gamestate_index) == object_index);
+		match_assert(THIS_FILE, 117, entity->exists_in_gameworld);
+
+		if (entity_database->entity_is_local(entity_index))
+		{
+			entity->gamestate_index = NONE;
+			entity->exists_in_gameworld = false;
+			entity_database->entity_delete(entity_index);
+		}
+		else
+		{
+			if (simulation_reset_in_progress() || !game_in_progress())
+			{
+				// a non-local entity is expected to be deleted here during a reset or outside a game
+			}
+			else if (object_index != NONE)
+			{
+				object_datum *object = object_get(object_index);
+				match_vassert(THIS_FILE, 144, false, csnzprintf(temporary, sizeof(temporary), "simulation:entity: object 0x%08x (%s) deleted with non-local entity 0x%08x type %d", object_index, tag_name_strip_path(tag_get_name(object->definition_index)), entity_index, entity->entity_type));
+			}
+			else
+			{
+				match_vassert(THIS_FILE, 149, false, csnzprintf(temporary, sizeof(temporary), "simulation:entity: game engine entity deleted with non-local entity 0x%08x type %d", entity_index, entity->entity_type));
+			}
+
+			entity->gamestate_index = NONE;
+			entity->exists_in_gameworld = false;
+		}
+	}
+}
 
 void simulation_entity_update(long entity_index, long object_index, unsigned long flags)
 {

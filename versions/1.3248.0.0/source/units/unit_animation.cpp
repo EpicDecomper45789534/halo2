@@ -50,6 +50,8 @@ void profile_exit(void);
 
 /* ---------- constants */
 
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\unit_animation.cpp"
 
 #define k_minimum_blend_ratio 0.0001f
@@ -67,11 +69,11 @@ e_unit_animation_key_frame_status unit_animation_get_key_frame_status(long unit_
 
 bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_playback_flags playback_flag);
 void aim_eye_matrix_at_world_point(real_point3d const *focus_point, real_matrix4x3 *eye_matrix, real_matrix4x3 *head_matrix);
-void h2a2_sub_180cd6d50(void);
+void player_control_update_host_weapon_state(void);
 void unit_animation_locate_constant_overlay(long unit_index);
 void unit_animation_locate_auxilary_animations(long unit_index);
 void unit_animation_stop_animations(long unit_index);
-real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time);
+static real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time);
 void process_all_ik_points(long hand_object_index, long grip_object_index, bool process_weapon_ik, real scale, c_animation_manager *animation_manager, ik_point_iterator *iterator, long node_matrix_count, real_matrix4x3 *node_matrices);
 bool unit_animation_state_loops(long unit_index);
 bool unit_animation_action_loops(long unit_index);
@@ -79,9 +81,6 @@ __declspec(noinline) void reset_interpolators(long unit_index);
 
 extern real g_first_person_weapon_interpolation_time;
 extern real g_first_person_weapon_quarter_interpolation_time;
-extern real const k_short_interpolation_time;
-extern real const k_very_short_interpolation_time;
-extern real const k_long_interpolation_time;
 
 bool main_in_game_update(void);
 
@@ -98,7 +97,6 @@ static e_interpolation_type g_aim_screen_interpolation_type = k_light_ease_in_ou
 static bool g_slow_interpolation_enabled = false;
 static bool g_slow_interpolation_light = false;
 static bool g_slow_interpolation_active = false;
-extern real const k_default_standard_interpolation_time; // 0x18186333c = 0.267f
 
 static long const ping_damage_types[k_unit_ping_count] =
 {
@@ -216,10 +214,11 @@ void unit_animation_reset(long unit_index)
 
 	unit_animation_stop_animations(unit_index);
 
-	memset(unit_animation, 0, offsetof(s_unit_animation, aiming_screen_bounds));
+	unit_animation->flags.clear();
 	unit_animation->animation_relative_object_index = NONE;
 	memset(&unit_animation->aiming_screen_bounds, 0, sizeof(unit_animation->aiming_screen_bounds));
 	memset(&unit_animation->looking_screen_bounds, 0, sizeof(unit_animation->looking_screen_bounds));
+	unit_animation->blink_countdown = 0;
 
 	unit_definition = unit_definition_get(unit->definition_index);
 	match_assert(THIS_FILE, 291, unit_definition);
@@ -362,7 +361,7 @@ bool unit_animation_set_seat_weapons_and_state(long unit_index, string_id new_se
 
 			if (player_index_from_unit_index(unit_index) != NONE)
 			{
-				h2a2_sub_180cd6d50();
+				player_control_update_host_weapon_state();
 			}
 		}
 	}
@@ -1060,25 +1059,23 @@ bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_play
 	return permitted;
 }
 
-static void reset_interpolation_times(void)
+void stop_slow_interpolation(void)
 {
-	real base = k_default_standard_interpolation_time;
-
-	const_cast<real &>(k_standard_interpolation_time) = base;
-	const_cast<real &>(k_short_interpolation_time) = base * 0.5f;
-	const_cast<real &>(k_very_short_interpolation_time) = base * 0.25f;
-	const_cast<real &>(k_long_interpolation_time) = base * 2.0f;
-	g_aim_screen_interp_on = base;
-	g_aim_screen_interp_off = base * 0.5f;
+	k_standard_interpolation_time = k_default_standard_interpolation_time;
+	k_short_interpolation_time = k_default_standard_interpolation_time * 0.5f;
+	k_very_short_interpolation_time = k_default_standard_interpolation_time * 0.25f;
+	k_long_interpolation_time = k_default_standard_interpolation_time * 2.0f;
+	g_aim_screen_interp_on = k_default_standard_interpolation_time;
+	g_aim_screen_interp_off = k_default_standard_interpolation_time * 0.5f;
 	g_slow_interpolation_active = false;
 }
 
-static void enable_slow_interpolation_times(void)
+static void start_slow_interpolation(void)
 {
-	const_cast<real &>(k_standard_interpolation_time) = 0.8f;
-	const_cast<real &>(k_short_interpolation_time) = 0.8f;
-	const_cast<real &>(k_very_short_interpolation_time) = 0.8f;
-	const_cast<real &>(k_long_interpolation_time) = 0.8f;
+	k_standard_interpolation_time = 0.8f;
+	k_short_interpolation_time = 0.8f;
+	k_very_short_interpolation_time = 0.8f;
+	k_long_interpolation_time = 0.8f;
 	g_aim_screen_interp_on = 1.4f;
 	g_aim_screen_interp_off = 1.2f;
 	g_slow_interpolation_active = true;
@@ -1096,343 +1093,352 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 
 	if (main_in_game_update())
 	{
-	c_interpolator_control *node_interpolator = (c_interpolator_control *)((byte *)animation_manager + 0x70);
-
-	if (g_slow_interpolation_enabled)
-	{
-		if (!g_slow_interpolation_active)
+		if (g_slow_interpolation_enabled)
 		{
-			enable_slow_interpolation_times();
-		}
-
-		if (g_slow_interpolation_light)
-		{
-			node_interpolator->set_interpolation_type(k_light_deceleration_interpolation);
-		}
-		else
-		{
-			node_interpolator->set_interpolation_type(k_heavy_deceleration_interpolation);
-		}
-	}
-	else
-	{
-		if (g_slow_interpolation_active)
-		{
-			reset_interpolation_times();
-		}
-
-		node_interpolator->set_interpolation_type(k_light_ease_in_out_interpolation);
-	}
-
-	match_assert(THIS_FILE, 2512, render_model->nodes.count>=node_orientations_count);
-
-	{
-		c_animation_channel *primary_impulse_channel = &unit_animation->primary_impulse_channel;
-
-		if (primary_impulse_channel->valid())
-		{
-			primary_impulse_channel->apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-		}
-	}
-
-	{
-		c_animation_channel *secondary_impulse_channel = &unit_animation->secondary_impulse_channel;
-
-		if (secondary_impulse_channel->valid())
-		{
-			secondary_impulse_channel->apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-		}
-	}
-
-	{
-		c_animation_channel *overlay_channel = &unit_animation->overlay_channel;
-
-		if (overlay_channel->valid())
-		{
-			unit_seat *seat = unit_get_current_seat(unit_index);
-
-			if (unit_is_soft_pinging(unit_index) && seat && seat->ping_scale > 0.0f)
+			if (!g_slow_interpolation_active)
 			{
-				overlay_channel->apply_weighted_node_orientations(NULL, seat->ping_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+				start_slow_interpolation();
+			}
+
+			if (g_slow_interpolation_light)
+			{
+				animation_manager->animation_interpolator()->set_interpolation_type(k_light_deceleration_interpolation);
 			}
 			else
 			{
-				overlay_channel->apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+				animation_manager->animation_interpolator()->set_interpolation_type(k_heavy_deceleration_interpolation);
 			}
 		}
-	}
-
-	if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_arm_offsets].valid())
-	{
-		if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_arm_offsets], FLAG(_animation_playback_right_arm_only_bit)))
+		else
 		{
-			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-		}
-	}
-
-	if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_arm_offsets].valid())
-	{
-		if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_arm_offsets], FLAG(_animation_playback_left_arm_only_bit)))
-		{
-			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-		}
-	}
-
-	unit_verify_vectors(unit_index, "unit-preprocess-nodes");
-	unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, false);
-	unit_animation->flags.set(_unit_animation_looking_with_euler_screen_bit, false);
-
-	if (!unit_definition->unit.flags.test(_unit_simple_creature_bit) && animation_manager->valid_graph())
-	{
-		if (unit->unit.mouth_aperture > 0.0f && !unit_can_animate_lipsync(unit_index))
-		{
-			c_animation_id animation_id = animation_manager->find_mouth_aperature_animation();
-
-			if (animation_id.valid() && animation_manager->setup_animation_channel_by_index(&temp_channel, animation_id, 0))
+			if (g_slow_interpolation_active)
 			{
-				temp_channel.apply_weighted_node_orientations(render_model, unit->unit.mouth_aperture, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+				stop_slow_interpolation();
+			}
+
+			animation_manager->animation_interpolator()->set_interpolation_type(k_light_ease_in_out_interpolation);
+		}
+
+		match_assert(THIS_FILE, 2512, render_model->nodes.count>=node_orientations_count);
+
+		{
+			c_animation_channel *primary_impulse_channel = &unit_animation->primary_impulse_channel;
+
+			if (primary_impulse_channel->valid())
+			{
+				primary_impulse_channel->apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
 			}
 		}
 
-		if (animation_manager->get_state_name() != _string_id_user_animation)
 		{
-			if (unit_animation->flags.test(_unit_animation_showing_acceleration_bit))
+			c_animation_channel *secondary_impulse_channel = &unit_animation->secondary_impulse_channel;
+
+			if (secondary_impulse_channel->valid())
 			{
-				for (long axis = 0; axis < k_total_acceleration_impulses; axis++)
-				{
-					c_animation_id animation_id = unit_animation->acceleration_animation_ids[axis];
-
-					if (animation_id.valid())
-					{
-						real fraction = unit->unit.seat_acceleration.n[axis];
-
-						fraction = (fraction * 0.5f) + 0.5f;
-						fraction = PIN(fraction, 0.0f, 1.0f);
-
-						if (!((real)fabs(fraction - 0.5f) < k_real_epsilon) && animation_manager->setup_animation_channel_by_index(&temp_channel, animation_id, 0))
-						{
-							temp_channel.apply_node_orientations_at_fractional_time(render_model, fraction, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-						}
-					}
-				}
+				secondary_impulse_channel->apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
 			}
+		}
 
-			if (!unit_definition->unit.flags.test(_unit_has_no_aiming_bit))
+		{
+			c_animation_channel *overlay_channel = &unit_animation->overlay_channel;
+
+			if (overlay_channel->valid())
 			{
-				real_matrix4x3 world_matrix;
-				real_euler_angles2d relative_aiming_angles = *global_zero_angles2d;
-				real_euler_angles2d relative_looking_angles;
-				real_vector3d relative_aiming_vector;
-				real_vector3d relative_looking_vector;
+				unit_seat *seat = unit_get_current_seat(unit_index);
 
-				world_matrix.scale = 1.0f;
-				object_get_orientation(unit_index, &world_matrix.forward, &world_matrix.up);
-				cross_product3d(&world_matrix.up, &world_matrix.forward, &world_matrix.left);
-				world_matrix.position = *global_origin3d;
-
-				bool allow_screen = false;
-				c_animation_id weapon_up_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_aim_weapon_up];
-				c_animation_id weapon_down_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_aim_weapon_down];
-
-				if (weapon_up_id.valid() || weapon_down_id.valid())
+				if (unit_is_soft_pinging(unit_index) && seat && seat->ping_scale > 0.0f)
 				{
-					animation_aiming_screen_bounds const *weapon_up_bounds = NULL;
-					animation_aiming_screen_bounds const *weapon_down_bounds = NULL;
-
-					if (weapon_up_id.valid())
-					{
-						weapon_up_bounds = graph->get_blend_screen_bounds(weapon_up_id);
-					}
-
-					if (weapon_down_id.valid())
-					{
-						weapon_down_bounds = graph->get_blend_screen_bounds(weapon_down_id);
-					}
-
-					if (weapon_up_bounds || weapon_down_bounds)
-					{
-						match_assert_valid_real_normal3d(THIS_FILE, 2696, &unit->unit.aiming_vector);
-						matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.aiming_vector, &relative_aiming_vector);
-						match_assert_valid_real_vector3d(THIS_FILE, 2700, &relative_aiming_vector);
-						euler_angles2d_from_vector3d(&relative_aiming_angles, &relative_aiming_vector);
-						match_assert_valid_real(THIS_FILE, 2702, relative_aiming_angles.pitch);
-						match_assert_valid_real(THIS_FILE, 2703, relative_aiming_angles.yaw);
-
-						unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, true);
-
-						if (weapon_up_bounds)
-						{
-							unit_animation->aiming_screen_bounds.x0 = -weapon_up_bounds->negative_yaw_delta * weapon_up_bounds->negative_yaw_frame_count;
-							unit_animation->aiming_screen_bounds.x1 = weapon_up_bounds->positive_yaw_frame_count * weapon_up_bounds->positive_yaw_delta;
-							unit_animation->aiming_screen_bounds.y0 = -weapon_up_bounds->negative_pitch_delta * weapon_up_bounds->negative_pitch_frame_count;
-							unit_animation->aiming_screen_bounds.y1 = weapon_up_bounds->positive_pitch_frame_count * weapon_up_bounds->positive_pitch_delta;
-						}
-						else if (weapon_down_bounds)
-						{
-							unit_animation->aiming_screen_bounds.x0 = -weapon_down_bounds->negative_yaw_delta * weapon_down_bounds->negative_yaw_frame_count;
-							unit_animation->aiming_screen_bounds.x1 = weapon_down_bounds->positive_yaw_frame_count * weapon_down_bounds->positive_yaw_delta;
-							unit_animation->aiming_screen_bounds.y0 = -weapon_down_bounds->negative_pitch_delta * weapon_down_bounds->negative_pitch_frame_count;
-							unit_animation->aiming_screen_bounds.y1 = weapon_down_bounds->positive_pitch_frame_count * weapon_down_bounds->positive_pitch_delta;
-						}
-
-						allow_screen = unit_animation_allows_playback_adjustment(unit_index, _disable_weapon_aiming_screen_bit);
-
-						string_id state_name = animation_manager->get_state_name();
-
-						if ((state_name == _string_id_opening || state_name == _string_id_closing) && !animation_manager->state_channel_paused())
-						{
-							allow_screen = false;
-						}
-
-						bool aiming_forward = ((real)fabs(relative_aiming_angles.pitch - 0.0f) < k_real_epsilon) && ((real)fabs(relative_aiming_angles.yaw - 0.0f) < k_real_epsilon);
-
-						if (unit_animation->aim_screen_interpolator.enabled())
-						{
-							real ratio = unit_animation->aim_screen_interpolator.get_ratio();
-							real weapon_down_ratio = unit_animation->lower_weapon_interpolator.get_ratio();
-							c_animation_channel weapon_up_animation_channel;
-							c_animation_channel weapon_down_animation_channel;
-
-							animation_manager->setup_animation_channel_by_index(&weapon_up_animation_channel, weapon_up_id, 0);
-							animation_manager->setup_animation_channel_by_index(&weapon_down_animation_channel, weapon_down_id, 0);
-
-							if (ratio > k_minimum_blend_ratio)
-							{
-								if (weapon_up_bounds && weapon_down_bounds)
-								{
-									real weapon_up_scale = (1.0f - weapon_down_ratio) * ratio;
-									real weapon_down_scale = weapon_down_ratio * ratio;
-
-									if (weapon_up_scale < k_minimum_blend_ratio)
-									{
-										weapon_up_scale = 0.0f;
-										weapon_down_scale = 1.0f;
-									}
-
-									if (weapon_down_scale < k_minimum_blend_ratio)
-									{
-										weapon_up_scale = 1.0f;
-										weapon_down_scale = 0.0f;
-									}
-
-									if (weapon_up_scale > k_minimum_blend_ratio && (weapon_up_scale < k_maximum_blend_ratio || !aiming_forward))
-									{
-										weapon_up_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, weapon_up_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-									}
-
-									if (weapon_down_scale > k_minimum_blend_ratio)
-									{
-										weapon_down_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, weapon_down_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-									}
-								}
-								else if (weapon_up_bounds)
-								{
-									if (ratio < k_maximum_blend_ratio || !aiming_forward)
-									{
-										weapon_up_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, ratio, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-									}
-								}
-								else if (weapon_down_bounds)
-								{
-									weapon_down_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, ratio, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-								}
-							}
-						}
-					}
-				}
-
-				unit_animation->aim_screen_interpolator.set_interpolation_type(g_aim_screen_interpolation_type);
-				unit_animation->aim_screen_interpolator.set_status(allow_screen, allow_screen ? g_aim_screen_interp_on : g_aim_screen_interp_off);
-
-				allow_screen = false;
-
-				if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] == NONE && unit->unit.player_index == NONE)
-				{
+					overlay_channel->apply_weighted_node_orientations(NULL, seat->ping_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
 				}
 				else
 				{
-					c_animation_id looking_screen_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_look];
-
-					if (looking_screen_id.valid())
-					{
-						animation_manager->setup_animation_channel_by_index(&temp_channel, looking_screen_id, 0);
-
-						if (temp_channel.valid())
-						{
-							animation_aiming_screen_bounds const *look_bounds = graph->get_blend_screen_bounds(looking_screen_id);
-
-							if (look_bounds)
-							{
-								match_assert_valid_real_normal3d(THIS_FILE, 2872, &unit->unit.looking_vector);
-								matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.looking_vector, &relative_looking_vector);
-								match_assert_valid_real_vector3d(THIS_FILE, 2874, &relative_looking_vector);
-								euler_angles2d_from_vector3d(&relative_looking_angles, &relative_looking_vector);
-								relative_looking_angles.yaw = relative_looking_angles.yaw - relative_aiming_angles.yaw;
-								relative_looking_angles.pitch = relative_looking_angles.pitch - relative_aiming_angles.pitch;
-								match_assert_valid_real(THIS_FILE, 2881, relative_looking_angles.yaw);
-								match_assert_valid_real(THIS_FILE, 2882, relative_looking_angles.pitch);
-
-								unit_animation->flags.set(_unit_animation_looking_with_euler_screen_bit, true);
-								unit_animation->looking_screen_bounds.x0 = -look_bounds->negative_yaw_delta * look_bounds->negative_yaw_frame_count;
-								unit_animation->looking_screen_bounds.x1 = look_bounds->positive_yaw_frame_count * look_bounds->positive_yaw_delta;
-								unit_animation->looking_screen_bounds.y0 = -look_bounds->negative_pitch_delta * look_bounds->negative_pitch_frame_count;
-								unit_animation->looking_screen_bounds.y1 = look_bounds->positive_pitch_frame_count * look_bounds->positive_pitch_delta;
-
-								allow_screen = unit_animation_allows_playback_adjustment(unit_index, _disable_look_aiming_screen_bit);
-
-								if (unit_animation->look_screen_interpolator.enabled())
-								{
-									real look_weight = unit_animation->look_screen_interpolator.get_ratio();
-
-									if (look_weight > k_minimum_blend_ratio
-										&& (look_weight < k_maximum_blend_ratio || !((real)fabs(relative_looking_angles.yaw - 0.0f) < k_real_epsilon) || !((real)fabs(relative_looking_angles.pitch - 0.0f) < k_real_epsilon)))
-									{
-										temp_channel.apply_weighted_blend_screen_node_orientations(relative_looking_angles.yaw, relative_looking_angles.pitch, look_weight, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
-									}
-								}
-							}
-						}
-					}
+					overlay_channel->apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
 				}
-
-				unit_animation->look_screen_interpolator.set_status(allow_screen, allow_screen ? k_standard_interpolation_time : k_short_interpolation_time);
 			}
 		}
-	}
 
-	bool is_dual_wielding = unit_is_dual_wielding(unit_index);
-
-	if (!is_dual_wielding)
-	{
-		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip].valid())
+		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_arm_offsets].valid())
 		{
-			long playback_flags = 0;
-
-			if (unit_animation->weapon_ik_interpolator.enabled() && unit_animation->weapon_ik_interpolator.get_ratio() < k_minimum_blend_ratio)
-			{
-				playback_flags = FLAG(_animation_playback_right_arm_only_bit);
-			}
-
-			if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip], playback_flags))
+			if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_arm_offsets], FLAG(_animation_playback_right_arm_only_bit)))
 			{
 				temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
 			}
 		}
-	}
-	else
-	{
-		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip].valid()
-			&& animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip], FLAG(_animation_playback_right_arm_only_bit)))
+
+		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_arm_offsets].valid())
 		{
-			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_arm_offsets], FLAG(_animation_playback_left_arm_only_bit)))
+			{
+				temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			}
 		}
 
-		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_grip].valid()
-			&& animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_grip], FLAG(_animation_playback_left_arm_only_bit)))
+		unit_verify_vectors(unit_index, "unit-preprocess-nodes");
+
+		/* the game clears the two bits one after the other, so the first value was not a plain constant there; which test it came from is not known, this one is a guess without any effect */
+		bool aiming_with_euler_screen = enable_eye_tracking;
+
+		if (aiming_with_euler_screen)
 		{
-			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			aiming_with_euler_screen = false;
 		}
-	}
+
+		unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, aiming_with_euler_screen);
+		unit_animation->flags.set(_unit_animation_looking_with_euler_screen_bit, false);
+
+		if (!unit_definition->unit.flags.test(_unit_simple_creature_bit) && animation_manager->valid_graph())
+		{
+			if (unit->unit.mouth_aperture > 0.0f && !unit_can_animate_lipsync(unit_index))
+			{
+				c_animation_id animation_id = animation_manager->find_mouth_aperature_animation();
+
+				if (animation_id.valid() && animation_manager->setup_animation_channel_by_index(&temp_channel, animation_id, 0))
+				{
+					temp_channel.apply_weighted_node_orientations(render_model, unit->unit.mouth_aperture, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+				}
+			}
+
+			if (animation_manager->get_state_name() != _string_id_user_animation)
+			{
+				if (unit_animation->flags.test(_unit_animation_showing_acceleration_bit))
+				{
+					for (long axis = 0; axis < k_total_acceleration_impulses; axis++)
+					{
+						c_animation_id animation_id = unit_animation->acceleration_animation_ids[axis];
+
+						if (animation_id.valid())
+						{
+							real fraction = unit->unit.seat_acceleration.n[axis];
+
+							fraction = (fraction * 0.5f) + 0.5f;
+							fraction = PIN(fraction, 0.0f, 1.0f);
+
+							if (!realcmp(fraction, 0.5f) && animation_manager->setup_animation_channel_by_index(&temp_channel, animation_id, 0))
+							{
+								temp_channel.apply_node_orientations_at_fractional_time(render_model, fraction, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+							}
+						}
+					}
+				}
+
+				if (!unit_definition->unit.flags.test(_unit_has_no_aiming_bit))
+				{
+					real_matrix4x3 world_matrix;
+					real_euler_angles2d relative_aiming_angles = *global_zero_angles2d;
+					real_euler_angles2d relative_looking_angles;
+					real_vector3d relative_aiming_vector;
+					real_vector3d relative_looking_vector;
+
+					world_matrix.scale = 1.0f;
+					object_get_orientation(unit_index, &world_matrix.forward, &world_matrix.up);
+					cross_product3d(&world_matrix.up, &world_matrix.forward, &world_matrix.left);
+					world_matrix.position = *global_origin3d;
+
+					bool allow_screen = false;
+					c_animation_id weapon_up_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_aim_weapon_up];
+					c_animation_id weapon_down_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_aim_weapon_down];
+
+					if (weapon_up_id.valid() || weapon_down_id.valid())
+					{
+						animation_aiming_screen_bounds const *weapon_up_bounds = NULL;
+						animation_aiming_screen_bounds const *weapon_down_bounds = NULL;
+
+						if (weapon_up_id.valid())
+						{
+							weapon_up_bounds = graph->get_blend_screen_bounds(weapon_up_id);
+						}
+
+						if (weapon_down_id.valid())
+						{
+							weapon_down_bounds = graph->get_blend_screen_bounds(weapon_down_id);
+						}
+
+						if (weapon_up_bounds || weapon_down_bounds)
+						{
+							match_assert_valid_real_normal3d(THIS_FILE, 2696, &unit->unit.aiming_vector);
+							matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.aiming_vector, &relative_aiming_vector);
+							match_assert_valid_real_vector3d(THIS_FILE, 2700, &relative_aiming_vector);
+							euler_angles2d_from_vector3d(&relative_aiming_angles, &relative_aiming_vector);
+							match_assert_valid_real(THIS_FILE, 2702, relative_aiming_angles.pitch);
+							match_assert_valid_real(THIS_FILE, 2703, relative_aiming_angles.yaw);
+
+							unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, true);
+
+							if (weapon_up_bounds)
+							{
+								unit_animation->aiming_screen_bounds.x0 = -weapon_up_bounds->negative_yaw_delta * weapon_up_bounds->negative_yaw_frame_count;
+								unit_animation->aiming_screen_bounds.x1 = weapon_up_bounds->positive_yaw_frame_count * weapon_up_bounds->positive_yaw_delta;
+								unit_animation->aiming_screen_bounds.y0 = -weapon_up_bounds->negative_pitch_delta * weapon_up_bounds->negative_pitch_frame_count;
+								unit_animation->aiming_screen_bounds.y1 = weapon_up_bounds->positive_pitch_frame_count * weapon_up_bounds->positive_pitch_delta;
+							}
+							else if (weapon_down_bounds)
+							{
+								unit_animation->aiming_screen_bounds.x0 = -weapon_down_bounds->negative_yaw_delta * weapon_down_bounds->negative_yaw_frame_count;
+								unit_animation->aiming_screen_bounds.x1 = weapon_down_bounds->positive_yaw_frame_count * weapon_down_bounds->positive_yaw_delta;
+								unit_animation->aiming_screen_bounds.y0 = -weapon_down_bounds->negative_pitch_delta * weapon_down_bounds->negative_pitch_frame_count;
+								unit_animation->aiming_screen_bounds.y1 = weapon_down_bounds->positive_pitch_frame_count * weapon_down_bounds->positive_pitch_delta;
+							}
+
+							allow_screen = unit_animation_allows_playback_adjustment(unit_index, _disable_weapon_aiming_screen_bit);
+
+							string_id state_name = animation_manager->get_state_name();
+
+							if ((state_name == _string_id_opening || state_name == _string_id_closing) && !animation_manager->state_channel_paused())
+							{
+								allow_screen = false;
+							}
+
+							bool aiming_forward = realcmp(relative_aiming_angles.pitch, 0.0f) && realcmp(relative_aiming_angles.yaw, 0.0f);
+
+							if (unit_animation->aim_screen_interpolator.enabled())
+							{
+								real ratio = unit_animation->aim_screen_interpolator.get_ratio();
+								real weapon_down_ratio = unit_animation->lower_weapon_interpolator.get_ratio();
+								c_animation_channel weapon_up_animation_channel;
+								c_animation_channel weapon_down_animation_channel;
+
+								animation_manager->setup_animation_channel_by_index(&weapon_up_animation_channel, weapon_up_id, 0);
+								animation_manager->setup_animation_channel_by_index(&weapon_down_animation_channel, weapon_down_id, 0);
+
+								if (ratio > k_minimum_blend_ratio)
+								{
+									if (weapon_up_bounds && weapon_down_bounds)
+									{
+										real weapon_up_scale = (1.0f - weapon_down_ratio) * ratio;
+										real weapon_down_scale = weapon_down_ratio * ratio;
+
+										if (weapon_up_scale < k_minimum_blend_ratio)
+										{
+											weapon_up_scale = 0.0f;
+											weapon_down_scale = 1.0f;
+										}
+
+										if (weapon_down_scale < k_minimum_blend_ratio)
+										{
+											weapon_up_scale = 1.0f;
+											weapon_down_scale = 0.0f;
+										}
+
+										if (weapon_up_scale > k_minimum_blend_ratio && (weapon_up_scale < k_maximum_blend_ratio || !aiming_forward))
+										{
+											weapon_up_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, weapon_up_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+										}
+
+										if (weapon_down_scale > k_minimum_blend_ratio)
+										{
+											weapon_down_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, weapon_down_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+										}
+									}
+									else if (weapon_up_bounds)
+									{
+										if (ratio < k_maximum_blend_ratio || !aiming_forward)
+										{
+											weapon_up_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, ratio, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+										}
+									}
+									else if (weapon_down_bounds)
+									{
+										weapon_down_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, ratio, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+									}
+								}
+							}
+						}
+					}
+
+					real interpolation_time = allow_screen ? g_aim_screen_interp_on : g_aim_screen_interp_off;
+
+					unit_animation->aim_screen_interpolator.set_interpolation_type(g_aim_screen_interpolation_type);
+					unit_animation->aim_screen_interpolator.set_status(allow_screen, interpolation_time);
+
+					allow_screen = false;
+
+					if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] == NONE && unit->unit.player_index == NONE)
+					{
+					}
+					else
+					{
+						c_animation_id looking_screen_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_look];
+
+						if (looking_screen_id.valid())
+						{
+							animation_manager->setup_animation_channel_by_index(&temp_channel, looking_screen_id, 0);
+
+							if (temp_channel.valid())
+							{
+								animation_aiming_screen_bounds const *look_bounds = graph->get_blend_screen_bounds(looking_screen_id);
+
+								if (look_bounds)
+								{
+									match_assert_valid_real_normal3d(THIS_FILE, 2872, &unit->unit.looking_vector);
+									matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.looking_vector, &relative_looking_vector);
+									match_assert_valid_real_vector3d(THIS_FILE, 2874, &relative_looking_vector);
+									euler_angles2d_from_vector3d(&relative_looking_angles, &relative_looking_vector);
+									relative_looking_angles.yaw = relative_looking_angles.yaw - relative_aiming_angles.yaw;
+									relative_looking_angles.pitch = relative_looking_angles.pitch - relative_aiming_angles.pitch;
+									match_assert_valid_real(THIS_FILE, 2881, relative_looking_angles.yaw);
+									match_assert_valid_real(THIS_FILE, 2882, relative_looking_angles.pitch);
+
+									unit_animation->flags.set(_unit_animation_looking_with_euler_screen_bit, true);
+									unit_animation->looking_screen_bounds.x0 = -look_bounds->negative_yaw_delta * look_bounds->negative_yaw_frame_count;
+									unit_animation->looking_screen_bounds.x1 = look_bounds->positive_yaw_frame_count * look_bounds->positive_yaw_delta;
+									unit_animation->looking_screen_bounds.y0 = -look_bounds->negative_pitch_delta * look_bounds->negative_pitch_frame_count;
+									unit_animation->looking_screen_bounds.y1 = look_bounds->positive_pitch_frame_count * look_bounds->positive_pitch_delta;
+
+									allow_screen = unit_animation_allows_playback_adjustment(unit_index, _disable_look_aiming_screen_bit);
+
+									if (unit_animation->look_screen_interpolator.enabled())
+									{
+										real look_weight = unit_animation->look_screen_interpolator.get_ratio();
+
+										if (look_weight > k_minimum_blend_ratio
+											&& (look_weight < k_maximum_blend_ratio || !realcmp(relative_looking_angles.yaw, 0.0f) || !realcmp(relative_looking_angles.pitch, 0.0f)))
+										{
+											temp_channel.apply_weighted_blend_screen_node_orientations(relative_looking_angles.yaw, relative_looking_angles.pitch, look_weight, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+										}
+									}
+								}
+							}
+						}
+					}
+
+					unit_animation->look_screen_interpolator.set_status(allow_screen, allow_screen ? k_standard_interpolation_time : k_short_interpolation_time);
+				}
+			}
+		}
+
+		bool is_dual_wielding = unit_is_dual_wielding(unit_index);
+
+		if (!is_dual_wielding)
+		{
+			if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip].valid())
+			{
+				long playback_flags = 0;
+
+				if (unit_animation->weapon_ik_interpolator.enabled() && unit_animation->weapon_ik_interpolator.get_ratio() < k_minimum_blend_ratio)
+				{
+					playback_flags = FLAG(_animation_playback_right_arm_only_bit);
+				}
+
+				if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip], playback_flags))
+				{
+					temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+				}
+			}
+		}
+		else
+		{
+			if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip].valid()
+				&& animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip], FLAG(_animation_playback_right_arm_only_bit)))
+			{
+				temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			}
+
+			if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_grip].valid()
+				&& animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_grip], FLAG(_animation_playback_left_arm_only_bit)))
+			{
+				temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			}
+		}
 	}
 }
 
@@ -1553,9 +1559,8 @@ bool unit_animation_weapon_raised(long unit_index)
 }
 
 void unit_animation_locate_auxilary_animations(long unit_index);
-extern real const k_short_interpolation_time;
 
-real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time)
+static real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time)
 {
 	real interpolation_time = k_standard_interpolation_time;
 
@@ -1706,8 +1711,6 @@ bool unit_animation_set_ping_animation(long unit_index, long ping_type, short da
 
 	if (new_state != _string_id_invalid)
 	{
-		animation_channel = NULL;
-
 		if (ping_type >= _unit_ping_death)
 		{
 			/* nothing stops a death */
@@ -1743,22 +1746,22 @@ bool unit_animation_set_ping_animation(long unit_index, long ping_type, short da
 
 		if (suppress_ping)
 		{
-			switch (damage_name)
+			if (damage_name == _string_id_h_ping)
 			{
-			case _string_id_h_ping:
 				damage_name = _string_id_s_ping;
 				new_state = _string_id_invalid;
 				suppress_ping = false;
-				break;
-
-			case _string_id_h_kill:
+			}
+			else if (damage_name == _string_id_h_kill)
+			{
 				damage_name = _string_id_s_kill;
 				new_state = _string_id_invalid;
 				suppress_ping = false;
-				break;
 			}
 		}
 	}
+
+	animation_channel = NULL;
 
 	if (new_state == _string_id_invalid)
 	{

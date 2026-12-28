@@ -17,6 +17,7 @@ __declspec(noinline) real normalize3d(real_vector3d *v);
 #include "physics/havok_utilities.h"
 #include "physics/havok_vehicle_physics.h"
 #include "physics/havok_vehicle_physics_definitions.h"
+#include "physics/impacts.h"
 #include "render/render_debug.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
@@ -197,4 +198,24 @@ bool havok_vehicle_physics_instance_new(s_havok_vehicle_physics_instance *instan
 	}
 
 	return result;
+}
+
+void havok_vehicle_physics_remove_impacts_for_friction_point_index(s_havok_vehicle_physics_instance const *instance, long friction_point_index, bool sound_only_impacts)
+{
+	vehicle_datum *vehicle = vehicle_get(instance->vehicle_index);
+	c_havok_component *havok_component = havok_component_get(vehicle->object.havok_component_index);
+
+	if (!sound_only_impacts)
+	{
+		for (long impact_index = 0; impact_index < havok_component->get_impact_count(); impact_index++)
+		{
+			long impact_datum_index = havok_component->get_impact_datum_index(impact_index);
+			c_impact *impact = impact_get(impact_datum_index);
+
+			if (impact->get_reference_count() > 0 && impact->get_vehicle_friction_point_index() == friction_point_index)
+			{
+				impact->remove_reference(impact_datum_index);
+			}
+		}
+	}
 }

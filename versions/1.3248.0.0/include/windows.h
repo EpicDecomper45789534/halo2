@@ -72,6 +72,8 @@ struct IUnknown
 #define VK_CONTROL 17
 #define VK_ESCAPE 27
 #define VK_SPACE 32
+#define VK_PRIOR 33
+#define VK_NEXT 34
 #define FILE_SHARE_READ 1
 #define GENERIC_READ 0x80000000UL
 #define OPEN_EXISTING 3
@@ -83,6 +85,17 @@ __declspec(dllimport) BOOL WINAPI SwitchToThread();
 __declspec(dllimport) BOOL WINAPI IsIconic(HWND);
 __declspec(dllimport) LPVOID WINAPI VirtualAlloc(LPVOID, size_t, DWORD, DWORD);
 __declspec(dllimport) BOOL WINAPI VirtualFree(LPVOID, size_t, DWORD);
+typedef struct
+{
+	void *BaseAddress;
+	void *AllocationBase;
+	DWORD AllocationProtect;
+	size_t RegionSize;
+	DWORD State;
+	DWORD Protect;
+	DWORD Type;
+} MEMORY_BASIC_INFORMATION;
+__declspec(dllimport) size_t WINAPI VirtualQuery(void const *, MEMORY_BASIC_INFORMATION *, size_t);
 __declspec(dllimport) HANDLE WINAPI CreateFileA(LPCSTR, DWORD, DWORD, _SECURITY_ATTRIBUTES *, DWORD, DWORD, HANDLE);
 __declspec(dllimport) BOOL WINAPI ReadFile(HANDLE, LPVOID, DWORD, DWORD *, _OVERLAPPED *);
 __declspec(dllimport) BOOL WINAPI CloseHandle(HANDLE);
@@ -108,6 +121,7 @@ struct SYSTEMTIME
 extern "C" __declspec(dllimport) void WINAPI GetLocalTime(SYSTEMTIME *);
 #define ERROR_SUCCESS 0L
 #define ERROR_NO_MORE_FILES 18L
+#define ERROR_INVALID_PARAMETER 87L
 #define ERROR_INSUFFICIENT_BUFFER 122L
 #define ERROR_IO_INCOMPLETE 996L
 #define ERROR_IO_PENDING 997L
@@ -115,3 +129,27 @@ extern "C" __declspec(dllimport) void WINAPI GetLocalTime(SYSTEMTIME *);
 #define E_PENDING ((HRESULT)0x8000000AL)
 #define E_OUTOFMEMORY ((HRESULT)0x8007000EL)
 #define MAKELONG(low, high) ((LONG)((WORD)(low) | ((DWORD)(WORD)(high) << 16)))
+typedef struct _devicemodeA
+{
+    BYTE unknown0[36];
+    WORD dmSize, dmDriverExtra;
+    DWORD dmFields;
+    BYTE unknown2c[60];
+    DWORD dmBitsPerPel, dmPelsWidth, dmPelsHeight, unknown74, dmDisplayFrequency;
+    BYTE unknown7c[32];
+} DEVMODEA;
+#define DM_BITSPERPEL 0x40000L
+#define DM_PELSWIDTH 0x80000L
+#define DM_PELSHEIGHT 0x100000L
+#define DM_DISPLAYFREQUENCY 0x400000L
+#define CDS_UPDATEREGISTRY 1
+#define CDS_RESET 0x40000000
+#define DISP_CHANGE_SUCCESSFUL 0
+extern "C" __declspec(dllimport) LONG WINAPI ChangeDisplaySettingsA(DEVMODEA *, DWORD);
+extern "C" void __stosb(unsigned char *destination, unsigned char value, size_t count);
+#pragma intrinsic(__stosb)
+inline void *SecureZeroMemory(void *memory, size_t size)
+{
+	__stosb((unsigned char *)memory, 0, size);
+	return memory;
+}

@@ -80,6 +80,8 @@ struct point_physics_definition
 
 real point_physics_definition_get_mass(point_physics_definition *physics, real radius);
 point_physics_definition *point_physics_definition_interpolate(point_physics_definition const *physics1, point_physics_definition const *physics2, real t, point_physics_definition *result);
+__forceinline real_point3d *point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result);
+static void render_debug_point_physics(point_physics_definition const *definition, real_point3d const *position, real radius);
 
 /* ---------- globals */
 
@@ -101,6 +103,203 @@ real point_physics_definition_get_mass(
 	real radius)
 {
 	return physics->runtime_mass_over_radius_cubed * radius * radius * radius;
+}
+
+unsigned long point_physics_update(
+	long flags,
+	point_physics_definition const *definition,
+	location *location,
+	short force_weather_palette_index,
+	real_point3d *position,
+	real_vector3d *translational_velocity,
+	real_vector3d const *translational_force,
+	real_vector3d *collision_normal,
+	c_global_material_type *collision_global_material_type,
+	real radius,
+	real dt)
+{
+	unsigned long result_flags = 0;
+
+	match_assert_valid_real_point3d(THIS_FILE, 206, position);
+	match_assert_valid_real_vector3d(THIS_FILE, 207, translational_velocity);
+	match_assert(THIS_FILE, 208, !translational_force || valid_real_vector3d(translational_force));
+	match_assert(THIS_FILE, 209, radius>=0.f);
+
+	if (dt != 0.0f)
+	{
+		real buoyancy_scale;
+		real_vector3d local_velocity;
+		real velocity_fraction_lost;
+		real friction;
+		real radius2 = (radius * radius);
+		real radius3 = (radius2 * radius);
+		real mass = definition->runtime_mass_over_radius_cubed;
+		real dt_over_mass;
+		unsigned long wind_flags = 0;
+		unsigned long collision_flags = 0;
+		bool under_water;
+
+		SET_FLAG(wind_flags, _scenario_current_simple_bit, TEST_FLAG(definition->flags, _point_physics_simple_wind_bit));
+		SET_FLAG(wind_flags, _scenario_current_damped_bit, TEST_FLAG(definition->flags, _point_physics_damped_wind_bit));
+
+		if (TEST_FLAG(flags, _point_physics_ignore_position_bit))
+		{
+			under_water = TEST_FLAG(flags, _point_physics_ignore_position_under_water_bit);
+			scenario_get_current_from_weather_palette(position, &local_velocity, wind_flags, force_weather_palette_index);
+		}
+		else
+		{
+			under_water = scenario_get_current(location, position, &local_velocity, wind_flags);
+		}
+
+		real double_density = 2.0f * definition->density;
+
+		if (under_water)
+		{
+			mass += global_water_mass_over_radius_cubed;
+			buoyancy_scale = 1.0f - double_density / (definition->density + global_water_density_get());
+			friction = definition->water_friction * radius2;
+			SET_FLAG(result_flags, _point_physics_in_water_bit, true);
+		}
+		else
+		{
+			mass += global_air_mass_over_radius_cubed;
+			buoyancy_scale = 1.0f - double_density / (definition->density + global_air_density_get());
+			friction = definition->air_friction * radius2;
+			SET_FLAG(result_flags, _point_physics_in_air_bit, true);
+		}
+
+		if (TEST_FLAG(definition->flags, _point_physics_no_gravity_bit))
+		{
+			buoyancy_scale = 0.0f;
+		}
+
+		mass *= radius3;
+
+		if (mass != 0.0)
+		{
+			dt_over_mass = dt / mass;
+			velocity_fraction_lost = friction * dt_over_mass;
+			velocity_fraction_lost = PIN(velocity_fraction_lost, 0.0f, 1.0f);
+
+			if (translational_force)
+			{
+				translational_velocity->i += translational_force->i * dt_over_mass;
+				translational_velocity->j += translational_force->j * dt_over_mass;
+				translational_velocity->k += translational_force->k * dt_over_mass;
+			}
+		}
+		else
+		{
+			velocity_fraction_lost = friction != 0.0f ? 1.0f : 0.0f;
+		}
+
+		translational_velocity->k += buoyancy_scale * global_gravity_get() * dt;
+		translational_velocity->i += velocity_fraction_lost * (local_velocity.i - translational_velocity->i);
+		translational_velocity->j += velocity_fraction_lost * (local_velocity.j - translational_velocity->j);
+		translational_velocity->k += velocity_fraction_lost * (local_velocity.k - translational_velocity->k);
+
+		if (TEST_FLAG(definition->flags, _point_physics_structure_collisions_bit))
+		{
+			SET_FLAG(collision_flags, _collision_test_structure_bit, true);
+			SET_FLAG(collision_flags, _collision_test_instanced_geometry_bit, true);
+			SET_FLAG(collision_flags, _collision_test_front_facing_surfaces_bit, true);
+		}
+
+		if (TEST_FLAG(definition->flags, _point_physics_water_collisions_bit))
+		{
+			SET_FLAG(collision_flags, _collision_test_media_bit, true);
+			SET_FLAG(collision_flags, _collision_test_front_facing_surfaces_bit, true);
+		}
+
+		if (collision_flags != 0 && !TEST_FLAG(flags, _point_physics_force_no_collisions_bit))
+		{
+			collision_log_begin_user(THIS_FILE, 302, _collision_user_point_physics);
+
+			for (short collision_count = 0; dt != 0.0f && collision_count < MAXIMUM_POINT_PHYSICS_COLLISIONS; collision_count++)
+			{
+				collision_result collision;
+				real_vector3d displacement;
+
+				displacement.i = translational_velocity->i * dt;
+				displacement.j = translational_velocity->j * dt;
+				displacement.k = translational_velocity->k * dt;
+
+				if (collision_test_vector(collision_flags, position, &displacement, NONE, NONE, &collision))
+				{
+					real_vector3d velocity_parallel;
+					real_vector3d velocity_perpendicular;
+					real push_out_distance = MIN(radius, 0.005f);
+
+					if (collision.type == _collision_result_media)
+					{
+						SET_FLAG(result_flags, _point_physics_collided_with_water_bit, true);
+					}
+					else if (collision.type == _collision_result_structure)
+					{
+						SET_FLAG(result_flags, _point_physics_collided_with_structure_bit, true);
+					}
+
+					if (collision_normal)
+					{
+						*collision_normal = collision.plane.n;
+					}
+
+					if (collision_global_material_type)
+					{
+						*collision_global_material_type = collision.global_material_type;
+					}
+
+					component_vectors_from_normal3d(translational_velocity, &collision.plane.n, &velocity_parallel, &velocity_perpendicular);
+
+					translational_velocity->i = (1.0f - definition->contact_friction) * velocity_perpendicular.i - definition->elasticity * velocity_parallel.i;
+					translational_velocity->j = (1.0f - definition->contact_friction) * velocity_perpendicular.j - definition->elasticity * velocity_parallel.j;
+					translational_velocity->k = (1.0f - definition->contact_friction) * velocity_perpendicular.k - definition->elasticity * velocity_parallel.k;
+
+					if (collision.location.leaf_index != NONE)
+					{
+						*location = collision.location;
+					}
+
+					position->x = push_out_distance * collision.plane.n.i + collision.point.x;
+					position->y = push_out_distance * collision.plane.n.j + collision.point.y;
+					position->z = push_out_distance * collision.plane.n.k + collision.point.z;
+
+					dt -= collision.t * dt;
+				}
+				else
+				{
+					if (collision.location.leaf_index != NONE)
+					{
+						*location = collision.location;
+					}
+
+					*position = collision.point;
+					break;
+				}
+			}
+
+			collision_log_end_user(THIS_FILE, 345);
+		}
+		else
+		{
+			::location new_location;
+
+			point_from_line3d(position, translational_velocity, dt, position);
+			scenario_location_from_point(&new_location, position);
+			if (new_location.leaf_index != NONE)
+			{
+				*location = new_location;
+			}
+		}
+	}
+
+	if (debug_point_physics)
+	{
+		render_debug_point_physics(definition, position, radius);
+	}
+
+	return result_flags;
 }
 
 point_physics_definition *point_physics_definition_interpolate(
@@ -139,4 +338,14 @@ void point_physics_dispose(void)
 
 void point_physics_dispose_from_old_map(void)
 {
+}
+
+/* ---------- private code */
+
+static void render_debug_point_physics(
+	point_physics_definition const *definition,
+	real_point3d const *position,
+	real radius)
+{
+	render_debug_point(true, position, radius, TEST_FLAG(definition->flags, _point_physics_structure_collisions_bit) ? global_real_argb_red : global_real_argb_green);
 }

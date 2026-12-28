@@ -2,8 +2,6 @@
 
 #include "life_cycle_manager.h"
 
-static e_life_cycle_state const _life_cycle_state_between_game = static_cast<e_life_cycle_state>(7);
-
 class c_life_cycle_state_handler_between_game :
 	public c_life_cycle_state_handler
 {
@@ -17,6 +15,6 @@ public:
 
 private:
 	unsigned long m_enter_time;
-	bool m_unknown_24;
-	long m_unknown_28;
+	bool m_next_game_requested;
+	long m_next_game_parameters_update_number;
 };

@@ -80,8 +80,8 @@ public:
 	}
 
 	c_network_message_queue() :
-		m_outgoing_window(k_network_message_queue_window_size),
-		m_incoming_window(k_network_message_queue_window_size)
+		m_outgoing_window(k_network_message_queue_window_size, "mout"),
+		m_incoming_window(k_network_message_queue_window_size, "min")
 	{
 		m_allocated = false;
 		m_channel_name = NULL;
@@ -148,11 +148,9 @@ private:
 	char const *m_channel_name;
 	c_network_message_type_collection const *m_message_types;
 	unsigned long m_outgoing_message_count;
-	alignas(8) c_sliding_window m_outgoing_window;
-	byte m_unknown_after_outgoing_window[0x28 - sizeof(c_sliding_window)];
+	c_sliding_window m_outgoing_window;
 	s_outgoing_fragment_record m_outgoing_fragments[k_network_message_queue_window_size];
 	c_sliding_window m_incoming_window;
-	byte m_unknown_after_incoming_window[0x28 - sizeof(c_sliding_window)];
 	s_incoming_fragment_record m_incoming_fragments[k_network_message_queue_window_size];
 	long m_outgoing_payload_bytes;
 	long m_incoming_payload_bytes;

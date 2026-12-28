@@ -47,15 +47,65 @@ static_assert(offsetof(s_physics_model_definition, phantoms) == 0x108);
 
 class hkShape;
 
+enum e_rigid_body_flag
+{
+	_rigid_body_flag_disable_collisions_with_self_bit = 0,
+	_rigid_body_flag_disable_non_environment_collisions_bit,
+	_rigid_body_flag_disable_impact_effects_bit,
+	_rigid_body_flag_does_not_need_to_interact_with_environment_bit,
+	_rigid_body_flags_best_early_mover_choice_bit,
+	_rigid_body_flag_has_no_phantom_power_version_bit,
+
+	k_rigid_body_flags_count
+};
+
+enum e_rigid_body_runtime_flag
+{
+	_rigid_body_runtime_flag_has_phantom_bit = 0,
+
+	k_rigid_body_runtime_flags_count
+};
+
+enum e_rigid_body_motion_type
+{
+	_rigid_body_motion_type_sphere = 0,
+	_rigid_body_motion_type_stabilized_sphere,
+	_rigid_body_motion_type_box,
+	_rigid_body_motion_type_stabilized_box,
+	_rigid_body_motion_type_keyframed,
+	_rigid_body_motion_type_fixed,
+
+	k_rigid_body_motion_type_count
+};
+
 struct s_physics_model_rigid_body
 {
 	short node_index;
-	byte unknown02[0x38 - 2];
+	short region_index;
+	short permutation_index;
+	short pad;
+	real_point3d bounding_sphere_model_position;
+	real bounding_sphere_radius;
+	word flags;
+	short motion_type;
+	short no_phantom_power_version_rigid_body_index;
+	short rigid_body_size;
+	real inertia_tensor_scale;
+	real linear_damping;
+	real angular_damping;
+	real_vector3d center_of_mass_offset;
 	hkShape const *shape;
-	byte unknown40[0x10];
+	real mass;
+	byte unknown44[0x50 - 0x44];
 	byte center_of_mass[0x10];
-	byte unknown60[0xA0 - 0x60];
+	byte inertia_tensor[0x30];
+	real bounding_sphere_pad;
+	real pad2[2];
+	short pad3;
+	word runtime_flags;
 };
+static_assert(offsetof(s_physics_model_rigid_body, rigid_body_size) == 0x1E);
+static_assert(offsetof(s_physics_model_rigid_body, shape) == 0x38);
 static_assert(sizeof(s_physics_model_rigid_body) == 0xA0);
 
 #define physics_model_definition_get(index) ((struct s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, index))
@@ -139,3 +189,20 @@ struct s_physics_model_region
 	string_id name;
 	tag_block permutations;                       /* s_physics_model_permutation */
 };
+
+struct s_physics_model_node
+{
+	enum e_physics_model_node_flags
+	{
+		_does_not_animate_bit = 0,
+
+		k_physics_model_node_flag_count
+	};
+
+	string_id name;
+	c_flags_no_init<e_physics_model_node_flags, unsigned short, k_physics_model_node_flag_count> flags;
+	short parent_node_index;
+	short next_sibling_node_index;
+	short first_child_node_index;
+};
+static_assert(sizeof(s_physics_model_node) == 0xC);

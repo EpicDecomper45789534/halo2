@@ -3,6 +3,10 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#pragma intrinsic(memset)
+#undef csmemset
+#define csmemset memset
 #include "ai/actors.h"
 #include "ai/ai_debug.h"
 #include "ai/ai_dialogue.h"
@@ -112,6 +116,239 @@ void mission_dialogue_initialize(void)
 		"scenes played",
 		NULL,
 		BIT_VECTOR_SIZE_IN_LONGS(k_maximum_ai_scenes) * sizeof(unsigned long));
+}
+
+void mission_dialogue_initialize_for_new_map(void)
+{
+	csmemset(
+		g_scenes_played,
+		0,
+		BIT_VECTOR_SIZE_IN_LONGS(k_maximum_ai_scenes) * sizeof(unsigned long));
+}
+
+bool mission_dialogue_start_scene(string_id scene_name, long cs_index, long ai_index0, long ai_index1, long ai_index2)
+{
+	scenario *scenario = global_scenario_get();
+	bool result = false;
+	ai_scene *scene = NULL;
+	short scene_index = NONE;
+
+	for (short i = 0; i < scenario->ai_mission_dialogue_scenes.count; i++)
+	{
+		ai_scene *current_scene = TAG_BLOCK_GET_ELEMENT(&scenario->ai_mission_dialogue_scenes, i, ai_scene);
+		if (current_scene->name == scene_name)
+		{
+			scene = current_scene;
+			scene_index = i;
+			break;
+		}
+	}
+
+	if (scene != NULL)
+	{
+		role_set role_sets[k_maximum_role_sets];
+		short set_count = 0;
+
+#ifdef DEBUG
+		if (ai_debug.render_scene_failures)
+		{
+			for (short i = 0; i < k_maximum_role_sets; i++)
+			{
+				for (short j = 0; j < k_maximum_scene_roles; j++)
+				{
+					role_sets[i].actor_indices[j] = NONE;
+				}
+			}
+		}
+#endif
+
+		if (TEST_BIT(scene->flags, _ai_scene_flag_can_play_multiple_times_bit) ||
+			!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 736, g_scenes_played), scene_index))
+		{
+			bool trigger_passed = true;
+
+			if (scene->trigger_conditions.count > 0)
+			{
+				ai_scene_trigger *trigger_condition = TAG_BLOCK_GET_ELEMENT(&scene->trigger_conditions, 0, ai_scene_trigger);
+				if (trigger_condition->triggers.count > 0)
+				{
+					short squad_index = NONE;
+					short squad_group_index = NONE;
+					bool or_rule = (trigger_condition->combination_rule == _trigger_combination_rule_or);
+
+					switch (AI_INDEX_GET_TYPE(ai_index0))
+					{
+					case _ai_index_squad:
+						squad_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index0);
+						break;
+					case _ai_index_squad_group:
+						squad_group_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index0);
+						break;
+					case _ai_index_actor:
+					case _ai_index_starting_location:
+						{
+							long actor_index = ai_index_get_actor(ai_index0);
+							if (actor_index != NONE)
+							{
+								actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+								squad_index = (short)actor->meta.squad_index;
+							}
+						}
+						break;
+					}
+
+					if (or_rule)
+					{
+						trigger_passed = false;
+					}
+					else
+					{
+						trigger_passed = true;
+					}
+
+					for (short i = 0; i < trigger_condition->triggers.count; i++)
+					{
+						ai_scene_trigger_reference *trigger = TAG_BLOCK_GET_ELEMENT(&trigger_condition->triggers, i, ai_scene_trigger_reference);
+						bool test_result = trigger_test(trigger->trigger_index, squad_index, squad_group_index);
+						if (TEST_BIT(trigger->flags, _ai_scene_trigger_flag_not_bit))
+						{
+							test_result = !test_result;
+						}
+
+						if (test_result && or_rule)
+						{
+							trigger_passed = true;
+							break;
+						}
+						if (!test_result && !or_rule)
+						{
+							trigger_passed = false;
+							break;
+						}
+					}
+				}
+			}
+
+			if (trigger_passed)
+			{
+				fill_roles(scene, role_sets, &set_count, k_maximum_role_sets, 0, (short)scene->roles.count, ai_index0, ai_index1, ai_index2);
+
+				if (set_count > 0)
+				{
+					real best_weight = 0.0f;
+					short best_index = NONE;
+
+					for (short i = 0; i < set_count; i++)
+					{
+						real total_weight = 0.0f;
+						for (short j = 0; j < scene->roles.count; j++)
+						{
+							total_weight += role_sets[i].weights[j];
+						}
+						if (total_weight > best_weight)
+						{
+							best_weight = total_weight;
+							best_index = i;
+						}
+					}
+
+					if (best_index != NONE)
+					{
+						role_set *selected_role_set = &role_sets[best_index];
+
+						for (short i = 0; i < scene->roles.count; i++)
+						{
+							actor_datum *actor = DATUM_GET(actor_data, selected_role_set->actor_indices[i], actor_datum);
+							unit_datum *unit = (unit_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+							s_unit_speech *speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(actor->meta.unit_index, unit, &unit->unit.speech_storage);
+							short model_variant_index = selected_role_set->model_variant_indices[i];
+
+							if (speech->designator != selected_role_set->variant_names[i] &&
+								selected_role_set->variant_names[i] != _string_id_empty_string &&
+								model_variant_index != NONE)
+							{
+								unit_definition *unit_definition = (struct unit_definition *)tag_get(UNIT_DEFINITION_TAG, unit->definition_index);
+								s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, unit_definition->object.model.index);
+
+								if (model_variant_index >= 0 && model_variant_index < model->variants.count)
+								{
+									s_model_variant *model_variant = TAG_BLOCK_GET_ELEMENT(&model->variants, model_variant_index, s_model_variant);
+									unit_dialogue_set(
+										actor->meta.unit_index,
+										model_variant->dialogue.index,
+										selected_role_set->variant_names[i]);
+								}
+							}
+						}
+
+						result = cs_attach_joint_command_script(
+							(short)cs_index,
+							scene_index,
+							selected_role_set->actor_indices,
+							(short)_tmpl_MIN((long)k_maximum_scene_roles, scene->roles.count));
+						if (result)
+						{
+							BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 861, g_scenes_played), scene_index, true);
+						}
+					}
+				}
+#ifdef DEBUG
+				else if (ai_debug.render_scene_failures)
+				{
+					for (short i = 0; i < scene->roles.count; i++)
+					{
+						bool filled = false;
+						for (short j = 0; j < k_maximum_role_sets; j++)
+						{
+							if (role_sets[j].actor_indices[i] != NONE)
+							{
+								filled = true;
+								break;
+							}
+						}
+
+						if (!filled)
+						{
+							ai_scene_role *role = TAG_BLOCK_GET_ELEMENT(&scene->roles, i, ai_scene_role);
+							char name_buffer[k_maximum_string_id_length];
+							string_id_get_string(role->name, name_buffer);
+							error(
+								_error_silent,
+								"AI SCENES: Unable to fill role #%i: %s",
+								i,
+								name_buffer);
+							break;
+						}
+					}
+				}
+#endif
+			}
+#ifdef DEBUG
+			else if (ai_debug.render_scene_failures)
+			{
+				char name_buffer[k_maximum_string_id_length];
+				string_id_get_string(scene->name, name_buffer);
+				error(
+					_error_silent,
+					"AI SCENES: scene %s failed due to trigger conditions",
+					name_buffer);
+			}
+#endif
+		}
+#ifdef DEBUG
+		else if (ai_debug.render_scene_failures)
+		{
+			char name_buffer[k_maximum_string_id_length];
+			string_id_get_string(scene->name, name_buffer);
+			error(
+				_error_silent,
+				"AI SCENES: scene %s failed because it already played",
+				name_buffer);
+		}
+#endif
+	}
+
+	return result;
 }
 
 bool mission_dialogue_play_line(long actor_index, long cs_index, string_id line_name, real *duration_reference)
@@ -244,6 +481,34 @@ bool mission_dialogue_play_line_on_object(long object_index, string_id line_name
 	else
 	{
 		error(_error_category_design, _error_silent, "DESIGN AI ERROR: This scenario has no mission dialogue tag");
+	}
+
+	return result;
+}
+
+bool mission_dialogue_scene_played(string_id scene_name)
+{
+	scenario *scenario = global_scenario_get();
+	short scene_index = NONE;
+	bool result = false;
+
+	for (short i = 0; i < scenario->ai_mission_dialogue_scenes.count; i++)
+	{
+		ai_scene *scene = TAG_BLOCK_GET_ELEMENT(&scenario->ai_mission_dialogue_scenes, i, ai_scene);
+		if (scene->name == scene_name)
+		{
+			scene_index = i;
+			break;
+		}
+	}
+
+	if (scene_index >= 0 && scene_index < scenario->ai_mission_dialogue_scenes.count)
+	{
+		result = BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1115, g_scenes_played), scene_index);
+	}
+	else
+	{
+		result = false;
 	}
 
 	return result;

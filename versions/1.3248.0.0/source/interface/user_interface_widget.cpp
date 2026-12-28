@@ -23,6 +23,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_widget.cpp"
 
 /* ---------- types */
@@ -60,13 +62,13 @@ c_user_interface_widget::c_user_interface_widget(e_widget_type type, short contr
 	m_visible(true),
 	m_accepts_events(true)
 {
-	csmemset(&m_bounds, 0, sizeof(m_bounds));
+	memset(&m_bounds, 0, sizeof(m_bounds));
 	m_tint_color.blue = 1.0f;
 	m_tint_color.green = 1.0f;
 	m_tint_color.red = 1.0f;
 
 	s_widget_animation default_animation;
-	csmemset(&default_animation, 0, sizeof(default_animation));
+	memset(&default_animation, 0, sizeof(default_animation));
 	default_animation.state = _widget_animation_state_none;
 	default_animation.direction = 1;
 	default_animation.loop_mode = _widget_animation_loop_mode_none;
@@ -122,6 +124,33 @@ void c_user_interface_widget::compute_caret_bounds(rectangle2d const *window_bou
 }
 
 /* The caret is a bitmap of the shared globals; its brightness goes up and down with the time. */
+void c_user_interface_widget::render_caret(rectangle2d const *window_bounds, long caret_index, long horizontal_offset, bool scroll_to_caret)
+{
+	bitmap_data *bitmap = user_interface_global_bitmap_get_from_sequence(0, 0);
+
+	if (bitmap != NULL)
+	{
+		real alpha = 0.5f * (1.0f + (real)cos(user_interface_milliseconds() * 0.001f * 3.0f));
+		real_rectangle2d source_bounds;
+		real_rectangle2d dest_bounds;
+		rectangle2d caret_bounds;
+
+		alpha *= get_current_animated_alpha();
+
+		unsigned long color = (real_to_long_round(alpha * 255.0f) << 24) | (255 << 16) | (255 << 8) | 255;
+
+		source_bounds.x0 = source_bounds.y0 = 0.0f;
+		source_bounds.x1 = bitmap->width;
+		source_bounds.y1 = bitmap->height;
+
+		compute_caret_bounds(window_bounds, static_cast<short>(caret_index), &caret_bounds, scroll_to_caret);
+		dest_bounds.x0 = caret_bounds.x0 + horizontal_offset;
+		dest_bounds.x1 = caret_bounds.x1 + horizontal_offset;
+		dest_bounds.y1 = caret_bounds.y1;
+		dest_bounds.y0 = dest_bounds.y1 - (caret_bounds.y1 - caret_bounds.y0) * rasterizer_globals.aspect_scale;
+		draw_bitmap(bitmap, &source_bounds, &dest_bounds, color, false, 0);
+	}
+}
 
 bool c_user_interface_widget::mouse_can_focus_at_point(point2d const *point)
 {
@@ -147,6 +176,11 @@ c_user_interface_widget *c_user_interface_widget::get_widget_at_point(point2d co
 	}
 
 	return result;
+}
+
+void c_user_interface_widget::set_accepts_events(bool accepts_events)
+{
+	m_accepts_events = accepts_events;
 }
 
 bool c_user_interface_widget::can_handle_events(void)
@@ -229,6 +263,367 @@ bool c_user_interface_widget::point_in_unprojected_bounds(point2d const *point)
 	return point2d_in_rectangle2d(&bounds, point);
 }
 
+/* point_from_line3d of real_math.h; the compiler inlined it here, which it does not do with ours */
+static __forceinline real_point3d *animation_point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result)
+{
+	match_assert(REAL_MATH_H, 1258, p && v);
+
+	result->x = v->i * t + p->x;
+	result->y = v->j * t + p->y;
+	result->z = v->k * t + p->z;
+
+	return result;
+}
+
+void c_user_interface_widget::animate(unsigned long current_time)
+{
+	bool finished_closing = false;
+	bool finished_opening = false;
+
+	if (m_current_animation.number_of_keyframes > 0 &&
+		m_current_animation.period_milliseconds > 0 &&
+		!widget_animation_delay_in_effect())
+	{
+		match_assert(THIS_FILE, 339, m_current_animation.number_of_keyframes>1);
+
+		unsigned long now = current_time;
+		long period = m_current_animation.period_milliseconds / (m_current_animation.number_of_keyframes - 1);
+		unsigned long end_time = m_current_animation.delayed_start_time + period;
+		long dt = now - m_current_animation.delayed_start_time;
+
+		while (now >= end_time)
+		{
+			short next_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
+			if (next_keyframe_index < 0)
+			{
+				match_assert(THIS_FILE, 354, SGN(m_current_animation.direction)==-1);
+				finished_closing = TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit) && get_type() == _widget_type_screen;
+				if (!finished_closing)
+				{
+					finished_opening = get_type() == _widget_type_screen &&
+						(TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_in_bit) ||
+						TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit));
+					switch (m_current_animation.loop_mode)
+					{
+					case _widget_animation_loop_mode_none:
+						next_keyframe_index = m_current_animation.current_keyframe_index;
+						break;
+					case _widget_animation_loop_mode_loop:
+						next_keyframe_index = m_current_animation.number_of_keyframes - 1;
+						break;
+					case _widget_animation_loop_mode_bounce_once:
+						next_keyframe_index = m_current_animation.current_keyframe_index;
+						break;
+					case _widget_animation_loop_mode_bounce:
+						next_keyframe_index = m_current_animation.current_keyframe_index;
+						m_current_animation.direction = -m_current_animation.direction;
+						break;
+					default:
+						match_unreachable(THIS_FILE, 383);
+						break;
+					}
+				}
+			}
+			else if (next_keyframe_index == m_current_animation.number_of_keyframes)
+			{
+				match_assert(THIS_FILE, 390, SGN(m_current_animation.direction)==+1);
+				finished_closing = TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit) && get_type() == _widget_type_screen;
+				if (!finished_closing)
+				{
+					finished_opening = get_type() == _widget_type_screen &&
+						(TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_in_bit) ||
+						TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit));
+					switch (m_current_animation.loop_mode)
+					{
+					case _widget_animation_loop_mode_none:
+						next_keyframe_index = m_current_animation.current_keyframe_index;
+						break;
+					case _widget_animation_loop_mode_loop:
+						next_keyframe_index = 0;
+						break;
+					case _widget_animation_loop_mode_bounce_once:
+						next_keyframe_index = m_current_animation.current_keyframe_index;
+						m_current_animation.direction = -m_current_animation.direction;
+						break;
+					case _widget_animation_loop_mode_bounce:
+						next_keyframe_index = m_current_animation.current_keyframe_index;
+						m_current_animation.direction = -m_current_animation.direction;
+						break;
+					default:
+						match_unreachable(THIS_FILE, 420);
+						break;
+					}
+				}
+			}
+
+			if (finished_closing || finished_opening)
+			{
+				break;
+			}
+			if (TEST_BIT(m_current_animation.flags, _widget_animation_dont_auto_advance_keyframes_bit))
+			{
+			}
+			else
+			{
+				m_current_animation.current_keyframe_index = next_keyframe_index;
+			}
+			m_current_animation.delayed_start_time = now;
+			dt -= period;
+			end_time += period;
+		}
+
+		if (!finished_closing)
+		{
+			short dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
+			if (dest_keyframe_index < 0)
+			{
+				match_assert(THIS_FILE, 450, SGN(m_current_animation.direction)==-1);
+				switch (m_current_animation.loop_mode)
+				{
+				case _widget_animation_loop_mode_none:
+					dest_keyframe_index = m_current_animation.current_keyframe_index;
+					break;
+				case _widget_animation_loop_mode_loop:
+					m_current_animation.current_keyframe_index = m_current_animation.number_of_keyframes - 1;
+					dest_keyframe_index = m_current_animation.current_keyframe_index - 1;
+					break;
+				case _widget_animation_loop_mode_bounce_once:
+					dest_keyframe_index = m_current_animation.current_keyframe_index;
+					break;
+				case _widget_animation_loop_mode_bounce:
+					m_current_animation.direction = -m_current_animation.direction;
+					dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
+					match_assert(THIS_FILE, 470, dest_keyframe_index>=0);
+					break;
+				default:
+					match_unreachable(THIS_FILE, 472);
+					break;
+				}
+			}
+			else if (dest_keyframe_index == m_current_animation.number_of_keyframes)
+			{
+				match_assert(THIS_FILE, 477, SGN(m_current_animation.direction)==+1);
+				switch (m_current_animation.loop_mode)
+				{
+				case _widget_animation_loop_mode_none:
+					dest_keyframe_index = m_current_animation.current_keyframe_index;
+					break;
+				case _widget_animation_loop_mode_loop:
+					m_current_animation.current_keyframe_index = 0;
+					dest_keyframe_index = m_current_animation.current_keyframe_index + 1;
+					break;
+				case _widget_animation_loop_mode_bounce_once:
+					m_current_animation.direction = -m_current_animation.direction;
+					dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
+					match_assert(THIS_FILE, 493, dest_keyframe_index<m_current_animation.number_of_keyframes);
+					break;
+				case _widget_animation_loop_mode_bounce:
+					m_current_animation.direction = -m_current_animation.direction;
+					dest_keyframe_index = m_current_animation.current_keyframe_index + m_current_animation.direction;
+					match_assert(THIS_FILE, 499, dest_keyframe_index<m_current_animation.number_of_keyframes);
+					break;
+				default:
+					match_unreachable(THIS_FILE, 501);
+					break;
+				}
+			}
+
+			dt = MAX(1, dt);
+			real ratio = (real)dt / (real)period;
+			real_vector3d vector;
+			animation_point_from_line3d(
+				&m_current_animation.keyframes[m_current_animation.current_keyframe_index].position,
+				vector_from_points3d(
+					&m_current_animation.keyframes[m_current_animation.current_keyframe_index].position,
+					&m_current_animation.keyframes[dest_keyframe_index].position,
+					&vector),
+				ratio,
+				&m_current_animation.current_position);
+			m_current_animation.current_alpha =
+				m_current_animation.keyframes[m_current_animation.current_keyframe_index].alpha +
+				(m_current_animation.keyframes[dest_keyframe_index].alpha - m_current_animation.keyframes[m_current_animation.current_keyframe_index].alpha) * ratio;
+			match_assert(THIS_FILE, 521, 0.f<=m_current_animation.current_alpha && m_current_animation.current_alpha<=1.f);
+		}
+	}
+	else
+	{
+		finished_closing = TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit) && get_type() == _widget_type_screen;
+		finished_opening = get_type() == _widget_type_screen &&
+			(TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_in_bit) ||
+			TEST_BIT(m_current_animation.flags, _widget_animation_transitioning_out_bit));
+	}
+
+	if (finished_closing)
+	{
+		c_screen_widget *parent_screen = get_parent_screen();
+		match_assert(THIS_FILE, 539, get_type()==_widget_type_screen);
+		match_assert(THIS_FILE, 540, parent_screen->get_type()==_widget_type_screen);
+		if (parent_screen != this)
+		{
+			finished_closing = false;
+		}
+	}
+
+	if (finished_closing)
+	{
+		match_assert(THIS_FILE, 549, get_type()==_widget_type_screen);
+		user_interface_dispose_screen(static_cast<c_screen_widget *>(this));
+	}
+	else if (finished_opening)
+	{
+		match_assert(THIS_FILE, 554, get_type()==_widget_type_screen);
+		set_current_animation_from_tag_recursive(_widget_animation_state_idle);
+	}
+}
+
+bool c_user_interface_widget::get_animation(short animation_index, e_widget_animation_state state, s_widget_animation *animation)
+{
+	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
+	if (globals != NULL)
+	{
+		c_screen_widget *parent_screen = get_parent_screen();
+		if (animation != NULL && parent_screen != NULL)
+		{
+			bool is_gameshell_background = parent_screen->get_id() == _screen_gameshell_background_pane;
+
+			animation->state = state;
+			animation->keyframes = NULL;
+			animation->number_of_keyframes = 0;
+			animation->current_keyframe_index = 0;
+			animation->direction = 1;
+			animation->flags = 0;
+			animation->delay_milliseconds = 0;
+
+			switch (state)
+			{
+			case _widget_animation_state_intro_going_forward:
+			case _widget_animation_state_intro_going_backward:
+				SET_FLAG(animation->flags, _widget_animation_transitioning_in_bit, true);
+				animation->delay_milliseconds = get_intro_animation_delay_milliseconds();
+				break;
+			case _widget_animation_state_outro_going_backward:
+			case _widget_animation_state_outro_going_forward:
+				SET_FLAG(animation->flags, _widget_animation_transitioning_out_bit, true);
+				break;
+			case _widget_animation_state_idle:
+				SET_FLAG(animation->flags, _widget_animation_idle_bit, true);
+				break;
+			default:
+				match_unreachable(THIS_FILE, 611);
+			}
+
+			animation->loop_mode = _widget_animation_loop_mode_none;
+			animation->start_time = 0;
+			animation->delayed_start_time = 0;
+			animation->period_milliseconds = 0;
+			animation->current_position.z = 0.0f;
+			animation->current_position.y = 0.0f;
+			animation->current_position.x = 0.0f;
+			animation->current_alpha = 1.0f;
+
+			if (is_gameshell_background)
+			{
+				short number_of_keyframes;
+				long period;
+				short direction;
+				s_animation_keyframe_reference *keyframes = user_interface_globals_get_gameshell_background_animation(
+					animation_index,
+					&period,
+					&direction,
+					&number_of_keyframes);
+				if (keyframes == NULL)
+				{
+					return false;
+				}
+				animation->direction = SGN(direction) >= 0 ? 1 : -1;
+				animation->delayed_start_time = user_interface_milliseconds();
+				animation->period_milliseconds = period;
+				animation->number_of_keyframes = number_of_keyframes;
+				animation->keyframes = keyframes;
+				animation->current_keyframe_index = animation->direction >= 0 ? 0 : (animation->number_of_keyframes - 1);
+			}
+			else if (get_type() == _widget_type_list_item && state == _widget_animation_state_idle)
+			{
+				match_assert(THIS_FILE, 651, get_parent()!=NULL);
+				match_assert(THIS_FILE, 652, get_parent()->get_type()==_widget_type_list);
+				c_list_widget *list_widget = static_cast<c_list_widget *>(get_parent());
+				s_single_animation_reference *reference = list_widget->get_list_item_animation(
+					has_focus(_user_interface_focus_controller) ? _list_item_animation_received_focus :
+					has_focus(_user_interface_focus_mouse) ? _list_item_animation_mouse_focus : _list_item_animation_unfocused);
+				if (reference == NULL || list_widget == NULL)
+				{
+					return false;
+				}
+				animation->keyframes = TAG_BLOCK_GET_ELEMENT(&reference->keyframes, 0, s_animation_keyframe_reference);
+				animation->number_of_keyframes = static_cast<short>(reference->keyframes.count);
+				animation->period_milliseconds = reference->period_milliseconds;
+			}
+			else if (0 <= animation_index && animation_index < globals->screen_animations.count)
+			{
+				s_widget_animation_definition *definition = TAG_BLOCK_GET_ELEMENT(&globals->screen_animations, animation_index, s_widget_animation_definition);
+				if (definition == NULL)
+				{
+					return false;
+				}
+				switch (state)
+				{
+				case _widget_animation_state_intro_going_forward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->intro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
+					animation->direction = 1;
+					animation->period_milliseconds = definition->intro_period_milliseconds;
+					break;
+				case _widget_animation_state_intro_going_backward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
+					animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
+					animation->direction = -1;
+					animation->period_milliseconds = definition->outro_period_milliseconds;
+					break;
+				case _widget_animation_state_outro_going_backward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->intro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->intro_keyframes.count);
+					animation->current_keyframe_index = animation->number_of_keyframes > 0 ? (animation->number_of_keyframes - 1) : 0;
+					animation->direction = -1;
+					animation->period_milliseconds = definition->intro_period_milliseconds;
+					break;
+				case _widget_animation_state_outro_going_forward:
+					animation->keyframes = TAG_BLOCK_GET_ELEMENT(&definition->outro_keyframes, 0, s_animation_keyframe_reference);
+					animation->number_of_keyframes = static_cast<short>(definition->outro_keyframes.count);
+					animation->direction = 1;
+					animation->period_milliseconds = definition->outro_period_milliseconds;
+					break;
+				case _widget_animation_state_idle:
+					animation->keyframes = static_cast<s_animation_keyframe_reference *>(tag_block_get_address(&definition->idle_keyframes));
+					animation->number_of_keyframes = static_cast<short>(definition->idle_keyframes.count);
+					animation->direction = 1;
+					switch (definition->idle_loop_mode)
+					{
+					case 0:
+						animation->loop_mode = _widget_animation_loop_mode_none;
+						break;
+					case 1:
+						animation->loop_mode = _widget_animation_loop_mode_bounce;
+						break;
+					case 2:
+						animation->loop_mode = _widget_animation_loop_mode_loop;
+						break;
+					case 3:
+						animation->loop_mode = _widget_animation_loop_mode_none;
+						break;
+					}
+					animation->period_milliseconds = definition->idle_period_milliseconds;
+					break;
+				}
+			}
+
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void c_user_interface_widget::set_current_animation(s_widget_animation const *animation)
 {
 	unsigned long now = user_interface_milliseconds();
@@ -237,7 +632,7 @@ void c_user_interface_widget::set_current_animation(s_widget_animation const *an
 	m_current_animation.keyframes = animation->keyframes;
 	m_current_animation.number_of_keyframes = animation->number_of_keyframes;
 	m_current_animation.current_keyframe_index = animation->current_keyframe_index;
-	m_current_animation.direction = SGN(animation->direction) < 0 ? -1 : 1;
+	m_current_animation.direction = SGN(animation->direction) >= 0 ? 1 : -1;
 	m_current_animation.flags = animation->flags;
 	m_current_animation.delay_milliseconds = animation->delay_milliseconds;
 	m_current_animation.loop_mode = animation->loop_mode;
@@ -256,6 +651,24 @@ void c_user_interface_widget::set_current_animation_recursive(s_widget_animation
 	for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
 	{
 		child->set_current_animation_recursive(animation);
+	}
+}
+
+void c_user_interface_widget::set_current_animation_from_tag_recursive(e_widget_animation_state state)
+{
+	s_widget_animation animation;
+	get_animation(m_animation_index, state, &animation);
+	if (get_type() == _widget_type_list_item)
+	{
+		set_current_animation_recursive(&animation);
+	}
+	else
+	{
+		set_current_animation(&animation);
+		for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
+		{
+			child->set_current_animation_from_tag_recursive(state);
+		}
 	}
 }
 
@@ -308,6 +721,73 @@ real_rectangle2d *c_user_interface_widget::get_real_projected_bounds(rectangle2d
 	offset_real_rectangle2d(projected_bounds, offset.x, offset.y);
 	user_interface_transform_real_rectangle2d(projected_bounds, offset.z, window_bounds);
 	return projected_bounds;
+}
+
+void c_user_interface_widget::add_child_widget(c_user_interface_widget *child)
+{
+	match_assert(THIS_FILE, 930, child != NULL);
+	match_assert(THIS_FILE, 931, child->get_previous() == NULL);
+	match_assert(THIS_FILE, 932, child->get_next() == NULL);
+
+#ifdef DEBUG
+	e_widget_type parent_type = get_type();
+	e_widget_type child_type = child->get_type();
+
+	switch (child_type)
+	{
+	case _widget_type_screen:
+		match_assert(THIS_FILE, 944, parent_type==_widget_type_tab_view);
+		break;
+	case _widget_type_list:
+		match_assert(THIS_FILE, 950, parent_type==_widget_type_screen);
+		for (c_user_interface_widget *local_child = get_children(); local_child != NULL; local_child = local_child->get_next())
+		{
+			match_assert(THIS_FILE, 954, local_child->get_type() != _widget_type_list);
+		}
+		break;
+	case _widget_type_list_item:
+		match_assert(THIS_FILE, 973, parent_type==_widget_type_list);
+		break;
+	case _widget_type_button:
+	case _widget_type_tab_view:
+		match_assert(THIS_FILE, 978, parent_type==_widget_type_screen);
+		break;
+	case _widget_type_text:
+	case _widget_type_bitmap:
+	case _widget_type_hud:
+	case _widget_type_player:
+		match_assert(THIS_FILE, 989, parent_type==_widget_type_screen || parent_type==_widget_type_list_item || parent_type==_widget_type_player);
+		break;
+	case _widget_type_model:
+		match_assert(THIS_FILE, 995, parent_type==_widget_type_screen);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 997);
+		break;
+	}
+#endif
+
+	if (child->get_parent() != NULL)
+	{
+		child->get_parent()->remove_one_child(child);
+	}
+
+	if (get_children() != NULL)
+	{
+		c_user_interface_widget *tail = get_children();
+		while (tail->get_next() != NULL)
+		{
+			tail = tail->get_next();
+		}
+		tail->m_next = child;
+		child->m_previous = tail;
+	}
+	else
+	{
+		m_children = child;
+	}
+
+	child->set_parent(this);
 }
 
 void c_user_interface_widget::remove_one_child(c_user_interface_widget *child)

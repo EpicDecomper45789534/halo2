@@ -52,6 +52,15 @@ void c_simulation_queue::dispose()
 	}
 }
 
+/* a copy of the queue owns the elements now; the name is ours */
+void c_simulation_queue::uninitialize()
+{
+	if (m_initialized)
+	{
+		m_initialized = false;
+	}
+}
+
 void c_simulation_queue::transfer(c_simulation_queue *simulation_queue)
 {
 	long count = simulation_queue->queued_count();
@@ -202,11 +211,11 @@ void c_simulation_queue::allocate(long size, s_simulation_queue_element **elemen
 	if (m_initialized)
 	{
 		long block_size = size + sizeof(s_simulation_queue_element);
-		if (m_allocated_count + 1 >= k_simulation_queue_count_max)
+		if (allocated_count() + 1 >= k_simulation_queue_count_max)
 		{
 			QUEUE_ALLOCATION_ERROR(("networking:simulation_queue: can't allocate element, would exceed count maximum [max 0x%8X]", k_simulation_queue_count_max));
 		}
-		else if (m_allocated_size + block_size >= k_simulation_queue_size_max)
+		else if (allocated_size_in_bytes() + block_size >= k_simulation_queue_size_max)
 		{
 			QUEUE_ALLOCATION_ERROR(("networking:simulation_queue: can't allocate element, would exceed size maximum [0x%08X/0x%8X]", size, k_simulation_queue_size_max));
 		}

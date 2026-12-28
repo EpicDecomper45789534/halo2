@@ -49,6 +49,14 @@ c_screen_xbox_live_task_progress_dialog::~c_screen_xbox_live_task_progress_dialo
 	dispose_task();
 }
 
+void c_screen_xbox_live_task_progress_dialog::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(get_id());
+	s_screen_layout_map layout_map = { NULL, 1, { { 0, NULL, NULL, 0 } } };
+	setup_from_tag(tag_index, &layout_map);
+	c_user_interface_widget::initialize();
+}
+
 bool c_screen_xbox_live_task_progress_dialog::handle_event(s_event_record *event)
 {
 	match_assert(THIS_FILE, 82, event!=NULL);

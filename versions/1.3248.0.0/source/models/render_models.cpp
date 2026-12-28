@@ -16,6 +16,10 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\models\\render_models.cpp"
 
+/* MCC's realcmp casts fabs() back to real before comparing against k_real_epsilon. */
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
+
 /* ---------- prototypes */
 
 long render_model_get_markers_by_group_index(long render_model_index, long marker_group_index, char const *region_permutation_indices, long node_remap_count, long const *node_remapping_table, long node_count, real_matrix4x3 const *node_matrices, bool mirrored_flag, object_marker *markers, long maximum_marker_count);
@@ -167,4 +171,44 @@ bool render_model_check_shadow_manifold_by_section_pair(long render_model_index,
 	match_assert(THIS_FILE, 194, addr);
 
 	return !BIT_VECTOR_TEST_FLAG((dword const *)match_assert_return(THIS_FILE, 196, addr), pair_index);
+}
+
+void render_model_apply_two_bone_ik(long hand_render_model_index, long hand_node_index, real_matrix4x3 *hand_marker_matrix, real_matrix4x3 *grip_marker_matrix, real scale, long node_matrices_count, real_matrix4x3 *node_matrices)
+{
+	render_model_definition const *hand_render_model = render_model_definition_get(hand_render_model_index);
+	render_model_node const *hand_node = TAG_BLOCK_GET_ELEMENT(&hand_render_model->nodes, hand_node_index, render_model_node);
+	match_assert(THIS_FILE, 255, hand_node);
+	short elbow_node_index = hand_node->parent_node_index;
+
+	match_assert(THIS_FILE, 260, hand_render_model->nodes.count==node_matrices_count);
+
+	if (elbow_node_index != NONE)
+	{
+		render_model_node const *elbow_node = TAG_BLOCK_GET_ELEMENT(&hand_render_model->nodes, elbow_node_index, render_model_node);
+		short shoulder_node_index = elbow_node->parent_node_index;
+
+		if (shoulder_node_index != NONE)
+		{
+			real_matrix4x3 desired_hand_matrix;
+			real_matrix4x3 finger_change_matrix;
+			real_matrix4x3 inverse_hand_matrix;
+
+			matrix4x3_inverse(hand_marker_matrix, &desired_hand_matrix);
+			matrix4x3_multiply(grip_marker_matrix, &desired_hand_matrix, &desired_hand_matrix);
+			matrix4x3_inverse(&node_matrices[hand_node_index], &inverse_hand_matrix);
+
+			if (!realcmp(scale, 1.0f))
+			{
+				real src_scale = 1.0f - scale;
+
+				desired_hand_matrix.position.x = node_matrices[hand_node_index].position.x * src_scale + desired_hand_matrix.position.x * scale;
+				desired_hand_matrix.position.y = node_matrices[hand_node_index].position.y * src_scale + desired_hand_matrix.position.y * scale;
+				desired_hand_matrix.position.z = node_matrices[hand_node_index].position.z * src_scale + desired_hand_matrix.position.z * scale;
+			}
+
+			matrix4x3_inverse_kinematics_adjust_matrices(&desired_hand_matrix, &node_matrices[shoulder_node_index], &node_matrices[elbow_node_index], &node_matrices[hand_node_index]);
+			matrix4x3_multiply(&node_matrices[hand_node_index], &inverse_hand_matrix, &finger_change_matrix);
+			model_adjust_node_matrices_children_recursive(hand_render_model, &finger_change_matrix, hand_node_index, node_matrices_count, node_matrices);
+		}
+	}
 }

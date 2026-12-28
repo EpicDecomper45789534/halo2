@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/debug_memory.h"
+#include "memory/static_arrays.h"
 #include "cseries/cseries_windows.h"
 #include "debug/menu/debug_menu_main.h"
 #include "debug/menu/debug_menu_parse.h"
@@ -36,7 +38,7 @@ class c_main_menu :
 {
 public:
 	c_main_menu() :
-		c_debug_menu_scroll(NULL, 12, "Main")
+		c_debug_menu_scroll(NULL, 26, "Main")
 	{
 	}
 };
@@ -57,6 +59,7 @@ struct s_debug_menu_globals
 	gamepad_state m_current_gamepad;
 	gamepad_state m_last_gamepad;
 	unsigned long open_menu_time;
+	bool m_rebuild;
 };
 
 /* ---------- prototypes */
@@ -223,4 +226,150 @@ void debug_menu_initialize(void)
 
 void debug_menu_dispose(void)
 {
+}
+
+#undef memset
+
+char const *shell_get_data_directory(void);
+
+inline void *operator new(size_t size, char const *file, long line, long alignment_bits)
+{
+	return debug_malloc(size, alignment_bits, file, line, NULL, NULL, NULL);
+}
+
+inline void operator delete(void *pointer, char const *file, long line, long alignment_bits)
+{
+	debug_free(pointer, file, line);
+}
+
+void debug_menu_initialize_for_new_map(void)
+{
+	g_debug_menu_globals.m_do_render = false;
+	g_debug_menu_globals.m_main_menu = NULL;
+	g_debug_menu_globals.m_active_menu = NULL;
+
+	g_debug_menu_globals.m_main_menu = new (THIS_FILE, 137, 0) c_main_menu();
+	memset(&g_debug_menu_globals.m_current_gamepad, 0, sizeof(g_debug_menu_globals.m_current_gamepad));
+
+	c_static_string<256> path;
+	path.print("%s" DEBUG_MENU_INIT_FILENAME, shell_get_data_directory());
+	debug_menu_parse(debug_menu_get_main_menu(), path.get_string());
+	path.print("%s" DEBUG_MENU_USER_INIT_FILENAME, shell_get_data_directory());
+	debug_menu_parse(debug_menu_get_main_menu(), path.get_string());
+}
+
+void debug_menu_dispose_from_old_map(void)
+{
+	if (g_debug_menu_globals.m_main_menu)
+	{
+		c_debug_menu *menu = g_debug_menu_globals.m_main_menu;
+		menu->~c_debug_menu();
+		debug_free(menu, THIS_FILE, 156);
+		g_debug_menu_globals.m_main_menu = NULL;
+	}
+}
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_debug_menu_profile_scope
+{
+public:
+	explicit c_debug_menu_profile_scope(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_debug_menu_profile_scope()
+	{
+		profile_exit();
+	}
+};
+
+void debug_menu_rebuild(void)
+{
+	g_debug_menu_globals.m_rebuild = true;
+}
+
+
+void debug_menu_update(void)
+{
+	c_debug_menu_profile_scope profile(L"debug_menu_update");
+	gamepad_state const &state = debug_menu_get_gamepad_state();
+
+	if (!state.button_frames[_gamepad_binary_button_left_thumb])
+	{
+		bool toggle_open = false;
+
+		if (!console_is_active())
+		{
+			toggle_open = input_key_frames_down(_key_home) == 1
+				|| (state.button_frames[_gamepad_binary_button_back] == 1 && state.button_frames[_gamepad_binary_button_dpad_up])
+				|| (state.button_frames[_gamepad_binary_button_back] && state.button_frames[_gamepad_binary_button_dpad_up] == 1);
+		}
+		else
+		{
+			toggle_open = input_key_frames_down(_key_home) == 1
+				|| state.button_frames[_gamepad_binary_button_back] == 1;
+		}
+
+		if (!console_is_active() && !debug_menu_enabled)
+		{
+			toggle_open = false;
+		}
+
+		if (console_is_active())
+		{
+			if (toggle_open)
+			{
+				debug_menu_close();
+			}
+		}
+		else if (toggle_open)
+		{
+			debug_menu_open();
+		}
+
+		if (debug_menu_get_active())
+		{
+			if (g_debug_menu_globals.m_rebuild)
+			{
+				debug_menu_close();
+				debug_menu_dispose_from_old_map();
+				debug_menu_initialize_for_new_map();
+				debug_menu_open();
+				g_debug_menu_globals.m_rebuild = false;
+			}
+
+			debug_menu_get_active_menu()->update();
+		}
+
+		g_debug_menu_globals.m_do_render = true;
+	}
+	else
+	{
+		g_debug_menu_globals.m_do_render = false;
+	}
+
+	g_debug_menu_globals.m_last_gamepad = debug_menu_get_gamepad_state();
+}
+
+void render_debug_debug_menu(void)
+{
+	c_debug_menu_profile_scope profile(L"render_debug_debug_menu");
+
+	if (debug_menu_get_active() && g_debug_menu_globals.m_do_render)
+	{
+		point2d position;
+
+		set_point2d(&position, 180, 60);
+		debug_menu_get_active_menu()->render(position);
+	}
+}
+
+long debug_menu_get_time(void)
+{
+	return real_to_long_round(system_milliseconds() * 30.0f / 1000.0f);
 }

@@ -26,9 +26,12 @@
 #include "memory/wrapped_arrays.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
+#include "shell/halo_guid.h"
 #include "tag_files/string_ids.h"
 #include "text/font_group.h"
 #include "text/unicode.h"
+
+#undef memset
 
 /* ---------- constants */
 
@@ -48,6 +51,9 @@ struct s_player_profile_item : s_datum_header
 };
 
 /* ---------- prototypes */
+
+s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
+s_halo_guid legacy_map_id_to_guid(long map_id);
 
 static void setup_model_block(c_model_widget *model, e_player_character_type character_type, bool hidden, s_player_appearance const *appearance);
 bool delete_corrupt_player_profile(e_controller_index controller_index);
@@ -184,6 +190,70 @@ void c_player_profile_list::reset_player_profile_list_contents()
 	restore_focused_list_item_by_datum_index(datum_absolute_index_to_index(m_list_data, focused_absolute_index));
 }
 
+void c_player_profile_list::reset_profile_list_internal()
+{
+	match_assert(THIS_FILE, 219, m_list_data);
+	data_delete_all(m_list_data);
+	remove_all_items();
+
+	long profile_indices[k_maximum_player_profile_count];
+	word profile_count = k_maximum_player_profile_count;
+	bool include_defaults = m_editing_settings ? false : true;
+	long i = 0;
+	long j = 0;
+	c_list_item_widget *list_items = (c_list_item_widget *)get_list_item_array();
+	long maximum_list_item_count = get_list_item_array_count();
+
+	player_profiles_enumerate_available_to_controller(
+		get_first_responding_controller(),
+		&profile_count,
+		profile_indices,
+		include_defaults);
+
+	long data_index;
+	s_player_profile_item *item;
+	if (!user_interface_squad_exists())
+	{
+		data_index = datum_new(m_list_data);
+		item = DATUM_GET(m_list_data, data_index, s_player_profile_item);
+		item->profile_index = NONE;
+
+		if (i < maximum_list_item_count)
+		{
+			insert_item(&list_items[i]);
+		}
+		i++;
+	}
+
+	while (j < profile_count)
+	{
+		if (m_editing_settings || !user_interface_controller_player_profile_in_use(profile_indices[j]))
+		{
+			data_index = datum_new(m_list_data);
+			item = DATUM_GET(m_list_data, data_index, s_player_profile_item);
+			item->profile_index = profile_indices[j];
+
+			if (i < maximum_list_item_count)
+			{
+				insert_item(&list_items[i]);
+			}
+			i++;
+		}
+		j++;
+	}
+
+	{
+		long cached_profile_count;
+		s_cached_player_profile *cached_profiles = get_cached_profiles(&cached_profile_count);
+		for (long cached_index = 0; cached_index < cached_profile_count; cached_index++)
+		{
+			cached_profiles[cached_index].reset();
+		}
+	}
+
+	reset_list_item_indices();
+}
+
 bool c_player_profile_list::create_new_profile(e_controller_index controller_index)
 {
 	e_virtual_keyboard_context context;
@@ -274,14 +344,14 @@ void c_player_profile_list::update_cached_player_profile_data()
 	c_wrapped_array<s_cached_player_profile> displayed_profiles(displayed_profile_array, displayed_profile_count);
 	c_static_array<long, 16> profile_indices;
 
-	match_assert(THIS_FILE, 413, IN_RANGE(displayed_profile_count, 0, profile_indices.get_count()-1));
+	match_assert(THIS_FILE, 414, IN_RANGE(displayed_profile_count, 0, profile_indices.get_count()-1));
 	profile_indices.set_all(NONE);
 
 	c_user_interface_widget *item;
 	visible_profile_count = 0;
 	for (item = get_children(); item != NULL && visible_profile_count < profile_indices.get_count(); item = item->get_next(), visible_profile_count++)
 	{
-		match_assert(THIS_FILE, 423, item->get_type()==_widget_type_list_item);
+		match_assert(THIS_FILE, 424, item->get_type()==_widget_type_list_item);
 		long datum_index = ((c_list_item_widget *)item)->get_data_index();
 		if (datum_index != NONE)
 		{
@@ -323,7 +393,7 @@ void c_player_profile_list::update_cached_player_profile_data()
 				displayed_profile_index++;
 			}
 
-			match_assert(THIS_FILE, 479, displayed_profiles.valid(displayed_profile_index));
+			match_assert(THIS_FILE, 480, displayed_profiles.valid(displayed_profile_index));
 
 			if (displayed_profiles.valid(displayed_profile_index))
 			{
@@ -335,7 +405,7 @@ void c_player_profile_list::update_cached_player_profile_data()
 				}
 				else if (!player_profile_get(cached_profile->profile_index, &cached_profile->profile))
 				{
-					csmemset(&cached_profile->profile, 0, sizeof(cached_profile->profile));
+					memset(&cached_profile->profile, 0, sizeof(cached_profile->profile));
 					saved_game_file_get_display_name(cached_profile->profile_index, cached_profile->profile.name);
 				}
 			}
@@ -480,7 +550,7 @@ void c_screen_single_player_profile_select_fancy::update()
 
 	bool is_create_new_profile = get_focused_is_create_new_profile();
 	s_cached_player_profile *profile = get_selected_profile();
-	match_assert(THIS_FILE, 693, profile);
+	match_assert(THIS_FILE, 694, profile);
 
 	s_player_appearance appearance = profile->profile.appearance;
 	c_player_widget_representation player_representation;
@@ -595,23 +665,17 @@ void c_screen_single_player_profile_select_fancy::update()
 	}
 
 	{
-		e_campaign_id campaign_id = _campaign_id_default;
 		c_text_widget *level_text = try_and_get_nth_text_widget(6);
 		if (level_text != NULL)
 		{
 			bool use_default_string = true;
 			if (!is_create_new_profile)
 			{
-				e_map_id level_id;
-				e_campaign_difficulty_level difficulty;
-				player_profile_get_highest_completed_solo_level(&profile->profile, &level_id, &difficulty);
-				if (level_id != levels_get_campaign_highest_map_id(_campaign_id_default))
-				{
-					level_id = levels_get_campaign_next_map_id(_campaign_id_default, level_id);
-				}
+				e_map_id level_id = levels_get_campaign_highest_map_id(_campaign_id_default);
 				if (level_id != _map_id_none)
 				{
-					s_campaign_ui_level_definition const *level_def = levels_get_ui_campaign_map(campaign_id, level_id);
+					s_halo_guid map_id = legacy_map_id_to_guid(level_id);
+					s_campaign_ui_level_definition const *level_def = levels_get_ui_campaign_map(g_default_campaign_id, map_id);
 					if (level_def != NULL)
 					{
 						wchar_t const *level_name = campaign_ui_level_definition_get_name(level_def);
@@ -635,24 +699,7 @@ void c_screen_single_player_profile_select_fancy::update()
 			string_id difficulty_string = _string_id_normal;
 			if (!is_create_new_profile)
 			{
-				e_map_id map_id;
-				e_campaign_difficulty_level difficulty;
-				player_profile_get_highest_completed_solo_level(&profile->profile, &map_id, &difficulty);
-				switch (difficulty)
-				{
-				case _campaign_difficulty_level_easy:
-					difficulty_string = _string_id_easy;
-					break;
-				case _campaign_difficulty_level_normal:
-					difficulty_string = _string_id_normal;
-					break;
-				case _campaign_difficulty_level_hard:
-					difficulty_string = _string_id_heroic;
-					break;
-				case _campaign_difficulty_level_impossible:
-					difficulty_string = _string_id_legendary;
-					break;
-				}
+				difficulty_string = _string_id_legendary;
 			}
 			difficulty_text->set_string_from_string_id(difficulty_string);
 		}

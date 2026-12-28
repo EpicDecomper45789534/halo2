@@ -32,6 +32,7 @@
 
 /* ---------- constants */
 
+#undef memset
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\unit_scripting.cpp"
 
 /* ---------- prototypes */
@@ -63,6 +64,80 @@ void units_scripting_set_maximum_vitality(long object_list_index, real body_vita
 		unit_scripting_set_maximum_vitality(object_index, body_vitality, shield_vitality);
 		object_index = object_list_get_next(object_list_index, &object_list_reference_index);
 	}
+}
+
+void unit_scripting_set_current_vitality(long unit_index, real body_vitality, real shield_vitality)
+{
+	if (unit_index != NONE)
+	{
+		object_datum *object = object_get(unit_index);
+
+		if (!object->object.damage_flags.test(_object_dead_bit))
+		{
+			real shield_vitality_fraction;
+			real body_vitality_fraction;
+
+			if (object->object.maximum_shield_vitality <= 0.0f)
+			{
+				shield_vitality_fraction = 0.0f;
+			}
+			else if (shield_vitality >= object->object.maximum_shield_vitality)
+			{
+				shield_vitality_fraction = 1.0f;
+			}
+			else
+			{
+				shield_vitality_fraction = shield_vitality / object->object.maximum_shield_vitality;
+			}
+
+			if (object->object.maximum_body_vitality <= 0.0f)
+			{
+				body_vitality_fraction = 0.0f;
+			}
+			else if (body_vitality >= object->object.maximum_body_vitality)
+			{
+				body_vitality_fraction = 1.0f;
+			}
+			else
+			{
+				body_vitality_fraction = body_vitality / object->object.maximum_body_vitality;
+			}
+
+			if (object->object.shield_vitality > 0.0f && shield_vitality_fraction <= 0.0f)
+			{
+				object_deplete_shield(unit_index);
+			}
+			object->object.shield_vitality = shield_vitality_fraction;
+
+			if (object->object.body_vitality > 0.0f && body_vitality_fraction <= 0.0f)
+			{
+				object_deplete_body(unit_index, global_damage_owner_unknown, true, false, false, NONE);
+			}
+			object->object.body_vitality = body_vitality_fraction;
+		}
+	}
+}
+
+void units_scripting_set_current_vitality(long object_list_index, real body_vitality, real shield_vitality)
+{
+	long object_list_reference_index;
+	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
+
+	while (object_index != NONE)
+	{
+		unit_scripting_set_current_vitality(object_index, body_vitality, shield_vitality);
+		object_index = object_list_get_next(object_list_index, &object_list_reference_index);
+	}
+}
+
+real unit_scripting_get_health(long unit_index)
+{
+	return object_scripting_get_health(unit_index);
+}
+
+real unit_scripting_get_shield(long unit_index)
+{
+	return object_scripting_get_shield(unit_index);
 }
 
 short unit_scripting_get_grenade_count(long unit_index)
@@ -204,6 +279,22 @@ void unit_scripting_set_active_camo(long unit_index, bool enable_active_camo, re
 	}
 }
 
+void unit_scripting_open(long unit_index)
+{
+	unit_action_request request;
+
+	memset(&request, 0, sizeof(request));
+	request.type = _unit_action_open;
+	request.vehicle_open_or_close.immediate = false;
+	request.vehicle_open_or_close.startup_only = false;
+	unit_action_submit(unit_index, &request);
+}
+
+void unit_scripting_close(long unit_index)
+{
+	unit_action_submit(unit_index, _unit_action_close);
+}
+
 bool unit_scripting_is_emitting(long unit_index)
 {
 	bool result = false;
@@ -278,6 +369,14 @@ void unit_scripting_raise_weapon(long unit_index, short hs_ticks)
 	if (unit_index != NONE)
 	{
 		unit_animation_raise_weapon(unit_index, hs_ticks_to_seconds(hs_ticks));
+	}
+}
+
+void unit_scripting_lower_weapon(long unit_index, short hs_ticks)
+{
+	if (unit_index != NONE)
+	{
+		unit_animation_lower_weapon(unit_index, hs_ticks_to_seconds(hs_ticks));
 	}
 }
 
@@ -668,6 +767,22 @@ void unit_scripting_set_animation_mode(long unit_index, string_id animation_mode
 		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 889, unit)->unit.animation_storage);
 
 		unit_animation->forced_animation_mode_name = animation_mode_id;
+	}
+}
+
+void unit_scripting_magic_melee_attack(void)
+{
+	long user_index = players_first_active_user();
+	long unit_index = player_get_unit_index_from_user_index(user_index);
+
+	if (unit_index != NONE)
+	{
+		unit_action_request request;
+
+		memset(&request, 0, sizeof(request));
+		request.type = _unit_action_melee_ai;
+		request.melee_ai.melee_direction = _unit_melee_direction_front;
+		unit_action_submit(unit_index, &request);
 	}
 }
 

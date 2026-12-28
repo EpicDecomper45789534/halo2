@@ -8,6 +8,7 @@
 #include "networking/transport/transport_security.h"
 
 #undef memset
+#undef memcmp
 
 /* ---------- constants */
 
@@ -34,7 +35,7 @@ c_network_session *c_network_session_manager::get_session(
 		{
 			s_transport_secure_identifier id;
 			if (m_sessions[session_index]->get_secure_key(&id, NULL, NULL, NULL) &&
-				csmemcmp(&id, session_id, sizeof(id)) == 0)
+				memcmp(&id, session_id, sizeof(id)) == 0)
 			{
 				result = m_sessions[session_index];
 				break;

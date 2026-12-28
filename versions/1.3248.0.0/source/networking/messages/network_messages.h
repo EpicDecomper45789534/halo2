@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cseries/cseries.h"
+#include "memory/static_arrays.h"
 #include "networking/transport/transport_security.h"
 
 enum
@@ -99,6 +100,25 @@ enum e_network_time_synchronize_stage
 	k_network_time_synchronize_stage_count
 };
 
+/* the names of the two enumerations are guesses, their messages only carry the values */
+enum e_network_session_s3d_map_status
+{
+	_network_session_s3d_map_status_none = 0,
+	_network_session_s3d_map_status_loading,
+	_network_session_s3d_map_status_ready,
+	k_network_session_s3d_map_status_count
+};
+
+typedef c_enum<e_network_session_s3d_map_status, signed char, 0, k_network_session_s3d_map_status_count> c_network_session_s3d_map_status;
+
+enum e_network_session_boot_reason
+{
+	_network_session_boot_reason_none = 0,
+	k_network_session_boot_reason_count = 10
+};
+
+typedef c_enum<e_network_session_boot_reason, byte, 0, k_network_session_boot_reason_count> c_network_session_boot_reason;
+
 struct s_player_identifier
 {
 	byte identifier[8];
@@ -170,7 +190,7 @@ struct s_network_message_session_disband
 struct s_network_message_session_boot
 {
 	s_transport_secure_identifier session_id;
-	byte boot_reason;
+	c_network_session_boot_reason boot_reason;
 };
 
 struct s_network_message_host_handoff
@@ -487,7 +507,7 @@ struct s_network_session_peer_properties
 	wchar_t peer_session_name[k_network_session_peer_session_name_length];
 	e_network_session_map_status peer_map_status;
 	long peer_map_progress_percentage;
-	signed char peer_s3d_map_status;
+	c_network_session_s3d_map_status peer_s3d_map_status;
 	long estimated_downstream_bandwidth_bps;
 	long estimated_upstream_bandwidth_bps;
 	e_online_nat_type nat_type;
@@ -502,7 +522,7 @@ struct s_network_message_membership_update_peer_properties
 	wchar_t peer_name[k_network_session_peer_name_length];
 	wchar_t peer_session_name[k_network_session_peer_session_name_length];
 	bool peer_s3d_map_updated;
-	signed char peer_s3d_map_status;
+	c_network_session_s3d_map_status peer_s3d_map_status;
 	bool peer_map_updated;
 	e_network_session_map_status peer_map_status;
 	long peer_map_progress_percentage;
@@ -573,7 +593,7 @@ struct s_network_message_boot_machine
 {
 	s_transport_secure_identifier session_id;
 	s_transport_secure_address boot_peer_address;
-	byte boot_reason;
+	c_network_session_boot_reason boot_reason;
 };
 
 struct s_network_message_player_add

@@ -70,6 +70,9 @@ void network_event_dump_categories_recursive(long category_index);
 void network_event_set_properties_recursive(long category_index, long display_level, long log_level, bool set_siblings);
 void network_event_describe_category(long category_index, char *buffer, long buffer_length);
 long network_event_category_from_name(char const *event_name, bool create_if_missing);
+static unsigned long network_event_query(e_network_event_level event_level, long event_category_index);
+static long network_event_parse_categories(char const *event_name, long maximum_category_count, long maximum_category_length, char category_names[][k_network_event_category_name_maximum_length]);
+static long network_event_find_category(bool create_if_missing, long category_count, char const category_names[][k_network_event_category_name_maximum_length]);
 long network_event_find_category_recursive(long parent_category_index, bool create_if_missing, long category_count, char const category_names[][k_network_event_category_name_maximum_length]);
 void network_event_recalculate_minimum_level(void);
 void network_event_recalculate_minimum_category_level(void);
@@ -123,6 +126,12 @@ c_network_event::c_network_event(void)
 	m_event_category_index = NONE;
 }
 
+bool c_network_event::query(e_network_event_level event_level)
+{
+	m_event_level = event_level;
+	return network_event_level_query(event_level);
+}
+
 void c_network_event::generate(char *format, ...)
 {
 	if (network_event_globals.initialized && !m_category_initialized)
@@ -135,6 +144,64 @@ void c_network_event::generate(char *format, ...)
 	va_start(arguments, format);
 	network_event_generate(m_event_level, m_event_category_index, format, arguments);
 	va_end(arguments);
+}
+
+void network_event_initialize(void)
+{
+	error_enable_output_to_generic_file(_error_category_networking, false);
+
+	network_event_globals.categories = data_new(
+		"network events",
+		k_network_event_maximum_categories,
+		sizeof(s_network_event_category),
+		0,
+		THIS_FILE,
+		176,
+		g_normal_allocation);
+	match_assert(THIS_FILE, 177, network_event_globals.categories);
+	data_make_valid(network_event_globals.categories);
+
+	long root_index = datum_new_at_absolute_index(network_event_globals.categories, 0);
+	s_network_event_category *root_category = DATUM_GET(network_event_globals.categories, root_index, s_network_event_category);
+
+	csstrnzcpy(root_category->name, "", sizeof(root_category->name));
+	root_category->current_display_level = NONE;
+	root_category->current_log_level = NONE;
+	root_category->depth = 0;
+	root_category->parent_index = NONE;
+	root_category->first_child_index = NONE;
+	root_category->sibling_index = NONE;
+
+	network_event_globals.initialized = true;
+
+	NETWORK_EVENT(_network_event_level_message, ("lifecycle: STARTUP"));
+
+	network_event_recalculate_minimum_category_level();
+	network_event_recalculate_minimum_level();
+
+	network_event_set_log_level_by_name("channel", _network_event_level_verbose);
+	network_event_set_log_level_by_name("session", _network_event_level_verbose);
+	network_event_set_log_level_by_name("logic", _network_event_level_verbose);
+	network_event_set_log_level_by_name("simulation", _network_event_level_verbose);
+	network_event_set_log_level_by_name("h2a2", _network_event_level_status);
+	network_event_set_log_level_by_name("messages", _network_event_level_status);
+}
+
+void network_event_update(void)
+{
+	network_event_recalculate_minimum_level();
+}
+
+void network_event_dispose(void)
+{
+	if (network_event_globals.categories != NULL)
+	{
+		data_make_invalid(network_event_globals.categories);
+		data_dispose(network_event_globals.categories, THIS_FILE, 231);
+		network_event_globals.categories = NULL;
+	}
+
+	network_event_globals.initialized = false;
 }
 
 void network_event_set_display_level_by_name(char const *event_name, long display_level)
@@ -183,7 +250,156 @@ void network_event_dump_categories(char const *event_name)
 	}
 }
 
+bool network_event_level_query(e_network_event_level event_level)
+{
+	return event_level >= network_event_globals.current_minimum_level;
+}
+
 /* ---------- private code */
+
+static unsigned long network_event_query(e_network_event_level event_level, long event_category_index)
+{
+	unsigned long flags = 0;
+	/* a guess: the code only shows that the parameter's address was taken, since it is not passed in a register */
+	long const &category_index = event_category_index;
+
+	match_assert(THIS_FILE, 326, event_level>=0 && event_level<k_network_event_level_count);
+
+	if (network_event_globals.initialized && network_event_globals.enabled)
+	{
+		SET_BIT(flags, _network_event_response_display_bit, event_level >= network_event_globals.current_display_level);
+		SET_BIT(flags, _network_event_response_log_bit, event_level >= network_event_globals.current_log_level);
+		SET_BIT(flags, _network_event_response_data_mine_bit, event_level >= network_event_globals.current_data_mine_level);
+		SET_BIT(flags, _network_event_response_critical_bit, event_level >= _network_event_level_critical);
+
+		if (category_index != NONE)
+		{
+			s_network_event_category *category = DATUM_GET(network_event_globals.categories, event_category_index, s_network_event_category);
+
+			if (category->current_display_level != NONE)
+			{
+				SET_BIT(flags, _network_event_response_display_bit, event_level >= category->current_display_level);
+			}
+
+			if (category->current_log_level != NONE)
+			{
+				SET_BIT(flags, _network_event_response_log_bit, event_level >= category->current_log_level);
+			}
+		}
+	}
+
+	return flags;
+}
+
+void network_event_generate(e_network_event_level event_level, long event_category_index, char const *format, char *arguments)
+{
+	unsigned long flags = network_event_query(event_level, event_category_index);
+
+	if (flags != 0)
+	{
+		char const *severity_string = k_network_event_level_severity_strings[event_level];
+		char message[k_network_event_maximum_length];
+
+		match_assert(THIS_FILE, 374, format);
+
+		cvsnzprintf(message, sizeof(message), format, arguments);
+
+		char time_string[256];
+		time_string[0] = '\0';
+
+		for (long session_index = 0; session_index < k_network_maximum_sessions; session_index++)
+		{
+			s_transport_secure_identifier id;
+			char session_time_buf[256];
+			unsigned long time = 0;
+
+			if (network_session_time_get_id_and_time(session_index, &id, &time))
+			{
+				long time_msecs = time;
+				long time_secs = time_msecs / 1000;
+				long time_mins = time_secs / 60;
+				long time_hrs = time_mins / 60;
+
+				time_msecs %= 1000;
+				time_secs %= 60;
+				time_mins %= 60;
+
+				csnzprintf(
+					session_time_buf,
+					sizeof(session_time_buf),
+					"%02d:%02d:%02d.%03d%s",
+					time_hrs,
+					time_mins,
+					time_secs,
+					time_msecs,
+					session_index == k_network_maximum_sessions - 1 ? "" : " ");
+			}
+			else
+			{
+				csnzprintf(
+					session_time_buf,
+					sizeof(session_time_buf),
+					"            %s",
+					session_index == k_network_maximum_sessions - 1 ? "" : " ");
+			}
+
+			csstrnzcat(time_string, session_time_buf, sizeof(time_string));
+		}
+
+		csstrnzcat(time_string, " ", sizeof(time_string));
+
+		{
+			char game_time_string[256];
+			if (game_in_progress())
+			{
+				csnzprintf(game_time_string, sizeof(game_time_string), "g%06d f%07d", game_time_get(), render_globals.frame_index);
+			}
+			else
+			{
+				csnzprintf(game_time_string, sizeof(game_time_string), "        f%07d", render_globals.frame_index);
+			}
+			csstrnzcat(time_string, game_time_string, sizeof(time_string));
+		}
+
+		if (TEST_BIT(flags, _network_event_response_display_bit))
+		{
+			if (event_level >= _network_event_level_warning)
+			{
+				console_warning("%s", message);
+			}
+			else
+			{
+				console_printf("%s", message);
+			}
+		}
+
+		if (TEST_BIT(flags, _network_event_response_log_bit))
+		{
+			error(_error_category_networking, _error_delayed, "NET %s %s %s", severity_string, time_string, message);
+		}
+
+		if (TEST_BIT(flags, _network_event_response_critical_bit))
+		{
+			static bool ignore_critical_events = false;
+			if (!ignore_critical_events)
+			{
+				char critical_message[k_network_event_maximum_length];
+				csnzprintf(critical_message, sizeof(critical_message), "critical network event encountered: %s", message);
+
+				if (network_globals.halt_on_critical_events)
+				{
+					match_vassert(THIS_FILE, 475, false, critical_message);
+				}
+
+#ifdef DEBUG
+				match_vwarn(THIS_FILE, 478, false, critical_message);
+#else
+				error(_error_category_networking, _error_log, critical_message);
+#endif
+			}
+		}
+	}
+}
 
 void network_event_dump_categories_recursive(long category_index)
 {
@@ -270,6 +486,119 @@ void network_event_describe_category(long category_index, char *buffer, long buf
 	}
 }
 
+long network_event_category_from_name(char const *event_name, bool create_if_missing)
+{
+	long category_index = NONE;
+
+	match_assert(THIS_FILE, 610, event_name);
+	match_assert(THIS_FILE, 611, network_event_globals.initialized);
+
+	char category_names[k_network_event_category_maximum_depth][k_network_event_category_name_maximum_length];
+	long category_count = network_event_parse_categories(
+		event_name,
+		k_network_event_category_maximum_depth,
+		k_network_event_category_name_maximum_length,
+		category_names);
+
+	category_index = network_event_find_category(create_if_missing, category_count, category_names);
+
+	return category_index;
+}
+
+static long network_event_parse_categories(char const *event_name, long maximum_category_count, long maximum_category_length, char category_names[][k_network_event_category_name_maximum_length])
+{
+	char const *cursor = event_name;
+	long category_count = 0;
+	bool reached_end = false;
+	bool error_occurred = false;
+
+	do
+	{
+		char const *category_start = cursor;
+		long category_length = 0;
+		bool category_done = false;
+
+		do
+		{
+			char current_char = *cursor;
+
+			if (category_length >= maximum_category_length)
+			{
+				error(
+					_error_silent,
+					"### ERROR network event category substring #%d '%s' exceeded %d characters",
+					category_count,
+					category_start,
+					maximum_category_length);
+				error_occurred = true;
+			}
+			else if (isalnum(static_cast<byte>(current_char)) || current_char == '-' || current_char == '_')
+			{
+				cursor++;
+				category_length++;
+			}
+			else
+			{
+				category_done = true;
+				if (current_char == ':')
+				{
+					cursor++;
+				}
+			}
+		} while (!category_done && !error_occurred);
+
+		if (category_done)
+		{
+			if (category_length == 0)
+			{
+				reached_end = true;
+			}
+			else if (category_count >= maximum_category_count)
+			{
+				error(
+					_error_silent,
+					"### ERROR network event category #%d '%s' exceeded %d category substrings",
+					category_count,
+					cursor,
+					maximum_category_count);
+				error_occurred = true;
+			}
+			else
+			{
+				csstrnzcpy(category_names[category_count], category_start, maximum_category_length);
+				category_names[category_count][category_length] = '\0';
+				csstrnlwr(category_names[category_count], category_length);
+				category_count++;
+			}
+		}
+	} while (!reached_end && !error_occurred);
+
+	match_vwarn(
+		THIS_FILE,
+		707,
+		!error_occurred,
+		csnzprintf(temporary, sizeof(temporary), "failed to parse network event '%s'", event_name));
+
+	return category_count;
+}
+
+static long network_event_find_category(bool create_if_missing, long category_count, char const category_names[][k_network_event_category_name_maximum_length])
+{
+	long root_category_index = datum_absolute_index_to_index(network_event_globals.categories, 0);
+	long category_index;
+
+	if (category_count > 0)
+	{
+		category_index = network_event_find_category_recursive(root_category_index, create_if_missing, category_count, category_names);
+	}
+	else
+	{
+		category_index = root_category_index;
+	}
+
+	return category_index;
+}
+
 long network_event_find_category_recursive(long parent_category_index, bool create_if_missing, long category_count, char const category_names[][k_network_event_category_name_maximum_length])
 {
 	s_network_event_category *parent_category = DATUM_GET(network_event_globals.categories, parent_category_index, s_network_event_category);
@@ -322,4 +651,47 @@ long network_event_find_category_recursive(long parent_category_index, bool crea
 	}
 
 	return category_index;
+}
+
+void network_event_recalculate_minimum_level(void)
+{
+	match_assert(
+		THIS_FILE,
+		802,
+		network_event_globals.current_minimum_category_level>=0 && network_event_globals.current_minimum_category_level<k_network_event_level_count);
+
+	network_event_globals.current_minimum_level = network_event_globals.current_minimum_category_level;
+	network_event_globals.current_minimum_level = MIN(network_event_globals.current_minimum_level, network_event_globals.current_display_level);
+	network_event_globals.current_minimum_level = MIN(network_event_globals.current_minimum_level, network_event_globals.current_log_level);
+	network_event_globals.current_minimum_level = MIN(network_event_globals.current_minimum_level, network_event_globals.current_data_mine_level);
+}
+
+void network_event_recalculate_minimum_category_level(void)
+{
+	network_event_globals.current_minimum_category_level = _network_event_level_critical;
+
+	c_data_iterator<s_network_event_category> iterator;
+	iterator.begin(network_event_globals.categories);
+	while (iterator.next())
+	{
+		s_network_event_category *category = iterator.get_datum();
+
+		if (category->current_display_level != NONE)
+		{
+			match_assert(
+				THIS_FILE,
+				827,
+				category->current_display_level>=0 && category->current_display_level<k_network_event_level_count);
+			network_event_globals.current_minimum_category_level = MIN(network_event_globals.current_minimum_category_level, category->current_display_level);
+		}
+
+		if (category->current_log_level != NONE)
+		{
+			match_assert(
+				THIS_FILE,
+				833,
+				category->current_log_level>=0 && category->current_log_level<k_network_event_level_count);
+			network_event_globals.current_minimum_category_level = MIN(network_event_globals.current_minimum_category_level, category->current_log_level);
+		}
+	}
 }

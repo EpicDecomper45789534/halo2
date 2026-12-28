@@ -123,8 +123,14 @@ struct s_cache_geometry : s_cache_buffer
 	long size;
 	long maximum_geometry_size;
 
+	s_cache_geometry() :
+		size(0),
+		maximum_geometry_size(0)
+	{
+	}
+
 	void dispose();
-	bool allocate(unsigned long bytes);
+	__declspec(noinline) bool allocate(unsigned long bytes);
 	bool load(s_cache_map const *map)
 	{
 		long offset = map->header.geometry_data_offset;
@@ -148,7 +154,9 @@ struct s_cache_file_globals
 	s_cache_geometry open_map_geometry;
 	s_cache_map shared_maps[3];
 	s_file_handle shared_resource_files[4];
-	s_cache_geometry shared_map_geometry[3];
+	s_cache_geometry shared_ui_geometry;
+	s_cache_geometry shared_multiplayer_geometry;
+	s_cache_geometry shared_single_player_geometry;
 
 	void dispose();
 	s_cache_map *get_map(e_shared_resource_database_type type)
@@ -175,10 +183,10 @@ struct s_cache_file_globals
 static_assert(sizeof(s_cache_map) == 0x388);
 static_assert(sizeof(s_cache_geometry) == 0x18);
 static_assert(offsetof(s_cache_file_globals, shared_maps) == 0x3A0);
-static_assert(offsetof(s_cache_file_globals, shared_map_geometry) == 0xE58);
+static_assert(offsetof(s_cache_file_globals, shared_ui_geometry) == 0xE58);
 static_assert(sizeof(s_cache_file_globals) == 0xEA0);
 
-extern s_cache_file_globals cache_file_globals;
+static s_cache_file_globals cache_file_globals;
 
 static unsigned long const k_file_flag_overlapped = 0x40000000U;
 extern "C" __declspec(dllimport) HANDLE WINAPI CreateFileW(wchar_t const *path, DWORD desired_access, DWORD share_mode, void *security_attributes, DWORD creation_disposition, DWORD flags_and_attributes, HANDLE template_file);
@@ -520,6 +528,36 @@ void s_cache_map::close()
 	memset(&header, 0, sizeof(header));
 }
 
+bool s_cache_geometry::allocate(unsigned long bytes)
+{
+	bool allocation_needed = true;
+
+	if (capacity)
+	{
+		if (capacity >= bytes)
+		{
+			allocation_needed = false;
+		}
+		else
+		{
+			dispose();
+		}
+	}
+
+	if (allocation_needed)
+	{
+		*(s_cache_buffer *)this = s_cache_buffer((byte *)g_normal_allocation->allocate(bytes, WRAPPED_ARRAYS_FILE, 1003, NULL, NULL, NULL), bytes);
+	}
+
+	if (capacity < bytes)
+	{
+		return false;
+	}
+
+	size = bytes;
+	return true;
+}
+
 void s_cache_geometry::dispose()
 {
 	if (capacity)
@@ -538,11 +576,11 @@ s_cache_geometry *s_cache_file_globals::get_geometry(e_shared_resource_database_
 	case _shared_resource_database_type_none:
 		return &open_map_geometry;
 	case _shared_resource_database_type_ui:
-		return &shared_map_geometry[0];
+		return &shared_ui_geometry;
 	case _shared_resource_database_type_multiplayer:
-		return &shared_map_geometry[1];
+		return &shared_multiplayer_geometry;
 	case _shared_resource_database_type_single_player:
-		return &shared_map_geometry[2];
+		return &shared_single_player_geometry;
 	case _shared_resource_database_type_bitmap:
 	case _shared_resource_database_type_sound:
 	case _shared_resource_database_type_sound_gestalt:
@@ -701,11 +739,11 @@ void s_cache_file_globals::dispose()
 	opened_map.close();
 	open_map_geometry.dispose();
 	shared_maps[_shared_resource_database_type_ui].close();
-	shared_map_geometry[_shared_resource_database_type_ui].dispose();
+	shared_ui_geometry.dispose();
 	shared_maps[_shared_resource_database_type_multiplayer].close();
-	shared_map_geometry[_shared_resource_database_type_multiplayer].dispose();
+	shared_multiplayer_geometry.dispose();
 	shared_maps[_shared_resource_database_type_single_player].close();
-	shared_map_geometry[_shared_resource_database_type_single_player].dispose();
+	shared_single_player_geometry.dispose();
 }
 
 void cache_files_dispose(void)

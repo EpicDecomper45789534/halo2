@@ -230,6 +230,26 @@ void simulation_queue_player_update(simulation_player_update const *player_updat
 	}
 }
 
+void simulation_queue_player_update_apply(s_simulation_queue_element const *element)
+{
+	match_assert(THIS_FILE, 519, element);
+	match_assert(THIS_FILE, 520, element->type == _simulation_queue_element_type_player_update);
+
+	simulation_player_update player_update = { 0 };
+	c_bitstream packet(element->data, element->data_size);
+	packet.begin_reading();
+	simulation_player_update_decode(&packet, &player_update);
+	if (packet.error_occurred())
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:queue: failed to decode player update"));
+	}
+	else if (!simulation_players_apply_update(&player_update))
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:player_update_apply: failed to apply player update"));
+	}
+	packet.finish_reading();
+}
+
 void simulation_gamestate_entities_delete_by_flags(c_static_flags<2048> const *flags);
 
 void simulation_queue_gamestates_delete_apply(s_simulation_queue_element const *element)

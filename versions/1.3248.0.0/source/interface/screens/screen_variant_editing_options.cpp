@@ -54,3 +54,152 @@ void c_variant_editing_options_list::format_item(c_list_item_widget *item, e_lis
 
 	format_text_item(item, skin, 0, k_table, NUMBEROF(k_table));
 }
+
+void c_variant_editing_options_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	s_list_item_datum *datum = (s_list_item_datum *)datum_try_and_get(m_list_data, datum_index);
+
+	if (datum != NULL)
+	{
+		s_game_variant *edit_variant = user_interface_get_edit_variant();
+		e_game_engine_setting game_engine_setting = _game_engine_setting_none;
+
+		match_assert(THIS_FILE, 74, edit_variant!=NULL);
+
+		switch (datum->value)
+		{
+		case _variant_editing_option_match:
+			switch (edit_variant->game_engine_index)
+			{
+			case _game_engine_type_ctf:
+				game_engine_setting = _game_engine_setting_match_ctf;
+				break;
+			case _game_engine_type_slayer:
+				game_engine_setting = _game_engine_setting_match_slayer;
+				break;
+			case _game_engine_type_oddball:
+				game_engine_setting = _game_engine_setting_match_oddball;
+				break;
+			case _game_engine_type_king:
+				game_engine_setting = _game_engine_setting_match_king;
+				break;
+			case _game_engine_type_juggernaut:
+				game_engine_setting = _game_engine_setting_match_juggernaut;
+				break;
+			case _game_engine_type_medic:
+				game_engine_setting = _game_engine_setting_match_medic;
+				break;
+			case _game_engine_type_headhunter:
+				game_engine_setting = _game_engine_setting_match_headhunter;
+				break;
+			case _game_engine_type_infection:
+				game_engine_setting = _game_engine_setting_match_infection;
+				break;
+			case _game_engine_type_vip:
+				game_engine_setting = _game_engine_setting_match_vip;
+				break;
+			case _game_engine_type_territories:
+				game_engine_setting = _game_engine_setting_match_territories;
+				break;
+			case _game_engine_type_assault:
+				game_engine_setting = _game_engine_setting_match_assault;
+				break;
+			}
+			break;
+		case _variant_editing_option_players:
+			game_engine_setting = _game_engine_setting_players;
+			break;
+		case _variant_editing_option_team:
+			switch (edit_variant->game_engine_index)
+			{
+			case _game_engine_type_ctf:
+				game_engine_setting = _game_engine_setting_team_ctf;
+				break;
+			case _game_engine_type_slayer:
+				game_engine_setting = _game_engine_setting_team_slayer;
+				break;
+			case _game_engine_type_oddball:
+				game_engine_setting = _game_engine_setting_team_oddball;
+				break;
+			case _game_engine_type_king:
+				game_engine_setting = _game_engine_setting_team_king;
+				break;
+			case _game_engine_type_juggernaut:
+				game_engine_setting = _game_engine_setting_team_juggernaut;
+				break;
+			case _game_engine_type_medic:
+				game_engine_setting = _game_engine_setting_team_medic;
+				break;
+			case _game_engine_type_headhunter:
+				game_engine_setting = _game_engine_setting_team_headhunter;
+				break;
+			case _game_engine_type_infection:
+				game_engine_setting = _game_engine_setting_team_infection;
+				break;
+			case _game_engine_type_vip:
+				game_engine_setting = _game_engine_setting_team_vip;
+				break;
+			case _game_engine_type_territories:
+				game_engine_setting = _game_engine_setting_team_territories;
+				break;
+			case _game_engine_type_assault:
+				game_engine_setting = _game_engine_setting_team_assault;
+				break;
+			}
+			break;
+		case _variant_editing_option_game:
+			switch (edit_variant->game_engine_index)
+			{
+			case _game_engine_type_ctf:
+				game_engine_setting = _game_engine_setting_game_ctf;
+				break;
+			case _game_engine_type_slayer:
+				game_engine_setting = _game_engine_setting_game_slayer;
+				break;
+			case _game_engine_type_oddball:
+				game_engine_setting = _game_engine_setting_game_oddball;
+				break;
+			case _game_engine_type_king:
+				game_engine_setting = _game_engine_setting_game_king;
+				break;
+			case _game_engine_type_juggernaut:
+				game_engine_setting = _game_engine_setting_game_juggernaut;
+				break;
+			case _game_engine_type_medic:
+				game_engine_setting = _game_engine_setting_game_medic;
+				break;
+			case _game_engine_type_headhunter:
+				game_engine_setting = _game_engine_setting_game_headhunter;
+				break;
+			case _game_engine_type_infection:
+				game_engine_setting = _game_engine_setting_game_infection;
+				break;
+			case _game_engine_type_vip:
+				game_engine_setting = _game_engine_setting_game_vip;
+				break;
+			case _game_engine_type_territories:
+				game_engine_setting = _game_engine_setting_game_territories;
+				break;
+			case _game_engine_type_assault:
+				game_engine_setting = _game_engine_setting_game_assault;
+				break;
+			}
+			break;
+		case _variant_editing_option_vehicles:
+			game_engine_setting = _game_engine_setting_vehicles;
+			break;
+		case _variant_editing_option_equipment:
+			game_engine_setting = _game_engine_setting_equipment;
+			break;
+		}
+
+		if (game_engine_setting != _game_engine_setting_none)
+		{
+			invoke_variant_category_setting_screen(
+				game_engine_setting,
+				_user_interface_channel_gameshell_screen,
+				_console_window,
+				(short)FLAG(event->controller));
+		}
+	}
+}

@@ -52,6 +52,9 @@
 
 static bool should_render_debug_object(long object_index);
 
+unsigned long game_state_crc_add_long(size_t value);
+bool cache_file_suppresses_weather_callback(void);
+
 /* ---------- globals */
 
 object_type_definition object_data_definition =
@@ -753,6 +756,12 @@ object_type_definition *object_type_definitions[NUMBER_OF_OBJECT_TYPES] =
 
 long debug_object_index = NONE;
 object_type_definition *first_object_type_definition;
+
+extern bool g_shell_menu_option_b;
+
+/* the new engine sets this one; the name is a guess */
+void (*g_object_deleted_callback)(long object_index, long unused);
+
 long debug_objects_type_mask;
 bool debug_objects_player_only;
 
@@ -834,6 +843,51 @@ e_object_type object_type_from_definition_index(long definition_index)
 	unsigned long definition_group_tag = tag_get_group_tag(definition_index);
 
 	return object_type_from_group_tag(definition_group_tag);
+}
+
+void object_types_initialize(void)
+{
+	object_type_definition **reference = &first_object_type_definition;
+
+	for (e_object_type object_type = _object_type_first; object_type < k_object_types_count; object_type++)
+	{
+		object_type_definition *definition = object_type_definition_get(object_type);
+
+		match_assert(THIS_FILE, 1094, !definition->next);
+
+		*reference = definition;
+		reference = &definition->next;
+
+		for (short child_index = 0; child_index < NUMBEROF(definition->part_definitions); child_index++)
+		{
+			object_type_definition *child_definition = definition->part_definitions[child_index];
+
+			if (child_definition == NULL)
+			{
+				break;
+			}
+			else if (child_definition->next == NULL)
+			{
+				*reference = child_definition;
+				reference = &child_definition->next;
+			}
+		}
+	}
+
+	*reference = NULL;
+
+	for (object_type_definition *definition = first_object_type_definition; definition != NULL; definition = definition->next)
+	{
+		game_state_crc_add_long(definition->game_datum_size);
+	}
+
+	for (object_type_definition *definition = first_object_type_definition; definition != NULL; definition = definition->next)
+	{
+		if (definition->initialize != NULL)
+		{
+			definition->initialize();
+		}
+	}
 }
 
 void object_types_dispose(void)
@@ -1070,6 +1124,27 @@ bool object_type_compute_function_value(long object_index, string_id function, r
 	return exists;
 }
 
+void object_type_delete(long object_index)
+{
+	if (g_object_deleted_callback && g_shell_menu_option_b && !cache_file_suppresses_weather_callback())
+	{
+		g_object_deleted_callback(object_index, 0);
+	}
+
+	object_datum *object = object_get(object_index);
+	object_type_definition const *definition = object_type_definition_get(object->object.object_identifier.get_type());
+	short part_index;
+
+	for (part_index = 0; definition->part_definitions[part_index] != NULL; part_index++)
+	{
+		object_type_definition const *part_definition = definition->part_definitions[part_index];
+		if (part_definition->datum_delete != NULL)
+		{
+			part_definition->datum_delete(object_index);
+		}
+	}
+}
+
 void object_type_handle_deleted_object(long object_index, long deleted_object_index)
 {
 	object_datum const *object = object_get(object_index);
@@ -1300,6 +1375,24 @@ void object_type_attach_simulation_entity(long object_index)
 		if (part_definition->datum_attach_simulation_entity != NULL)
 		{
 			part_definition->datum_attach_simulation_entity(object_index);
+		}
+	}
+}
+
+void object_type_detach_simulation_entity(long object_index)
+{
+	object_datum const *object = object_get(object_index);
+	object_type_definition const *definition = object_type_definition_get(object->object.object_identifier.get_type());
+	short part_index;
+
+	match_assert(THIS_FILE, 1462, object->object.gamestate_index!=NONE);
+
+	for (part_index = 0; definition->part_definitions[part_index] != NULL; part_index++)
+	{
+		object_type_definition const *part_definition = definition->part_definitions[part_index];
+		if (part_definition->datum_detach_simulation_entity != NULL)
+		{
+			part_definition->datum_detach_simulation_entity(object_index);
 		}
 	}
 }

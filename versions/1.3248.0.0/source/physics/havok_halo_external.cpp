@@ -6,11 +6,241 @@
 #include "objects/objects.h"
 #include "objects/object_early_movers.h"
 #include "physics/havok_component.h"
+#include "physics/havok_shapes.h"
 #include "havok_entity_layout.h"
+#include "havok_shape_layout.h"
 #include "units/bipeds.h"
+#include <math.h>
 #include <string.h>
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_halo_external.cpp"
+
+enum
+{
+	k_havok_memory_class_base_class = 6
+};
+
+typedef float hkReal;
+
+namespace hkMath
+{
+	inline hkReal fabs(hkReal value)
+	{
+		return static_cast<hkReal>(::fabs(static_cast<double>(value)));
+	}
+}
+
+class hkTransform;
+class hkVector4
+{
+public:
+	hkVector4() {}
+
+	hkVector4(hkVector4 const &vector)
+	{
+		m_x = vector.m_x;
+		m_y = vector.m_y;
+		m_z = vector.m_z;
+		m_w = vector.m_w;
+	}
+
+	hkReal const &operator()(int index) const
+	{
+		return (&m_x)[index];
+	}
+
+	void setSub4(hkVector4 const &a, hkVector4 const &b)
+	{
+		m_x = a.m_x - b.m_x;
+		m_y = a.m_y - b.m_y;
+		m_z = a.m_z - b.m_z;
+		m_w = a.m_w - b.m_w;
+	}
+
+	void setCross(hkVector4 const &a, hkVector4 const &b)
+	{
+		hkReal const x = a(1) * b(2) - a(2) * b(1);
+		hkReal const y = a(2) * b(0) - a(0) * b(2);
+		hkReal const z = a(0) * b(1) - a(1) * b(0);
+
+		m_x = x;
+		m_y = y;
+		m_z = z;
+		m_w = 0.0f;
+	}
+
+	void setTransformedPos(hkTransform const &transform, hkVector4 const &vector);
+
+	void mul4(hkReal scale)
+	{
+		m_x *= scale;
+		m_y *= scale;
+		m_z *= scale;
+		m_w *= scale;
+	}
+
+	hkReal lengthSquared3() const
+	{
+		return m_x * m_x + m_y * m_y + m_z * m_z;
+	}
+
+	hkReal lengthInverse3() const
+	{
+		hkReal const length_squared = lengthSquared3();
+
+		return length_squared == 0.0f ? 0.0f : 1.0f / sqrtf(length_squared);
+	}
+
+	void normalize3()
+	{
+		mul4(lengthInverse3());
+	}
+
+	hkReal dot3(hkVector4 const &vector) const
+	{
+		return m_x * vector.m_x + m_y * vector.m_y + m_z * vector.m_z;
+	}
+
+private:
+	__declspec(align(16)) hkReal m_x;
+	hkReal m_y;
+	hkReal m_z;
+	hkReal m_w;
+};
+
+struct hkContactPoint
+{
+	hkVector4 position;
+	hkVector4 normal;
+};
+
+// The two parts of Havok that the game leaves out. Their classes stay, and every function asserts.
+struct hkStridedVertices;
+struct hkGeometry;
+class hkClass;
+
+class hkGeometryUtility
+{
+public:
+	static void createConvexGeometry(hkStridedVertices const &stridedVertsIn, hkGeometry &geometryOut);
+	static void createConvexGeometry(hkStridedVertices const &stridedVertsIn, hkGeometry &geometryOut, hkArray<hkVector4> &planeEquationsOut);
+};
+
+class hkClassRegistry : public hkCountedObject
+{
+public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_base_class)
+
+	virtual void registerClass(hkClass const *klass, char const *name) = 0;
+	virtual hkClass const *getClassFromName(char const *name) const = 0;
+	virtual char const *getNameFromClass(hkClass const *klass) const = 0;
+	virtual void getClasses(hkArray<hkClass const *> &classesOut) const = 0;
+};
+
+class hkDefaultClassRegistry : public hkClassRegistry
+{
+public:
+	hkDefaultClassRegistry();
+	virtual ~hkDefaultClassRegistry();
+
+	virtual void registerClass(hkClass const *klass, char const *name);
+	virtual hkClass const *getClassFromName(char const *name) const;
+	virtual char const *getNameFromClass(hkClass const *klass) const;
+	virtual void getClasses(hkArray<hkClass const *> &classesOut) const;
+
+	void *unknown10;
+};
+static_assert(sizeof(hkDefaultClassRegistry) == 0x18);
+
+// A counted buffer. The pointer is that of its characters.
+struct hkStringData
+{
+	long length;
+	long capacity;
+	long additional_reference_count;
+};
+static_assert(sizeof(hkStringData) == 0xC);
+
+struct s_havok_empty_string
+{
+	hkStringData data;
+	char string[4];
+};
+extern s_havok_empty_string g_havok_empty_string;
+
+class hkString
+{
+public:
+	hkString()
+	{
+		g_havok_empty_string.data.additional_reference_count++;
+		m_string = g_havok_empty_string.string;
+	}
+
+	hkString(hkString const &string)
+	{
+		hkStringData *data = get_data(string.m_string);
+
+		data->additional_reference_count++;
+		m_string = reinterpret_cast<char *>(data + 1);
+	}
+
+	~hkString()
+	{
+		release(get_data(m_string));
+	}
+
+private:
+	static void deallocate(hkStringData *data);
+
+	static hkStringData *get_data(char *string)
+	{
+		return reinterpret_cast<hkStringData *>(string) - 1;
+	}
+
+	static void release(hkStringData *data)
+	{
+		if (--data->additional_reference_count < 0)
+		{
+			deallocate(data);
+		}
+	}
+
+	char *m_string;
+};
+
+class hkPacket : public hkCountedObject
+{
+public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_base_class)
+
+	enum PacketType
+	{
+		OBJECT = 2
+	};
+
+	hkPacket(PacketType type, hkString const &name) :
+		m_type(type),
+		m_name(name)
+	{
+	}
+
+	PacketType m_type;
+	hkString m_name;
+};
+static_assert(sizeof(hkPacket) == 0x20);
+
+class hkObjectPacket : public hkPacket
+{
+public:
+	hkObjectPacket(hkString const &name, hkClass const *klass);
+	virtual ~hkObjectPacket();
+
+	hkString unknown20;
+	hkClass const *m_class;
+	hkArray<char> m_data;
+};
+static_assert(sizeof(hkObjectPacket) == 0x40);
 
 void __cdecl halo_external_breakpoint()
 {
@@ -105,7 +335,36 @@ void __cdecl halo_external_message_assert(char const *string)
 	}
 }
 
-bool should_biped_use_projected_velocity_test(hkRigidBody *rigid_body, hkContactPointAddedEvent *event);
+
+bool should_biped_use_projected_velocity_test(hkRigidBody *rigid_body, hkContactPointAddedEvent *event)
+{
+	bool const body_a_is_collision_surface = event->body_a->shape->getType() == HK_SHAPE_COLLISION_SURFACE;
+	bool const body_b_is_collision_surface = event->body_b->shape->getType() == HK_SHAPE_COLLISION_SURFACE;
+	bool result = true;
+
+	if (body_a_is_collision_surface || body_b_is_collision_surface)
+	{
+		hkCdBody const &surface_body = *(body_a_is_collision_surface ? event->body_a : event->body_b);
+		c_collision_surface_shape const *surface_shape = reinterpret_cast<c_collision_surface_shape const *>(surface_body.shape);
+		hkVector4 edge0;
+		hkVector4 edge1;
+		hkVector4 normal;
+
+		match_vassert(THIS_FILE, 107, surface_shape->get_vertex_count() > 2, "Weird: Should have >2 point in c_collision_surface_shape");
+		edge0.setSub4(*surface_shape->get_vertex(1), *surface_shape->get_vertex(0));
+		edge1.setSub4(*surface_shape->get_vertex(2), *surface_shape->get_vertex(0));
+		normal.setCross(edge0, edge1);
+		normal.setTransformedPos(surface_body.getTransform(), normal);
+		hkVector4 vel(*reinterpret_cast<hkVector4 const *>(rigid_body->motion->linear_velocity));
+		normal.normalize3();
+		if (hkMath::fabs(normal.dot3(event->contact_point->normal)) < 0.577)
+		{
+			result = false;
+		}
+	}
+
+	return result;
+}
 
 static inline real velocity_length(real_vector3d const &velocity)
 {
@@ -181,4 +440,57 @@ bool __cdecl halo_update_rigid_body_clip_velocity(hkContactPointAddedEvent *even
 	}
 
 	return result;
+}
+
+void hkGeometryUtility::createConvexGeometry(hkStridedVertices const &stridedVertsIn, hkGeometry &geometryOut)
+{
+	match_unreachable(THIS_FILE, 302);
+}
+
+void hkGeometryUtility::createConvexGeometry(hkStridedVertices const &stridedVertsIn, hkGeometry &geometryOut, hkArray<hkVector4> &planeEquationsOut)
+{
+	match_unreachable(THIS_FILE, 312);
+}
+
+hkDefaultClassRegistry::hkDefaultClassRegistry()
+{
+	match_unreachable(THIS_FILE, 321);
+}
+
+hkDefaultClassRegistry::~hkDefaultClassRegistry()
+{
+	match_vassert(THIS_FILE, 329, false, "this destructor should never be called");
+}
+
+void hkDefaultClassRegistry::registerClass(hkClass const *klass, char const *name)
+{
+	match_unreachable(THIS_FILE, 338);
+}
+
+hkClass const *hkDefaultClassRegistry::getClassFromName(char const *name) const
+{
+	match_unreachable(THIS_FILE, 346);
+	return NULL;
+}
+
+char const *hkDefaultClassRegistry::getNameFromClass(hkClass const *klass) const
+{
+	match_unreachable(THIS_FILE, 354);
+	return NULL;
+}
+
+void hkDefaultClassRegistry::getClasses(hkArray<hkClass const *> &classesOut) const
+{
+	match_unreachable(THIS_FILE, 362);
+}
+
+hkObjectPacket::hkObjectPacket(hkString const &name, hkClass const *klass) :
+	hkPacket(OBJECT, name)
+{
+	match_unreachable(THIS_FILE, 374);
+}
+
+hkObjectPacket::~hkObjectPacket()
+{
+	match_vassert(THIS_FILE, 382, false, "this destructor should never be called");
 }

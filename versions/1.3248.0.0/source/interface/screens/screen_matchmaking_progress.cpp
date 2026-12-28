@@ -90,6 +90,14 @@ c_screen_matchmaking_progress::c_screen_matchmaking_progress(
 	c_screen_multiplayer_pregame_lobby::set_local_box_canceled_matchmaking(false);
 }
 
+void c_screen_matchmaking_progress::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map = { NULL, k_number_of_matchmaking_stage_panes, { { 0, NULL, NULL, 0 }, { 0, NULL, NULL, 0 }, { 0, NULL, NULL, 0 } } };
+	setup_from_tag(tag_index, &layout_map);
+	c_user_interface_widget::initialize();
+}
+
 bool c_screen_matchmaking_progress::handle_event(s_event_record *event)
 {
 	bool handled = false;
@@ -216,6 +224,39 @@ static e_matchmaking_stage_pane get_matchmaking_stage(void)
 	}
 
 	return stage_pane;
+}
+
+string_id c_screen_matchmaking_progress::get_matchmaking_state_string()
+{
+	string_id result;
+
+	switch (user_interface_matchmaking_get_status())
+	{
+	case _matchmaker_searching0:
+	case _matchmaker_searching1:
+		result = _string_id_searching_for_games;
+		break;
+	case _matchmaker_gathering0:
+		result = _string_id_gathering_game;
+		break;
+	case _matchmaker_gathering1:
+		result = _string_id_gathering_game;
+		break;
+	case _matchmaker_joining:
+		result = _string_id_joining_game;
+		break;
+	case _matchmaker_failed:
+		result = _string_id_matchmaking_failed;
+		break;
+	case _matchmaker_aborted:
+		result = _string_id_matchmaking_aborted;
+		break;
+	default:
+		result = _string_id_empty_string;
+		break;
+	}
+
+	return result;
 }
 
 void c_screen_matchmaking_progress::update_searching()

@@ -208,12 +208,12 @@ extern void (*g_unit_active_camouflage_callback)(long unit_index, bool active);
 extern void (*g_unit_drop_weapon_callback)(long weapon_index);
 bool ice_cream_flavor_weapon_prohibited(long weapon_definition_index);
 bool object_has_animation_manager(long object_index);
-bool object_header_block_allocate(long object_index, short block_reference_offset, short size, short alignment_bits);
+bool object_header_block_allocate(long object_index, short block_reference_offset, size_t size, short alignment_bits);
 void unit_animation_reset(long unit_index);
 void unit_dialogue_setup(long unit_index, string_id variant_name);
 bool game_engine_running(void);
 s_game_variant const *current_game_variant(void);
-bool infection_player_is_zombie(long player_index);
+bool medic_player_is_medic(long player_index);
 bool weapon_prevents_driving(long weapon_index);
 bool weapon_prevents_gunning(long weapon_index);
 bool unit_seat_is_being_boarded(long parent_unit_index, short destination_seat_index);
@@ -241,7 +241,7 @@ bool debug_unit_all_animations = false;
 real debug_unit_active_camo_frequency_modulator = k_active_camo_frequency_modulator;
 real debug_unit_active_camo_frequency_modulator_bias = k_active_camo_frequency_modulator_bias;
 
-static string_id unit_vehicle_enter_animation_names[k_unit_vehicle_enter_animation_count] =
+static string_id const unit_vehicle_enter_animation_names[k_unit_vehicle_enter_animation_count] =
 {
 	_string_id_enter,
 	_string_id_enter_a,
@@ -977,7 +977,7 @@ bool unit_can_enter_seat(long unit_index, long parent_unit_index, short seat_ind
 	if (game_engine_running() && *(long const *)((char const *)current_game_variant() + 0x44) == 0xb)
 	{
 		long player_index = player_index_from_unit_index(unit_index);
-		if (player_index != NONE && infection_player_is_zombie(player_index) && seat->flags.test(_unit_seat_driver_bit))
+		if (player_index != NONE && medic_player_is_medic(player_index) && seat->flags.test(_unit_seat_driver_bit))
 		{
 			can_enter_seat = false;
 		}
@@ -4472,6 +4472,42 @@ void unit_add_starting_profile_equipment(long unit_index, short starting_profile
 long unit_compute_ping_type(long unit_index, bool died, bool died_flying, bool died_airborne, bool ignore_hard_pings, bool force_hard_pings, real shield_damage, real body_damage);
 
 
+bool unit_is_in_entering_state(long unit_index)
+{
+	bool result = false;
+	unit_datum const *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2529, unit)->object.animation_manager);
+	string_id current_state = animation_manager->get_state_name();
+
+	for (long enter_index = 0; !result && enter_index < NUMBEROF(unit_vehicle_enter_animation_names); enter_index++)
+	{
+		if (unit_vehicle_enter_animation_names[enter_index] == current_state)
+		{
+			result = true;
+			break;
+		}
+	}
+
+	return result;
+}
+
+bool unit_has_weapon_with_flag(long unit_index, e_weapon_flags weapon_flag)
+{
+	unit_datum const *unit = unit_get(unit_index);
+
+	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+	{
+		long weapon_index = unit->unit.weapon_object_indices[inventory_index];
+
+		if (weapon_index != NONE && weapon_get(weapon_index)->weapon.flags.test(weapon_flag))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 bool unit_is_in_seat_transition(long unit_index)
 {
 	bool result = unit_is_in_entering_state(unit_index);
@@ -6335,7 +6371,7 @@ bool unit_update_aiming(long unit_index);
 // Provisional names for the local player input notification and the assertion guard.
 void player_control_update_host_weapon_state(void);
 extern bool g_havok_skip_game_state_procs;
-void object_deplete_body(long object_index, s_damage_owner const *depleter, bool can_euthanize_parents, bool special_death, bool unknown, long unknown_index);
+void object_deplete_body(long object_index, s_damage_owner const *depleter, bool can_euthanize_parents, bool special_death, byte damage_reporting_info, long unknown_index);
 bool unit_apply_ping(long unit_index, long ping_type, short body_part, real_vector3d const *damage_vector);
 void unit_died(long unit_index, long death_acceleration_node_index, real_vector3d const *death_acceleration, bool created_dead, bool about_to_be_destroyed);
 

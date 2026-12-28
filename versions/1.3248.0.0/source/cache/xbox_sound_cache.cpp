@@ -250,16 +250,35 @@ template<long k_maximum_count>
 class c_static_string
 {
 public:
+	c_static_string()
+	{
+		m_string[0] = '\0';
+	}
+
 	char const *print(char const *format, ...);
 
 private:
 	char m_string[k_maximum_count];
 };
 
+enum e_status_line_flags
+{
+	_status_line_blink_bit = 0,
+	_status_line_inhibit_drawing_bit,
+	_status_line_left_justify_bit,
+	_status_line_draw_once_bit,
+	k_status_line_flags_count
+};
+
 struct s_status_line
 {
 	c_static_string<256> text;
-	unsigned char pad[0x30];
+	real_rgb_color color;
+	real alpha;
+	c_flags<e_status_line_flags, unsigned long, k_status_line_flags_count> flags;
+	bool *in_use;
+	s_status_line *prev;
+	s_status_line *next;
 };
 
 static_assert(sizeof(s_cache_sound_datum) == 0x18, "s_cache_sound_datum");

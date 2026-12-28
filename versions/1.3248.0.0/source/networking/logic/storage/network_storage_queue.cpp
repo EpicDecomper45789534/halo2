@@ -4,7 +4,7 @@
 
 #include "cseries/cseries.h"
 #include "input/controllers.h"
-#include "memory/crc.h"
+#include "../../../memory/crc.h"
 #include "networking/logic/storage/network_storage_item.h"
 #include "networking/logic/storage/network_storage_queue.h"
 #include "networking/online/online.h"
@@ -282,6 +282,37 @@ void network_storage_queue_update()
 			entry_index++;
 		}
 	}
+}
+
+long network_storage_queue_upload_item(c_network_storage_item_interface *item, s_network_storage_file_header *buffer, long buffer_size)
+{
+	long member_index = find_available_slot_in_member_list();
+	match_assert(THIS_FILE, 394, member_index!=NONE);
+
+	long queue_entry_index = find_available_slot_in_queue(_network_storage_upload_queue);
+	match_assert(THIS_FILE, 398, queue_entry_index!=NONE);
+
+	if (item->get_type() == _network_storage_item_read_only_buffer ||
+		item->get_type() == _network_storage_item_read_write_buffer)
+	{
+		match_assert(THIS_FILE, 403, buffer);
+		match_assert(THIS_FILE, 404, buffer_size);
+		crc_new(&buffer->network_storage_crc_value);
+		crc_checksum_buffer(&buffer->network_storage_crc_value, buffer, buffer_size);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 412, buffer==NULL);
+		match_assert(THIS_FILE, 413, buffer_size==0);
+	}
+
+	g_network_storage_queue_members[member_index].item_instance = item;
+	g_network_storage_queue_members[member_index].online_task_index = NONE;
+	g_network_storage_queue_members[member_index].buffer_size = buffer_size;
+	g_network_storage_queue_members[member_index].buffer = buffer;
+	g_network_storage_queue[_network_storage_upload_queue][queue_entry_index] = member_index;
+
+	return member_index;
 }
 
 static long find_available_slot_in_member_list()

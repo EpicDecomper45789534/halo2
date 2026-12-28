@@ -250,7 +250,7 @@ void h2a2_sub_180cd6d50(void);
 void ice_cream_flavor_update(void);
 void main_unknown_180dbe420(void);
 void main_unknown_180cf9af0(void);
-void main_unknown_180d5edb0(void);
+void game_time_set_rally_point(void);
 void main_unknown_180ce4e80(void);
 void main_unknown_180fe4d90(void);
 void scripted_player_effect_screen_fade_in(real a, real b, real c, short d);
@@ -261,8 +261,8 @@ void rasterizer_crash_gpu(void);
 ID3D11Device **rasterizer_get_d3d_device(void);
 
 extern bool g_h2a2_movie_needs_resume;
-extern bool g_h2a2_movie_1835f7348;
-extern bool g_h2a2_movie_1835f7223;
+extern bool g_h2a2_movie_is_pre_rendered;
+extern bool g_h2a2_skip_next_cinematic;
 extern void (*g_h2a_callback_182dd6510)(bool);
 extern void *g_h2a_callback_182dd6518;
 extern __int64 g_183576c90;
@@ -889,10 +889,10 @@ void main_skip_cinematic(void)
 	main_globals.save_map = false;
 	main_globals.skip_cinematic = true;
 	g_h2a2_movie_needs_resume = true;
-	if (g_h2a2_movie_1835f7348)
+	if (g_h2a2_movie_is_pre_rendered)
 	{
-		g_h2a2_movie_1835f7223 = true;
-		g_h2a2_movie_1835f7348 = false;
+		g_h2a2_skip_next_cinematic = true;
+		g_h2a2_movie_is_pre_rendered = false;
 	}
 }
 
@@ -1190,7 +1190,7 @@ static void main_events_process(void)
 		c_telemetry_zone rally_zone("main_save_rally_point_private");
 		if (game_in_progress())
 		{
-			main_unknown_180d5edb0();
+			game_time_set_rally_point();
 			game_state_save_core(main_globals.core_file_name.get_string());
 			main_globals.save_rally_point = false;
 		}

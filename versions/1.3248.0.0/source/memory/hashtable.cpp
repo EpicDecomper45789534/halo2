@@ -83,6 +83,17 @@ static inline __int64 bucket_copy_offset(s_hash_table *table, long offset)
 	return offset;
 }
 
+// The same for the links of a bucket that leaves its list.
+static inline long bucket_next_offset(s_hash_table *table, long offset)
+{
+	if (!offset || !bucket_list_head(table, offset))
+	{
+		offset = 0;
+	}
+
+	return offset;
+}
+
 /* ---------- public code */
 
 s_hash_table *hash_table_new(char const *name, size_t user_data_size, long number_of_buckets, long maximum_elements, hash_table_hash_function hash_function, hash_table_compare_function compare_function, char const *source_file, long source_line, c_allocation_base *allocation)
@@ -252,11 +263,11 @@ bool hash_table_remove(s_hash_table *table, void const *key)
 
 			if (previous_bucket == NULL)
 			{
-				table->buckets[target_bucket_index] = (long)bucket_copy_offset(table, current_bucket->next_ofs);
+				table->buckets[target_bucket_index] = bucket_next_offset(table, current_bucket->next_ofs);
 			}
 			else
 			{
-				previous_bucket->next_ofs = (long)bucket_copy_offset(table, current_bucket->next_ofs);
+				previous_bucket->next_ofs = bucket_next_offset(table, current_bucket->next_ofs);
 			}
 
 			current_bucket->next_ofs = (long)bucket_copy_offset(table, table->free_list_ofs);

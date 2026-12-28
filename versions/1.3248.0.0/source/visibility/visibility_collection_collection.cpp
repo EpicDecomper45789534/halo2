@@ -24,6 +24,7 @@ enum
 
 c_index_collection::c_index_collection(long max_count)
 {
+	clear_collection();
 	match_assert(THIS_FILE, 21, max_count<(SHORT_MAX-1));
 
 	m_items = new long[max_count];
@@ -100,6 +101,11 @@ bool c_index_collection::add_to_collection(long item, short flags, unsigned long
 	}
 
 	return added;
+}
+
+void c_index_collection::clear_collection()
+{
+	m_count = 0;
 }
 
 void c_index_collection::function_iterator(void (*function)(long, short), long unused, long flags)

@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 #include "tag_files/files.h"
 #include "saved_games/game_state_procs.h"
 #include "memory/crc.h"
@@ -5,6 +6,8 @@
 #include "memory/memory_pool.h"
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
+#define MEMCPY_S_LINKAGE
+#include "cseries/cseries_memcpy_s.h"
 #include "cseries/allocation.h"
 #include "cache/cache_file_header.h"
 #include "shell/halo_guid.h"
@@ -65,28 +68,42 @@ enum e_texture_cache_allocation
 	_texture_cache_allocation_most_reliable = 2,
 };
 
-struct s_game_options_pad_3f8
+struct s_mcc_game_variant_sub
+{
+	unsigned __int64 data[0x408 / 8];
+
+	s_mcc_game_variant_sub(void);
+};
+
+struct s_mcc_game_variant_base
 {
 	byte data[0x220];
 
-	s_game_options_pad_3f8()
+	s_mcc_game_variant_base()
 	{
 		memset(data, 0, sizeof(data));
 	}
 };
 
-struct s_main_game_launch_data
+struct s_mcc_game_variant : s_mcc_game_variant_base
 {
-	byte data[0x408];
+	s_mcc_game_variant_sub sub;
+};
+static_assert(sizeof(s_mcc_game_variant) == 0x628, "s_mcc_game_variant size");
 
-	s_main_game_launch_data();
+struct s_game_options_player_identifier
+{
+	byte data[0x10];
+
+	s_game_options_player_identifier()
+	{
+	}
 };
 
 struct s_game_options_player
 {
-	byte data[0xd4];
-
-	s_game_options_player();
+	s_game_options_player_identifier identifier;
+	byte data[0xc4];
 };
 
 struct s_game_options_2b0
@@ -112,12 +129,12 @@ struct game_options
 	byte pad_1d[0x63]; // +0x1d
 	s_halo_guid campaign_id; // +0x80
 	s_halo_guid map_id; // +0x90
-	byte pad_a0[8]; // +0xa0
+	long pad_a0; // +0xa0
+	long local_map_id; // +0xa4
 	wchar_t scenario_path[260]; // +0xa8
 	s_game_options_2b0 variant; // +0x2b0
 	long pad_3f4; // +0x3f4
-	s_game_options_pad_3f8 pad_3f8; // +0x3f8
-	s_main_game_launch_data sub_618; // +0x618
+	s_mcc_game_variant mcc_variant; // +0x3f8
 	byte pad_a20[0x9c]; // +0xa20
 	s_game_options_player players[16]; // +0xabc
 	long pad_17fc; // +0x17fc
@@ -134,16 +151,24 @@ struct game_state_header
 	char build_number[32]; // +0x104
 	unsigned long cache_file_checksum; // +0x124
 	short structure_bsp_index; // +0x128
-	bool unknown_12a; // +0x12a
+	bool legacy_render_mode; // +0x12a
 	byte unused2[5]; // +0x12b
 	game_options options; // +0x130
 };
 static_assert(sizeof(game_state_header) == 0x1930, "game_state_header size");
 
+typedef struct _iobuf FILE;
+
 struct s_game_state_backup_buffer
 {
 	byte *m_elements;
 	size_t m_size;
+
+	s_game_state_backup_buffer()
+		: m_elements(NULL),
+		m_size(0)
+	{
+	}
 
 	byte *begin() const
 	{
@@ -196,7 +221,7 @@ struct s_game_state_globals
 	long revert_time; // +0x3280
 	game_state_header *header; // +0x3288
 	bool loaded_from_persistent_storage; // +0x3290
-	bool unknown_3291; // +0x3291
+	bool render_mode_restore_pending; // +0x3291
 	s_game_state_backup_buffer game_state_backup_recent_buffer; // +0x3298
 	s_game_state_backup_buffer game_state_backup_old_buffer; // +0x32a8
 	long last_recent_backup_time; // +0x32b8
@@ -211,7 +236,7 @@ struct s_game_state_globals
 	bool upload_game_state_old_backup_complete; // +0x32cf
 	_game_state_test_option game_state_test_option; // +0x32d0
 	long unused_32d4; // +0x32d4
-	void *allocation_stream; // +0x32d8
+	FILE *allocation_stream; // +0x32d8
 	long buffer_size; // +0x32e0
 	long unused_32e4; // +0x32e4
 };
@@ -244,21 +269,19 @@ struct s_game_state_host_interface
 	virtual void on_game_state_saved(void *base_address, unsigned long size);
 };
 
-extern s_game_state_globals game_state_globals;
+static s_game_state_globals game_state_globals;
 extern bool recover_saved_games_hack;
 extern game_state_header load_from_persistent_storage_origin_header;
 extern char const *k_game_state_test_option_description[k_game_state_test_option_count];
 extern c_normal_allocation *g_normal_allocation;
 extern bool debug_game_save;
 
-typedef struct _iobuf FILE;
 extern "C" int fprintf(FILE *, char const *, ...);
 extern "C" int fprintf_s(FILE *, char const *, ...);
 extern "C" __declspec(dllimport) int fopen_s(FILE **, char const *, char const *);
 extern "C" __declspec(dllimport) int fflush(FILE *);
 extern "C" __declspec(dllimport) int fclose(FILE *);
 extern "C" int strncmp_debug(char const *, char const *, size_t);
-extern FILE *game_state_allocation_stream;
 
 void determinism_debug_register_consumer(char const *consumer_name, void *address, long size);
 bool game_in_progress(void);
@@ -350,7 +373,6 @@ public:
 	void checkpoint_loaded(bool valid);
 };
 
-extern "C" int memcpy_s(void *, size_t, void const *, size_t);
 extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int code_page, unsigned long flags, char const *multi_byte_str, int multi_byte_count, wchar_t *wide_char_str, int wide_char_count);
 
 char *csstrnzcat(char *destination, char const *source, size_t size);
@@ -369,10 +391,12 @@ void display_error_dialog_ok_cancel(
 	bool (*cancel_callback)(e_controller_index),
 	bool (*callback1)(c_screen_error_dialog *, e_ui_error),
 	bool (*callback2)(e_controller_index));
-void netdebug_upload_file(void *unknown, char const *file_path, char const *description, void (*callback)(void *), void *user_data);
+void netdebug_upload_file(char const *display_name, char const *path, void (*progress_callback)(long, long), void (*completion_callback)(void *), void *user_data);
 bool create_file_from_buffer(char const *file_name, wchar_t const *file_contents);
 bool game_state_get_game_options_from_core(char const *core_name, game_options *options);
 void game_state_finish_load_from_persistent_storage(void);
+void game_state_restore_internal(long game_state_proc_flags);
+void game_state_render_mode_restored(bool restored);
 static void game_state_upload_to_debug_server_completion_callback(void *user_data);
 static void game_state_upload_to_debug_server_immediate_completion_callback(void *user_data);
 void game_state_save(bool duplicate, bool notify_host);
@@ -414,15 +438,15 @@ void s_game_state_reference::set(void const *pointer)
 
 static void game_state_allocation_record(char const *name, char const *type, long size)
 {
-	if (!game_state_allocation_stream)
+	if (!game_state_globals.allocation_stream)
 	{
 		c_report_directory directory;
-		fopen_s(&game_state_allocation_stream, directory.get_path("gamestate.txt"), "w");
+		fopen_s(&game_state_globals.allocation_stream, directory.get_path("gamestate.txt"), "w");
 	}
-	if (game_state_allocation_stream)
+	if (game_state_globals.allocation_stream)
 	{
-		fprintf(game_state_allocation_stream, "%s;%s;%d\n", name ? name : "null", type ? type : "null", size);
-		fflush(game_state_allocation_stream);
+		fprintf(game_state_globals.allocation_stream, "%s;%s;%d\n", name ? name : "null", type ? type : "null", size);
+		fflush(game_state_globals.allocation_stream);
 	}
 }
 
@@ -536,6 +560,14 @@ __declspec(noinline) bool game_state_write_core(char const *name, void *buffer, 
 	return success;
 }
 
+static bool game_state_write_core_from_buffer(char const *name, s_game_state_backup_buffer const &buffer)
+{
+	byte *first = buffer.begin();
+	byte *last = buffer.end();
+
+	return game_state_write_core(name, first, (unsigned long)(last - first));
+}
+
 bool game_state_read_core(char const *name, void *buffer, unsigned long buffer_size)
 {
 	bool success = false;
@@ -596,6 +628,11 @@ unsigned long game_state_crc_add_long(size_t value)
 	return game_state_globals.allocation_size_checksum;
 }
 
+void game_state_reset_mapping(long game_state_proc_flags)
+{
+	game_state_set_buffer_protection(game_state_globals.base_address, k_game_state_cpu_size);
+}
+
 void game_state_initialize(void)
 {
 	if (!game_state_globals.initialized)
@@ -628,20 +665,20 @@ void game_state_initialize(void)
 		game_state_globals.upload_game_state_recent_backup_complete = false;
 		game_state_globals.upload_game_state_old_backup_complete = false;
 		game_state_globals.game_state_test_option = GAME_STATE_TEST_OPTION_DEFAULT;
-		game_state_globals.unknown_3291 = false;
+		game_state_globals.render_mode_restore_pending = false;
 		game_state_globals.initialized = true;
 
 		g_gamestate_allocation = (c_gamestate_allocation *)game_state_malloc("gamestate allocation", NULL, sizeof(c_gamestate_allocation));
-		new (g_gamestate_allocation) c_gamestate_allocation(false);
+		game_state_restore_internal(0);
 	}
 }
 
 void game_state_dispose(void)
 {
-	if (game_state_allocation_stream)
+	if (game_state_globals.allocation_stream)
 	{
-		fclose(game_state_allocation_stream);
-		game_state_allocation_stream = NULL;
+		fclose(game_state_globals.allocation_stream);
+		game_state_globals.allocation_stream = NULL;
 	}
 
 	if (game_state_globals.initialized)
@@ -649,10 +686,7 @@ void game_state_dispose(void)
 		game_state_free_buffer();
 		game_state_close_file();
 		game_state_globals.game_state_backup_recent_buffer.release();
-		if (game_state_globals.game_state_backup_old_buffer.m_size)
-		{
-			g_normal_allocation->deallocate(game_state_globals.game_state_backup_old_buffer.m_elements, WRAPPED_ARRAYS_H_PATH, 1011);
-		}
+		game_state_globals.game_state_backup_old_buffer.release();
 
 		memset(&game_state_globals, 0, sizeof(game_state_globals));
 	}
@@ -670,7 +704,8 @@ void game_state_initialize_for_new_map(void)
 
 	memset(game_state_globals.header, 0, sizeof(game_state_header));
 	game_state_globals.header->allocation_size_checksum = game_state_globals.allocation_size_checksum;
-	csstrnzcpy(game_state_globals.header->map_name, (char const *)cache_files_get_header()->unknownD0, sizeof(game_state_globals.header->map_name));
+	s_cache_file_header const *cache_file_header = cache_files_get_header();
+	csstrnzcpy(game_state_globals.header->map_name, (char const *)cache_file_header->unknownD0, sizeof(game_state_globals.header->map_name));
 	csstrnzcpy(game_state_globals.header->build_number, BUILD_STRING, sizeof(game_state_globals.header->build_number));
 	game_state_globals.header->cache_file_checksum = cache_files_get_checksum();
 	memcpy(&game_state_globals.header->options, game_options_get(), sizeof(game_state_globals.header->options));
@@ -681,14 +716,14 @@ void game_state_initialize_for_new_map(void)
 	game_state_globals.last_upload_to_debug_server_time = 0;
 	game_state_globals.loaded_from_persistent_storage = false;
 
-	if (game_state_allocation_stream)
+	if (game_state_globals.allocation_stream)
 	{
-		fprintf_s(game_state_allocation_stream, "final size %d, remaining size %d, alloc crc 0x%08X\n",
+		fprintf_s(game_state_globals.allocation_stream, "final size %d, remaining size %d, alloc crc 0x%08X\n",
 			game_state_globals.cpu_allocation_size,
 			game_state_globals.buffer_size - game_state_globals.cpu_allocation_size,
 			game_state_globals.header->allocation_size_checksum);
-		fclose(game_state_allocation_stream);
-		game_state_allocation_stream = NULL;
+		fclose(game_state_globals.allocation_stream);
+		game_state_globals.allocation_stream = NULL;
 	}
 }
 
@@ -813,10 +848,26 @@ void game_state_finish_load_from_persistent_storage(void)
 {
 	game_state_verify();
 	match_assert(THIS_FILE, 667, game_state_header_matches(&load_from_persistent_storage_origin_header, game_state_globals.header));
-	match_assert(THIS_FILE, 1886, game_state_globals.initialized);
-	game_state_globals.unknown_3291 = true;
+	game_state_render_mode_restored(false);
 	game_state_save(false, false);
 	game_state_globals.loaded_from_persistent_storage = true;
+}
+
+// Nothing calls this; the name is a guess.
+bool game_state_memory_address(void const *address)
+{
+	byte const *pointer = (byte const *)address;
+
+	return pointer >= game_state_globals.base_address && pointer <= game_state_globals.base_address + game_state_globals.cpu_allocation_size - 1;
+}
+
+bool game_state_debug_server_file_uploading_enabled(void)
+{
+	return false;
+}
+
+void game_state_upload_debug_cleanup(void)
+{
 }
 
 bool game_state_is_blocking_due_to_shitty_hard_drive(void)
@@ -990,6 +1041,11 @@ void game_state_toggle_periodic_uploading_to_debug_server(bool upload_core)
 	game_state_globals.last_upload_to_debug_server_time = 0;
 	game_state_globals.currently_uploading_periodic_game_state_to_debug_server = false;
 	console_printf("Uploading cores to debug server %s\n", upload_core ? "enabled" : "disabled");
+}
+
+char const *game_state_get_test_option_string(void)
+{
+	return k_game_state_test_option_description[game_state_globals.game_state_test_option];
 }
 
 void game_state_set_test_options(char const *test_option)
@@ -1195,6 +1251,11 @@ void game_state_set_revert_time(long game_state_proc_flags)
 	game_state_globals.last_upload_to_debug_server_time = game_state_globals.revert_time;
 }
 
+void game_state_restore_internal(long game_state_proc_flags)
+{
+	new (g_gamestate_allocation) c_gamestate_allocation(false);
+}
+
 bool game_state_make_valid_persistent_storage(long saved_game_file_index)
 {
 	return game_state_write_to_persistent_storage_blocking(saved_game_file_index, NULL, sizeof(game_state_header), k_game_state_size);
@@ -1238,6 +1299,37 @@ bool game_state_write_to_persistent_storage_blocking(long saved_game_file_index,
 	}
 
 	return success;
+}
+
+/* The render mode (legacy or remastered) is kept in the header; the main loop restores it after a game state has been loaded.
+	The names of these four functions are guesses. */
+
+bool game_state_legacy_render_mode(void)
+{
+	match_assert(THIS_FILE, 1865, game_state_globals.initialized);
+
+	return game_state_globals.header->legacy_render_mode;
+}
+
+void game_state_set_legacy_render_mode(bool legacy_render_mode)
+{
+	match_assert(THIS_FILE, 1872, game_state_globals.initialized);
+
+	game_state_globals.header->legacy_render_mode = legacy_render_mode;
+}
+
+bool game_state_render_mode_restore_pending(void)
+{
+	match_assert(THIS_FILE, 1879, game_state_globals.initialized);
+
+	return game_state_globals.render_mode_restore_pending;
+}
+
+void game_state_render_mode_restored(bool restored)
+{
+	match_assert(THIS_FILE, 1886, game_state_globals.initialized);
+
+	game_state_globals.render_mode_restore_pending = !restored;
 }
 
 void game_state_try_and_load_from_persistent_storage(long saved_game_file_index)
@@ -1345,7 +1437,7 @@ void game_state_preserve(void)
 				char world_position_buffer[128];
 				char core_name[128];
 				char core_path[256];
-				s_data_iterator player_iterator;
+				c_data_iterator<player_datum> player_iterator;
 				char core_info_file_path[128];
 				char core_info_data_buffer[256];
 				wchar_t core_info_data_buffer_wide[256];
@@ -1360,23 +1452,24 @@ void game_state_preserve(void)
 				csstrnzcpy(core_info_data_buffer, game_state_globals.header->map_name, sizeof(core_info_data_buffer));
 				csstrnzcat(core_info_data_buffer, "\r\n", sizeof(core_info_data_buffer));
 
-				data_iterator_begin(&player_iterator, player_data);
-				for (player_datum const *player = (player_datum const *)data_iterator_next(&player_iterator);
-					player != NULL;
-					player = (player_datum const *)data_iterator_next(&player_iterator))
+				player_iterator.begin(player_data);
+				while (player_iterator.next())
 				{
+					player_datum const *player = player_iterator.get_datum();
+
 					if (player->unit_index != NONE)
 					{
 						real_point3d player_position;
 
 						object_get_origin(player->unit_index, &player_position);
 						csnzprintf(world_position_buffer, sizeof(world_position_buffer), "%f,%f,%f\r\n", player_position.x, player_position.y, player_position.z);
+						csstrnzcat(core_info_data_buffer, world_position_buffer, sizeof(core_info_data_buffer));
 					}
 					else
 					{
 						csnzprintf(world_position_buffer, sizeof(world_position_buffer), "0.0,0.0,0.0\r\n");
+						csstrnzcat(core_info_data_buffer, world_position_buffer, sizeof(core_info_data_buffer));
 					}
-					csstrnzcat(core_info_data_buffer, world_position_buffer, sizeof(core_info_data_buffer));
 				}
 				core_info_data_buffer[sizeof(core_info_data_buffer) - 1] = 0;
 				if (!MultiByteToWideChar(65001, 0, core_info_data_buffer, -1, core_info_data_buffer_wide, 256))
@@ -1392,8 +1485,7 @@ void game_state_preserve(void)
 				csstrnzcat(core_path, "core\\", sizeof(core_path));
 				csstrnzcat(core_path, core_name, sizeof(core_path));
 				csstrnzcat(core_path, ".bin", sizeof(core_path));
-				if (game_state_write_core(core_name, game_state_globals.game_state_backup_recent_buffer.begin(),
-					(unsigned long)(game_state_globals.game_state_backup_recent_buffer.end() - game_state_globals.game_state_backup_recent_buffer.begin())))
+				if (game_state_write_core_from_buffer(core_name, game_state_globals.game_state_backup_recent_buffer))
 				{
 					game_state_globals.currently_uploading_periodic_game_state_to_debug_server = true;
 					netdebug_upload_file(NULL, core_path, NULL, game_state_upload_to_debug_server_completion_callback, NULL);
@@ -1483,13 +1575,12 @@ long game_state_upload_debug_init(long maximum_file_count, s_file_reference *out
 
 		if (!game_state_globals.game_state_backup_recent_buffer.empty())
 		{
-			if (game_state_write_core("crash_core_recent", game_state_globals.game_state_backup_recent_buffer.begin(),
-					(unsigned long)(game_state_globals.game_state_backup_recent_buffer.end() - game_state_globals.game_state_backup_recent_buffer.begin()))
+			if (game_state_write_core_from_buffer("crash_core_recent", game_state_globals.game_state_backup_recent_buffer)
 				&& game_state_get_game_options_from_core("crash_core_recent", &options_recent))
 			{
-				c_static_string<256> path;
-
 				match_assert(THIS_FILE, 1385, out_file_index<maximum_file_count);
+
+				c_static_string<256> path;
 				path.print("%s%s", shell_get_data_directory(), "core\\core_info_crash_recent.txt");
 				create_file_from_buffer(path.get_string(), options_recent.scenario_path);
 				path.print("%s%s", shell_get_data_directory(), "core\\core_info_crash_recent.txt");
@@ -1505,8 +1596,7 @@ long game_state_upload_debug_init(long maximum_file_count, s_file_reference *out
 
 		if (!game_state_globals.game_state_backup_old_buffer.empty())
 		{
-			if (game_state_write_core("crash_core_old", game_state_globals.game_state_backup_old_buffer.begin(),
-					(unsigned long)(game_state_globals.game_state_backup_old_buffer.end() - game_state_globals.game_state_backup_old_buffer.begin()))
+			if (game_state_write_core_from_buffer("crash_core_old", game_state_globals.game_state_backup_old_buffer)
 				&& game_state_get_game_options_from_core("crash_core_old", &options_old))
 			{
 				match_assert(THIS_FILE, 1413, out_file_index<maximum_file_count);

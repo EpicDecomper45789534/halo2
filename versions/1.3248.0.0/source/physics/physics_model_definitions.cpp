@@ -4,9 +4,13 @@
 #include "cache/cache_files.h"
 #include "memory/static_arrays.h"
 #include "physics/physics_model_definitions.h"
+#include "physics/havok_component.h"
 #include "physics_model_layout.h"
+#include "physics_model_constraint_iterator.h"
+#include "physics_model_constraint_layout.h"
 #include "havok_shape_layout.h"
 #include "havok_entity_layout.h"
+#include "havok_tag_shapes.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/string_ids.h"
 
@@ -39,17 +43,6 @@ enum e_physics_shape_type
 	k_physics_shape_type_count
 };
 
-enum e_physics_model_constraint_type
-{
-	_physics_model_constraint_type_hinge = 0,
-	_physics_model_constraint_type_limited_hinge,
-	_physics_model_constraint_type_ragdoll,
-	_physics_model_constraint_type_stiff_spring,
-	_physics_model_constraint_type_ball_and_socket,
-	_physics_model_constraint_type_prismatic,
-	k_constaint_type_count
-};
-
 /* ---------- types */
 
 struct s_shape_reference
@@ -70,105 +63,12 @@ struct s_shape_reference
 	};
 };
 
-struct s_physics_model_constraint_bodies
-{
-	string_id name;
-	short node_index_a;
-	short node_index_b;
-	real_matrix4x3 transform_a;
-	real_matrix4x3 transform_b;
-	short node_edge_index;
-	short pad;
-};
-
-struct s_physics_model_hinge_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-};
-
-struct s_physics_model_limited_hinge_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-	real limit_friction;
-	real limit_min_angle;
-	real limit_max_angle;
-};
-
-struct s_physics_model_ragdoll_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	c_flags_no_init<long, unsigned long, 32> pad; // padding in the tag, but a class: only its clear() is used
-	real min_twist;
-	real max_twist;
-	real min_cone;
-	real max_cone;
-	real min_plane;
-	real max_plane;
-	real max_friction_torque;
-};
-
-struct s_physics_model_stiff_spring_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-	real spring_length;
-};
-
-struct s_physics_model_ball_and_socket_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-};
-
-struct s_physics_model_prismatic_constraint
-{
-	s_physics_model_constraint_bodies bodies;
-	long pad;
-	real min_limit;
-	real max_limit;
-	real max_friction_force;
-};
-
-struct s_physics_model_node_constraint_edge
-{
-	c_global_material_type runtime_material_type_a;
-	c_global_material_type runtime_material_type_b;
-	short node_index_a;
-	short node_index_b;
-	tag_block constraint_references;              /* s_physics_model_node_constraint_edge_constraint */
-	string_id material_name_a;
-	string_id material_name_b;
-};
-
 struct s_physics_model_point_to_path_curve
 {
 	string_id name;
 	short node_index;
 	short pad;
 	tag_block points;                             /* s_physics_model_point_to_path_curve_point */
-};
-
-/* ---------- classes */
-
-class c_physics_model_constraint_bodies_iterator
-{
-public:
-	c_physics_model_constraint_bodies_iterator(s_physics_model_definition *physics_model_definition);
-	c_physics_model_constraint_bodies_iterator(long physics_model_index);
-	s_physics_model_constraint_bodies *get();
-	tag_block *get_tag_block(long *element_size);
-	e_physics_model_constraint_type get_constraint_type() const;
-	long get_constraint_type_index() const;
-	s_physics_model_constraint_reference const *get_physics_model_constraint_reference() const;
-	void next();
-
-private:
-	void init();
-
-	s_physics_model_definition *m_physics_model_definition;
-	s_physics_model_constraint_reference m_constraint_reference;
 };
 
 /* ---------- prototypes */
@@ -183,17 +83,6 @@ void physics_model_flag_deterministic_nodes(long physics_model_definition_index,
 
 s_physics_model_constraint_bodies *physics_model_constraint_reference_get_constraint_bodies(s_physics_model_definition *physics_model_definition, s_physics_model_constraint_reference const *reference);
 
-// Inferred tag element sizes and offsets of the shape inside each entry.
-struct s_physics_model_sphere_tag_layout { byte opaque[0xA0]; };
-struct s_physics_model_multi_sphere { byte opaque[0xC0]; };
-struct s_physics_model_pill_tag_layout { byte opaque[0x60]; };
-struct s_physics_model_box { byte opaque[0xB0]; };
-struct s_physics_model_triangle { byte opaque[0x70]; };
-struct s_physics_model_polyhedron { byte opaque[0x120]; };
-struct s_physics_model_list { byte opaque[0x68]; };
-struct s_physics_model_mopp { byte opaque[0x28]; };
-struct s_physics_model_phantom { byte opaque[0x40]; };
-
 struct s_mopp_code_layout
 {
 	byte opaque[0x20];
@@ -201,451 +90,40 @@ struct s_mopp_code_layout
 	byte reserved[0xC];
 };
 
-class hkMoppCode;
 hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset);
-void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObject const *object);
 
-class hkArrayMemory
+struct hkCollisionInput;
+long havok_entity_get_havok_component_index(hkEntity const *entity);
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
+
+// The phantom material index is stored at offset 0x10. Other inherited
+// fields and slots of the external shape are omitted.
+class c_phantom_shape : public s_hk_shape_base
 {
 public:
-	virtual void slot00();
-	virtual void slot08();
-	virtual void slot10();
-	virtual void slot18();
-	virtual void slot20();
-	virtual void deallocateChunk(void *p, int nbytes, int memClass);
-};
-extern hkArrayMemory *g_visibility_query_memory;
-
-class hkVector4
-{
-public:
-	hkVector4();
-	real x;
-	real y;
-	real z;
-	real w;
-};
-static_assert(sizeof(hkVector4) == 0x10);
-
-class s_hk_shape_base : public hkReferencedObject
-{
-public:
-	static void *operator new(size_t, void *p) { return p; }
-	static void operator delete(void *, void *) {}
-	static void operator delete(void *p)
-	{
-		hkReferencedObject *obj = static_cast<hkReferencedObject *>(p);
-		g_visibility_query_memory->deallocateChunk(obj, static_cast<unsigned short>(obj->unknown), 0x22);
-	}
-
-	virtual ~s_hk_shape_base() {}
-
-	s_hk_shape_base(bool)
-	{
-		reference_count = 1;
-		m_userData = 0;
-	}
-
-	s_hk_shape_base(bool, void *user_data)
-	{
-		reference_count = 1;
-		m_userData = (unsigned long)(unsigned __int64)user_data;
-	}
-
-	unsigned long m_userData;
-};
-static_assert(offsetof(s_hk_shape_base, reference_count) == 0xA);
-static_assert(offsetof(s_hk_shape_base, m_userData) == 0x10);
-static_assert(sizeof(s_hk_shape_base) == 0x18);
-
-class c_sphere_shape : public s_hk_shape_base
-{
-public:
-	c_sphere_shape(bool finish) : s_hk_shape_base(finish)
+	c_phantom_shape(bool finish) : s_hk_shape_base(finish)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	c_sphere_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	c_phantom_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	virtual ~c_sphere_shape() {}
+	virtual ~c_phantom_shape() {}
+	virtual void phantomEnterEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable, hkCollisionInput const &collision_input);
+	virtual void phantomLeaveEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable);
 
-	byte m_pad18[0x8];
+	long get_phantom_material_index() const { return (long)m_userData; }
 };
-static_assert(sizeof(c_sphere_shape) == 0x20);
+static_assert(offsetof(c_phantom_shape, m_userData) == 0x10);
+static_assert(sizeof(c_phantom_shape) == 0x18);
 
-class hkTransformShape : public s_hk_shape_base
+struct s_physics_model_phantom
 {
-public:
-	static void *operator new(size_t, void *p) { return p; }
-	static void operator delete(void *, void *) {}
-	static void operator delete(void *p)
-	{
-		g_visibility_query_memory->deallocateChunk(p, 0x60, 0x22);
-	}
-
-	hkTransformShape(bool finish) : s_hk_shape_base(finish) {}
-	hkTransformShape(bool finish, void *user_data, hkShape const *child_shape) : s_hk_shape_base(finish, user_data)
-	{
-		m_childShape = child_shape;
-	}
-	virtual ~hkTransformShape();
-
-	hkShape const *m_childShape;
-	byte m_pad20[0x40];
+	c_bv_shape bv_shape;
+	c_phantom_shape phantom_shape;
 };
-static_assert(sizeof(hkTransformShape) == 0x60);
-
-class c_transform_shape : public hkTransformShape
-{
-public:
-	c_transform_shape(bool finish) : hkTransformShape(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_transform_shape(bool finish, void *user_data, hkShape const *child_shape) :
-		hkTransformShape(finish, user_data, child_shape)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_transform_shape()
-	{
-		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 397, false, "this destructor should never be called");
-	}
-};
-static_assert(sizeof(c_transform_shape) == 0x60);
-
-class hkMultiSphereShape : public s_hk_shape_base
-{
-public:
-	hkMultiSphereShape(bool finish) : s_hk_shape_base(finish) {}
-	hkMultiSphereShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
-	virtual ~hkMultiSphereShape() {}
-
-	long m_numSpheres;
-	byte m_pad1C[4];
-	hkVector4 m_spheresStorage[8];
-};
-static_assert(offsetof(hkMultiSphereShape, m_spheresStorage) == 0x20);
-static_assert(sizeof(hkMultiSphereShape) == 0xA0);
-
-class c_multi_sphere_shape : public hkMultiSphereShape
-{
-public:
-	c_multi_sphere_shape(bool finish) : hkMultiSphereShape(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_multi_sphere_shape(bool finish, void *user_data) : hkMultiSphereShape(finish, user_data)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_multi_sphere_shape() {}
-};
-
-class c_capsule_shape : public s_hk_shape_base
-{
-public:
-	c_capsule_shape(bool finish) : s_hk_shape_base(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_capsule_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_capsule_shape() {}
-
-	byte m_pad18[0x28];
-};
-static_assert(sizeof(c_capsule_shape) == 0x40);
-
-class c_box_shape : public s_hk_shape_base
-{
-public:
-	c_box_shape(bool finish) : s_hk_shape_base(finish)
-	{
-	}
-	c_box_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_box_shape() {}
-
-	byte m_pad18[0x18];
-};
-static_assert(sizeof(c_box_shape) == 0x30);
-
-class c_triangle_shape : public s_hk_shape_base
-{
-public:
-	c_triangle_shape(bool finish) : s_hk_shape_base(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_triangle_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_triangle_shape() {}
-
-	byte m_pad18[0x38];
-};
-static_assert(sizeof(c_triangle_shape) == 0x50);
-
-class hkConvexVerticesShape : public s_hk_shape_base
-{
-public:
-	struct FourVectors
-	{
-		FourVectors();
-		byte data[0x30];
-	};
-
-	struct s_rotated_vertices_base
-	{
-		s_rotated_vertices_base() {}
-		s_rotated_vertices_base(FourVectors *data) : m_data(data) {}
-		~s_rotated_vertices_base();
-
-		FourVectors *m_data;
-		long m_size;
-		long m_capacityAndFlags;
-	};
-
-	struct s_rotated_vertices_array : public s_rotated_vertices_base
-	{
-		s_rotated_vertices_array() {}
-		s_rotated_vertices_array(FourVectors *data) : s_rotated_vertices_base(data) {}
-
-		bool usesInternalStorage() const { return (m_capacityAndFlags & 0x7FFFFFFF) <= 3; }
-		FourVectors *getInternalStorage() { return m_storage; }
-		long getSize() const { return m_size; }
-
-		FourVectors m_storage[3];
-	};
-
-	struct s_plane_equations_array
-	{
-		s_plane_equations_array() {}
-		s_plane_equations_array(hkVector4 *data) : m_data(data) {}
-
-		long getSize() const { return m_size; }
-
-		hkVector4 *m_data;
-		long m_size;
-		long m_capacityAndFlags;
-	};
-
-	hkConvexVerticesShape(bool finish) : s_hk_shape_base(finish) {}
-	hkConvexVerticesShape(bool finish, void *user_data, FourVectors *rotated_vertices, hkVector4 *plane_equations) :
-		s_hk_shape_base(finish, user_data),
-		m_rotatedVertices(rotated_vertices),
-		m_planeEquations(plane_equations)
-	{
-	}
-	virtual ~hkConvexVerticesShape();
-
-	byte m_pad18[0x28];
-	s_rotated_vertices_array m_rotatedVertices;
-	byte m_padE0[0x8];
-	s_plane_equations_array m_planeEquations;
-	byte m_padF8[0x8];
-};
-static_assert(offsetof(hkConvexVerticesShape, m_rotatedVertices) == 0x40);
-static_assert(offsetof(hkConvexVerticesShape, m_planeEquations) == 0xE8);
-static_assert(sizeof(hkConvexVerticesShape) == 0x100);
-
-class c_convex_vertices_shape : public hkConvexVerticesShape
-{
-public:
-	c_convex_vertices_shape(bool finish) : hkConvexVerticesShape(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_convex_vertices_shape(bool finish, void *user_data, FourVectors *rotated_vertices, hkVector4 *plane_equations) :
-		hkConvexVerticesShape(finish, user_data, rotated_vertices, plane_equations)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_convex_vertices_shape()
-	{
-		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 421, false, "this destructor should never be called");
-	}
-};
-
-class hkListShape : public s_hk_shape_base
-{
-public:
-	struct ChildInfo
-	{
-		hkShape const *m_shape;
-		long m_collisionFilterInfo;
-		long m_pad;
-	};
-
-	struct s_child_info_array
-	{
-		s_child_info_array() {}
-		s_child_info_array(ChildInfo *data) : m_data(data) {}
-
-		bool usesInternalStorage() const { return (m_capacityAndFlags & 0x7FFFFFFF) <= 4; }
-		ChildInfo *getInternalStorage() { return m_storage; }
-		long getSize() const { return m_size; }
-
-		ChildInfo *m_data;
-		long m_size;
-		long m_capacityAndFlags;
-		ChildInfo m_storage[4];
-	};
-
-	hkListShape(bool finish) : s_hk_shape_base(finish) {}
-	hkListShape(bool finish, void *user_data, ChildInfo *child_info) : s_hk_shape_base(finish, user_data)
-	{
-		m_childInfo.m_data = child_info;
-	}
-	virtual ~hkListShape();
-	virtual void unknown_slot_08() {}
-	virtual void unknown_slot_10() {}
-	virtual void unknown_slot_18() {}
-	virtual void unknown_slot_20() {}
-	virtual void unknown_slot_28() {}
-	virtual void unknown_slot_30() {}
-	virtual void unknown_slot_38() {}
-	virtual void unknown_slot_40() {}
-	virtual void unknown_slot_48() {}
-	virtual long getNumChildShapes() const { return m_childInfo.m_size; }
-
-	s_child_info_array m_childInfo;
-};
-static_assert(offsetof(hkListShape, m_childInfo) == 0x18);
-static_assert(sizeof(hkListShape) == 0x68);
-
-class c_list_shape : public hkListShape
-{
-public:
-	c_list_shape(bool finish) : hkListShape(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_list_shape(bool finish, void *user_data, ChildInfo *child_info) :
-		hkListShape(finish, user_data, child_info)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_list_shape()
-	{
-		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 430, false, "this destructor should never be called");
-	}
-};
-static_assert(sizeof(c_list_shape) == 0x68);
-
-class hkMoppBvTreeShape : public s_hk_shape_base
-{
-public:
-	hkMoppBvTreeShape(bool finish) : s_hk_shape_base(finish) {}
-	hkMoppBvTreeShape(bool finish, void *user_data, hkShapeCollection *shape_collection, hkMoppCode *mopp_code) : s_hk_shape_base(finish, user_data)
-	{
-		m_shapeCollection = reinterpret_cast<hkShape const *>(shape_collection);
-		m_code = mopp_code;
-	}
-	virtual ~hkMoppBvTreeShape();
-
-	hkShape const *getShapeCollection() const { return m_shapeCollection; }
-
-	hkShape const *m_shapeCollection;
-	hkMoppCode *m_code;
-};
-static_assert(sizeof(hkMoppBvTreeShape) == 0x28);
-
-class c_mopp_bv_tree_shape : public hkMoppBvTreeShape
-{
-public:
-	c_mopp_bv_tree_shape(bool finish) : hkMoppBvTreeShape(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_mopp_bv_tree_shape(bool finish, void *user_data, hkShapeCollection *shape_collection, hkMoppCode *mopp_code) :
-		hkMoppBvTreeShape(finish, user_data, shape_collection, mopp_code)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_mopp_bv_tree_shape()
-	{
-		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 439, false, "this destructor should never be called");
-	}
-};
-static_assert(offsetof(c_mopp_bv_tree_shape, m_shapeCollection) == 0x18);
-static_assert(offsetof(c_mopp_bv_tree_shape, m_code) == 0x20);
-static_assert(sizeof(c_mopp_bv_tree_shape) == 0x28);
-
-class hkBvShape : public s_hk_shape_base
-{
-public:
-	hkBvShape(bool finish) : s_hk_shape_base(finish) {}
-	hkBvShape(bool finish, void *user_data, hkShape const *bounding_volume_shape, hkShape const *child_shape) : s_hk_shape_base(finish, user_data)
-	{
-		m_boundingVolumeShape = bounding_volume_shape;
-		m_childShape = child_shape;
-	}
-	virtual ~hkBvShape();
-
-	hkShape const *m_boundingVolumeShape;
-	hkShape const *m_childShape;
-};
-static_assert(sizeof(hkBvShape) == 0x28);
-
-class c_bv_shape : public hkBvShape
-{
-public:
-	c_bv_shape(bool finish) : hkBvShape(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_bv_shape(bool finish, void *user_data, hkShape const *bounding_volume_shape, hkShape const *child_shape) :
-		hkBvShape(finish, user_data, bounding_volume_shape, child_shape)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-};
-static_assert(offsetof(c_bv_shape, m_boundingVolumeShape) == 0x18);
-static_assert(offsetof(c_bv_shape, m_childShape) == 0x20);
-static_assert(sizeof(c_bv_shape) == 0x28);
-
-struct s_physics_model_sphere_fixup_layout
-{
-	s_physics_model_primitive primitive;
-	c_sphere_shape sphere_shape;
-	c_transform_shape transform_shape;
-};
-struct s_physics_model_multi_sphere_fixup_layout
-{
-	s_physics_model_primitive primitive;
-	c_multi_sphere_shape multi_sphere_shape;
-};
-struct s_physics_model_pill_fixup_layout
-{
-	s_physics_model_primitive primitive;
-	c_capsule_shape pill_shape;
-};
-struct s_physics_model_box_fixup_layout
-{
-	s_physics_model_primitive primitive;
-	c_box_shape box_shape;
-	c_transform_shape transform_shape;
-};
-struct s_physics_model_triangle_fixup_layout
-{
-	s_physics_model_primitive primitive;
-	c_triangle_shape triangle_shape;
-};
-struct s_physics_model_polyhedron_fixup_layout
-{
-	s_physics_model_primitive primitive;
-	c_convex_vertices_shape polyhedron_shape;
-};
+static_assert(sizeof(s_physics_model_phantom) == 0x40);
 
 void update_physics_referenced_object_to_minimum_reference_count(hkReferencedObject const *object)
 {
@@ -673,28 +151,28 @@ hkShape *physics_model_get_shape_from_type_and_index(s_physics_model_definition 
 	switch (shape_type)
 	{
 	case _physics_shape_type_sphere:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->spheres, shape_index, s_physics_model_sphere_tag_layout)->opaque + 0x40);
+		shape = reinterpret_cast<hkShape *>(&TAG_BLOCK_GET_ELEMENT(&physics_model->spheres, shape_index, s_physics_model_sphere)->transform_shape);
 		break;
 	case _physics_shape_type_multi_sphere:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->multi_spheres, shape_index, s_physics_model_multi_sphere)->opaque + 0x20);
+		shape = reinterpret_cast<hkShape *>(&TAG_BLOCK_GET_ELEMENT(&physics_model->multi_spheres, shape_index, s_physics_model_multi_sphere)->multi_sphere_shape);
 		break;
 	case _physics_shape_type_pill:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->pills, shape_index, s_physics_model_pill_tag_layout)->opaque + 0x20);
+		shape = reinterpret_cast<hkShape *>(&TAG_BLOCK_GET_ELEMENT(&physics_model->pills, shape_index, s_physics_model_pill)->pill_shape);
 		break;
 	case _physics_shape_type_box:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->boxes, shape_index, s_physics_model_box)->opaque + 0x50);
+		shape = reinterpret_cast<hkShape *>(&TAG_BLOCK_GET_ELEMENT(&physics_model->boxes, shape_index, s_physics_model_box)->transform_shape);
 		break;
 	case _physics_shape_type_triangle:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->triangles, shape_index, s_physics_model_triangle)->opaque + 0x20);
+		shape = reinterpret_cast<hkShape *>(&TAG_BLOCK_GET_ELEMENT(&physics_model->triangles, shape_index, s_physics_model_triangle)->triangle_shape);
 		break;
 	case _physics_shape_type_polyhedron:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->polyhedra, shape_index, s_physics_model_polyhedron)->opaque + 0x20);
+		shape = reinterpret_cast<hkShape *>(&TAG_BLOCK_GET_ELEMENT(&physics_model->polyhedra, shape_index, s_physics_model_polyhedron)->polyhedron_shape);
 		break;
 	case _physics_shape_type_list:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->lists, shape_index, s_physics_model_list));
+		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->lists, shape_index, c_list_shape));
 		break;
 	case _physics_shape_type_mopp:
-		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->mopps, shape_index, s_physics_model_mopp));
+		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->mopps, shape_index, c_mopp_bv_tree_shape));
 		break;
 	case _physics_shape_type_phantom:
 		shape = reinterpret_cast<hkShape *>(TAG_BLOCK_GET_ELEMENT(&physics_model->phantoms, shape_index, s_physics_model_phantom));
@@ -776,6 +254,11 @@ s_physics_model_constraint_bodies *c_physics_model_constraint_bodies_iterator::g
 tag_block *c_physics_model_constraint_bodies_iterator::get_tag_block(long *element_size)
 {
 	return physics_model_constraint_reference_get_tag_block(m_physics_model_definition, &m_constraint_reference, element_size);
+}
+
+s_physics_model_constraint_reference const *c_physics_model_constraint_bodies_iterator::get_physics_model_constraint_reference() const
+{
+	return &m_constraint_reference;
 }
 
 e_physics_model_constraint_type c_physics_model_constraint_bodies_iterator::get_constraint_type() const
@@ -984,39 +467,6 @@ string_id physics_model_compute_best_material_rigid_body(long physics_model_inde
 	return material_name;
 }
 
-struct hkCollisionInput;
-long havok_entity_get_havok_component_index(hkEntity const *entity);
-long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
-
-// The phantom material index is stored at offset 0x10. Other inherited
-// fields and slots of the external shape are omitted.
-class c_phantom_shape : public s_hk_shape_base
-{
-public:
-	c_phantom_shape(bool finish) : s_hk_shape_base(finish)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	c_phantom_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
-	{
-		update_physics_referenced_object_to_minimum_reference_count(this);
-	}
-	virtual ~c_phantom_shape() {}
-	virtual void phantomEnterEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable, hkCollisionInput const &collision_input);
-	virtual void phantomLeaveEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable);
-
-	long get_phantom_material_index() const { return (long)m_userData; }
-};
-static_assert(offsetof(c_phantom_shape, m_userData) == 0x10);
-static_assert(sizeof(c_phantom_shape) == 0x18);
-
-struct s_physics_model_phantom_fixup_layout
-{
-	c_bv_shape bv_shape;
-	c_phantom_shape phantom_shape;
-};
-static_assert(sizeof(s_physics_model_phantom_fixup_layout) == 0x40);
-
 void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 {
 	s_physics_model_definition *physics_model = physics_model_definition_get(physics_model_definition_index);
@@ -1034,7 +484,7 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 
 	for (long sphere_index = 0; sphere_index < physics_model->spheres.count; sphere_index++)
 	{
-		s_physics_model_sphere_fixup_layout *sphere = TAG_BLOCK_GET_ELEMENT(&physics_model->spheres, sphere_index, s_physics_model_sphere_fixup_layout);
+		s_physics_model_sphere *sphere = TAG_BLOCK_GET_ELEMENT(&physics_model->spheres, sphere_index, s_physics_model_sphere);
 
 		if (vtables_only)
 		{
@@ -1050,7 +500,7 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 
 	for (long multi_sphere_index = 0; multi_sphere_index < physics_model->multi_spheres.count; multi_sphere_index++)
 	{
-		s_physics_model_multi_sphere_fixup_layout *multi_sphere = TAG_BLOCK_GET_ELEMENT(&physics_model->multi_spheres, multi_sphere_index, s_physics_model_multi_sphere_fixup_layout);
+		s_physics_model_multi_sphere *multi_sphere = TAG_BLOCK_GET_ELEMENT(&physics_model->multi_spheres, multi_sphere_index, s_physics_model_multi_sphere);
 
 		if (vtables_only)
 		{
@@ -1064,7 +514,7 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 
 	for (long pill_index = 0; pill_index < physics_model->pills.count; pill_index++)
 	{
-		s_physics_model_pill_fixup_layout *pill = TAG_BLOCK_GET_ELEMENT(&physics_model->pills, pill_index, s_physics_model_pill_fixup_layout);
+		s_physics_model_pill *pill = TAG_BLOCK_GET_ELEMENT(&physics_model->pills, pill_index, s_physics_model_pill);
 
 		if (vtables_only)
 		{
@@ -1078,7 +528,7 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 
 	for (long box_index = 0; box_index < physics_model->boxes.count; box_index++)
 	{
-		s_physics_model_box_fixup_layout *box = TAG_BLOCK_GET_ELEMENT(&physics_model->boxes, box_index, s_physics_model_box_fixup_layout);
+		s_physics_model_box *box = TAG_BLOCK_GET_ELEMENT(&physics_model->boxes, box_index, s_physics_model_box);
 
 		if (vtables_only)
 		{
@@ -1094,7 +544,7 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 
 	for (long triangle_index = 0; triangle_index < physics_model->triangles.count; triangle_index++)
 	{
-		s_physics_model_triangle_fixup_layout *triangle = TAG_BLOCK_GET_ELEMENT(&physics_model->triangles, triangle_index, s_physics_model_triangle_fixup_layout);
+		s_physics_model_triangle *triangle = TAG_BLOCK_GET_ELEMENT(&physics_model->triangles, triangle_index, s_physics_model_triangle);
 
 		if (vtables_only)
 		{
@@ -1113,7 +563,7 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 
 		for (polyhedron_index = 0; polyhedron_index < physics_model->polyhedra.count; polyhedron_index++)
 		{
-			s_physics_model_polyhedron_fixup_layout *polyhedron = TAG_BLOCK_GET_ELEMENT(&physics_model->polyhedra, polyhedron_index, s_physics_model_polyhedron_fixup_layout);
+			s_physics_model_polyhedron *polyhedron = TAG_BLOCK_GET_ELEMENT(&physics_model->polyhedra, polyhedron_index, s_physics_model_polyhedron);
 			c_convex_vertices_shape *polyhedron_shape = &polyhedron->polyhedron_shape;
 
 			if (vtables_only)
@@ -1207,7 +657,7 @@ void physics_model_fixup(long physics_model_definition_index, bool vtables_only)
 
 	for (long phantom_shape_index = 0; phantom_shape_index < physics_model->phantoms.count; phantom_shape_index++)
 	{
-		s_physics_model_phantom_fixup_layout *phantom = TAG_BLOCK_GET_ELEMENT(&physics_model->phantoms, phantom_shape_index, s_physics_model_phantom_fixup_layout);
+		s_physics_model_phantom *phantom = TAG_BLOCK_GET_ELEMENT(&physics_model->phantoms, phantom_shape_index, s_physics_model_phantom);
 		c_bv_shape *bv_shape = &phantom->bv_shape;
 		c_phantom_shape *phantom_shape = &phantom->phantom_shape;
 

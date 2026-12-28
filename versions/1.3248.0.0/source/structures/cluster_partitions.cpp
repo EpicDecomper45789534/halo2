@@ -13,6 +13,9 @@
 #include "structures/structure_bsp_definitions.h"
 #include "structures/structures.h"
 
+#undef memset
+#pragma intrinsic(memset)
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\structures\\cluster_partitions.cpp"
@@ -46,6 +49,13 @@ void cluster_partition_new(cluster_partition *partition, char const *name, long 
 		error(_error_log, "couldn't allocate %s cluster partition globals", name);
 		match_halt(THIS_FILE, 56);
 	}
+}
+
+void cluster_partition_make_valid(cluster_partition *partition)
+{
+	memset(partition->cluster_first_data_references, NONE, MAXIMUM_CLUSTERS_PER_STRUCTURE * sizeof(long));
+	data_make_valid(partition->cluster_reference_data);
+	data_make_valid(partition->data_reference_data);
 }
 
 void cluster_partition_make_invalid(cluster_partition *partition)
@@ -175,6 +185,12 @@ long cluster_partition_get_first_datum_and_payload(cluster_partition const *part
 long cluster_partition_get_next_datum_and_payload(cluster_partition const *partition, long *reference_index, long payload_size, void const **payload)
 {
 	return reference_list_get_next_datum_and_payload(partition->data_reference_data, reference_index, payload_size, payload);
+}
+
+long cluster_partition_get_first_cluster(cluster_partition const *partition, long *reference_index, long first_cluster_reference)
+{
+	*reference_index = first_cluster_reference;
+	return reference_list_get_next_datum_index(partition->cluster_reference_data, reference_index);
 }
 
 long cluster_partition_get_next_cluster(cluster_partition const *partition, long *reference_index)

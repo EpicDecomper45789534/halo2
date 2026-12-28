@@ -43,6 +43,11 @@ void rasterizer_dynamic_reflect_set_state(bool rendering_enabled, bool filtering
 	dynamic_reflect_filtering_enabled = filtering_enabled;
 }
 
+long rasterizer_dynamic_reflect_get_camera_object(void)
+{
+	return dynamic_reflect_camera_object_index;
+}
+
 void rasterizer_dynamic_reflect_begin_face(long face, long face_size, real_point3d const *position, render_camera *camera)
 {
 	match_assert(THIS_FILE, 117, camera);

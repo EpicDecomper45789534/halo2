@@ -8,6 +8,7 @@
 #include "debug/menu/debug_menu_main.h"
 #include "hs/hs.h"
 #include "main/console.h"
+#include "math/color_math.h"
 
 /* ---------- constants */
 
@@ -46,4 +47,9 @@ void c_debug_menu_item_hs_command::notify_selected()
 		hs_compile_and_evaluate(m_command, true);
 		console_printf(m_command);
 	}
+}
+
+real_argb_color const *c_debug_menu_item_hs_command::get_enabled_color()
+{
+	return debug_real_argb_tv_orange;
 }

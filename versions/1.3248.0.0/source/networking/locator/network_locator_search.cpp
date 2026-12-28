@@ -282,6 +282,152 @@ long c_network_locator_search::get_results(
 	return session_count;
 }
 
+bool c_network_locator_search::decode_search_result(
+	s_xlocator_search_result const *in_search_result,
+	s_available_session *out_session) const
+{
+	match_assert(THIS_FILE, 337, 0);
+	match_assert(THIS_FILE, 338, in_search_result!=NULL);
+	match_assert(THIS_FILE, 339, out_session!=NULL);
+
+	s_network_squad_status_data *status_data = &out_session->status_data;
+	memset(out_session, 0, sizeof(*out_session));
+
+	status_data->protocol = k_network_protocol_version;
+	status_data->platform = k_transport_platform_local;
+	status_data->session_class = _network_session_class_xbox_live;
+	status_data->server_hosted = in_search_result->server_type != _xlocator_server_type_peer_hosted;
+	memcpy(&status_data->session_id, in_search_result->session_id, sizeof(status_data->session_id));
+	memcpy(&status_data->session_key, in_search_result->session_key, sizeof(status_data->session_key));
+	memcpy(&status_data->host_address, in_search_result->server_address, sizeof(in_search_result->server_address));
+	status_data->open_public_slot_count = (short)in_search_result->maximum_public_slots - (short)in_search_result->filled_public_slots;
+	status_data->open_private_slot_count = (short)in_search_result->maximum_private_slots - (short)in_search_result->filled_private_slots;
+	status_data->current_public_players = (short)in_search_result->filled_public_slots;
+	status_data->current_private_players = (short)in_search_result->filled_private_slots;
+
+	s_xuser_property const *properties = in_search_result->properties;
+	for (unsigned long i = 0; i < in_search_result->property_count; i++)
+	{
+		switch (properties[i].id)
+		{
+		case _locator_property_id_couch_session_id:
+			match_assert(THIS_FILE, 371, properties[i].value.type==XUSER_DATA_TYPE_INT64);
+			memcpy(&status_data->couch_session_id, &properties[i].value.integer64, sizeof(status_data->couch_session_id));
+			break;
+		case _locator_property_id_session_description:
+			match_assert(THIS_FILE, 375, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			wcsncpy_s(status_data->session_description, properties[i].value.string.data, _TRUNCATE);
+			break;
+		case _locator_property_id_game_1_map_id:
+			match_assert(THIS_FILE, 379, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->games[1 - 1].map_id = (e_map_id)properties[i].value.integer;
+			status_data->games_included = (short)MAX(1, status_data->games_included);
+			break;
+		case _locator_property_id_game_1_custom_map_name:
+			match_assert(THIS_FILE, 384, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			wcsncpy_s(status_data->games[1 - 1].custom_map_id.map_name, properties[i].value.string.data, _TRUNCATE);
+			status_data->games_included = (short)MAX(1, status_data->games_included);
+			break;
+		case _locator_property_id_game_1_custom_map_hash:
+			match_assert(THIS_FILE, 389, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			network_locator_property_decode_custom_map_hash(properties[i].value.string.data, properties[i].value.string.size / sizeof(wchar_t), &status_data->games[1 - 1].custom_map_id.hash);
+			status_data->games_included = (short)MAX(1, status_data->games_included);
+			break;
+		case _locator_property_id_game_1_teams_enabled:
+			match_assert(THIS_FILE, 394, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->games[1 - 1].variant.game_engine_flags.set(_game_engine_teams_enabled_bit, properties[i].value.integer != 0);
+			status_data->games_included = (short)MAX(1, status_data->games_included);
+			break;
+		case _locator_property_id_game_1_engine_type:
+			match_assert(THIS_FILE, 399, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->games[1 - 1].variant.game_engine_index = properties[i].value.integer;
+			status_data->games_included = (short)MAX(1, status_data->games_included);
+			break;
+		case _locator_property_id_game_1_variant_name:
+			match_assert(THIS_FILE, 404, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			wcsncpy_s(status_data->games[1 - 1].variant.name, properties[i].value.string.data, _TRUNCATE);
+			status_data->games_included = (short)MAX(1, status_data->games_included);
+			break;
+		case _locator_property_id_game_2_map_id:
+			match_assert(THIS_FILE, 409, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->games[2 - 1].map_id = (e_map_id)properties[i].value.integer;
+			status_data->games_included = (short)MAX(2, status_data->games_included);
+			break;
+		case _locator_property_id_game_2_custom_map_name:
+			match_assert(THIS_FILE, 414, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			wcsncpy_s(status_data->games[2 - 1].custom_map_id.map_name, properties[i].value.string.data, _TRUNCATE);
+			status_data->games_included = (short)MAX(2, status_data->games_included);
+			break;
+		case _locator_property_id_game_2_custom_map_hash:
+			match_assert(THIS_FILE, 419, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			network_locator_property_decode_custom_map_hash(properties[i].value.string.data, properties[i].value.string.size / sizeof(wchar_t), &status_data->games[2 - 1].custom_map_id.hash);
+			status_data->games_included = (short)MAX(2, status_data->games_included);
+			break;
+		case _locator_property_id_game_2_teams_enabled:
+			match_assert(THIS_FILE, 424, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->games[2 - 1].variant.game_engine_flags.set(_game_engine_teams_enabled_bit, properties[i].value.integer != 0);
+			status_data->games_included = (short)MAX(2, status_data->games_included);
+			break;
+		case _locator_property_id_game_2_engine_type:
+			match_assert(THIS_FILE, 429, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->games[2 - 1].variant.game_engine_index = properties[i].value.integer;
+			status_data->games_included = (short)MAX(2, status_data->games_included);
+			break;
+		case _locator_property_id_game_2_variant_name:
+			match_assert(THIS_FILE, 434, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			wcsncpy_s(status_data->games[2 - 1].variant.name, properties[i].value.string.data, _TRUNCATE);
+			status_data->games_included = (short)MAX(2, status_data->games_included);
+			break;
+		case _locator_property_id_executable_type:
+			match_assert(THIS_FILE, 439, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->executable_type = properties[i].value.integer;
+			break;
+		case _locator_property_id_executable_version:
+			match_assert(THIS_FILE, 443, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->executable_version = properties[i].value.integer;
+			break;
+		case _locator_property_id_compatible_version:
+			match_assert(THIS_FILE, 447, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->compatible_version = properties[i].value.integer;
+			break;
+		case _locator_property_id_privacy_mode:
+			match_assert(THIS_FILE, 451, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->session_privacy_mode = (short)properties[i].value.integer;
+			break;
+		case _locator_property_id_life_cycle_state:
+			match_assert(THIS_FILE, 455, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->life_cycle_state = (short)properties[i].value.integer;
+			break;
+		case _locator_property_id_session_language:
+			match_assert(THIS_FILE, 459, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->session_language = (e_language)properties[i].value.integer;
+			break;
+		case _locator_property_id_strings_checked:
+			match_assert(THIS_FILE, 463, properties[i].value.type==XUSER_DATA_TYPE_INT32);
+			status_data->strings_checked = (word)properties[i].value.integer;
+			break;
+		case _locator_property_id_session_name:
+			match_assert(THIS_FILE, 467, properties[i].value.type==XUSER_DATA_TYPE_UNICODE);
+			wcsncpy_s(status_data->session_name, properties[i].value.string.data, _TRUNCATE);
+			break;
+		case _locator_property_id_host_xuid:
+			match_assert(THIS_FILE, 471, properties[i].value.type==XUSER_DATA_TYPE_INT64);
+			memcpy(&status_data->host_xuid, &properties[i].value.integer64, sizeof(status_data->host_xuid));
+			break;
+		}
+	}
+
+	if (session_compatible(out_session) && session_accessible(out_session))
+	{
+		out_session->session_valid = true;
+		out_session->last_update_timestamp = network_time_get();
+		out_session->connect_established = true;
+		out_session->status_data_valid = true;
+	}
+
+	return out_session->session_valid;
+}
+
 bool c_network_locator_search::session_compatible(
 	s_available_session const *session) const
 {

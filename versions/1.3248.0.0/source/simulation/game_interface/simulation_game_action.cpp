@@ -71,6 +71,10 @@ void simulation_object_set_interpolation_data(long object_index, s_simulation_ob
 void simulation_update_object_interpolated_position(long object_index, s_simulation_object_interploation_data *interpolation_data);
 void simulation_update_object_interpolated_orientation(long object_index, s_simulation_object_interploation_data *interpolation_data);
 
+bool ice_cream_flavor_get_scarab_weapon(long weapon_index, weapon_definition **out_weapon, weapon_barrel_definition **out_barrel);
+
+__forceinline real_vector3d *cross_product3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
+
 /* ---------- globals */
 
 static real const k_orientation_interpolation_threshold = 0.0001f;
@@ -1730,3 +1734,341 @@ void simulation_request_actor_delete(long unit_index)
 
 	simulation_action_actor_died(unit_index);
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+void simulation_action_projectile_detonate(long projectile_index, unsigned long effect_flags, c_global_material_type const *hit_material_type, real_vector3d const *hit_normal)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		projectile_datum *projectile = projectile_get(projectile_index);
+		if (projectile->object.simulation_entity_index != NONE)
+		{
+			s_simulation_projectile_effect_event_data event_data;
+			real_vector3d dummy_up;
+
+			memset(&event_data, 0, sizeof(event_data));
+			event_data.projectile_definition_index = projectile->definition_index;
+			object_get_origin(projectile_index, &event_data.position);
+			object_get_orientation(projectile_index, &event_data.forward, &dummy_up);
+			event_data.projectile_effect_flags = effect_flags;
+			if (TEST_BIT(effect_flags, _simulation_projectile_effect_material_response_bit))
+			{
+				match_assert(THIS_FILE, 1406, hit_material_type);
+				match_assert(THIS_FILE, 1407, hit_normal);
+
+				event_data.material_type = *hit_material_type;
+				event_data.material_normal = *hit_normal;
+			}
+
+			simulation_event_generate(_simulation_event_type_projectile_effect, 0, NULL, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_projectile_effect].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+bool simulation_get_object_interpolation_matrix(long object_index, real_matrix4x3 *in_interpolation_delta)
+{
+	bool object_has_simulation_interpolation_matrix = false;
+
+	match_assert(THIS_FILE, 2492, in_interpolation_delta);
+
+	if (object_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+
+		if (object->object.simulation_entity_index != NONE && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+		{
+			bool position_exists = false;
+			bool orientation_exists = false;
+
+			object_has_simulation_interpolation_matrix = true;
+
+			if (simulation_get_object_interpolated_position(object_index, &in_interpolation_delta->position))
+			{
+				position_exists = true;
+			}
+			if (simulation_get_object_interpolated_orientation(object_index, &in_interpolation_delta->forward, &in_interpolation_delta->up))
+			{
+				cross_product3d(&in_interpolation_delta->up, &in_interpolation_delta->forward, &in_interpolation_delta->left);
+				orientation_exists = true;
+			}
+		}
+	}
+
+	return object_has_simulation_interpolation_matrix;
+}
+
+void simulation_request_unit_melee_damage(long unit_index, long damage_definition_index, s_unit_player_melee_damage_target const *damage_target)
+{
+	match_assert(THIS_FILE, 2104, damage_target);
+	match_assert(THIS_FILE, 2105, damage_target->object_index!=NONE || damage_target->breakable_surface_index!=NONE);
+
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_weapon) &&
+		(damage_target->object_index != NONE || damage_target->surface_index != NONE))
+	{
+		bool target_has_no_simulation_entity = false;
+
+		if (damage_target->object_index != NONE)
+		{
+			object_datum *object = object_get(damage_target->object_index);
+			target_has_no_simulation_entity = object->object.simulation_entity_index == NONE;
+		}
+
+		if (!target_has_no_simulation_entity)
+		{
+			s_simulation_unit_melee_damage_event_data event_data;
+			long reference_object_indices[2];
+
+			reference_object_indices[0] = unit_index;
+			reference_object_indices[1] = damage_target->object_index;
+			memset(&event_data, 0, sizeof(event_data));
+			event_data.damage_definition_index = damage_definition_index;
+			event_data.breakable_surface_index = damage_target->breakable_surface_index;
+			event_data.instanced_geometry_instance_index = damage_target->instanced_geometry_instance_index;
+			event_data.surface_index = damage_target->surface_index;
+			event_data.global_material_type = damage_target->global_material_type;
+			event_data.scale = damage_target->scale;
+			event_data.damage_reporting_info = damage_target->damage_reporting_info;
+			simulation_event_generate(_simulation_event_type_unit_melee_damage, NUMBEROF(reference_object_indices), reference_object_indices, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_melee_damage].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+void simulation_action_damage_aftermath(long object_index, s_damage_aftermath_result_data const *result_data)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		object_datum *object = object_get(object_index);
+		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		s_damage_effect_definition *damage_effect_definition = (s_damage_effect_definition *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, result_data->damage_definition_index);
+		e_object_type object_type = object_get_type(object_index);
+		long target_player_index = NONE;
+		bool important_damage = false;
+
+		if (FLAG(object_type) & _object_mask_unit)
+		{
+			unit_datum *unit = (unit_datum *)object;
+			target_player_index = unit->unit.player_index;
+		}
+
+		// only units and crates react to damage
+		if ((FLAG(object_type) & _object_mask_unit) || (FLAG(object_type) & _object_mask_crate))
+		{
+			match_assert(THIS_FILE, 1184, object_definition);
+
+			if (object_definition->object.acceleration_scale * damage_effect_definition->damage.instantaneous_acceleration > 0.0001f)
+			{
+				important_damage = true;
+			}
+			else if ((FLAG(object_type) & _object_mask_unit) && !object->object.damage_flags.test(_object_dead_bit) && (result_data->body_damage > 0.0f || result_data->shield_damage > 0.0f))
+			{
+				important_damage = true;
+			}
+			else if (target_player_index != NONE && result_data->damage_owner.damage_owner_player_index != NONE && result_data->damage_owner.damage_owner_player_index != target_player_index)
+			{
+				important_damage = true;
+			}
+		}
+
+		if (important_damage)
+		{
+			long entity_index = simulation_object_get_authoritative_entity(object_index);
+			if (entity_index != NONE)
+			{
+				long reference_object_indices[2];
+				s_simulation_damage_aftermath_event_data event_data;
+
+				reference_object_indices[0] = object_index;
+				if (result_data->damage_owner.damage_owner_object_index != NONE && object_try_and_get_and_verify_type(result_data->damage_owner.damage_owner_object_index, _object_mask_all))
+				{
+					reference_object_indices[1] = result_data->damage_owner.damage_owner_object_index;
+				}
+				else
+				{
+					reference_object_indices[1] = NONE;
+				}
+
+				memset(&event_data, 0, sizeof(event_data));
+				event_data.damage_definition_index = result_data->damage_definition_index;
+				event_data.damage_owner_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(result_data->damage_owner.damage_owner_player_index);
+				event_data.direction = result_data->direction;
+				if (normalize3d(&event_data.direction) > 0.0001f)
+				{
+					event_data.direction_valid = true;
+				}
+
+				if (result_data->scale < k_damage_aftermath_scale_minimum || result_data->scale > k_damage_aftermath_scale_maximum)
+				{
+					error(_error_silent, "### simulation_action_damage_aftermath():scale (%f) out of expected range (%f to %f)", result_data->scale, k_damage_aftermath_scale_minimum, k_damage_aftermath_scale_maximum);
+				}
+				event_data.scale = PIN(result_data->scale, k_damage_aftermath_scale_minimum, k_damage_aftermath_scale_maximum);
+
+				if (result_data->shake_scale < k_damage_aftermath_scale_minimum || result_data->shake_scale > k_damage_aftermath_scale_maximum)
+				{
+					error(_error_silent, "### simulation_action_damage_aftermath():shake scale (%f) out of expected range (%f to %f)", result_data->shake_scale, k_damage_aftermath_scale_minimum, k_damage_aftermath_scale_maximum);
+				}
+				event_data.shake_scale = PIN(result_data->shake_scale, k_damage_aftermath_scale_minimum, k_damage_aftermath_scale_maximum);
+
+				event_data.result_flags = result_data->flags;
+				event_data.ping_type = result_data->ping_type;
+
+				if (result_data->body_damage < k_damage_aftermath_body_damage_minimum || result_data->body_damage > k_damage_aftermath_body_damage_maximum)
+				{
+					error(_error_silent, "### simulation_action_damage_aftermath(): body damage (%f) out of expected range (%f to %f)", result_data->body_damage, k_damage_aftermath_body_damage_minimum, k_damage_aftermath_body_damage_maximum);
+				}
+				event_data.body_damage = PIN(result_data->body_damage, k_damage_aftermath_body_damage_minimum, k_damage_aftermath_body_damage_maximum);
+
+				if (result_data->shield_damage < k_damage_aftermath_shield_damage_minimum || result_data->shield_damage > k_damage_aftermath_shield_damage_maximum)
+				{
+					error(_error_silent, "### simulation_action_damage_aftermath(): shield damage (%f) out of expected range (%f to %f)", result_data->shield_damage, k_damage_aftermath_shield_damage_minimum, k_damage_aftermath_shield_damage_maximum);
+				}
+				event_data.shield_damage = PIN(result_data->shield_damage, k_damage_aftermath_shield_damage_minimum, k_damage_aftermath_shield_damage_maximum);
+
+				event_data.body_part = result_data->body_part;
+				event_data.node_index = result_data->node_index;
+				event_data.damage_reporting_info = result_data->damage_reporting_info;
+
+				simulation_event_generate(_simulation_event_type_damage_aftermath, NUMBEROF(reference_object_indices), reference_object_indices, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_damage_aftermath].cancel_timer_milliseconds, NONE);
+			}
+		}
+	}
+}
+
+/* predicted_impact_result is NONE when nothing was hit; its name and that of the last parameter are ours */
+void simulation_action_weapon_fire(long weapon_index, long barrel_index, bool barrel_should_recover, long impact_object_index, long predicted_impact_node_index, long predicted_impact_result, real_point3d *predicted_impact_position, bool unused)
+{
+	match_assert(THIS_FILE, 955, predicted_impact_position);
+
+	if (game_is_distributed() && !game_is_playback())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		struct weapon_definition *actual_weapon_definition = weapon_definition;
+
+		match_assert(THIS_FILE, 961, weapon_definition);
+
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, barrel_index, weapon_barrel_definition);
+
+		match_assert(THIS_FILE, 962, barrel_definition);
+		match_assert(THIS_FILE, 964, predicted_impact_position);
+
+		ice_cream_flavor_get_scarab_weapon(weapon_index, &actual_weapon_definition, &barrel_definition);
+
+		if (barrel_definition->barrel_prediction_type == _barrel_prediction_type_continuous)
+		{
+			// continuous barrels do not generate fire events
+		}
+		else
+		{
+			long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+			long owner_unit_inventory_index = weapon_get_owner_unit_inventory_index(weapon_index);
+			long reference_object_indices[2] = { NONE, NONE };
+			long predictive_query_index = NONE;
+			long exclude_player_index = NONE;
+			long gunner_unit_index = NONE;
+
+			if (owner_unit_index != NONE && owner_unit_inventory_index >= 0 && owner_unit_inventory_index < k_maximum_weapons_per_unit)
+			{
+				unit_datum *owner_unit = unit_get(owner_unit_index);
+
+				reference_object_indices[0] = owner_unit_index;
+				gunner_unit_index = owner_unit->unit.weapon_control_unit_index != NONE ? owner_unit->unit.weapon_control_unit_index : owner_unit_index;
+			}
+			else if (owner_unit_index == NONE && owner_unit_inventory_index == NONE)
+			{
+				reference_object_indices[0] = weapon_index;
+			}
+
+			predictive_query_index = reference_object_indices[0];
+			if (object_get_type(reference_object_indices[0]) == _object_type_vehicle)
+			{
+				unit_datum *unit = unit_get(reference_object_indices[0]);
+				long unit_weapon_control_unit_index = unit->unit.weapon_control_unit_index;
+				long player_index = NONE;
+
+				if (unit_weapon_control_unit_index != NONE)
+				{
+					player_index = unit_get(unit_weapon_control_unit_index)->unit.player_index;
+				}
+
+				if (player_index == NONE)
+				{
+					predictive_query_index = vehicle_get_ultimate_parent(reference_object_indices[0]);
+				}
+			}
+
+			if (predictive_query_index != NONE && simulation_query_predictive_event(predictive_query_index, _simulation_query_control_weapon, &exclude_player_index))
+			{
+				s_simulation_weapon_fire_event_data event_data;
+
+				memset(&event_data, 0, sizeof(event_data));
+				event_data.unit_inventory_index = owner_unit_inventory_index;
+				event_data.weapon_definition_index = weapon->definition_index;
+				event_data.barrel_index = barrel_index;
+				event_data.barrel_should_recover = barrel_should_recover;
+				event_data.predicted_aim_assist.primary_autoaim_level = 0.0f;
+				event_data.predicted_aim_assist.secondary_autoaim_level = 0.0f;
+				event_data.predicted_aim_assist.entity_index = NONE;
+				event_data.predicted_aim_assist.model_target_index = NONE;
+				event_data.aiming_vector = *global_forward3d;
+
+				if (impact_object_index != NONE)
+				{
+					match_assert(THIS_FILE, 1051, predicted_impact_node_index != NONE);
+
+					reference_object_indices[1] = impact_object_index;
+					event_data.impact_node_index = (short)predicted_impact_node_index;
+					event_data.impact_position = *predicted_impact_position;
+					event_data.projectile_impact = _weapon_fire_projectile_impact_valid;
+				}
+				else if (predicted_impact_result != NONE)
+				{
+					event_data.projectile_impact = _weapon_fire_projectile_impact_some;
+				}
+
+				if (gunner_unit_index != NONE)
+				{
+					unit_datum *gunner_unit = unit_get(gunner_unit_index);
+					s_aim_assist_targeting_result *aim_assist = &gunner_unit->unit.aim_assist_data;
+
+					simulation_game_build_predicted_aim_assist(aim_assist, &event_data.predicted_aim_assist);
+					unit_get_aiming_vector(gunner_unit_index, &event_data.aiming_vector);
+				}
+
+				if (barrel_definition->flags.test(_weapon_barrel_fires_locked_projectiles_bit) && weapon->weapon.tracked_object_index != NONE)
+				{
+					long tracked_entity_index = NONE;
+
+					if (game_is_predicted())
+					{
+						tracked_entity_index = simulation_object_get_predictive_entity(weapon->weapon.tracked_object_index);
+					}
+					else
+					{
+						tracked_entity_index = simulation_object_get_authoritative_entity(weapon->weapon.tracked_object_index);
+					}
+
+					if (tracked_entity_index == NONE)
+					{
+						NETWORK_EVENT(_network_event_level_error, ("simulation:action: weapon fire event with a lock on object (%s) that has no simulation entity!", object_describe(weapon->weapon.tracked_object_index)));
+					}
+					else
+					{
+						match_assert(THIS_FILE, 1095, weapon->weapon.tracked_model_target_index != NONE);
+
+						event_data.tracked_entity_index = tracked_entity_index;
+						event_data.tracked_model_target_index = weapon->weapon.tracked_model_target_index;
+						event_data.tracked_projectile_data_valid = true;
+					}
+				}
+
+				simulation_event_generate(_simulation_event_type_weapon_fire, NUMBEROF(reference_object_indices), reference_object_indices, exclude_player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_weapon_fire].cancel_timer_milliseconds, NONE);
+
+				NETWORK_EVENT(_network_event_level_verbose, ("simulation:weapon: weapon-fire generate %s %s 0x%08X player 0x%08X p-autoaim %.2f s-autoaim %.2f at entity 0x%08X", game_is_predicted() ? "predicted" : "authority", tag_name_strip_path(tag_get_name(weapon->definition_index)), reference_object_indices[0], exclude_player_index, event_data.predicted_aim_assist.primary_autoaim_level, event_data.predicted_aim_assist.secondary_autoaim_level, event_data.predicted_aim_assist.entity_index));
+			}
+		}
+	}
+}
+
+#pragma pop_macro("memset")

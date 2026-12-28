@@ -96,10 +96,26 @@ struct s_ui_error_category
 
 /* ---------- prototypes */
 
+s_halo_guid user_interface_get_selected_campaign_guid(void);
+s_halo_guid user_interface_get_selected_campaign_map_guid(void);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+e_language get_active_language(void);
+void *shell_get_game_engine(void);
+
 static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, real_point2d uvs[2], dword argb_tint, long blend_function);
 static void user_interface_test_error_display(short error_code, bool ok_cancel, bool confirmation);
 
 /* ---------- public code */
+
+void user_interface_get_cursor_position(point2d *coords)
+{
+	match_assert(THIS_FILE, 47, coords!=NULL);
+	if (coords != NULL)
+	{
+		input_get_cursor_position(coords);
+		user_interface_screen_point_to_widget_point(coords);
+	}
+}
 
 void center_rectangle2d_horizontal(rectangle2d *a, rectangle2d const *b)
 {
@@ -290,7 +306,7 @@ void user_interface_transform_real_point3d(real_point3d *point, rectangle2d cons
 	real projection_plane_distance = user_interface_get_projection_plane_distance();
 	scale_factor = 0.0f;
 
-	if (fabs(projection_plane_distance - 0.0f) < k_real_epsilon)
+	if ((real)fabs(projection_plane_distance - 0.0f) < k_real_epsilon)
 	{
 		projection_plane_distance = 1.0f;
 	}
@@ -337,6 +353,54 @@ real_rectangle2d *user_interface_transform_real_rectangle2d(real_rectangle2d *re
 	rect->y1 = bottom_right.y;
 
 	return rect;
+}
+
+static bool user_interface_get_key_string(string_id id, c_static_wchar_string<512> *text)
+{
+	s_key_string key_strings[] =
+	{
+		{ _string_id_key_beta, L"\x00DF" },
+		{ _string_id_key_grave_u, L"\x00F9" },
+		{ _string_id_key_grave_o, L"\x00F2" },
+		{ _string_id_key_grave_a, L"\x00E0" },
+		{ _string_id_key_asterisk, L"*" },
+		{ _string_id_key_acute, L"^" },
+		{ _string_id_key_dollar, L"$" },
+		{ _string_id_key_colon, L":" },
+		{ _string_id_key_exclamation, L"!" },
+		{ _string_id_key_grave_e, L"\x00E8" }
+	};
+
+	for (long index = 0; index < NUMBEROF(key_strings); index++)
+	{
+		if (id == key_strings[index].id)
+		{
+			text->set(key_strings[index].string);
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void user_interface_global_string_get(string_id id, c_static_wchar_string<512> *text)
+{
+	text->clear();
+
+	if (!user_interface_get_key_string(id, text) && id != _string_id_invalid)
+	{
+		s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
+
+		if (globals != NULL)
+		{
+			long string_tag_index = globals->global_text_strings.index;
+
+			if (string_tag_index != NONE)
+			{
+				string_list_get_normal_string(string_tag_index, id, text);
+			}
+		}
+	}
 }
 
 /* The characters of the keys that the string list does not have. The name is a guess. */
@@ -412,6 +476,90 @@ void user_interface_splitscreen_title_safe_calculate_render_offsets(rectangle2d 
 	}
 }
 
+void user_interface_setup_and_launch_campaign_game(void)
+{
+	s_halo_guid campaign_guid = user_interface_get_selected_campaign_guid();
+	s_halo_guid map_guid = user_interface_get_selected_campaign_map_guid();
+	long campaign_difficulty_level = user_interface_get_selected_campaign_difficulty();
+	s_campaign_runtime_level_definition const *campaign_map_definition = levels_get_selected_campaign_map();
+	e_map_load_status main_load_status = _map_load_status_failed_to_load;
+	wchar_t scenario_filename[256];
+	game_options temp_campaign_options;
+	s_machine_identifier machine_identifier;
+	long player_count;
+
+	if (campaign_map_definition != NULL &&
+		MultiByteToWideChar(CP_UTF8, 0, campaign_map_definition->scenario_file, -1, scenario_filename, NUMBEROF(scenario_filename)) != 0)
+	{
+		main_load_status = main_load_map_status(scenario_filename);
+	}
+
+	if (main_load_status == _map_load_status_loaded)
+	{
+		game_options_new(&temp_campaign_options);
+		temp_campaign_options.game_mode = _game_mode_campaign;
+		temp_campaign_options.campaign_difficulty = (short)campaign_difficulty_level;
+		temp_campaign_options.campaign_allow_persistent_storage = false;
+		temp_campaign_options.unknown2BC = true;
+		temp_campaign_options.campaign_guid = campaign_guid;
+		temp_campaign_options.map_guid = map_guid;
+		temp_campaign_options.map_id = (e_map_id)legacy_map_id_from_guid(map_guid);
+		csstrnzcpy(temp_campaign_options.scenario_path, scenario_filename, NUMBEROF(temp_campaign_options.scenario_path));
+		temp_campaign_options.random_seed = generate_random_seed();
+
+		user_interface_build_local_machine_and_players(&machine_identifier, &player_count, temp_campaign_options.players);
+
+		temp_campaign_options.machines.local_machine_exists = true;
+		temp_campaign_options.machines.local_machine_identifier = machine_identifier;
+		temp_campaign_options.machines.machine_valid_mask = FLAG(0);
+		temp_campaign_options.machines.machine_identifiers[0] = machine_identifier;
+		temp_campaign_options.campaign_is_cooperative = player_count > 1;
+		temp_campaign_options.campaign_allow_persistent_storage = !temp_campaign_options.campaign_is_cooperative;
+
+		main_game_change(&temp_campaign_options);
+	}
+	else
+	{
+		error(_error_silent, "cannot launch into the campaign before the map finishes loading!!!");
+	}
+}
+
+void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine_identifier, long *local_player_count, s_game_options_player *local_players)
+{
+	match_assert(THIS_FILE, 764, local_machine_identifier);
+	match_assert(THIS_FILE, 765, local_player_count);
+	match_assert(THIS_FILE, 766, local_players);
+
+	s_transport_unique_identifier const *machine_identifier = transport_unique_identifier_get();
+
+	match_assert(THIS_FILE, 774, machine_identifier!=NULL);
+
+	*local_machine_identifier = *(s_machine_identifier const *)machine_identifier;
+
+	long player_count = 0;
+	memset(local_players, 0, sizeof(game_player_options) * k_maximum_players);
+
+	for (e_controller_index controller = first_controller();
+		controller != k_no_controller;
+		controller = next_controller(controller))
+	{
+		if (user_interface_controller_is_player_profile_valid(controller))
+		{
+			game_player_options *player_options = &local_players[player_count++];
+
+			match_assert(THIS_FILE, 793, player_count<=k_maximum_players);
+
+			player_options->valid = true;
+			player_options->machine_identifier = *local_machine_identifier;
+			player_options->user_index = (short)user_interface_controller_get_user_index(controller);
+			player_options->controller_index = controller;
+			user_interface_controller_get_player_configuration(controller, &player_options->player_identifier, &player_options->configuration);
+		}
+	}
+
+	*local_player_count = player_count;
+}
+
 bool user_interface_error_display_allowed(void)
 {
 	bool error_display_allowed = true;
@@ -442,6 +590,100 @@ void user_interface_test_error_ok_cancel(short error_code)
 void user_interface_test_confirmation(short error_code)
 {
 	user_interface_test_error_display(error_code, false, true);
+}
+
+void user_interface_get_error_display_data(e_ui_error error_code, e_error_display_data_reason reason, s_displayed_error *result)
+{
+	user_interface_set_newest_error(error_code);
+
+	bool found = false;
+	s_user_interface_shared_globals const *globals = user_interface_shared_tag_globals_try_and_get();
+
+	match_assert(THIS_FILE, 886, result != NULL);
+
+	memset(result, 0, sizeof(s_displayed_error));
+	result->error = error_code;
+	result->string_list_index = NONE;
+	result->title = _string_id_empty_string;
+	result->message = _string_id_empty_string;
+	result->screen_id = _screen_error_dialog_ok_cancel;
+
+	if (globals != NULL)
+	{
+		for (long category_index = 0; !found && category_index < globals->error_categories.count; category_index++)
+		{
+			s_ui_error_category const *category = TAG_BLOCK_GET_ELEMENT(&globals->error_categories, category_index, s_ui_error_category const);
+
+			for (long entry_index = 0; !found && entry_index < category->entries.count; entry_index++)
+			{
+				s_ui_error_entry const *entry = TAG_BLOCK_GET_ELEMENT(&category->entries, entry_index, s_ui_error_entry const);
+
+				if (entry->error == error_code)
+				{
+					found = true;
+
+					if (category->string_list.index != NONE)
+					{
+						result->string_list_index = category->string_list.index;
+					}
+
+					if (entry->title != _string_id_empty_string)
+					{
+						result->title = entry->title;
+					}
+					else if (category->title != _string_id_empty_string)
+					{
+						result->title = category->title;
+					}
+
+					if (entry->message != _string_id_empty_string)
+					{
+						result->message = entry->message;
+					}
+					else if (category->message != _string_id_empty_string)
+					{
+						result->message = category->message;
+					}
+
+					if (entry->ok != _string_id_empty_string)
+					{
+						result->ok = entry->ok;
+					}
+					else if (category->ok != _string_id_empty_string)
+					{
+						result->ok = category->ok;
+					}
+
+					if (entry->cancel != _string_id_empty_string)
+					{
+						result->cancel = entry->cancel;
+					}
+					else if (category->cancel != _string_id_empty_string)
+					{
+						result->cancel = category->cancel;
+					}
+
+					result->default_button = category->default_button;
+					if (entry->default_button != _default_error_button_none)
+					{
+						result->default_button = entry->default_button;
+					}
+
+					result->screen_id = (TEST_BIT(category->flags, _ui_error_fullscreen_dialog_bit) || TEST_BIT(entry->flags, _ui_error_fullscreen_dialog_bit)) ? _screen_error_dialog_ok_cancel_fullscreen : _screen_error_dialog_ok_cancel;
+				}
+			}
+		}
+	}
+
+	if (!found)
+	{
+		error(_error_silent, "could not find error message for %s [%d]", user_interface_get_error_string(error_code), error_code);
+
+		if (error_code != _ui_error_generic)
+		{
+			user_interface_get_error_display_data(_ui_error_generic, reason, result);
+		}
+	}
 }
 
 /* ---------- private code */
@@ -610,6 +852,92 @@ void user_interface_precache_bitmaps_from_tag(long bitmap_tag_index)
 			real lod_bias = 0.0f;
 
 			texture_cache_bitmap_load(bitmap, lod_bias);
+		}
+	}
+}
+
+void user_interface_play_sound(e_user_interface_sound_effect sound_effect)
+{
+	if (shell_get_game_engine() != NULL && sound_effect == _user_interface_sound_effect_error)
+	{
+		return;
+	}
+
+	s_user_interface_shared_globals const *ui_globals = user_interface_shared_tag_globals_try_and_get();
+
+	if (ui_globals != NULL)
+	{
+		long sound_tag_index = sound_effect < k_number_of_user_interface_sound_effects ? ui_globals->sounds[sound_effect].index : NONE;
+
+		if (sound_tag_index != NONE)
+		{
+			sound_definition *definition = sound_definition_get(sound_tag_index);
+
+			if (TEST_BIT(definition->flags, _sound_definition_pitch_range_is_language_bit))
+			{
+				string_id language_id = _string_id_invalid;
+
+				switch (get_active_language())
+				{
+				case _language_english:
+					language_id = _string_id_english;
+					break;
+				case _language_japanese:
+					language_id = _string_id_japanese;
+					break;
+				case _language_german:
+					language_id = _string_id_german;
+					break;
+				case _language_french:
+					language_id = _string_id_french;
+					break;
+				case _language_spanish:
+					language_id = _string_id_spanish;
+					break;
+				case _language_italian:
+					language_id = _string_id_italian;
+					break;
+				case _language_korean:
+					language_id = _string_id_korean;
+					break;
+				case _language_traditional_chinese:
+					language_id = _string_id_chinese;
+					break;
+				case _language_portuguese:
+					language_id = _string_id_portuguese;
+					break;
+				default:
+					match_unreachable(THIS_FILE, 526);
+					break;
+				}
+
+				if (language_id != _string_id_invalid)
+				{
+					for (long pitch_range_index = 0, pitch_range_count = sound_definition_get_pitch_range_count(definition);
+						pitch_range_index < pitch_range_count;
+						pitch_range_index++)
+					{
+						s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(definition, pitch_range_index);
+
+						if (sound_pitch_range_get_name(pitch_range) == language_id)
+						{
+							s_game_sound_deterministic_permutation permutation;
+
+							permutation.pitch_range_index = pitch_range_index;
+							permutation.permutation_index = sound_definition_next_permutation(definition, (short)pitch_range_index);
+
+							c_game_sound_impulse_parameters(sound_tag_index, 1.0f)
+								.set_deterministic_permutation(&permutation)
+								.submit_unspatialized_sound();
+							break;
+						}
+					}
+				}
+			}
+			else
+			{
+				unspatialized_impulse_sound_new(sound_tag_index, 1.0f);
+			}
 		}
 	}
 }

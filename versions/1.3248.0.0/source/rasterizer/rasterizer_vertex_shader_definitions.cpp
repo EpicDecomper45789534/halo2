@@ -14,6 +14,23 @@ enum { k_maximum_cached_vertex_shaders = 2000 };
 c_vertex_shader_classification *g_cached_vertex_shaders[k_maximum_cached_vertex_shaders];
 long g_cached_vertex_shader_count;
 
+void c_vertex_shader_definition::dispose_handles(void)
+{
+	for (long index = 0; index < g_cached_vertex_shader_count; index++)
+	{
+		ID3D11VertexShader *handle = g_cached_vertex_shaders[index]->m_handle;
+
+		if (handle)
+		{
+			handle->Release();
+			handle = NULL;
+		}
+		g_cached_vertex_shaders[index]->m_handle = handle;
+	}
+
+	g_cached_vertex_shader_count = 0;
+}
+
 void c_vertex_shader_classification::create_handle(void)
 {
 	match_assert(THIS_FILE, 226, m_handle == NULL);

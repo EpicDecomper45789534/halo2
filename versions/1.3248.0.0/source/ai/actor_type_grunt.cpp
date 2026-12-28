@@ -22,6 +22,9 @@
 
 /* ---------- prototypes */
 
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
+__forceinline real distance3d(real_point3d const *a, real_point3d const *b);
+
 short behavior_scared_by_leader_get_desire(long actor_index);
 short behavior_scared_by_leader_next(long actor_index, behavior_state *data, behavior_state *new_data);
 long behavior_scared_by_leader_activate(long actor_index, behavior_state *data);
@@ -33,9 +36,9 @@ void behavior_scared_by_leader_flush_actor(long actor_index, behavior_state *dat
 
 /* ---------- globals */
 
-static long behavior_scared_by_leader_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_idle) | VEHICLE_CONDITION(_vehicle_none);
-static short _actor_action_null = -1;
-static short _actor_action_continue = -2;
+static long const behavior_scared_by_leader_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_idle) | VEHICLE_CONDITION(_vehicle_none);
+static short const _actor_action_null = -1;
+static short const _actor_action_continue = -2;
 
 Joint_primitive_behavior scared_by_leader_behavior(
 	_scared_by_leader_behavior,
@@ -60,6 +63,23 @@ Joint_primitive_behavior scared_by_leader_behavior(
 	NULL);
 
 /* ---------- public code */
+
+/* The same as normalize2d(), except that the squares are added in the order that behavior_scared_by_leader_next needs. */
+static __forceinline real normalize2d_yx(real_vector2d *v)
+{
+	real magnitude = square_root(v->j * v->j + v->i * v->i);
+
+	if (!realcmp(magnitude, 0.0f))
+	{
+		scale_vector2d(v, 1.0f / magnitude, v);
+	}
+	else
+	{
+		magnitude = 0.0f;
+	}
+
+	return magnitude;
+}
 
 short behavior_scared_by_leader_get_desire(long actor_index)
 {
@@ -90,6 +110,125 @@ short behavior_scared_by_leader_get_desire(long actor_index)
 	}
 
 	return desire;
+}
+
+short behavior_scared_by_leader_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = _actor_action_continue;
+	actor_datum *actor = actor_get(actor_index);
+	joint_state_datum *jdata = joint_state_get(data->joint.jindex);
+
+	if (jdata->scared_by_leader.scared_actor_index == NONE || jdata->scared_by_leader.leader_actor_index == NONE)
+	{
+		result = _actor_action_null;
+	}
+	else if (data->joint.initiator)
+	{
+		if (jdata->scared_by_leader.played_berserk)
+		{
+			if (behavior_flee_setup(&new_data->flee, actor_index, jdata->scared_by_leader.leader_actor_index, game_seconds_integer_to_ticks(3)))
+			{
+				result = _flee_behavior;
+			}
+			else
+			{
+				result = _actor_action_null;
+			}
+		}
+	}
+	else
+	{
+		actor_datum *other_actor = actor_get(jdata->scared_by_leader.scared_actor_index);
+		real_vector2d leader_to_grunt;
+
+		vector_from_points2d(
+			(real_point2d const *)&actor->input.position.body_position,
+			(real_point2d const *)&other_actor->input.position.body_position,
+			&leader_to_grunt);
+		normalize2d_yx(&leader_to_grunt);
+
+		if (dot_product2d(&leader_to_grunt, (real_vector2d const *)&actor->input.facing_vector) > 0.8
+			&& actor_impulse_submit(actor_index, _string_id_berserk, &leader_to_grunt))
+		{
+			jdata->scared_by_leader.played_berserk = true;
+			result = _actor_action_null;
+		}
+	}
+
+	return result;
+}
+
+long behavior_scared_by_leader_activate(long actor_index, behavior_state *data)
+{
+	long jindex = NONE;
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->meta.type == _actor_grunt)
+	{
+		if (actor->meta.clump_index != NONE)
+		{
+			clump_actor_iterator iterator;
+			long nearest_actor_index = NONE;
+			clump_datum *clump;
+			real nearest_distance = k_real_max;
+			actor_datum *other_actor;
+
+			clump = clump_get(actor->meta.clump_index);
+
+			clump_actor_iterator_new(&iterator, clump);
+			while ((other_actor = clump_actor_iterator_next(&iterator)) != NULL)
+			{
+				if (other_actor != actor && other_actor->meta.type == _actor_elite)
+				{
+					real distance = distance3d(&actor->input.position.body_position, &other_actor->input.position.body_position);
+
+					if (distance < 1.0f && distance < nearest_distance)
+					{
+						nearest_distance = distance;
+						nearest_actor_index = iterator.index;
+					}
+				}
+			}
+
+			if (nearest_actor_index != NONE)
+			{
+				jindex = joint_new(actor_index, data);
+				if (jindex != NONE)
+				{
+					joint_state_datum *jdata = joint_state_get(jindex);
+
+					jdata->scared_by_leader.scared_actor_index = actor_index;
+					jdata->scared_by_leader.leader_actor_index = nearest_actor_index;
+
+					if (VALID_INDEX(_scared_by_leader_check_timer, k_clump_behavior_check_timer_count))
+					{
+						clump->behavior_check_timer[_scared_by_leader_check_timer] = game_time_get();
+					}
+				}
+			}
+		}
+	}
+	else if (actor->meta.type == _actor_elite)
+	{
+		joint_invitation_iterator iterator;
+		invitation_data *invitation;
+
+		joint_invitation_iterator_new(actor_index, _scared_by_leader_behavior, &iterator);
+		while ((invitation = joint_invitation_iterator_next(&iterator)) != NULL)
+		{
+			joint_state_datum *jdata = joint_state_get(invitation->jindex);
+
+			match_assert(THIS_FILE, 176, jdata->scared_by_leader.leader_actor_index == actor_index);
+
+			if (joint_accept(actor_index, iterator.invitation_index, data))
+			{
+				jindex = invitation->jindex;
+				break;
+			}
+		}
+	}
+
+	return jindex;
 }
 
 void behavior_scared_by_leader_deactivate(long actor_index, behavior_state *data, joint_state_datum *jdata)

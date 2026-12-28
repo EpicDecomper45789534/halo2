@@ -24,8 +24,8 @@ short behavior_bugger_group_uncover_next(long actor_index, behavior_state *data,
 
 /* ---------- globals */
 
-static short _actor_action_continue = -2;
-static short _actor_action_parent_finished = -3;
+static short const _actor_action_continue = -2;
+static short const _actor_action_parent_finished = -3;
 
 static real const k_group_uncover_delay_time = 1.5f;
 static real const k_group_uncover_trigger_threshold = 0.6f;
@@ -119,6 +119,20 @@ bool behavior_bugger_group_uncover_activate(long actor_index, behavior_state *da
 		}
 
 		result = true;
+	}
+
+	return result;
+}
+
+short behavior_bugger_group_uncover_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = _actor_action_continue;
+
+	data->generic.ticks++;
+
+	if (data->generic.ticks > game_seconds_to_ticks_round(k_group_uncover_delay_time))
+	{
+		result = _actor_action_parent_finished;
 	}
 
 	return result;

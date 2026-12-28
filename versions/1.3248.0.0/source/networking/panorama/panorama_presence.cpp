@@ -35,7 +35,7 @@ enum
 
 extern "C"
 {
-	unsigned long __stdcall XUserSetContext(unsigned long user_index, unsigned long context_id, unsigned long context_value);
+	void __stdcall XUserSetContext(unsigned long user_index, unsigned long context_id, unsigned long context_value);
 }
 
 /* ---------- public code */
@@ -176,6 +176,43 @@ long panorama_presence_get_campaign_map(e_map_id map_id)
 	}
 
 	return map;
+}
+
+void panorama_presence_set_variant(s_game_variant const *variant)
+{
+	long game_type = NONE;
+
+	match_assert(THIS_FILE, 150, variant!=NULL);
+
+	switch (variant->game_engine_index)
+	{
+	case _game_engine_type_ctf:
+		game_type = _presence_game_type_ctf;
+		break;
+	case _game_engine_type_slayer:
+		game_type = _presence_game_type_slayer;
+		break;
+	case _game_engine_type_oddball:
+		game_type = _presence_game_type_oddball;
+		break;
+	case _game_engine_type_king:
+		game_type = _presence_game_type_king;
+		break;
+	case _game_engine_type_juggernaut:
+		game_type = _presence_game_type_juggernaut;
+		break;
+	case _game_engine_type_territories:
+		game_type = _presence_game_type_territories;
+		break;
+	case _game_engine_type_assault:
+		game_type = _presence_game_type_assault;
+		break;
+	}
+
+	if (game_type != NONE)
+	{
+		XUserSetContext(0, _presence_context_game_type, game_type);
+	}
 }
 
 void panorama_presence_set_campaign_map(e_map_id map_id)

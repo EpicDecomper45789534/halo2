@@ -49,6 +49,40 @@ long c_settings_list::get_list_item_array_count()
 	return m_has_last_item ? k_settings_list_item_count : k_settings_list_item_count - 1;
 }
 
+void c_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 61, item!=NULL);
+
+	c_text_widget *text = item->try_and_get_nth_text_widget(0);
+	if (text != NULL)
+	{
+		long datum_index = item->get_data_index();
+		short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+
+		switch (index)
+		{
+		case _settings_list_item_player_profiles:
+			text->set_string_from_string_id(_string_id_settings_player_profile);
+			break;
+		case _settings_list_item_game_types:
+			text->set_string_from_string_id(_string_id_settings_variant);
+			break;
+		case _settings_list_item_video:
+			text->set_string_from_string_id(_string_id_settings_video);
+			break;
+		case _settings_list_item_audio:
+			text->set_string_from_string_id(_string_id_settings_audio);
+			break;
+		case _settings_list_item_network_adapter:
+			text->set_string_from_string_id(_string_id_settings_network);
+			break;
+		case _settings_list_item_about:
+			text->set_string_from_string_id(_string_id_settings_about);
+			break;
+		}
+	}
+}
+
 void c_settings_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	void *datum = datum_try_and_get(m_list_data, datum_index);

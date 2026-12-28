@@ -225,6 +225,82 @@ void c_screen_bungie_news::dispose()
 	c_screen_with_menu::dispose();
 }
 
+void c_screen_bungie_news::update_statistics()
+{
+	if (!m_statistics.query_pending())
+	{
+		unsigned long current_time = system_milliseconds();
+		if (current_time >= m_last_statistics_time + k_bungie_news_statistics_period_milliseconds)
+		{
+			m_statistics.start();
+			m_last_statistics_time = current_time;
+		}
+	}
+
+	s_network_locator_stats statistics = { 0 };
+	m_statistics.get_results(&statistics);
+
+	if (statistics.total_games == NONE)
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(6);
+		match_assert(THIS_FILE, 286, text_block);
+		text_block->set_string_from_string_id(_string_id_live_total_games);
+		text_block->append_string_from_string_id(_string_id_stats_not_available);
+	}
+	else
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(6);
+		match_assert(THIS_FILE, 294, text_block);
+		text_block->set_string_from_string_id(_string_id_live_total_games);
+		text_block->append_string_from_long(statistics.total_games);
+	}
+
+	if (statistics.public_server_games == NONE)
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(7);
+		match_assert(THIS_FILE, 304, text_block);
+		text_block->set_string_from_string_id(_string_id_live_open_games);
+		text_block->append_string_from_string_id(_string_id_stats_not_available);
+	}
+	else
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(7);
+		match_assert(THIS_FILE, 312, text_block);
+		text_block->set_string_from_string_id(_string_id_live_open_games);
+		text_block->append_string_from_long(statistics.public_server_games);
+	}
+
+	if (statistics.gold_only_server_games == NONE)
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(8);
+		match_assert(THIS_FILE, 322, text_block);
+		text_block->set_string_from_string_id(_string_id_live_total_gold_games);
+		text_block->append_string_from_string_id(_string_id_stats_not_available);
+	}
+	else
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(8);
+		match_assert(THIS_FILE, 330, text_block);
+		text_block->set_string_from_string_id(_string_id_live_total_gold_games);
+		text_block->append_string_from_long(statistics.gold_only_server_games);
+	}
+
+	if (statistics.peer_hosted_games == NONE)
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(9);
+		match_assert(THIS_FILE, 340, text_block);
+		text_block->set_string_from_string_id(_string_id_live_peer_games);
+		text_block->append_string_from_string_id(_string_id_stats_not_available);
+	}
+	else
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(9);
+		match_assert(THIS_FILE, 348, text_block);
+		text_block->set_string_from_string_id(_string_id_live_peer_games);
+		text_block->append_string_from_long(statistics.peer_hosted_games);
+	}
+}
+
 bool c_screen_bungie_news::handle_event(s_event_record *event)
 {
 	match_assert(THIS_FILE, 359, event!=NULL);

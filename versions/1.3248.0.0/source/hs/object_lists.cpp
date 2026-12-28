@@ -53,6 +53,10 @@ void object_lists_initialize_for_new_map(void)
 	data_make_valid(object_list_data);
 }
 
+void object_lists_dispose(void)
+{
+}
+
 void object_lists_dispose_from_old_map(void)
 {
 	data_make_invalid(object_list_header_data);

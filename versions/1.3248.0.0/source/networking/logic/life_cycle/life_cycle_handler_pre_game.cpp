@@ -189,7 +189,7 @@ bool c_life_cycle_state_handler_pre_game::update()
 			{
 				long local_peer_index;
 				s_network_session_membership const *session_membership = squad_session->get_session_membership(&local_peer_index, NULL);
-				signed char s3d_map_status = session_membership->peers[local_peer_index].properties.peer_s3d_map_status;
+				signed char s3d_map_status = session_membership->peers[local_peer_index].properties.peer_remastered_map_status;
 				bool s3d_map_ready = s3d_map_status == 0 || s3d_map_status == 2;
 				bool map_precached = false;
 				if (session_membership->peers[local_peer_index].properties.peer_map_status == _network_session_map_status_precached ||

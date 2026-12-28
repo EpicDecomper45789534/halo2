@@ -1124,7 +1124,7 @@ bool c_async_buffer_set::has_pending_writes()
 	return async_usable() && is_open() && get_buffer(m_buffer_index)->data_size > 0;
 }
 
-long c_async_buffer_set::get_file_position() const
+long c_async_buffer_set::get_position() const
 {
 	if (async_usable() && is_open())
 	{
@@ -1232,7 +1232,8 @@ void c_async_buffer_set::block_until_flushed()
 long c_async_buffer_set::copy_to_buffer(void const *source, long bytes_to_write)
 {
 	s_async_buffer *buffer = get_buffer(m_buffer_index);
-	long count = MIN(bytes_to_write, buffer->buffer_size - buffer->data_size);
+	long bytes_available = buffer->buffer_size - buffer->data_size;
+	long count = MIN(bytes_to_write, bytes_available);
 	match_assert(THIS_FILE, 2660, buffer->async_ready);
 	if (count > 0)
 	{
@@ -1400,6 +1401,45 @@ bool c_async_buffer_set::internal_set_state(e_async_buffer_state new_state)
 	return success;
 }
 
+bool c_async_buffer_set::allocate_storage(c_allocation_base *allocator, long buffer_size)
+{
+	bool failed = false;
+	match_assert(THIS_FILE, 2220, allocator);
+	match_assert(THIS_FILE, 2221, buffer_size > 0);
+	match_assert(THIS_FILE, 2222, !m_storage_initialized);
+
+	for (long i = 0; i < get_buffer_count(); i++)
+	{
+		s_async_buffer *buffer = &m_buffers[i];
+		buffer->data = (byte *)allocator->allocate(buffer_size, THIS_FILE, 2229, "", "", "dbl buffer");
+		buffer->externally_allocated = false;
+		if (buffer->data)
+		{
+			buffer->buffer_size = buffer_size;
+		}
+		else
+		{
+			error(_error_category_generic, _error_log, "### async_double_bufffer: failed to allocate %d bytes for buffer %d", buffer_size, i);
+			failed = true;
+			break;
+		}
+	}
+	if (failed)
+	{
+		for (long i = 0; i < get_buffer_count(); i++)
+		{
+			s_async_buffer *buffer = &m_buffers[i];
+			if (buffer->data)
+			{
+				allocator->deallocate(buffer->data, THIS_FILE, 2258);
+			}
+			buffer->buffer_size = 0;
+		}
+	}
+	m_storage_initialized = !failed;
+	return m_storage_initialized;
+}
+
 void c_async_buffer_set::use_storage(void **storage, long buffer_count, long buffer_size)
 {
 	match_assert(THIS_FILE, 2278, buffer_count == get_buffer_count());
@@ -1461,6 +1501,55 @@ void c_async_buffer_set::complete_pending_async_buffer_activity()
 	else
 	{
 		match_unreachable(THIS_FILE, 2775);
+	}
+}
+
+void c_async_buffer_set::write(void const *source, long bytes_to_write, long *bytes_written)
+{
+	match_assert(THIS_FILE, 2527, source);
+	match_assert(THIS_FILE, 2528, bytes_to_write > 0);
+	match_assert(THIS_FILE, 2529, bytes_written);
+
+	*bytes_written = 0;
+	if (async_usable() && ready_to_write() && internal_set_state(_async_buffer_state_write))
+	{
+		match_assert(THIS_FILE, 2537, m_storage_initialized);
+		if (m_flush_pending)
+		{
+			s_async_buffer *buffer = get_buffer(m_buffer_index);
+			async_yield_until_done(&buffer->async_ready, false);
+			if (buffer->expected_bytes != buffer->bytes_transferred)
+			{
+				error(_error_category_generic, _error_log, "async:double_buffer: fatal error encountered during an explicit flush write (expected byte count %ld != %ld)", buffer->expected_bytes, buffer->bytes_transferred);
+				m_fatal_error = true;
+			}
+			else
+			{
+				initialize_buffer(m_buffer_index);
+			}
+			m_flush_pending = false;
+		}
+		while (bytes_to_write > 0)
+		{
+			long count = copy_to_buffer(source, bytes_to_write);
+			*bytes_written += count;
+			source = (byte const *)source + (size_t)count;
+			bytes_to_write -= count;
+			if (m_fatal_error)
+			{
+				break;
+			}
+		}
+		if (m_fatal_error)
+		{
+			error(_error_category_generic, _error_log, "async:double_buffer: fatal error encountered, closing");
+			close_file();
+		}
+		else
+		{
+			match_assert(THIS_FILE, 2581, bytes_to_write == 0);
+			m_file_position += *bytes_written;
+		}
 	}
 }
 
@@ -1942,6 +2031,11 @@ struct s_async_read_cache_buffer
 
 void debug_memory_initialize_for_exit();
 
+static inline bool range_contains(long start, long end, long first, long last)
+{
+	return start <= first && end >= last;
+}
+
 struct s_async_read_cache
 {
 	s_async_read_cache_buffer current;
@@ -2002,6 +2096,40 @@ struct s_async_read_cache
 		next.size = NONE;
 		next.data = data;
 		next_ready = false;
+	}
+
+	/* copies what the cache has of the wanted range; true when that is all of it */
+	bool copy(void *destination, long offset, long size, long total_bytes_read, long *bytes_read)
+	{
+		*bytes_read = 0;
+		if (current.size == NONE)
+		{
+			return false;
+		}
+
+		long position = offset + total_bytes_read;
+		long bytes_left = size - total_bytes_read;
+		long cache_end = current.offset + current.size;
+		long bytes_available = cache_end - position;
+		byte const *source = current.data + offset - current.offset + total_bytes_read;
+
+		if (current.offset != NONE)
+		{
+			if (range_contains(current.offset, cache_end, position, position + bytes_left))
+			{
+				csmemcpy(destination, source, bytes_left);
+				*bytes_read = bytes_left;
+				busy = false;
+				return true;
+			}
+			if (range_contains(current.offset, cache_end, position, position))
+			{
+				csmemcpy(destination, source, bytes_available);
+				*bytes_read = bytes_available;
+			}
+		}
+
+		return false;
 	}
 
 	bool start_read(void *file, long offset);
@@ -2131,7 +2259,29 @@ bool s_async_read_cache::seek(void *file, long offset)
 	return false;
 }
 
-e_async_completion s3d_async_not_buffered_read_position_copy(s_async_nb_read_position_task *read_task);
+e_async_completion s3d_async_not_buffered_read_position_copy(s_async_nb_read_position_task *read_task)
+{
+	g_static_read_cache.start_read(read_task->file, g_static_read_cache.current.offset + k_async_read_cache_size);
+	g_static_read_cache.update_read(read_task->file);
+
+	long bytes_read;
+	bool done = g_static_read_cache.copy((byte *)read_task->buffer + read_task->total_bytes_read, read_task->offset, read_task->size, read_task->total_bytes_read, &bytes_read);
+	read_task->total_bytes_read += bytes_read;
+	if (done)
+	{
+		match_assert(THIS_FILE, 1146, read_task->total_bytes_read == read_task->size);
+		if (read_task->bytes_read)
+		{
+			*read_task->bytes_read = read_task->total_bytes_read;
+		}
+		return _async_completion_done;
+	}
+	if (g_static_read_cache.next_ready)
+	{
+		g_static_read_cache.swap();
+	}
+	return _async_completion_retry;
+}
 
 e_async_completion s3d_async_not_buffered_read_position_callback(s_async_task *in_task)
 {

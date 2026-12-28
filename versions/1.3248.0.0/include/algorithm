@@ -1,0 +1,56 @@
+#pragma once
+
+#include <stddef.h>
+
+/* only the two searches that object_placement.cpp needs, for pointers */
+
+namespace std
+{
+	template<typename t_type, typename t_value, typename t_compare>
+	inline t_type *lower_bound(t_type *first, t_type *last, t_value const &value, t_compare compare)
+	{
+		ptrdiff_t count = last - first;
+
+		while (count > 0)
+		{
+			ptrdiff_t half = count >> 1;
+			t_type *middle = first + half;
+
+			if (compare(*middle, value))
+			{
+				first = middle + 1;
+				count -= half + 1;
+			}
+			else
+			{
+				count = half;
+			}
+		}
+
+		return first;
+	}
+
+	template<typename t_type, typename t_value, typename t_compare>
+	inline t_type *upper_bound(t_type *first, t_type *last, t_value const &value, t_compare compare)
+	{
+		ptrdiff_t count = last - first;
+
+		while (count > 0)
+		{
+			ptrdiff_t half = count >> 1;
+			t_type *middle = first + half;
+
+			if (compare(value, *middle))
+			{
+				count = half;
+			}
+			else
+			{
+				first = middle + 1;
+				count -= half + 1;
+			}
+		}
+
+		return first;
+	}
+}

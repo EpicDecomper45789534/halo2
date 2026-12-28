@@ -152,7 +152,7 @@ struct s_hs_runtime_globals
 
 /* ---------- prototypes */
 
-void game_state_crc_add_long(unsigned __int64 value);
+unsigned long game_state_crc_add_long(size_t value);
 char const *hs_string_argument(long const *value);
 static char const *expression_get_function_name(long thread_index, long expression_index);
 static long hs_thread_new(short type, long script_index);
@@ -1696,6 +1696,96 @@ static char const *expression_get_function_name(long thread_index, long expressi
 	else
 	{
 		return hs_function_get(expression->function_index)->name;
+	}
+}
+
+void render_debug_trigger_volumes(void)
+{
+	if (debug_trigger_volumes)
+	{
+		scenario const *scenario = global_scenario_get();
+
+		for (long trigger_index = 0; trigger_index < scenario->trigger_volumes.count; trigger_index++)
+		{
+			real_matrix4x3 matrix;
+
+			if (scenario_trigger_volume_get_matrix(trigger_index, &matrix))
+			{
+				scenario_trigger_volume *volume = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 774, scenario)->trigger_volumes, trigger_index, scenario_trigger_volume);
+				real_vector3d local_extent = volume->extents;
+				real_vector3d world_extent;
+
+				matrix4x3_transform_vector(&matrix, &volume->extents, &world_extent);
+
+				for (long face = 0; face < 6; face++)
+				{
+					real_point3d corner[4];
+					real_vector3d sides[2] = { 0.0f };
+					short side = face % 2;
+					short axis = face / 2;
+
+					if (side)
+					{
+						point_from_line3d(&matrix.position, &world_extent, 1.0f, &corner[0]);
+						sides[0].n[(axis + 1) % 3] = -local_extent.n[(axis + 1) % 3];
+						sides[1].n[(axis + 2) % 3] = -local_extent.n[(axis + 2) % 3];
+						matrix4x3_transform_vector(&matrix, &sides[0], &sides[0]);
+						matrix4x3_transform_vector(&matrix, &sides[1], &sides[1]);
+						point_from_line3d(&corner[0], &sides[0], 1.0f, &corner[1]);
+						point_from_line3d(&corner[1], &sides[1], 1.0f, &corner[2]);
+						point_from_line3d(&corner[2], &sides[0], -1.0f, &corner[3]);
+					}
+					else
+					{
+						corner[0] = matrix.position;
+						sides[0].n[(axis + 1) % 3] = local_extent.n[(axis + 1) % 3];
+						sides[1].n[(axis + 2) % 3] = local_extent.n[(axis + 2) % 3];
+						matrix4x3_transform_vector(&matrix, &sides[0], &sides[0]);
+						matrix4x3_transform_vector(&matrix, &sides[1], &sides[1]);
+						point_from_line3d(&corner[0], &sides[0], 1.0f, &corner[1]);
+						point_from_line3d(&corner[1], &sides[1], 1.0f, &corner[2]);
+						point_from_line3d(&corner[2], &sides[0], -1.0f, &corner[3]);
+					}
+
+					if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 818, hs_debug_data.activated_trigger_volumes), trigger_index))
+					{
+						render_debug_polygon_edges(corner, NUMBEROF(corner), global_real_argb_blue);
+					}
+					else
+					{
+						real_argb_color color = *global_real_argb_blue;
+
+						color.alpha = 0.15f;
+						render_debug_polygon_edges(corner, NUMBEROF(corner), global_real_argb_red);
+						render_debug_polygon(corner, NUMBEROF(corner), &color);
+					}
+				}
+
+				{
+					real_point3d center;
+					real_vector3d ray;
+					collision_result result;
+
+					point_from_line3d(&matrix.position, &world_extent, 0.5f, &center);
+					vector_from_points3d(&render.camera.position, &center, &ray);
+					scale_vector3d(&ray, 0.95f, &ray);
+
+					if (!collision_test_vector(_collision_test_for_line_of_sight_obstruction_flags, &render.camera.position, &ray, NONE, NONE, &result))
+					{
+						char const *volume_name = string_id_get_string_const(volume->name);
+
+						if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 846, hs_debug_data.activated_trigger_volumes), trigger_index))
+						{
+							render_debug_string_at_point(&center, volume_name, global_real_argb_yellow);
+						}
+						else
+						{
+							render_debug_string_at_point(&center, volume_name, global_real_argb_white);
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

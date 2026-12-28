@@ -40,6 +40,11 @@
 
 /* ---------- constants */
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\props.cpp"
 
 /* ---------- macros */
@@ -82,9 +87,6 @@ static real const k_active_camouflage_invisible_threshold = 0.8f;
 static real const k_player_active_camouflage_invisible_threshold = 0.05f;
 static real const k_you_snooze_you_lose_your_tracking_datums_timeout = 15.0f;
 
-static profile_section ai_prop_state_refresh = { "ai_prop_state_refresh", NONE, true };
-static profile_section ai_prop_perceive = { "ai_prop_perceive", NONE, true };
-
 /* ---------- code */
 
 __declspec(noinline) real normalize3d(real_vector3d *v);
@@ -98,6 +100,10 @@ void props_initialize(void)
 	match_assert(THIS_FILE, 74, prop_data);
 	match_assert(THIS_FILE, 75, prop_ref_data);
 	match_assert(THIS_FILE, 76, tracking_data);
+}
+
+void props_dispose(void)
+{
 }
 
 void props_initialize_for_new_map(void)
@@ -572,6 +578,323 @@ short prop_get_ineffability(long actor_index, long pref_index)
 	return ineffability;
 }
 
+bool prop_state_refresh(prop_state *state, long object_index, short stimulus, actor_position_data *target_data)
+{
+	bool refresh_prop = true;
+	long current_time = game_time_get();
+
+	profile_enter(L"ai_prop_state_refresh");
+
+	if (state->last_update_time == current_time)
+	{
+		refresh_prop = false;
+	}
+
+	if (refresh_prop)
+	{
+		actor_position_data prop_position_data;
+		object_datum *prop_object = object_get(object_index);
+		unit_datum *prop_unit = NULL;
+		creature_datum *prop_creature = NULL;
+		actor_datum *actor = NULL;
+		long prop_actor_index = NONE;
+
+		if (TEST_FLAG(_object_mask_unit, prop_object->object.object_identifier.get_type()))
+		{
+			prop_unit = (unit_datum *)prop_object;
+		}
+		else if (prop_object->object.object_identifier.get_type() == _object_type_creature)
+		{
+			prop_creature = (creature_datum *)prop_object;
+		}
+
+		if (prop_unit != NULL && prop_unit->unit.actor_index != NONE)
+		{
+			actor = actor_get(prop_unit->unit.actor_index);
+			prop_actor_index = prop_unit->unit.actor_index;
+		}
+		else if (prop_creature != NULL && prop_creature->creature.ai_state_type == _ai_creature_state_swarm)
+		{
+			swarm_creature_state *creature_state = prop_creature->creature.ai_state_type == _ai_creature_state_swarm
+				? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(object_index, prop_creature, &prop_creature->creature.ai_state_storage)
+				: NULL;
+			if (creature_state != NULL && creature_state->actor_index != NONE)
+			{
+				actor = actor_get(creature_state->actor_index);
+				prop_actor_index = creature_state->actor_index;
+			}
+		}
+
+		if (target_data == NULL)
+		{
+			actor_perception_find_target_data(object_index, &prop_position_data);
+			target_data = &prop_position_data;
+		}
+
+		if (target_data != NULL)
+		{
+			state->head_position = target_data->head_position;
+			state->body_position = target_data->body_position;
+			state->body_location = target_data->body_location;
+			state->velocity = target_data->velocity;
+		}
+		else
+		{
+			unit_get_head_position(object_index, &state->head_position);
+			object_get_origin(object_index, &state->body_position);
+			state->velocity = prop_object->object.translational_velocity;
+			state->body_location = object_get(object_get_ultimate_parent(object_index))->object.location;
+		}
+
+		if (prop_unit != NULL)
+		{
+			unit_get_body_position(object_index, &state->center_of_mass);
+			state->preferred_target = prop_unit->unit.flags.test(_unit_preferred_target_bit);
+		}
+		else if (prop_creature != NULL)
+		{
+			creature_get_center_of_mass(object_index, &state->center_of_mass);
+		}
+		else
+		{
+			state->center_of_mass = state->body_position;
+		}
+
+		state->underwater = scenario_location_underwater(&state->body_location, &state->center_of_mass, NULL);
+		state->vehicle_index = NONE;
+		state->vehicle_gunner = false;
+		state->dangerous_vehicle_driver = false;
+		state->parent_object_index = NONE;
+		state->shooting = stimulus == _prop_stimulus_shooting;
+
+		if (prop_object->object.parent_object_index != NONE)
+		{
+			object_datum *parent_object = object_get(prop_object->object.parent_object_index);
+			if (prop_unit != NULL && parent_object->object.object_identifier.get_type() == _object_type_vehicle)
+			{
+				vehicle_datum *parent_unit = (vehicle_datum *)parent_object;
+				state->vehicle_index = ai_get_root_vehicle(prop_unit->object.parent_object_index);
+				state->vehicle_gunner = parent_unit->unit.weapon_control_unit_index == object_index
+					|| prop_unit->object.object_identifier.get_type() == _actor_mounted_weapon; /* an original bug: this is no object type */
+				state->dangerous_vehicle_driver = parent_unit->unit.motion_control_unit_index == object_index
+					&& vehicle_causes_collision_damage(state->vehicle_index);
+			}
+			else if (TEST_FLAG(_object_mask_unit, parent_object->object.object_identifier.get_type()))
+			{
+				state->parent_object_index = prop_object->object.parent_object_index;
+			}
+		}
+
+		if (object_pathfinding_immediate(object_index))
+		{
+			prop_find_pathfinding_location_internal(object_index, state);
+		}
+		else
+		{
+			state->pathfinding_data_valid = false;
+		}
+
+		{
+			long parent_object_index = object_get_ultimate_parent(object_index);
+			object_datum *parent_object = object_get(parent_object_index);
+			short parent_object_type = parent_object->object.object_identifier.get_type();
+			switch (parent_object_type)
+			{
+			case _object_type_biped:
+				state->flying = ((biped_datum *)parent_object)->biped.physics.get_mode() == c_character_physics_component::_mode_flying;
+				break;
+			case _object_type_vehicle:
+				{
+					struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, parent_object->definition_index);
+					if (match_assert_return(THIS_FILE, 775, vehicle_definition)->vehicle.flags.test(_vehicle_ai_driver_flying_bit))
+					{
+						state->flying = true;
+					}
+					else
+					{
+						state->flying = false;
+					}
+				}
+				break;
+			case _object_type_creature:
+				state->flying = ((creature_datum *)parent_object)->creature.physics.get_mode() == c_character_physics_component::_mode_flying;
+				break;
+			default:
+				state->flying = false;
+				break;
+			}
+		}
+
+		{
+			bool died = prop_object->object.damage_flags.test(_object_dead_bit);
+			state->just_died = died && !state->dead;
+			state->dead = died;
+
+			bool noncombat;
+			bool in_combat;
+			bool fighting;
+			if (prop_actor_index == NONE)
+			{
+				noncombat = false;
+				in_combat = false;
+				fighting = !state->dead;
+			}
+			else
+			{
+				noncombat = actor_is_noncombat(prop_actor_index);
+				in_combat = actor_in_combat(prop_actor_index);
+				fighting = actor_is_fighting(prop_actor_index);
+			}
+
+			state->noncombat = noncombat;
+			state->in_combat = in_combat;
+			state->fighting = fighting;
+		}
+		state->last_update_time = current_time;
+	}
+
+	profile_exit();
+
+	return refresh_prop;
+}
+
+bool prop_perceive(long actor_index, long object_index, short modality, long current_prop_index, long friend_actor_index, long friend_prop_index)
+{
+	bool res = false;
+
+	profile_enter(L"ai_prop_perceive");
+
+	prop_ref_datum *friend_prop = NULL;
+	short importance = _clump_importance_moderate;
+	bool newly_acknowledged = false;
+
+	if (friend_prop_index != NONE)
+	{
+		friend_prop = PROP_REF_GET(friend_prop_index);
+		importance = friend_prop->salience;
+	}
+
+	if (current_prop_index == NONE)
+	{
+		current_prop_index = prop_ref_get_by_object_index(actor_index, object_index, true);
+	}
+
+	if (current_prop_index != NONE)
+	{
+		prop_ref_datum *current_prop = PROP_REF_GET(current_prop_index);
+		prop_state *state = prop_state_get(current_prop);
+		prop_view *view = prop_view_get(current_prop);
+
+		if (current_prop->status < _prop_status_acknowledged || current_prop->status > _prop_status_becoming_orphaned)
+		{
+			if (current_prop->status < _prop_status_acknowledged)
+			{
+				match_assert(THIS_FILE, 875, !tracking_prop_ref(current_prop));
+
+				prop_acknowledge(actor_index, current_prop_index, importance);
+				view = prop_view_get(current_prop);
+				state = prop_state_get(current_prop);
+				newly_acknowledged = true;
+			}
+
+			if (allow_orphanhood(current_prop))
+			{
+				if (newly_acknowledged)
+				{
+					prop_orphan(actor_index, current_prop_index);
+				}
+
+				if (friend_prop_index != NONE)
+				{
+					prop_state *friend_state = prop_state_get(friend_prop);
+					prop_view *friend_view;
+					if (state != friend_state && friend_state->last_update_time > state->last_update_time)
+					{
+						*state = *friend_state;
+						if (view != NULL)
+						{
+							friend_view = prop_view_get(friend_prop);
+							if (friend_view != NULL)
+							{
+								view->orphan_hint_vector = friend_view->orphan_hint_vector;
+							}
+						}
+
+						actor_position_data sense_position;
+						if (actor_perception_find_sense_position(actor_index, &state->body_position, &sense_position))
+						{
+							current_prop->distance = distance3d(&sense_position.body_position, &state->body_position);
+						}
+					}
+				}
+				else if (state->last_update_time < game_time_get())
+				{
+					actor_position_data target_data;
+					actor_perception_find_target_data(current_prop->object_index, &target_data);
+
+					actor_position_data sense_position;
+					if (actor_perception_find_sense_position(actor_index, &prop_state_get(current_prop)->body_position, &sense_position))
+					{
+						actor_prop_state_refresh(actor_index, current_prop_index, &sense_position, &target_data, true);
+					}
+				}
+
+				if (view != NULL)
+				{
+					view->orphan_lifespan_ticks = (short)game_seconds_to_ticks_round(k_prop_orphan_lifespan);
+
+					real min_distance;
+					if (current_prop->distance < 10.0f)
+					{
+						min_distance = 1.5f;
+					}
+					else
+					{
+						min_distance = (real)((current_prop->distance - 10.0f) * 0.5 + 1.5);
+					}
+
+					if (!newly_acknowledged
+						&& (!view->last_new_position_valid
+							|| distance_squared3d(&state->body_position, &view->last_new_position) > min_distance * min_distance))
+					{
+						prop_reset_search(current_prop_index);
+						if (view->last_new_position_valid)
+						{
+							vector_from_points3d(&view->last_new_position, &state->body_position, &view->orphan_hint_vector);
+							normalize3d(&view->orphan_hint_vector);
+						}
+						else
+						{
+							view->orphan_hint_vector = *global_zero_vector3d;
+						}
+						view->last_new_position = state->body_position;
+						view->last_new_position_valid = true;
+					}
+				}
+			}
+
+			switch (modality)
+			{
+			case _perception_modality_sound:
+				actor_stimulus_prop_sound(actor_index, current_prop_index, newly_acknowledged);
+				break;
+			default:
+				break;
+			}
+		}
+
+		if (current_prop != NULL && view != NULL)
+		{
+			view->target_weight = actor_compute_prop_target_weight(actor_index, current_prop_index);
+		}
+		res = true;
+	}
+
+	profile_exit();
+
+	return res;
+}
+
 void actor_prop_abandon_search(long actor_index, long pref_index, short reason)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -928,9 +1251,25 @@ bool allow_orphanhood(prop_ref_datum *pref)
 	return result;
 }
 
+bool prop_types_compatible(short type0, short type1)
+{
+	return true;
+}
+
 void tracking_datum_iterator_new(tracking_datum_iterator *iterator)
 {
 	iterator->iterator.begin(tracking_data);
+}
+
+tracking_datum *tracking_datum_iterator_next(tracking_datum_iterator *iterator)
+{
+	tracking_datum *track = NULL;
+	if (iterator->iterator.next())
+	{
+		track = iterator->iterator.get_datum();
+	}
+	iterator->index = iterator->iterator.get_index();
+	return track;
 }
 
 short actor_flush_prop_tracks(long actor_index)

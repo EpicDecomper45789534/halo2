@@ -34,12 +34,20 @@ SCREEN_FILTER_SELECT.CPP
 #include "math/integer_math.h"
 #include "memory/data.h"
 #include "saved_games/player_profile.h"
+#include "shell/halo_guid.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_files.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_filter_select.cpp"
+
+/* ---------- prototypes */
+
+/* these functions have no header yet */
+struct s_campaign_level_id;
+s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
+s_halo_guid legacy_map_id_to_guid(long map_id);
 
 /* ---------- public code */
 
@@ -75,6 +83,193 @@ c_filter_select_list::c_filter_select_list(short controller_mask) :
 c_filter_select_list::~c_filter_select_list()
 {
 	user_interface_save_edit_player_profile_nonblocking();
+}
+
+void c_filter_select_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 91, item!=NULL);
+	match_assert(THIS_FILE, 92, m_search_profile);
+
+	c_text_widget *primary_text = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
+	c_text_widget *secondary_text = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 1, false);
+	s_player_profile_search search = m_search_profile->search;
+	string_id primary_string;
+	string_id secondary_string;
+
+	if (primary_text != NULL)
+	{
+		switch ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(item->get_data_index()))
+		{
+		case _filter_select_item_map:
+			primary_string = _string_id_search_map;
+
+			switch (search.maps)
+			{
+			case _player_profile_search_maps_all:
+				secondary_string = _string_id_search_all_maps;
+				break;
+			case _player_profile_search_maps_default:
+				secondary_string = _string_id_search_default_maps;
+				break;
+			case _player_profile_search_maps_custom:
+				secondary_string = _string_id_search_custom_maps;
+				break;
+			default:
+				match_assert(THIS_FILE, 126, secondary_text);
+
+				if (search.maps == _player_profile_search_maps_specific)
+				{
+					s_halo_guid map_id = legacy_map_id_to_guid(search.map_id);
+					s_multiplayer_ui_level_definition const *level_data = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&map_id));
+
+					match_assert(THIS_FILE, 133, level_data);
+					secondary_text->get_text()->set_string(level_data->name[get_current_language()]);
+				}
+				else
+				{
+					secondary_text->get_text()->set_string(search.custom_map_id.map_name);
+				}
+
+				secondary_text = NULL;
+				break;
+			}
+			break;
+		case _filter_select_item_gametype:
+			primary_string = _string_id_search_gametype;
+
+			if (search.gametype == _player_profile_search_gametype_all)
+			{
+				secondary_string = _string_id_search_all_gametypes;
+			}
+			else
+			{
+				secondary_string = _string_id_empty_string;
+
+				switch (search.gametype)
+				{
+				case _player_profile_search_gametype_slayer:
+					secondary_string = _string_id_variant_slayer;
+					break;
+				case _player_profile_search_gametype_king_of_the_hill:
+					secondary_string = _string_id_variant_king;
+					break;
+				case _player_profile_search_gametype_oddball:
+					secondary_string = _string_id_variant_oddball;
+					break;
+				case _player_profile_search_gametype_juggernaut:
+					secondary_string = _string_id_variant_juggernaut;
+					break;
+				case _player_profile_search_gametype_capture_the_flag:
+					secondary_string = _string_id_variant_ctf;
+					break;
+				case _player_profile_search_gametype_assault:
+					secondary_string = _string_id_variant_assault;
+					break;
+				case _player_profile_search_gametype_territories:
+					secondary_string = _string_id_variant_territories;
+					break;
+				}
+
+				c_static_wchar_string<512> string;
+
+				game_engine_get_universal_string(secondary_string, &string);
+				match_assert(THIS_FILE, 164, secondary_text);
+				secondary_text->set_string(string);
+				secondary_text = NULL;
+			}
+			break;
+		case _filter_select_item_variant:
+			primary_string = _string_id_search_variant;
+
+			if (!search.specific_variant)
+			{
+				secondary_string = _string_id_search_all_variants;
+			}
+			else if (secondary_text != NULL)
+			{
+				secondary_text->get_text()->set_string(search.game_variant_name);
+				secondary_text = NULL;
+			}
+			break;
+		case _filter_select_item_gold_only:
+			primary_string = _string_id_search_gold_only;
+
+			switch (search.gold_only)
+			{
+			case _player_profile_search_setting_on:
+				secondary_string = _string_id_on;
+				break;
+			case _player_profile_search_setting_only:
+				secondary_string = _string_id_only;
+				break;
+			case _player_profile_search_setting_off:
+				secondary_string = _string_id_off;
+				break;
+			}
+			break;
+		case _filter_select_item_dedicated_server:
+			primary_string = _string_id_search_dedicated_server;
+
+			switch (search.dedicated_server)
+			{
+			case 0:
+				secondary_string = _string_id_on;
+				break;
+			case 1:
+				secondary_string = _string_id_off;
+				break;
+			case 2:
+				secondary_string = _string_id_only;
+				break;
+			}
+			break;
+		case _filter_select_item_max_players:
+			primary_string = _string_id_search_max_players;
+			match_assert(THIS_FILE, 210, search.max_players >= 2 && search.max_players <= 16);
+			secondary_string = string_id_number(PIN(search.max_players, 2, 16));
+			break;
+		case _filter_select_item_favorites:
+			primary_string = _string_id_search_favorites;
+			secondary_string = search.favorites_only ? _string_id_only : _string_id_on;
+			break;
+		case _filter_select_item_description:
+			primary_string = _string_id_search_description;
+
+			if (secondary_text != NULL)
+			{
+				secondary_text->get_text()->set_string(search.description);
+			}
+
+			secondary_text = NULL;
+			break;
+		case _filter_select_item_show_full_games:
+			primary_string = _string_id_search_show_full_games;
+			secondary_string = search.show_full_games ? _string_id_enabled : _string_id_disabled;
+			break;
+		case _filter_select_item_restore_search_options:
+			primary_string = _string_id_restore_search_options;
+			secondary_string = _string_id_empty_string;
+			break;
+		default:
+			match_vassert(THIS_FILE, 233, false, "primary_string is uninitialized and is going to be used");
+			match_vassert(THIS_FILE, 234, secondary_text==NULL, "secondary_string is uninitialized and is going to be used");
+			break;
+		}
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 240, secondary_text==NULL, "secondary_string is uninitialized and is going to be used");
+	}
+
+	if (primary_text != NULL)
+	{
+		primary_text->set_string_from_string_id(primary_string);
+	}
+
+	if (secondary_text != NULL)
+	{
+		secondary_text->set_string_from_string_id(secondary_string);
+	}
 }
 
 bool c_filter_select_list::handle_event(s_event_record *event)
@@ -142,6 +337,20 @@ c_screen_filter_select::c_screen_filter_select(e_user_interface_channel channel,
 	c_screen_widget(_screen_filter_select, channel, window_index, controller_mask),
 	m_list(controller_mask)
 {
+}
+
+void c_screen_filter_select::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map = { NULL, 1, { { 0, NULL, &m_list, 0 } } };
+
+	setup_from_tag(tag_index, &layout_map);
+	transfer_focus_to_child(&m_list);
+	c_user_interface_widget::initialize();
+
+	c_text_widget *header_text = try_and_get_nth_text_widget(1);
+
+	header_text->set_string_from_string_id(_string_id_key_online);
 }
 
 bool c_screen_filter_select::handle_event(s_event_record *event)

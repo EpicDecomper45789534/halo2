@@ -1277,3 +1277,7 @@ bool file_reference_create_temporary_from_path(s_file_reference *out_file, char 
 
 	return success;
 }
+
+void file_activity_debug_render(void)
+{
+}

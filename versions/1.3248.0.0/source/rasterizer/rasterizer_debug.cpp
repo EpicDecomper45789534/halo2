@@ -331,3 +331,166 @@ void rasterizer_debug_vector(real_point3d const *point, real_vector3d const *vec
 	point_from_line3d(point, vector, scale, &q);
 	rasterizer_debug_line(point, &q, color, color);
 }
+
+void rasterizer_get_geometry_section_vertex(geometry_section const *section, geometry_compression_info const *info, long vertex_buffer_position_index, real_point3d *point, long *node_index)
+{
+	rasterizer_vertex_buffer const *vb;
+
+	match_assert(THIS_FILE, 351, section && point);
+
+	vb = TAG_BLOCK_GET_ELEMENT(&section->vertex_buffers, 0, rasterizer_vertex_buffer const);
+	match_assert(THIS_FILE, 355, vb);
+	match_assert(THIS_FILE, 357, vertex_buffer_position_index>=0 && vertex_buffer_position_index<vb->count);
+
+	switch (vb->type)
+	{
+	case _rasterizer_vertex_declaration_rigid:
+	{
+		real_point3d triangle_point;
+		real_point3d const *positions = (real_point3d const *)vb->get_base_address(vb->default_vertex_offset_bytes, 0, 1);
+		real_vector3d offset;
+
+		match_assert(THIS_FILE, 367, info);
+
+		offset.i = info->position_bounds.x1 - info->position_bounds.x0;
+		offset.j = info->position_bounds.y1 - info->position_bounds.y0;
+		offset.k = info->position_bounds.z1 - info->position_bounds.z0;
+		triangle_point.x = SCALE_AND_OFFSET(((positions[vertex_buffer_position_index].x * 0.5f) + 0.5f), offset.i, info->position_bounds.x0);
+		triangle_point.y = SCALE_AND_OFFSET(((positions[vertex_buffer_position_index].y * 0.5f) + 0.5f), offset.j, info->position_bounds.y0);
+		triangle_point.z = SCALE_AND_OFFSET(((positions[vertex_buffer_position_index].z * 0.5f) + 0.5f), offset.k, info->position_bounds.z0);
+		*point = triangle_point;
+		if (node_index)
+		{
+			*node_index = 0;
+		}
+		break;
+	}
+	case _rasterizer_vertex_declaration_skinned_1_node:
+	{
+		real_point3d triangle_point;
+		vertex_position_node_uncompressed const *positions = (vertex_position_node_uncompressed const *)vb->get_base_address(vb->default_vertex_offset_bytes, 0, 1);
+		real_vector3d offset;
+
+		match_assert(THIS_FILE, 387, info);
+
+		offset.i = info->position_bounds.x1 - info->position_bounds.x0;
+		offset.j = info->position_bounds.y1 - info->position_bounds.y0;
+		offset.k = info->position_bounds.z1 - info->position_bounds.z0;
+		triangle_point.x = SCALE_AND_OFFSET(((positions[vertex_buffer_position_index].position.x * 0.5f) + 0.5f), offset.i, info->position_bounds.x0);
+		triangle_point.y = SCALE_AND_OFFSET(((positions[vertex_buffer_position_index].position.y * 0.5f) + 0.5f), offset.j, info->position_bounds.y0);
+		triangle_point.z = SCALE_AND_OFFSET(((positions[vertex_buffer_position_index].position.z * 0.5f) + 0.5f), offset.k, info->position_bounds.z0);
+		*point = triangle_point;
+		if (node_index)
+		{
+			*node_index = positions[vertex_buffer_position_index].node_index;
+		}
+		break;
+	}
+	case _rasterizer_vertex_declaration_skinned_1_node_compressed:
+	{
+		real_point3d compressed_triangle_point;
+		vertex_position_node_compressed const *positions = (vertex_position_node_compressed const *)vb->get_base_address(vb->default_vertex_offset_bytes, 0, 1);
+		real_vector3d offset;
+
+		match_assert(THIS_FILE, 408, info);
+
+		offset.i = info->position_bounds.x1 - info->position_bounds.x0;
+		offset.j = info->position_bounds.y1 - info->position_bounds.y0;
+		offset.k = info->position_bounds.z1 - info->position_bounds.z0;
+		compressed_triangle_point.x = SCALE_AND_OFFSET(((uncompress_int16_to_real(positions[vertex_buffer_position_index].x) * 0.5f) + 0.5f), offset.i, info->position_bounds.x0);
+		compressed_triangle_point.y = SCALE_AND_OFFSET(((uncompress_int16_to_real(positions[vertex_buffer_position_index].y) * 0.5f) + 0.5f), offset.j, info->position_bounds.y0);
+		compressed_triangle_point.z = SCALE_AND_OFFSET(((uncompress_int16_to_real(positions[vertex_buffer_position_index].z) * 0.5f) + 0.5f), offset.k, info->position_bounds.z0);
+		*point = compressed_triangle_point;
+		if (node_index)
+		{
+			*node_index = positions[vertex_buffer_position_index].node_index;
+		}
+		break;
+	}
+	default:
+	{
+		static unsigned long last_error_time = 0;
+
+		if (system_milliseconds() - last_error_time > k_vertex_type_error_interval_milliseconds)
+		{
+			last_error_time = system_milliseconds();
+			error(_error_silent, "rasterizer_get_geometry_section_vertex() don't know how to handle vertices of type %d", vb->type);
+		}
+		*point = *global_origin3d;
+		if (node_index)
+		{
+			*node_index = 0;
+		}
+		break;
+	}
+	}
+}
+
+bool rasterizer_debug_get_cluster_vertex_position(structure_cluster_data const *cluster_data, long vertex_index, real_point3d *position)
+{
+	bool success = false;
+	rasterizer_vertex_buffer const *buffer = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.vertex_buffers, _cluster_vertex_buffer_position, rasterizer_vertex_buffer const);
+	match_assert(THIS_FILE, 450, buffer);
+	real_point3d const *vertices;
+
+	if ((vertices = (real_point3d const *)buffer->get_base_address(buffer->default_vertex_offset_bytes, 0, 1)) != NULL && vertex_index >= 0 && vertex_index < buffer->count)
+	{
+		*position = vertices[vertex_index];
+		match_assert_valid_real_point3d(THIS_FILE, 457, position);
+		success = true;
+	}
+
+	return success;
+}
+
+bool rasterizer_debug_get_cluster_texture_coordinate(structure_cluster_data const *cluster_data, long vertex_index, real_point2d *texcoord)
+{
+	bool success = false;
+	rasterizer_vertex_buffer const *vb;
+
+	match_assert(THIS_FILE, 471, texcoord);
+	match_assert(THIS_FILE, 472, cluster_data);
+
+	vb = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.vertex_buffers, _cluster_vertex_buffer_texcoord, rasterizer_vertex_buffer const);
+	if (vb->type == _rasterizer_vertex_declaration_texcoord)
+	{
+		real_point2d const *texcoords = (real_point2d const *)vb->get_base_address(0, 0, sizeof(real_point2d));
+
+		if (texcoords && vertex_index >= 0 && vertex_index < vb->count)
+		{
+			*texcoord = texcoords[vertex_index];
+			match_assert_valid_real_point2d(THIS_FILE, 484, texcoord);
+			success = true;
+		}
+	}
+	else if (vb->type == _rasterizer_vertex_declaration_texcoord_compressed)
+	{
+		vertex_texcoord_compressed const *texcoords = (vertex_texcoord_compressed const *)vb->get_base_address(0, 0, sizeof(vertex_texcoord_compressed));
+
+		if (texcoords && vertex_index >= 0 && vertex_index < vb->count)
+		{
+			texcoord->x = uncompress_int16_to_real(texcoords[vertex_index].x);
+			texcoord->y = uncompress_int16_to_real(texcoords[vertex_index].y);
+			match_assert_valid_real_point2d(THIS_FILE, 496, texcoord);
+			success = true;
+		}
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 502, false, "### FATAL ERROR rasterizer_debug_get_cluster_texture_coordinate: texcoord vertex buffer has unknown vertex type");
+	}
+
+	return success;
+}
+
+/* two commands of the console */
+
+void rasterizer_decal_depth_bias(real depth_bias)
+{
+	rasterizer_debug_options.decal_depth_bias = depth_bias;
+}
+
+void rasterizer_decal_depth_bias_slope_scale(real depth_bias_slope_scale)
+{
+	rasterizer_debug_options.decal_depth_bias_slope_scale = depth_bias_slope_scale;
+}

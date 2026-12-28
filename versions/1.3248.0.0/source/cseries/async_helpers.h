@@ -128,11 +128,13 @@ public:
 		return m_buffer_count;
 	}
 
+	bool allocate_storage(c_allocation_base *allocator, long buffer_size);
 	void release_storage(c_allocation_base *allocator);
 	void use_storage(void **storage, long buffer_count, long buffer_size);
 	bool open_file(char const *file_path, e_async_buffer_access access, e_async_buffer_disposition disposition);
 	bool close_file();
 	void read(void *destination, long bytes_to_read, long *bytes_read);
+	void write(void const *source, long bytes_to_write, long *bytes_written);
 	void initialize();
 	bool ready_to_read() const;
 	bool ready_to_write() const;
@@ -141,7 +143,7 @@ public:
 	bool has_pending_writes();
 	bool flush();
 	void block_until_flushed();
-	long get_file_position() const;
+	long get_position() const;
 	bool set_file_position(long file_position);
 	bool set_state(e_async_buffer_state new_state);
 
@@ -181,5 +183,15 @@ private:
 
 static_assert(sizeof(s_async_buffer) == 0x28, "async buffer");
 static_assert(sizeof(c_async_buffer_set) == 0xA8, "async buffer set");
+
+/* named after saved_film_globals.async_double_buffer */
+class c_async_double_buffer : public c_async_buffer_set
+{
+public:
+	c_async_double_buffer() :
+		c_async_buffer_set(2)
+	{
+	}
+};
 
 #endif // __ASYNC_HELPERS_H__

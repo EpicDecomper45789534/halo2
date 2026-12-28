@@ -239,8 +239,6 @@ bool player_action_compare(player_action const *action1, player_action *action2)
 	return actions_equal;
 }
 
-void aim_assist_targeting_result_encode(c_bitstream *bitstream, s_aim_assist_targeting_result const *aim_assist);
-void aim_assist_targeting_result_decode(c_bitstream *bitstream, s_aim_assist_targeting_result *aim_assist);
 
 void player_action_encode(c_bitstream *packet, player_action const *action)
 {

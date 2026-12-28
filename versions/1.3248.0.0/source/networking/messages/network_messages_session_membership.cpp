@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 #include "memory/bitstream.h"
 #include "networking/messages/network_message_type_collection.h"
 #include "networking/messages/network_messages_session_membership.h"
@@ -18,6 +19,8 @@ enum
 	k_network_player_update_type_bits = 2,
 	k_network_session_map_status_bits = 3,
 	k_network_session_map_progress_bits = 7,
+	k_network_session_s3d_map_status_bits = 2,
+	k_network_session_boot_reason_bits = 4,
 	k_network_nat_type_bits = 2,
 	k_network_session_peer_connectivity_mask_bits = 17,
 	k_network_session_peer_connectivity_latency_bits = 11,
@@ -35,8 +38,6 @@ enum
 
 void player_configuration_encode(c_bitstream *packet, s_player_configuration const *player);
 bool player_configuration_decode(c_bitstream *packet, s_player_configuration *player);
-
-void read_s3d_map_status(c_bitstream *packet, char const *name, signed char *status);
 
 /* ---------- types */
 
@@ -111,6 +112,142 @@ public:
 };
 
 /* ---------- public code */
+
+void c_network_message_membership_update::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_membership_update const *message = static_cast<s_network_message_membership_update const *>(message_storage);
+	long peer_index;
+	long player_index;
+
+	match_assert(THIS_FILE, 49, message_storage_size==sizeof(struct s_network_message_membership_update));
+	match_assert(THIS_FILE, 50, message->peer_update_count>=0 && message->peer_update_count<=2*k_network_maximum_machines_per_session);
+	match_assert(THIS_FILE, 51, message->player_update_count>=0 && message->player_update_count<=2*k_network_maximum_players_per_session);
+
+	packet->push_structure("membership-update", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	packet->write_integer("update-number", message->update_number, SIZEOF_BITS(unsigned long));
+	if (message->incremental_update_number == NONE)
+	{
+		packet->write_bool("complete-update", true);
+		packet->write_bool("server-xuid-valid", message->server_xuid_valid);
+		if (message->server_xuid_valid)
+		{
+			packet->write_raw_data("server-xuid", &message->server_xuid, SIZEOF_BITS(message->server_xuid));
+		}
+	}
+	else
+	{
+		packet->write_bool("complete-update", false);
+		packet->write_integer("incremental-update-number", message->incremental_update_number, SIZEOF_BITS(unsigned long));
+	}
+	packet->write_integer("peer-count", message->peer_update_count, k_network_session_peer_count_bits);
+	packet->write_integer("player-count", message->player_update_count, k_network_session_player_count_bits);
+
+	for (peer_index = 0; peer_index < message->peer_update_count; peer_index++)
+	{
+		s_network_message_membership_update_peer const *peer = &message->peer_updates[peer_index];
+
+		if (peer->old_peer_index == NONE)
+		{
+			packet->write_bool("old-peer-exists", false);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 83, peer->old_peer_index>=0 && peer->old_peer_index<k_network_maximum_machines_per_session);
+			packet->write_bool("old-peer-exists", true);
+			packet->write_integer("old-peer-index", peer->old_peer_index, k_network_session_peer_index_bits);
+		}
+
+		if (peer->new_peer_index == NONE)
+		{
+			packet->write_bool("new-peer-exists", false);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 94, peer->new_peer_index>=0 && peer->new_peer_index<k_network_maximum_machines_per_session);
+			packet->write_bool("new-peer-exists", true);
+			packet->write_integer("new-peer-index", peer->new_peer_index, k_network_session_peer_index_bits);
+		}
+
+		packet->write_secure_address("peer-address", &peer->peer_address);
+		packet->write_bool("peer-properties-updated", peer->peer_properties_updated);
+		if (peer->peer_properties_updated)
+		{
+			packet->write_bool("peer-in-session", peer->peer_in_session);
+			packet->write_bool("peer-connection-state-is-established", peer->peer_connection_state_is_established);
+			packet->write_bool("peer-name-updated", peer->properties_update.peer_name_updated);
+			if (peer->properties_update.peer_name_updated)
+			{
+				packet->write_string_wchar("peer-name", peer->properties_update.peer_name, NUMBEROF(peer->properties_update.peer_name));
+				packet->write_string_wchar("peer-session-name", peer->properties_update.peer_session_name, NUMBEROF(peer->properties_update.peer_session_name));
+			}
+
+			packet->write_bool("peer-map-updated", peer->properties_update.peer_map_updated);
+			if (peer->properties_update.peer_map_updated)
+			{
+				packet->write_integer("peer-map-status", peer->properties_update.peer_map_status, k_network_session_map_status_bits);
+				packet->write_integer("peer-map-progress-percentage", peer->properties_update.peer_map_progress_percentage, k_network_session_map_progress_bits);
+			}
+
+			packet->write_bool("peer-s3d-map-updated", peer->properties_update.peer_s3d_map_updated);
+			if (peer->properties_update.peer_s3d_map_updated)
+			{
+				packet->write_enum<k_network_session_s3d_map_status_bits>("peer-s3d-map-status", peer->properties_update.peer_s3d_map_status);
+			}
+
+			packet->write_bool("peer-connection-updated", peer->properties_update.peer_connection_updated);
+			if (peer->properties_update.peer_connection_updated)
+			{
+				packet->write_raw_data("estimated-downstream-bandwidth-bps", &peer->properties_update.estimated_downstream_bandwidth_bps, SIZEOF_BITS(peer->properties_update.estimated_downstream_bandwidth_bps));
+				packet->write_raw_data("estimated-upstream-bandwidth-bps", &peer->properties_update.estimated_upstream_bandwidth_bps, SIZEOF_BITS(peer->properties_update.estimated_upstream_bandwidth_bps));
+				packet->write_integer("nat-type", peer->properties_update.nat_type, k_network_nat_type_bits);
+				packet->write_integer("peer-connectivity-mask", peer->properties_update.connectivity.connectivity_mask, k_network_session_peer_connectivity_mask_bits);
+				packet->write_integer("peer-latency-min", peer->properties_update.connectivity.latency_minimum_msec, k_network_session_peer_connectivity_latency_bits);
+				packet->write_integer("peer-latency-est", peer->properties_update.connectivity.latency_estimate_msec, k_network_session_peer_connectivity_latency_bits);
+				packet->write_integer("peer-latency-max", peer->properties_update.connectivity.latency_maximum_msec, k_network_session_peer_connectivity_latency_bits);
+			}
+		}
+	}
+
+	for (player_index = 0; player_index < message->player_update_count; player_index++)
+	{
+		s_network_message_membership_update_player const *player = &message->player_updates[player_index];
+
+		match_assert(THIS_FILE, 145, player->player_index>=0 && player->player_index<k_network_maximum_players_per_session);
+		match_assert(THIS_FILE, 146, player->player_update_type>=0 && player->player_update_type<k_network_player_update_type_count);
+
+		packet->write_integer("player-index", player->player_index, k_network_session_player_index_bits);
+		packet->write_integer("update-type", player->player_update_type, k_network_player_update_type_bits);
+		if (player->player_update_type == _network_player_update_type_set)
+		{
+			packet->write_raw_data("identifier", &player->player_identifier, SIZEOF_BITS(player->player_identifier));
+			packet->write_integer("peer-index", player->peer_index, k_network_session_peer_index_bits);
+			packet->write_integer("peer-user-index", player->peer_user_index, k_network_session_peer_user_index_bits);
+			packet->write_integer("player-flags", player->player_flags, k_network_session_player_flags_bits);
+		}
+		packet->write_bool("properties-valid", player->player_properties_updated);
+		if (player->player_properties_updated)
+		{
+			packet->write_integer("controller-index", player->controller_index, k_network_session_controller_index_bits);
+			player_configuration_encode(packet, &player->desired_player_data);
+			player_configuration_encode(packet, &player->current_player_data);
+			packet->write_integer("player-voice", player->player_voice_settings, SIZEOF_BITS(unsigned long));
+			packet->write_integer("player-text-chat", player->player_text_chat, SIZEOF_BITS(unsigned long));
+		}
+	}
+
+	packet->write_bool("leader-updated", message->leader_updated);
+	if (message->leader_updated)
+	{
+		packet->write_integer("leader-peer_index", message->leader_peer_index, k_network_session_peer_index_bits);
+	}
+	packet->write_bool("virtual-couch-host-updated", message->virtual_couch_host_updated);
+	if (message->virtual_couch_host_updated)
+	{
+		packet->write_integer("virtual-couch-host-peer-index", message->virtual_couch_host_peer_index, k_network_session_peer_index_bits);
+	}
+	packet->pop_structure("membership-update", NONE);
+}
 
 bool c_network_message_membership_update::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
 {
@@ -194,8 +331,8 @@ bool c_network_message_membership_update::decode(c_bitstream *packet, long messa
 				peer->properties_update.peer_s3d_map_updated = packet->read_bool("peer-s3d-map-updated");
 				if (peer->properties_update.peer_s3d_map_updated)
 				{
-					read_s3d_map_status(packet, "peer-s3d-map-status", &peer->properties_update.peer_s3d_map_status);
-					message_success = message_success && static_cast<byte>(peer->properties_update.peer_s3d_map_status) <= 2;
+					packet->read_enum<k_network_session_s3d_map_status_bits>("peer-s3d-map-status", &peer->properties_update.peer_s3d_map_status);
+					message_success = message_success && peer->properties_update.peer_s3d_map_status.in_range();
 				}
 				peer->properties_update.peer_connection_updated = packet->read_bool("peer-connection-updated");
 				if (peer->properties_update.peer_connection_updated)
@@ -424,6 +561,29 @@ bool c_network_message_virtual_couch_request::decode(c_bitstream *packet, long m
 	return message_success;
 }
 
+void c_network_message_peer_properties::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_peer_properties const *message = static_cast<s_network_message_peer_properties const *>(message_storage);
+
+	match_assert(THIS_FILE, 582, message_storage_size==sizeof(struct s_network_message_peer_properties));
+
+	packet->push_structure("peer-properties", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	packet->write_string_wchar("peer-name", message->properties.peer_name, NUMBEROF(message->properties.peer_name));
+	packet->write_string_wchar("peer-session-name", message->properties.peer_session_name, NUMBEROF(message->properties.peer_session_name));
+	packet->write_integer("peer-map-status", message->properties.peer_map_status, k_network_session_map_status_bits);
+	packet->write_integer("peer-map-progress-percentage", message->properties.peer_map_progress_percentage, k_network_session_map_progress_bits);
+	packet->write_enum<k_network_session_s3d_map_status_bits>("peer-s3d-map-status", message->properties.peer_s3d_map_status);
+	packet->write_raw_data("estimated-downstream-bandwidth_bps", &message->properties.estimated_downstream_bandwidth_bps, SIZEOF_BITS(message->properties.estimated_downstream_bandwidth_bps));
+	packet->write_raw_data("estimated-upstream-bandwidth_bps", &message->properties.estimated_upstream_bandwidth_bps, SIZEOF_BITS(message->properties.estimated_upstream_bandwidth_bps));
+	packet->write_integer("nat-type", message->properties.nat_type, k_network_nat_type_bits);
+	packet->write_integer("peer-connectivity-mask", message->properties.connectivity.connectivity_mask, k_network_session_peer_connectivity_mask_bits);
+	packet->write_integer("peer-latency-min", message->properties.connectivity.latency_minimum_msec, k_network_session_peer_connectivity_latency_bits);
+	packet->write_integer("peer-latency-est", message->properties.connectivity.latency_estimate_msec, k_network_session_peer_connectivity_latency_bits);
+	packet->write_integer("peer-latency-max", message->properties.connectivity.latency_maximum_msec, k_network_session_peer_connectivity_latency_bits);
+	packet->pop_structure("peer-properties", NONE);
+}
+
 bool c_network_message_peer_properties::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
 {
 	s_network_message_peer_properties *message = static_cast<s_network_message_peer_properties *>(message_storage);
@@ -437,7 +597,7 @@ bool c_network_message_peer_properties::decode(c_bitstream *packet, long message
 	packet->read_string_wchar("peer-session-name", message->properties.peer_session_name, NUMBEROF(message->properties.peer_session_name));
 	message->properties.peer_map_status = static_cast<e_network_session_map_status>(packet->read_integer("peer-map-status", k_network_session_map_status_bits));
 	message->properties.peer_map_progress_percentage = static_cast<long>(packet->read_integer("peer-map-progress-percentage", k_network_session_map_progress_bits));
-	read_s3d_map_status(packet, "peer-s3d-map-status", &message->properties.peer_s3d_map_status);
+	packet->read_enum<k_network_session_s3d_map_status_bits>("peer-s3d-map-status", &message->properties.peer_s3d_map_status);
 	packet->read_raw_data("estimated-downstream-bandwidth_bps", &message->properties.estimated_downstream_bandwidth_bps, SIZEOF_BITS(message->properties.estimated_downstream_bandwidth_bps));
 	packet->read_raw_data("estimated-upstream-bandwidth_bps", &message->properties.estimated_upstream_bandwidth_bps, SIZEOF_BITS(message->properties.estimated_upstream_bandwidth_bps));
 	message->properties.nat_type = static_cast<e_online_nat_type>(packet->read_integer("nat-type", k_network_nat_type_bits));
@@ -448,7 +608,7 @@ bool c_network_message_peer_properties::decode(c_bitstream *packet, long message
 	packet->pop_structure("peer-properties", NONE);
 
 	message_success = message_success && !packet->error_occurred();
-	message_success = message_success && static_cast<byte>(message->properties.peer_s3d_map_status) <= 2;
+	message_success = message_success && message->properties.peer_s3d_map_status.in_range();
 	message_success = message_success && message->properties.peer_map_status >= 0 && message->properties.peer_map_status < k_network_session_map_status_count;
 	message_success = message_success && IN_RANGE_INCLUSIVE(message->properties.peer_map_progress_percentage, 0, 100);
 
@@ -478,6 +638,36 @@ bool c_network_message_delegate_leadership::decode(c_bitstream *packet, long mes
 	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
 	packet->read_secure_address("desired-leader-address", &message->desired_leader_address);
 	packet->pop_structure("delegate-leadership", NONE);
+	message_success = message_success && !packet->error_occurred();
+
+	return message_success;
+}
+
+void c_network_message_boot_machine::encode(c_bitstream *packet, long message_storage_size, void const *message_storage)
+{
+	s_network_message_boot_machine const *message = static_cast<s_network_message_boot_machine const *>(message_storage);
+
+	match_assert(THIS_FILE, 692, message_storage_size==sizeof(struct s_network_message_boot_machine));
+
+	packet->push_structure("boot-machine", NONE, 0);
+	packet->write_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	packet->write_secure_address("boot-peer-address", &message->boot_peer_address);
+	packet->write_enum<k_network_session_boot_reason_bits>("boot-reason", message->boot_reason);
+	packet->pop_structure("boot-machine", NONE);
+}
+
+bool c_network_message_boot_machine::decode(c_bitstream *packet, long message_storage_size, void *message_storage)
+{
+	s_network_message_boot_machine *message = static_cast<s_network_message_boot_machine *>(message_storage);
+	bool message_success = true;
+
+	match_assert(THIS_FILE, 712, message_storage_size==sizeof(struct s_network_message_boot_machine));
+
+	packet->push_structure("boot-machine", NONE, 0);
+	packet->read_raw_data("session-id", &message->session_id, SIZEOF_BITS(message->session_id));
+	packet->read_secure_address("boot-peer-address", &message->boot_peer_address);
+	packet->read_enum<k_network_session_boot_reason_bits>("boot-reason", &message->boot_reason);
+	packet->pop_structure("boot-machine", NONE);
 	message_success = message_success && !packet->error_occurred();
 
 	return message_success;

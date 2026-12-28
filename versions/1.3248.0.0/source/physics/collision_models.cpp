@@ -18,6 +18,9 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
+#undef memcpy
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\collision_models.cpp"
@@ -63,6 +66,55 @@ bool collision_model_instance_new(
 	}
 
 	return success;
+}
+
+void collision_model_bsp_iterator_new(
+	collision_model_bsp_iterator *iterator,
+	s_model_definition const *model,
+	collision_model_definition const *collision_model,
+	char const *region_permutation_indices)
+{
+	match_assert(THIS_FILE, 70, iterator);
+	match_assert(THIS_FILE, 71, collision_model);
+
+	iterator->collision_model = collision_model;
+	iterator->bsp_reference = NONE;
+
+	if (region_permutation_indices == NULL)
+	{
+		memset(iterator->collision_region_permutation_indices, 0, sizeof(iterator->collision_region_permutation_indices));
+	}
+	else if (model == NULL)
+	{
+		memcpy(iterator->collision_region_permutation_indices, region_permutation_indices, sizeof(iterator->collision_region_permutation_indices));
+	}
+	else
+	{
+		long region_index;
+		long region_count = MIN(model->runtime_regions.count, MAXIMUM_REGIONS_PER_MODEL);
+
+		match_assert(THIS_FILE, 92, model->runtime_regions.count <= MAXIMUM_REGIONS_PER_MODEL);
+
+		memset(iterator->collision_region_permutation_indices, NONE, sizeof(iterator->collision_region_permutation_indices));
+
+		for (region_index = 0; region_index < region_count; region_index++)
+		{
+			s_model_region const *region = TAG_BLOCK_GET_ELEMENT(&model->runtime_regions, region_index, s_model_region const);
+			long permutation_index = region_permutation_indices[region_index];
+
+			if (region->collision_region_index != NONE && permutation_index >= 0 && permutation_index < region->permutations.count)
+			{
+				s_model_permutation const *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permutation_index, s_model_permutation const);
+
+				if (permutation->collision_permutation_index != NONE)
+				{
+					match_assert(THIS_FILE, 111, region->collision_region_index>=0 && region->collision_region_index<MAXIMUM_REGIONS_PER_MODEL);
+
+					iterator->collision_region_permutation_indices[region->collision_region_index] = permutation->collision_permutation_index;
+				}
+			}
+		}
+	}
 }
 
 __declspec(noinline) bool collision_model_bsp_iterator_next(
@@ -241,6 +293,125 @@ bool collision_model_test_sphere(
 	}
 
 	return false;
+}
+
+bool collision_model_test_vector(
+	collision_model_instance const *instance,
+	unsigned long flags,
+	real_point3d const *point,
+	real_vector3d const *vector,
+	collision_model_test_vector_result *result)
+{
+	bool hit = false;
+	collision_model_bsp_iterator iterator;
+
+	collision_log_begin_function(_collision_function_vector_intersect_model);
+
+	result->bsp_result.t = k_real_max;
+
+	collision_model_bsp_iterator_new(&iterator, instance->model, instance->collision_model, instance->region_permutation_indices);
+
+	while (collision_model_bsp_iterator_next(&iterator))
+	{
+		long node_index = iterator.bsp_reference & 0xFF;
+		real_matrix4x3 inverted_matrix;
+		real_point3d transformed_point;
+		real_vector3d transformed_vector;
+
+		matrix4x3_inverse(&instance->matrices[node_index], &inverted_matrix);
+		matrix4x3_transform_point(&inverted_matrix, point, &transformed_point);
+		matrix4x3_transform_vector(&inverted_matrix, vector, &transformed_vector);
+
+		if (collision_bsp_test_vector(flags, iterator.bsp, 0, NULL, &transformed_point, &transformed_vector, result->bsp_result.t, &result->bsp_result))
+		{
+			result->bsp_reference = iterator.bsp_reference;
+			result->node_index = (short)node_index;
+			result->region_index = (short)((iterator.bsp_reference >> 24) & 0xFF);
+			hit = true;
+		}
+	}
+
+	collision_log_end_function(_collision_function_vector_intersect_model);
+
+	return hit;
+}
+
+bool collision_model_test_pill(
+	collision_model_instance const *instance,
+	real_point3d const *point,
+	real_vector3d const *vector,
+	real radius,
+	collision_model_test_pill_result *result)
+{
+	bool hit = false;
+	collision_model_bsp_iterator iterator;
+
+	result->bsp_result.t = k_real_max;
+
+	collision_model_bsp_iterator_new(&iterator, instance->model, instance->collision_model, instance->region_permutation_indices);
+
+	while (collision_model_bsp_iterator_next(&iterator))
+	{
+		long node_index = iterator.bsp_reference & 0xFF;
+		real_matrix4x3 inverted_matrix;
+		real_point3d transformed_point;
+		real_vector3d transformed_vector;
+		real transformed_radius;
+
+		matrix4x3_inverse(&instance->matrices[node_index], &inverted_matrix);
+		matrix4x3_transform_point(&inverted_matrix, point, &transformed_point);
+		matrix4x3_transform_vector(&inverted_matrix, vector, &transformed_vector);
+
+		transformed_radius = inverted_matrix.scale * radius;
+
+		if (collision_bsp_test_pill(iterator.bsp, &transformed_point, &transformed_vector, transformed_radius, result->bsp_result.t, &result->bsp_result))
+		{
+			result->bsp_reference = iterator.bsp_reference;
+			result->node_index = (short)node_index;
+			result->region_index = (short)((iterator.bsp_reference >> 24) & 0xFF);
+			hit = true;
+		}
+	}
+
+	return hit;
+}
+
+bool collision_model_get_features_in_sphere(
+	collision_model_instance const *instance,
+	real_point3d const *center,
+	real radius,
+	real height,
+	real width,
+	collision_feature_list *features)
+{
+	bool added_features = false;
+	collision_model_bsp_iterator iterator;
+
+	collision_model_bsp_iterator_new(&iterator, instance->model, instance->collision_model, instance->region_permutation_indices);
+
+	while (collision_model_bsp_iterator_next(&iterator))
+	{
+		long node_index = iterator.bsp_reference & 0xFF;
+		real_matrix4x3 const *matrix = &instance->matrices[node_index];
+		real_matrix4x3 inverted_matrix;
+		real_point3d transformed_center;
+		real transformed_radius;
+		collision_bsp_test_sphere_result result;
+
+		matrix4x3_inverse(matrix, &inverted_matrix);
+		matrix4x3_transform_point(&inverted_matrix, center, &transformed_center);
+
+		transformed_radius = inverted_matrix.scale * radius;
+
+		if (collision_bsp_test_sphere(iterator.bsp, 0, NULL, &transformed_center, transformed_radius, &result))
+		{
+			collision_bsp_get_features_in_sphere(iterator.bsp, &result, matrix, height, width, instance->object_index, iterator.bsp_reference, features);
+
+			added_features = true;
+		}
+	}
+
+	return added_features;
 }
 
 void render_debug_collision_model(

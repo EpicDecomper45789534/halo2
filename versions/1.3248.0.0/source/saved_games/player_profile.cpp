@@ -42,7 +42,12 @@ bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const
 void build_default_search(s_player_profile_search *search);
 static void build_default_profile(s_player_profile *profile, long default_player_profile_index);
 bool player_profile_read(long player_profile_index, s_player_profile *profile);
+static void player_profile_fixup(s_player_profile *profile);
 static bool player_profile_write(long player_profile_index, s_player_profile *profile);
+
+/* ---------- globals */
+
+extern bool (*g_shell_load_player_profile)(e_controller_index, s_player_profile *);
 
 /* ---------- code */
 
@@ -128,6 +133,24 @@ long player_profile_new(e_controller_index controller_index, wchar_t *const new_
 	}
 
 	return player_profile_index;
+}
+
+bool player_profile_get(long player_profile_index, s_player_profile *profile)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 172, profile);
+
+	if (player_profile_index == NONE)
+	{
+		build_default_profile(profile, 0);
+	}
+	else
+	{
+		success = player_profile_read(player_profile_index, profile);
+	}
+
+	return success;
 }
 
 bool player_profile_get_by_name(wchar_t const *saved_game_file_name, s_player_profile *profile, long *out_player_profile_index)
@@ -301,9 +324,9 @@ void player_profile_initialize_default(s_player_profile *out_profile)
 	out_profile->appearance.emblem_info.background_emblem_index = 0;
 	out_profile->flags.set(_profile_flag_guest, true);
 	out_profile->controller_settings.look_sensitivity = k_default_look_sensitivity;
-	out_profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
+	out_profile->controller_settings.look_sensitivity_y = k_default_look_sensitivity;
 	out_profile->controller_settings.unknown1C = 0;
-	out_profile->controller_settings.unknown1D = k_default_look_sensitivity;
+	out_profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
 	out_profile->controller_settings.flags.clear();
 	out_profile->controller_settings.unknown18 = 1.0f;
 	out_profile->controller_settings.unknown14 = 1.0f;
@@ -330,8 +353,8 @@ static void build_default_profile(s_player_profile *profile, long default_player
 	profile->appearance.emblem_info.background_emblem_index = 0;
 	profile->flags.set(_profile_flag_guest, true);
 	profile->controller_settings.look_sensitivity = k_default_look_sensitivity;
+	profile->controller_settings.look_sensitivity_y = k_default_look_sensitivity;
 	profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
-	profile->controller_settings.unknown1D = k_default_look_sensitivity;
 	profile->controller_settings.flags.clear();
 	build_default_search(&profile->search);
 
@@ -356,6 +379,55 @@ static void build_default_profile(s_player_profile *profile, long default_player
 
 	build_default_search(&profile->search);
 	build_default_controls(profile);
+}
+
+bool player_profile_read(long player_profile_index, s_player_profile *profile)
+{
+	s_player_profile temp_profile;
+	bool success;
+
+	match_assert(THIS_FILE, 490, profile!=NULL);
+
+	if (g_shell_load_player_profile)
+	{
+		success = g_shell_load_player_profile((e_controller_index)player_profile_index, &temp_profile);
+	}
+	else
+	{
+		success = saved_game_file_read_blocking(player_profile_index, &temp_profile, sizeof(s_player_profile));
+
+		temp_profile.service_tag[3] = L'\0';
+		for (long index = 2; index >= 0; index--)
+		{
+			temp_profile.service_tag[index] = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 503, L'A', L'Z');
+		}
+	}
+
+	if (success)
+	{
+		*profile = temp_profile;
+	}
+
+	player_profile_fixup(profile);
+
+	return success;
+}
+
+static void player_profile_fixup(s_player_profile *profile)
+{
+	match_assert(THIS_FILE, 464, profile != NULL);
+
+	profile->name[k_maximum_player_profile_name_length - 1] = L'\0';
+
+	if (!profile->subtitle_setting.in_range())
+	{
+		profile->subtitle_setting = _subtitle_setting_automatic;
+	}
+
+	if (!player_appearance_valid(&profile->appearance))
+	{
+		player_appearance_initialize(&profile->appearance);
+	}
 }
 
 static bool player_profile_write(long player_profile_index, s_player_profile *profile)

@@ -385,7 +385,6 @@ void input_clear_all_rumblers(void)
 	}
 }
 
-/* the tools leave the speeds away */
 void input_set_gamepad_rumbler_state(short gamepad_index, word left_speed, word right_speed, real left_trigger, real right_trigger)
 {
 	match_assert(THIS_FILE, 1337, gamepad_index>=0 && gamepad_index<k_number_of_controllers);
@@ -1545,7 +1544,7 @@ bool input_set_mouse_cooperative_level(bool force)
 bool game_in_progress(void);
 bool game_time_get_paused(void);
 extern bool g_display_rumble_status_lines;
-extern s_status_line g_rumble_status_lines[k_number_of_controllers];
+s_status_line g_rumble_status_lines[k_number_of_controllers];
 extern input_device_vibration input_vibrations[k_number_of_controllers];
 
 void input_update_rumblers(void)
@@ -1853,18 +1852,18 @@ static void apply_radial_deadzone(real deadzone, point2d const *in, point2d *out
 	}
 }
 
-static short remove_dead_zone(short value, short dead_range)
+static short remove_dead_zone(short value, short const &dead_range)
 {
 	short result = 0;
 
 	if (value > dead_range)
 	{
-		result = (short)((value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range));
+		result = (value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range);
 	}
 
 	if (value < -dead_range)
 	{
-		result = (short)((value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range));
+		result = (value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range);
 	}
 
 	return result;

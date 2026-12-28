@@ -28,6 +28,7 @@
 #include "networking/replication/replication_entity_manager_view.h"
 #include "networking/replication/replication_event_manager_view.h"
 #include "networking/session/network_observer.h"
+#include "networking/session/network_session.h"
 #include "objects/objects.h"
 #include "physics/breakable_surfaces.h"
 #include "saved_games/game_state_procs.h"
@@ -43,6 +44,9 @@
 #include "simulation/simulation_world.h"
 #include "units/unit_control.h"
 #include "units/units.h"
+
+#undef memset
+#undef memcmp
 
 /* ---------- constants */
 
@@ -112,6 +116,9 @@ s_status_line g_simulation_view_status_lines[k_simulation_world_maximum_views];
 s_status_line g_simulation_view_send_status_lines[k_simulation_world_maximum_views];
 
 static s_simulation_globals simulation_globals;
+static bool g_simulation_out_of_sync_logged; /* the name is ours */
+
+extern bool g_simulation_record_films;
 
 /* ---------- public code */
 
@@ -366,6 +373,77 @@ void simulation_build_machine_update(bool *machine_update_valid, simulation_mach
 	simulation_globals.watcher->generate_machine_update(machine_update_valid, machine_update);
 }
 
+void simulation_apply_after_game(struct simulation_update const *update)
+{
+}
+
+void determinism_debug_manager_build_verification(s_determinism_verification *verification);
+bool determinism_verification_compare(s_determinism_verification *verification, s_determinism_verification const *local_verification);
+void determinism_debug_manager_finish_verification(s_determinism_verification *verification);
+void s3d_film_stop();
+
+void simulation_build_update(bool in_progress, struct simulation_update *update)
+{
+	match_assert(THIS_FILE, 1040, simulation_globals.initialized);
+	match_assert(THIS_FILE, 1041, simulation_globals.world);
+	match_vassert(THIS_FILE, 1042, !simulation_globals.simulation_aborted, "simulation aborted inside game update!");
+	match_assert(THIS_FILE, 1043, simulation_globals.world->exists());
+	match_assert(THIS_FILE, 1044, game_in_progress());
+
+	match_assert(THIS_FILE, 1046, update);
+	memset(update, 0, sizeof(*update));
+	simulation_globals.world->build_update(in_progress, update);
+
+	if (simulation_globals.world->is_authority() && !simulation_globals.world->is_playback())
+	{
+	}
+	else if (simulation_globals.world->is_distributed() && !simulation_globals.world->is_playback())
+	{
+	}
+	else if (simulation_globals.world->is_out_of_sync())
+	{
+	}
+	else
+	{
+		bool out_of_sync = false;
+
+		if (update->update_number != simulation_globals.world->get_next_update_number())
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:global: OUT OF SYNC, update number differs, update [#%d] != next [#%d]", update->update_number, simulation_globals.world->get_next_update_number()));
+			out_of_sync = true;
+		}
+		else if (update->verify_game_time != simulation_globals.world->get_time())
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:global: OUT OF SYNC, update time differs, update [#%d] time [%d] != local time %d", update->update_number, update->verify_game_time, simulation_globals.world->get_time_if_in_progress()));
+			out_of_sync = true;
+		}
+		else
+		{
+			random_seed_allow_use();
+			if (update->verify_random_seed != get_random_seed())
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:global: OUT OF SYNC, random seed differs, update [#%d] time [%d] seed [0x%08X] (local seed [0x%08X])", update->update_number, update->verify_game_time, update->verify_random_seed, get_random_seed()));
+				out_of_sync = true;
+			}
+			random_seed_disallow_use();
+		}
+
+		s_determinism_verification local_verification;
+		determinism_debug_manager_build_verification(&local_verification);
+		if (!determinism_verification_compare(&update->determinism_verification, &local_verification))
+		{
+			out_of_sync = true;
+		}
+		determinism_debug_manager_finish_verification(&update->determinism_verification);
+
+		if (out_of_sync && !network_globals.allow_out_of_sync)
+		{
+			s3d_film_stop();
+			simulation_globals.world->go_out_of_sync(true);
+		}
+	}
+}
+
 void simulation_queue_player_update(simulation_player_update const *player_update);
 
 void simulation_build_player_updates()
@@ -496,6 +574,74 @@ void simulation_dispose()
 		simulation_globals.watcher = NULL;
 		simulation_globals.type_collection = NULL;
 		simulation_globals.initialized = false;
+	}
+}
+
+void simulation_gamestate_entities_initialize_for_new_map();
+bool saved_film_record_last_game(game_options const *options);
+
+/* the name is ours */
+static void simulation_film_start_recording(game_options const *options)
+{
+	match_assert(THIS_FILE, 1836, !simulation_globals.recording_film);
+
+	if (options->unknown2BC)
+	{
+		if (options->machines.local_machine_exists)
+		{
+			for (long player_index = 0; player_index < k_maximum_players; player_index++)
+			{
+				if (options->players[player_index].valid && memcmp(&options->players[player_index].machine_identifier, &options->machines.local_machine_identifier, sizeof(s_machine_identifier)) == 0)
+				{
+					match_assert(THIS_FILE, 1854, options->players[player_index].controller_index>=0 && options->players[player_index].controller_index<k_number_of_controllers);
+					break;
+				}
+			}
+		}
+
+		if (g_simulation_record_films && saved_film_record_last_game(options))
+		{
+			simulation_globals.recording_film = true;
+		}
+		else
+		{
+			simulation_globals.recording_film = false;
+		}
+	}
+}
+
+void simulation_initialize_for_new_map()
+{
+	match_assert(THIS_FILE, 253, simulation_globals.initialized);
+
+	if (!main_game_reset_in_progress())
+	{
+		c_simulation_distributed_world *distributed_world = NULL;
+
+		simulation_gamestate_entities_initialize_for_new_map();
+		simulation_globals.simulation_fatal_error = false;
+		simulation_globals.simulation_aborted = false;
+		simulation_globals.save_and_exit_pending = false;
+		g_simulation_out_of_sync_logged = false;
+
+		game_options const *options = game_options_get();
+		simulation_film_start_recording(options);
+
+		if (game_is_distributed() && !game_is_playback())
+		{
+			distributed_world = network_allocate_simulation_distributed_world();
+		}
+
+		match_assert(THIS_FILE, 289, simulation_globals.world);
+		simulation_globals.world->initialize_world(game_simulation_get(), simulation_globals.type_collection, simulation_globals.watcher, distributed_world);
+		match_assert(THIS_FILE, 291, simulation_globals.world->exists());
+
+		match_assert(THIS_FILE, 294, simulation_globals.watcher);
+		simulation_globals.watcher->initialize_watcher(simulation_globals.world);
+		simulation_globals.watcher->setup_connection();
+
+		game_results_initialize_for_new_map();
+		simulation_globals.simulation_in_initial_state = true;
 	}
 }
 
@@ -645,8 +791,6 @@ bool simulation_boot_machine(s_machine_identifier const *machine_identifier, boo
 	return simulation_globals.watcher->boot_machine(machine_identifier, notify, reason);
 }
 
-#undef memset
-#undef memcmp
 bool simulation_update_read_from_buffer(struct simulation_update *update, long buffer_size, byte const *buffer)
 {
 	c_bitstream decoded_update((byte *)buffer, buffer_size);
@@ -900,7 +1044,7 @@ void simulation_abort_immediate(e_simulation_abort_reason abort_reason)
 }
 
 void simulation_gamestate_entities_dispose_from_old_map();
-void saved_film_stop_recording();
+void saved_film_close();
 
 void simulation_dispose_from_old_map()
 {
@@ -916,7 +1060,7 @@ void simulation_dispose_from_old_map()
 		simulation_gamestate_entities_dispose_from_old_map();
 		if (simulation_globals.recording_film)
 		{
-			saved_film_stop_recording();
+			saved_film_close();
 			simulation_globals.recording_film = false;
 		}
 	}
@@ -944,6 +1088,70 @@ void simulation_get_film_description(c_static_string<260> *game_description)
 	csstrnzcpy(short_map_name, scenario_name, NUMBEROF(short_map_name));
 	match_assert(THIS_FILE, 2432, game_description);
 	game_description->print("lastfilm");
+}
+
+void simulation_initialize_for_saved_game(long game_state_proc_flags)
+{
+	match_assert(THIS_FILE, 443, simulation_globals.initialized);
+
+	if (TEST_FLAG(game_state_proc_flags, _flush_networking_bit))
+	{
+		network_life_cycle_end();
+		if (game_simulation_get() == _game_simulation_local && simulation_globals.world->is_local())
+		{
+			simulation_globals.world->disconnect();
+			simulation_clear_errors();
+		}
+		else
+		{
+			simulation_dispose_from_old_map();
+
+			if (game_is_distributed() && !game_is_playback())
+			{
+				game_engine_detach_from_simulation();
+				objects_detach_from_simulation();
+				breakable_surfaces_detach_from_simulation();
+			}
+
+			game_simulation_set(_game_simulation_local);
+			simulation_initialize_for_new_map();
+		}
+
+		match_assert(THIS_FILE, 517, simulation_globals.world->is_local());
+		match_assert(THIS_FILE, 518, !network_life_cycle_in_game_session(NULL));
+	}
+
+	switch (simulation_globals.world->get_world_type())
+	{
+	case _simulation_world_type_synchronous_authority:
+		game_simulation_set(_game_simulation_synchronous_server);
+		break;
+	case _simulation_world_type_synchronous_client:
+		game_simulation_set(_game_simulation_synchronous_client);
+		break;
+	case _simulation_world_type_distributed_authority:
+		game_simulation_set(_game_simulation_distributed_server);
+		break;
+	case _simulation_world_type_distributed_client:
+		game_simulation_set(_game_simulation_distributed_client);
+		break;
+	case _simulation_world_type_local:
+		game_simulation_set(_game_simulation_local);
+		break;
+	case _simulation_world_type_none:
+		game_simulation_set(_game_simulation_none);
+		break;
+	case _simulation_world_type_playback:
+		break;
+	default:
+		match_vassert(THIS_FILE, 556, false, "unreachable");
+		break;
+	}
+
+	simulation_globals.world->delete_all_players();
+	simulation_globals.watcher->handle_new_gamestate(game_state_proc_flags);
+	simulation_globals.world->recreate_players(game_simulation_get());
+	simulation_globals.gamestate_load_in_progress = false;
 }
 
 void simulation_status_lines_update()
@@ -1476,6 +1684,63 @@ bool simulation_fill_film_updates()
 	}
 
 	return true;
+}
+
+bool network_life_cycle_in_squad_session(c_network_session **out_active_squad_session);
+void determinism_debug_manager_enable_logging(bool enable);
+void main_halt_and_display_errors();
+
+/* the names of the two are ours */
+void determinism_debug_manager_save_determinism_failure();
+void determinism_debug_manager_save_protocol_failure(long reason);
+
+void simulation_update_out_of_sync()
+{
+	bool abort_simulation = false;
+
+	if (simulation_globals.world->is_out_of_sync() && simulation_globals.world->is_authority())
+	{
+		error(_error_category_generic, _error_silent, "networking:simulation: authority world out of sync, aborting simulation");
+		abort_simulation = true;
+	}
+
+	{
+		c_network_session *session = NULL;
+
+		if (network_life_cycle_in_squad_session(&session) && session->out_of_sync())
+		{
+			if (session->out_of_sync_determinism_failure() && !g_simulation_out_of_sync_logged)
+			{
+				if (simulation_globals.world->is_out_of_sync_determinism_failure())
+				{
+					determinism_debug_manager_save_determinism_failure();
+					determinism_debug_manager_enable_logging(true);
+					network_globals.disable_timeout = false;
+				}
+				else if (simulation_globals.world->is_authority())
+				{
+					determinism_debug_manager_save_protocol_failure(NONE);
+				}
+				g_simulation_out_of_sync_logged = true;
+			}
+
+			error(_error_category_generic, _error_silent, "networking:simulation: network session out of sync (%s), aborting simulation", session->out_of_sync_determinism_failure() ? "determinism-failure" : "protocol-failure");
+			abort_simulation = true;
+		}
+	}
+
+	if (abort_simulation)
+	{
+		if (network_life_cycle_get_state() == _life_cycle_state_none)
+		{
+			NETWORK_EVENT(_network_event_level_critical, ("networking:simulation: out of sync, life cycle is not running, we must halt"));
+			main_halt_and_display_errors();
+		}
+		else
+		{
+			simulation_abort_immediate(_simulation_abort_reason_out_of_sync);
+		}
+	}
 }
 
 void simulation_update()

@@ -43,6 +43,13 @@ struct widget_datum
 	long next_widget_index;
 };
 
+/* ---------- prototypes */
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 /* ---------- globals */
 
 s_data_array *widget_data;
@@ -271,4 +278,126 @@ bool widgets_need_lighting(long widget_index)
 	}
 
 	return result;
+}
+
+bool widgets_render_build_default(long shader_index, short collection_type, long level_of_detail, long render_layer, long pass_index, long user_data, s_rendered_geometry *rendered_geometry)
+{
+	bool result;
+
+	match_assert(THIS_FILE, 318, rendered_geometry);
+
+	rendered_geometry->geometry_type = _rendered_geometry_type_widget;
+	rendered_geometry->secondary_sort_key = NONE;
+	rendered_geometry->primary_sort_key = NONE;
+	rendered_geometry->implementation_index = (byte)rasterizer_xbox_get_default_shader_implementation_index(shader_index, level_of_detail, pass_index, render_layer, true, false);
+
+	if (render_layer == _render_layer_lightmap_indirect)
+	{
+		if (render_default_lighting)
+		{
+			rendered_geometry->implementation_index = 3;
+		}
+		else
+		{
+			rendered_geometry->implementation_index = 2;
+		}
+	}
+	else if (render_layer == _render_layer_shadow_buffer_generate)
+	{
+		rendered_geometry->implementation_index = (byte)render_light_get_implementation_shadow_buffer_generate(true, false);
+	}
+
+	result = rendered_geometry->implementation_index != UNSIGNED_CHAR_MAX;
+	if (result)
+	{
+		rendered_geometry->pass_implementation = shader_get_pass_implementation(shader_index, level_of_detail, render_layer, pass_index, 0);
+		rendered_geometry->vertex_shader_class = _vertex_shader_class_worldspace;
+		rendered_geometry->extern_info = NULL;
+	}
+
+	return result;
+}
+
+void widgets_submit(short collection_type, long object_index, unsigned long flags)
+{
+	object_datum *object = object_get(object_index);
+	long widget_index = object->object.first_widget_index;
+
+	profile_enter(L"render_widgets");
+
+	while (widget_index != NONE)
+	{
+		widget_datum *widget = widget_get(widget_index);
+		widget_type_definition *type_definition = widget_type_definition_get(widget->type);
+		bool should_render = (collection_type != _visibility_collection_type_lightmap_shadow || (flags & FLAG(_visible_item_shadow_casting_bit)))
+			&& (collection_type != _visibility_collection_type_light || (flags & FLAG(_visible_item_lit_bit)));
+
+		if (should_render)
+		{
+			if (type_definition->render_opaque_proc)
+			{
+				render_submit_shader_and_part_to_primitive(
+					collection_type,
+					type_definition->get_shader_index_proc(widget->type_datum_index),
+					NONE,
+					WIDGET_SCREEN_PIXELS,
+					widgets_render_build_default,
+					type_definition->render_opaque_proc,
+					type_definition->render_transparent_proc,
+					NONE,
+					widget->type_datum_index,
+					&object->object.bounding_sphere_center,
+					NULL);
+			}
+
+			if (type_definition->render_submit_proc)
+			{
+				type_definition->render_submit_proc(collection_type, widget->type_datum_index);
+			}
+		}
+
+		widget_index = widget->next_widget_index;
+	}
+
+	profile_exit();
+}
+
+void widgets_render(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	long widget_index = object->object.first_widget_index;
+
+	profile_enter(L"render_widgets");
+
+	while (widget_index != NONE)
+	{
+		widget_datum *widget = widget_get(widget_index);
+		widget_type_definition *type_definition = widget_type_definition_get(widget->type);
+
+		if (type_definition->render_proc)
+		{
+			type_definition->render_proc(object_index, widget->type_datum_index);
+		}
+
+		widget_index = widget->next_widget_index;
+	}
+
+	profile_exit();
+}
+
+void widgets_update(real dt)
+{
+	profile_enter(L"widgets_update");
+
+	for (short type = 0; type < NUMBER_OF_WIDGET_TYPES; type++)
+	{
+		widget_type_definition *type_definition = widget_type_definition_get(type);
+
+		if (type_definition->update)
+		{
+			type_definition->update(dt);
+		}
+	}
+
+	profile_exit();
 }

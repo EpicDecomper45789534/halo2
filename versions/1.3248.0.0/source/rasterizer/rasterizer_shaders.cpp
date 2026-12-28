@@ -116,9 +116,51 @@ enum e_shader_switch_extern
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\rasterizer_shaders.cpp"
 
+/* ---------- structures */
+
+/* what the shaders need from the host */
+struct s_rasterizer_game_engine
+{
+#define ENGINE_SLOT(n) virtual void unknown_##n() = 0
+#define ENGINE_SLOTS(n) \
+	ENGINE_SLOT(n##0); ENGINE_SLOT(n##1); ENGINE_SLOT(n##2); ENGINE_SLOT(n##3); ENGINE_SLOT(n##4); \
+	ENGINE_SLOT(n##5); ENGINE_SLOT(n##6); ENGINE_SLOT(n##7); ENGINE_SLOT(n##8); ENGINE_SLOT(n##9)
+	ENGINE_SLOTS(0);
+	ENGINE_SLOTS(1);
+	ENGINE_SLOTS(2);
+	ENGINE_SLOTS(3);
+	ENGINE_SLOTS(4);
+	ENGINE_SLOTS(5);
+	ENGINE_SLOTS(6);
+	ENGINE_SLOT(70);
+	ENGINE_SLOT(71);
+	ENGINE_SLOT(72);
+	ENGINE_SLOT(73);
+	virtual void get_player_colors(void *player_identifier, pixel32 *tertiary_color, pixel32 *quaternary_color, pixel32 *secondary_color) = 0;
+	ENGINE_SLOT(75);
+	ENGINE_SLOT(76);
+	ENGINE_SLOT(77);
+	ENGINE_SLOT(78);
+	ENGINE_SLOT(79);
+	ENGINE_SLOTS(8);
+	ENGINE_SLOT(90);
+	ENGINE_SLOT(91);
+	ENGINE_SLOT(92);
+	ENGINE_SLOT(93);
+	ENGINE_SLOT(94);
+	ENGINE_SLOT(95);
+	ENGINE_SLOT(96);
+	virtual pixel32 get_hud_color(long user_index, pixel32 color) = 0;
+#undef ENGINE_SLOTS
+#undef ENGINE_SLOT
+};
+
 /* ---------- prototypes */
 
 real get_active_camo_amount(long object_index);
+void *shell_get_game_engine(void);
+long game_engine_object_get_emblem_player(long object_index);
+void rasterizer_set_texture_override(void *player_identifier);
 
 /* ---------- code */
 
@@ -272,6 +314,317 @@ real rasterizer_get_shader_value_extern(long extern_index)
 	}
 
 	return result;
+}
+
+real get_active_camo_amount(long object_index)
+{
+	object_datum *object = (object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_all);
+	real active_camo_amount = 0.0f;
+
+	while (object)
+	{
+		if (object->object.object_identifier.get_type() == _object_type_biped)
+		{
+			unit_datum *unit = unit_get(object_index);
+
+			active_camo_amount = unit->unit.active_camouflage;
+			break;
+		}
+		else if (object->object.parent_object_index != NONE)
+		{
+			object_index = object->object.parent_object_index;
+			object = object_get(object_index);
+		}
+		else
+		{
+			object = NULL;
+		}
+	}
+
+	return PIN(active_camo_amount, 0.0f, 1.0f);
+}
+
+void rasterizer_get_shader_color_extern(long extern_index, real_rgb_color *color)
+{
+	s_render_fog const *render_fog = &global_window_parameters.fog;
+
+	switch (extern_index)
+	{
+	case _shader_color_extern_camera_forward:
+		color->red = global_window_parameters.camera.forward.i;
+		color->green = global_window_parameters.camera.forward.j;
+		color->blue = global_window_parameters.camera.forward.k;
+		break;
+	case _shader_color_extern_change_color_primary:
+	case _shader_color_extern_change_color_secondary:
+	case _shader_color_extern_change_color_tertiary:
+	case _shader_color_extern_change_color_quaternary:
+	{
+		long change_color_index;
+
+		switch (extern_index)
+		{
+		case _shader_color_extern_change_color_primary:
+			change_color_index = 0;
+			break;
+		case _shader_color_extern_change_color_secondary:
+			change_color_index = 1;
+			break;
+		case _shader_color_extern_change_color_tertiary:
+			change_color_index = 2;
+			break;
+		case _shader_color_extern_change_color_quaternary:
+			change_color_index = 3;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 282);
+			break;
+		}
+
+		if (global_rasterizer_state.extern_info && change_color_index >= 0 && change_color_index < global_rasterizer_state.extern_info->change_color_count)
+		{
+			pixel32 pixel_color;
+
+			pixel_color = global_rasterizer_state.extern_info->change_colors[change_color_index];
+
+			pixel32_to_real_rgb_color(pixel_color, color);
+		}
+		else
+		{
+			*color = *global_real_rgb_white;
+		}
+
+		/* the armor colors and the emblem of a player come from the host */
+		if (shell_get_game_engine() && global_rasterizer_state.extern_info)
+		{
+			long player_index = game_engine_object_get_emblem_player(global_rasterizer_state.extern_info->context);
+
+			if (player_index != NONE)
+			{
+				void *player_identifier = *(void **)((byte *)datum_get(player_data, player_index) + 8);
+				pixel32 tertiary_color = 0;
+				pixel32 quaternary_color = 0;
+				pixel32 secondary_color = 0;
+				s_rasterizer_game_engine *engine = (s_rasterizer_game_engine *)shell_get_game_engine();
+
+				engine->get_player_colors(player_identifier, &tertiary_color, &quaternary_color, &secondary_color);
+
+				switch (extern_index)
+				{
+				case _shader_color_extern_change_color_primary:
+					break;
+				case _shader_color_extern_change_color_secondary:
+					if (object_header_get(global_rasterizer_state.extern_info->context)->type > 0)
+					{
+						pixel32_to_real_rgb_color(secondary_color, color);
+					}
+					break;
+				case _shader_color_extern_change_color_tertiary:
+					pixel32_to_real_rgb_color(tertiary_color, color);
+					rasterizer_set_texture_override(player_identifier);
+					break;
+				case _shader_color_extern_change_color_quaternary:
+					pixel32_to_real_rgb_color(quaternary_color, color);
+					break;
+				default:
+					match_unreachable(THIS_FILE, 331);
+					break;
+				}
+			}
+		}
+		break;
+	}
+	case _shader_color_extern_light_diffuse:
+		real inverse_patchy_range; // for the patchy fog plane at the end; its place on the stack shows that it is declared here
+
+		*color = global_rasterizer_state.light.constants.diffuse_color;
+		break;
+	case _shader_color_extern_light_specular:
+		*color = global_rasterizer_state.light.constants.specular_color;
+		break;
+	case _shader_color_extern_lightmap_direct_direction:
+	{
+		real_rgb_color const *source = global_rasterizer_state.extern_info == NULL ? &global_real_argb_black->rgb : (real_rgb_color const *)&global_rasterizer_state.extern_info->lighting.distant_lights[0].direction;
+
+		*color = *source;
+		break;
+	}
+	case _shader_color_extern_lightmap_direct_color:
+	{
+		real_rgb_color const *source = global_rasterizer_state.extern_info == NULL ? &global_real_argb_black->rgb : &global_rasterizer_state.extern_info->lighting.distant_lights[0].color;
+
+		*color = *source;
+		color->red *= rasterizer_debug_options.LMO_direct;
+		color->green *= rasterizer_debug_options.LMO_direct;
+		color->blue *= rasterizer_debug_options.LMO_direct;
+		break;
+	}
+	case _shader_color_extern_lightmap_indirect_direction:
+	{
+		real_rgb_color const *source = global_rasterizer_state.extern_info == NULL ? &global_real_argb_black->rgb : (real_rgb_color const *)&global_rasterizer_state.extern_info->lighting.distant_lights[1].direction;
+
+		*color = *source;
+		break;
+	}
+	case _shader_color_extern_lightmap_indirect_color:
+	{
+		real_rgb_color const *source = global_rasterizer_state.extern_info == NULL ? &global_real_argb_black->rgb : &global_rasterizer_state.extern_info->lighting.distant_lights[1].color;
+
+		*color = *source;
+		color->red *= rasterizer_debug_options.LMO_indirect;
+		color->green *= rasterizer_debug_options.LMO_indirect;
+		color->blue *= rasterizer_debug_options.LMO_indirect;
+		break;
+	}
+	case _shader_color_extern_lightmap_specular_color:
+	{
+		real_rgb_color const *source = global_rasterizer_state.extern_info == NULL ? &global_real_argb_black->rgb : &global_rasterizer_state.extern_info->lighting.distant_lights[0].color;
+
+		*color = *source;
+		color->red = PIN(color->red * global_rasterizer_state.shader_lightmap_specular_brightness, 0.0f, 1.0f);
+		color->green = PIN(color->green * global_rasterizer_state.shader_lightmap_specular_brightness, 0.0f, 1.0f);
+		color->blue = PIN(color->blue * global_rasterizer_state.shader_lightmap_specular_brightness, 0.0f, 1.0f);
+		color->red *= rasterizer_debug_options.LMO_specular;
+		color->green *= rasterizer_debug_options.LMO_specular;
+		color->blue *= rasterizer_debug_options.LMO_specular;
+		break;
+	}
+	case _shader_color_extern_lightmap_specular_color_half:
+	{
+		real_rgb_color const *source = global_rasterizer_state.extern_info == NULL ? &global_real_argb_black->rgb : &global_rasterizer_state.extern_info->lighting.distant_lights[0].color;
+
+		*color = *source;
+		color->red = PIN(0.5f * color->red * global_rasterizer_state.shader_lightmap_specular_brightness, 0.0f, 1.0f);
+		color->green = PIN(0.5f * color->green * global_rasterizer_state.shader_lightmap_specular_brightness, 0.0f, 1.0f);
+		color->blue = PIN(0.5f * color->blue * global_rasterizer_state.shader_lightmap_specular_brightness, 0.0f, 1.0f);
+		color->red *= rasterizer_debug_options.LMO_specular;
+		color->green *= rasterizer_debug_options.LMO_specular;
+		color->blue *= rasterizer_debug_options.LMO_specular;
+		break;
+	}
+	case _shader_color_extern_lightmap_ambient_color:
+	{
+		real_rgb_color const *source = global_rasterizer_state.extern_info == NULL ? &global_real_argb_black->rgb : &global_rasterizer_state.extern_info->lighting.ambient_color;
+
+		*color = *source;
+		color->red = PIN((1.0f + global_rasterizer_state.shader_lightmap_ambient_bias) * color->red, 0.0f, 1.0f);
+		color->green = PIN((1.0f + global_rasterizer_state.shader_lightmap_ambient_bias) * color->green, 0.0f, 1.0f);
+		color->blue = PIN((1.0f + global_rasterizer_state.shader_lightmap_ambient_bias) * color->blue, 0.0f, 1.0f);
+		color->red *= rasterizer_debug_options.LMO_ambient;
+		color->green *= rasterizer_debug_options.LMO_ambient;
+		color->blue *= rasterizer_debug_options.LMO_ambient;
+		break;
+	}
+	case _shader_color_extern_fog_atmospheric_color:
+		*color = global_window_parameters.fog.atmospheric_color;
+		break;
+	case _shader_color_extern_fog_planar_color:
+		*color = global_window_parameters.fog.planar_color;
+		break;
+	case _shader_color_extern_render_fog_atmospheric_color:
+		*color = render_fog->atmospheric_color;
+		break;
+	case _shader_color_extern_render_fog_atmospheric_color_scaled:
+		color->red = render_fog->atmospheric_max_density * render_fog->atmospheric_color.red;
+		color->green = render_fog->atmospheric_max_density * render_fog->atmospheric_color.green;
+		color->blue = render_fog->atmospheric_max_density * render_fog->atmospheric_color.blue;
+		break;
+	case _shader_color_extern_render_fog_secondary_color:
+		*color = render_fog->secondary_color;
+		break;
+	case _shader_color_extern_render_fog_secondary_color_scaled:
+		color->red = render_fog->atmospheric_secondary_max_density * render_fog->secondary_color.red;
+		color->green = render_fog->atmospheric_secondary_max_density * render_fog->secondary_color.green;
+		color->blue = render_fog->atmospheric_secondary_max_density * render_fog->secondary_color.blue;
+		break;
+	case _shader_color_extern_render_fog_sky_color:
+		*color = render_fog->sky_fog_color;
+		break;
+	case _shader_color_extern_render_fog_sky_color_scaled:
+		color->red = render_fog->sky_fog_max_density * render_fog->sky_fog_color.red;
+		color->green = render_fog->sky_fog_max_density * render_fog->sky_fog_color.green;
+		color->blue = render_fog->sky_fog_max_density * render_fog->sky_fog_color.blue;
+		break;
+	case _shader_color_extern_render_fog_planar_color:
+		*color = render_fog->planar_color;
+		break;
+	case _shader_color_extern_render_fog_planar_color_scaled:
+		color->red = render_fog->planar_max_density * render_fog->planar_color.red;
+		color->green = render_fog->planar_max_density * render_fog->planar_color.green;
+		color->blue = render_fog->planar_max_density * render_fog->planar_color.blue;
+		break;
+	case _shader_color_extern_hud_primary_color:
+	case _shader_color_extern_hud_secondary_color:
+	case _shader_color_extern_hud_color0:
+	case _shader_color_extern_hud_color1:
+	case _shader_color_extern_hud_color2:
+	case _shader_color_extern_hud_color3:
+	{
+		s_rasterizer_game_engine *engine = (s_rasterizer_game_engine *)shell_get_game_engine();
+
+		/* the host can replace the colors of the HUD */
+		auto get_hud_color = [&](real_rgb_color const &source)
+		{
+			real_rgb_color result = source;
+
+			if (engine)
+			{
+				pixel32 pixel_color = 0xff000000 | ((pixel32)(source.red * 255.0f) << 16) | ((pixel32)(source.green * 255.0f) << 8) | (pixel32)(source.blue * 255.0f);
+
+				pixel_color = engine->get_hud_color(render.user_index, pixel_color);
+				result.red = ((pixel_color >> 16) & 0xff) / 255.0f;
+				result.green = ((pixel_color >> 8) & 0xff) / 255.0f;
+				result.blue = (pixel_color & 0xff) / 255.0f;
+			}
+
+			return result;
+		};
+
+		switch (extern_index)
+		{
+		case _shader_color_extern_hud_primary_color:
+			*color = get_hud_color(new_hud_global_shader_data.primary_color);
+			break;
+		case _shader_color_extern_hud_secondary_color:
+			*color = get_hud_color(new_hud_global_shader_data.secondary_color);
+			break;
+		case _shader_color_extern_hud_color0:
+			*color = get_hud_color(new_hud_global_shader_data.color0);
+			break;
+		case _shader_color_extern_hud_color1:
+			*color = get_hud_color(new_hud_global_shader_data.color1);
+			break;
+		case _shader_color_extern_hud_color2:
+			*color = get_hud_color(new_hud_global_shader_data.color2);
+			break;
+		case _shader_color_extern_hud_color3:
+			*color = get_hud_color(new_hud_global_shader_data.color3);
+			break;
+		}
+		break;
+	}
+	case _shader_color_extern_active_camo_amount:
+		color->red = get_active_camo_amount(global_rasterizer_state.extern_info->context);
+		color->green = color->red;
+		color->blue = color->red;
+		break;
+	case _shader_color_extern_patchy_fog_plane:
+		if (render.fog.patchy_fog_definition_index != NONE && render.fog.patchy_min_distance < render.fog.patchy_max_distance)
+		{
+			inverse_patchy_range = 1.0f / (render.fog.patchy_max_distance - render.fog.patchy_min_distance);
+			color->red = -inverse_patchy_range * render.camera.forward.i;
+			color->green = -inverse_patchy_range * render.camera.forward.j;
+			color->blue = -inverse_patchy_range * render.camera.forward.k;
+		}
+		else
+		{
+			*color = global_real_argb_black->rgb;
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 520);
+		break;
+	}
 }
 
 long rasterizer_get_shader_switch_extern(long extern_index, unsigned long available_layer_flags)

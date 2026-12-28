@@ -67,6 +67,8 @@
 
 #undef memset
 
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
+__forceinline real _real_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound);
 long game_ticks_to_scaled_ticks(long ticks);
 void unit_throw_grenade_move_to_hand(long unit_index);
 
@@ -4204,7 +4206,6 @@ void unit_throw_grenade_move_to_hand(long unit_index)
 	}
 }
 
-extern real const k_very_short_interpolation_time;
 
 bool unit_action_weapon_reaction_submit_helper(long unit_index, unit_action_request const *request)
 {
@@ -4406,12 +4407,7 @@ bool unit_is_in_entering_state(long unit_index);
 string_id unit_get_best_seat_entrance_animation(long unit_index, long parent_unit_index, short seat_index, real_point3d *entry_point, real_point3d *entry_facing);
 void object_attach_to_marker(long parent_object_index, string_id parent_marker_name, long object_index, string_id child_marker_name);
 void *object_header_block_get_with_count(long object_index, object_header_block_reference const *reference, unsigned int element_size, long *count);
-extern real const k_short_interpolation_time;
-bool h2a2_sub_180d4e820(long unit_index);
-void h2a2_sub_180ba9420(long unit_index, long parent_unit_index);
-void h2a2_sub_180ca46b0(long unit_index, long parent_unit_index);
-void h2a2_sub_180bc3100(long actor_index, long parent_unit_index);
-void h2a2_sub_180bc3920(long player_index, long parent_unit_index);
+bool unit_has_shield_recharge_disabled(long unit_index);
 
 struct s_achievement_event;
 
@@ -4804,7 +4800,7 @@ bool unit_action_throw_grenade_submit(long unit_index, unit_action_request const
 			if (seat->flags.test(_unit_seat_boarding_bit))
 			{
 				if (seat->boarding_grenade_marker == _string_id_empty_string ||
-					object_get_markers_by_string_id(unit->object.parent_object_index, seat->boarding_grenade_marker, &garbage, 1) != 1)
+					1 != object_get_markers_by_string_id(unit->object.parent_object_index, seat->boarding_grenade_marker, &garbage, 1))
 				{
 					allow_throw = false;
 					grenade = NULL;
@@ -4812,100 +4808,98 @@ bool unit_action_throw_grenade_submit(long unit_index, unit_action_request const
 			}
 		}
 
-		if (!h2a2_sub_180d4e820(unit_index))
+		if (unit_has_shield_recharge_disabled(unit_index))
 		{
-			return false;
-		}
-
-		if (grenade && unit_get_grenade_count(unit_index, unit_get_current_grenade_type(unit_index)) > 0)
-		{
-			if (request->grenade.network_throw_immediate || !unit_action_state->executing_actions.test(_unit_action_grenade))
+			if (grenade && unit_get_grenade_count(unit_index, unit_get_current_grenade_type(unit_index)) > 0)
 			{
-				c_animation_channel const *animation_channel = NULL;
-				bool overheated = unit_weapon_in_overheated_loop(unit_index, _unit_weapon_set_primary);
-
-				unit_action_interrupted(unit_index, _unit_action_grenade);
-				unit_action_interrupted(unit_index, _unit_action_primary_weapon_switch);
-				unit_action_interrupted(unit_index, _unit_action_secondary_weapon_switch);
-				unit_action_interrupted(unit_index, _unit_action_primary_weapon_primary_reload);
-				unit_action_interrupted(unit_index, _unit_action_secondary_weapon_primary_reload);
-				unit_action_interrupted(unit_index, _unit_action_melee_player);
-				unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
-
-				if (request->grenade.network_throw_immediate)
+				if (request->grenade.network_throw_immediate || !unit_action_state->executing_actions.test(_unit_action_grenade))
 				{
-					unit_action_state->throw_state = _throw_wind_up;
-					unit_action_state->throw_ticks = 0;
-					unit_action_state->throw_predicted = false;
-					unit_throw_grenade_move_to_hand(unit_index);
-					unit_throw_grenade_release(unit_index, false, &request->grenade.network_aiming_origin, &request->grenade.network_aiming_vector);
-				}
-				else
-				{
-					bool animation_started = false;
+					c_animation_channel const *animation_channel = NULL;
+					bool overheated = unit_weapon_in_overheated_loop(unit_index, _unit_weapon_set_primary);
 
-					if (overheated)
+					unit_action_interrupted(unit_index, _unit_action_grenade);
+					unit_action_interrupted(unit_index, _unit_action_primary_weapon_switch);
+					unit_action_interrupted(unit_index, _unit_action_secondary_weapon_switch);
+					unit_action_interrupted(unit_index, _unit_action_primary_weapon_primary_reload);
+					unit_action_interrupted(unit_index, _unit_action_secondary_weapon_primary_reload);
+					unit_action_interrupted(unit_index, _unit_action_melee_player);
+					unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
+
+					if (request->grenade.network_throw_immediate)
 					{
-						animation_started = unit_animation_start_action(unit_index, _string_id_throw_overheated, k_unit_animation_current_weapon_config, k_short_interpolation_time, &animation_channel);
-					}
-
-					if (!overheated || !animation_started)
-					{
-						animation_started = unit_animation_start_action(unit_index, _string_id_throw_grenade, k_unit_animation_current_weapon_config, k_short_interpolation_time, &animation_channel);
-					}
-
-					if (animation_started)
-					{
-						real primary_key_time;
-
 						unit_action_state->throw_state = _throw_wind_up;
 						unit_action_state->throw_ticks = 0;
-						unit_action_state->throw_full_power_ticks = 0;
-						unit_action_state->throw_predicted = request->grenade.network_predicted;
+						unit_action_state->throw_predicted = false;
+						unit_throw_grenade_move_to_hand(unit_index);
+						unit_throw_grenade_release(unit_index, false, &request->grenade.network_aiming_origin, &request->grenade.network_aiming_vector);
+					}
+					else
+					{
+						bool animation_started = false;
 
-						match_assert(THIS_FILE, 1642, animation_channel);
-
-						primary_key_time = animation_channel->get_primary_key_time();
-
-						if (primary_key_time >= 0.0f)
+						if (overheated)
 						{
-							unit_action_state->throw_full_power_ticks = (char)game_seconds_to_ticks_round(primary_key_time);
-						}
-						else
-						{
-							error(_error_silent, "unit %s grenade-throw animation with no keyframe", object_describe(unit_index));
+							animation_started = unit_animation_start_action(unit_index, _string_id_throw_overheated, k_unit_animation_current_weapon_config, k_short_interpolation_time, &animation_channel);
 						}
 
-						if (unit->object.parent_object_index == NONE)
+						if (!overheated || !animation_started)
 						{
-							unit_align_facing_to_aiming(unit_index);
-							unit_action_send_message_to_first_person(unit_index, overheated ? _unit_message_throw_grenade_overheated : _unit_message_throw_grenade);
-							unit_unzoom(unit_index, false);
+							animation_started = unit_animation_start_action(unit_index, _string_id_throw_grenade, k_unit_animation_current_weapon_config, k_short_interpolation_time, &animation_channel);
 						}
 
-						if (grenade->throwing_effect.index != NONE)
+						if (animation_started)
 						{
-							effect_new_from_object(grenade->throwing_effect.index, NULL, unit_index, 0.0f, 0.0f, NULL, NULL);
-						}
+							real primary_key_time;
 
-						if (grenade->item.index != NONE)
-						{
-							object_definition_predict_low(grenade->item.index);
-						}
+							unit_action_state->throw_state = _throw_wind_up;
+							unit_action_state->throw_ticks = 0;
+							unit_action_state->throw_full_power_ticks = 0;
+							unit_action_state->throw_predicted = request->grenade.network_predicted;
 
-						simulation_action_unit_grenade_initiate(unit_index);
-						result = true;
+							match_assert(THIS_FILE, 1642, animation_channel);
+
+							primary_key_time = animation_channel->get_primary_key_time();
+
+							if (primary_key_time >= 0.0f)
+							{
+								unit_action_state->throw_full_power_ticks = (char)game_seconds_to_ticks_round(primary_key_time);
+							}
+							else
+							{
+								error(_error_silent, "unit %s grenade-throw animation with no keyframe", object_describe(unit_index));
+							}
+
+							if (unit->object.parent_object_index == NONE)
+							{
+								unit_align_facing_to_aiming(unit_index);
+								unit_action_send_message_to_first_person(unit_index, overheated ? _unit_message_throw_grenade_overheated : _unit_message_throw_grenade);
+								unit_unzoom(unit_index, false);
+							}
+
+							if (grenade->throwing_effect.index != NONE)
+							{
+								effect_new_from_object(grenade->throwing_effect.index, NULL, unit_index, 0.0f, 0.0f, NULL, NULL);
+							}
+
+							if (grenade->item.index != NONE)
+							{
+								object_definition_predict_low(grenade->item.index);
+							}
+
+							simulation_action_unit_grenade_initiate(unit_index);
+							result = true;
+						}
 					}
 				}
 			}
-		}
-		else if (allow_throw)
-		{
-			long user_index = user_index_from_unit_index(unit_index);
-
-			if (user_index != NONE)
+			else if (allow_throw)
 			{
-				new_hud_pulse_dashlight(user_index, _hud_dashlight_no_grenades, 1, NONE);
+				long user_index = user_index_from_unit_index(unit_index);
+
+				if (user_index != NONE)
+				{
+					new_hud_pulse_dashlight(user_index, _hud_dashlight_no_grenades, 1, NONE);
+				}
 			}
 		}
 	}
@@ -5196,20 +5190,7 @@ bool unit_action_enter_seat(long unit_index, long parent_unit_index, short seat_
 			match_assert(THIS_FILE, 3547, unit->object.parent_object_index==parent_unit_index);
 			unit->unit.parent_seat_index = seat_index;
 			simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_parent_vehicle_bit));
-			{
-				real_point3d const *a = &unit->object.bounding_sphere_center;
-				real_point3d const *b = &parent_unit->object.bounding_sphere_center;
-				match_assert(REAL_MATH_H, 1377, a && b);
-				match_assert(REAL_MATH_H, 1369, a && b);
-				real_vector3d tmp_v;
-				real_vector3d *result = &tmp_v;
-				match_assert(REAL_MATH_H, 1272, a && b && result);
-				tmp_v.j = b->y - a->y;
-				tmp_v.i = b->x - a->x;
-				tmp_v.k = b->z - a->z;
-				real dist = (real)sqrt((double)(tmp_v.j * tmp_v.j + tmp_v.i * tmp_v.i + tmp_v.k * tmp_v.k));
-				match_vassert(THIS_FILE, 3558, dist<parent_unit->object.bounding_sphere_radius+5.0f, csnzprintf(temporary, sizeof(temporary), "unit %s attached to parent %s, go get butcher (bug 23356)", object_describe(unit_index), object_describe(parent_unit_index)));
-			}
+			match_vassert(THIS_FILE, 3558, distance3d(&unit->object.bounding_sphere_center, &parent_unit->object.bounding_sphere_center)<parent_unit->object.bounding_sphere_radius+5.0f, csnzprintf(temporary, sizeof(temporary), "unit %s attached to parent %s, go get butcher (bug 23356)", object_describe(unit_index), object_describe(parent_unit_index)));
 			unit_update_driver_and_gunner(parent_unit_index);
 
 			if (is_vehicle)
@@ -5273,20 +5254,20 @@ bool unit_action_enter_seat(long unit_index, long parent_unit_index, short seat_
 			}
 
 			object_compute_node_matrices(unit_index);
-			h2a2_sub_180ba9420(unit_index, parent_unit_index);
-			h2a2_sub_180ca46b0(unit_index, parent_unit_index);
+			ai_handle_enter_vehicle(unit_index, parent_unit_index);
+			game_engine_unit_entered_vehicle(unit_index, parent_unit_index);
 			unit_unzoom(unit_index, false);
 			unit_reset_seat_acceleration_data(unit_index);
 			unit->unit.impulse_vehicle_from_seat_ticks = 0;
 
 			if (unit->unit.actor_index != NONE)
 			{
-				h2a2_sub_180bc3100(unit->unit.actor_index, unit->object.parent_object_index);
+				actor_handle_vehicle_entry(unit->unit.actor_index, unit->object.parent_object_index);
 			}
 
 			if (unit->unit.player_index != NONE)
 			{
-				h2a2_sub_180bc3920(unit->unit.player_index, unit->object.parent_object_index);
+				ai_player_handle_vehicle_entry(unit->unit.player_index, unit->object.parent_object_index);
 			}
 
 			if (unit->unit.player_index != NONE && seat->flags.test(_unit_seat_driver_bit))
@@ -5441,11 +5422,12 @@ void unit_throw_grenade_release(long unit_index, bool premature, real_point3d co
 				match_assert_valid_real_point3d(THIS_FILE, 1395, &aiming_origin);
 				match_assert_valid_real_normal3d(THIS_FILE, 1396, &aiming_vector);
 
+				real_vector3d forward = aiming_vector;
+
 				if (unit->unit.player_index != NONE)
 				{
 					s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
 					real_point3d new_grenade_origin;
-					real_vector3d forward = aiming_vector;
 					real_vector3d up;
 					real_vector3d left;
 
@@ -5462,7 +5444,7 @@ void unit_throw_grenade_release(long unit_index, bool premature, real_point3d co
 					premature = false;
 				}
 
-				scale_vector3d(&aiming_vector, unit_definition->unit.grenade_velocity, &initial_velocity);
+				scale_vector3d(&forward, unit_definition->unit.grenade_velocity, &initial_velocity);
 			}
 
 			if (premature)
@@ -5480,10 +5462,7 @@ void unit_throw_grenade_release(long unit_index, bool premature, real_point3d co
 
 				if (power_fraction < 1.0f)
 				{
-					unsigned long *seed = get_random_seed_address();
-					match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 196, seed);
-					random_seed_debug(seed, "real_random_range", "grenade-fumble-velocity", THIS_FILE, 1442);
-					real fumble_speed = k_grenade_fumble_velocity_lower_bound + (k_grenade_fumble_velocity_upper_bound - k_grenade_fumble_velocity_lower_bound) * ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX));
+					real fumble_speed = _real_random_range(get_random_seed_address(), "grenade-fumble-velocity", THIS_FILE, 1442, k_grenade_fumble_velocity_lower_bound, k_grenade_fumble_velocity_upper_bound);
 					real_vector3d fumble_velocity;
 
 					scale_vector3d(&unit->unit.aiming_vector, fumble_speed, &fumble_velocity);

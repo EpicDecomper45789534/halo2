@@ -66,6 +66,18 @@ long network_time_since(
 	return network_time_difference_msec(timestamp, network_time_get());
 }
 
+__int64 network_absolute_time_get(
+	void)
+{
+	return main_time_get_absolute();
+}
+
+long network_absolute_time_get_rate(
+	void)
+{
+	return main_time_get_absolute_rate();
+}
+
 void network_session_time_register_session_manager(
 	c_network_session_manager *session_manager)
 {
@@ -78,6 +90,25 @@ void network_session_time_deregister_session_manager(
 {
 	match_assert(THIS_FILE, 113, network_time_globals.session_manager!=NULL);
 	network_time_globals.session_manager = NULL;
+}
+
+bool network_session_time_exists(
+	s_transport_secure_identifier const *session_id)
+{
+	bool exists = false;
+
+	match_assert(THIS_FILE, 122, session_id);
+
+	if (network_time_globals.session_manager != NULL)
+	{
+		c_network_session *session = network_time_globals.session_manager->get_session(session_id);
+		if (session != NULL)
+		{
+			exists = session->time_exists();
+		}
+	}
+
+	return exists;
 }
 
 unsigned long network_session_time_get_time(

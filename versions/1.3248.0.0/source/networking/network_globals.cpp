@@ -66,7 +66,6 @@ NETWORK_GLOBALS.CPP
 #include "networking/session/network_session_manager.h"
 #include "networking/session/network_session_membership.h"
 #include "networking/session/network_text_chat_manager.h"
-#include "networking/tools/network_webstats.h"
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_address.h"
 #include "objects/object_placement.h"
@@ -77,6 +76,7 @@ NETWORK_GLOBALS.CPP
 #include "shell/shell.h"
 #include "simulation/game_interface/simulation_game_action.h"
 #include "simulation/simulation.h"
+#include "test/web_functions.h"
 #include "text/unicode.h"
 
 #include <windows.h>
@@ -394,7 +394,7 @@ void network_update()
 		panorama_update();
 		network_automation_observer_update();
 		data_mine_update();
-		network_webstats_update();
+		test_telnet_update();
 		network_map_download_update();
 		network_test();
 		network_verify();
@@ -505,7 +505,9 @@ void network_set_active_session_class(long session_class)
 		transport_reset();
 		network_restart_endpoints(g_network_active_session_class, session_class);
 
-		if (session_class == _network_session_class_xbox_live || g_shell_launch_flag_5)
+		bool online = session_class == _network_session_class_xbox_live;
+		online |= g_shell_launch_flag_5;
+		if (online)
 		{
 			unsigned long nat_type = XOnlineGetNatType();
 			NETWORK_EVENT(_network_event_level_message, ("network environment: live: nat type: %s", nat_type == 1 ? "open" : nat_type == 2 ? "moderate" : "strict"));

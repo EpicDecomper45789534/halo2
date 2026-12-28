@@ -18,6 +18,7 @@
 #include "objects/scenery_definitions.h"
 #include "physics/collision_model_definitions.h"
 #include "physics/havok.h"
+#include "physics/havok_shapes.h"
 #include "physics/physics_models.h"
 #include "scenario/scenario.h"
 #include "structures/structure_lightmap_definitions.h"
@@ -122,9 +123,53 @@ void scenery_place(long scenery_index, s_scenario_scenery *scenario_scenery)
 	object_update_collision_culling(scenery_index);
 }
 
-bool scenery_new(long object_index, object_placement_data *data, bool *out_of_memory);
+bool scenery_new(long object_index, object_placement_data *data, bool *out_of_memory)
+{
+	scenery_datum *scenery = scenery_get(object_index);
+	long mopp_index = scenery_get_mopp_index(object_index);
 
-void scenery_detach_from_physics(long scenery_index);
+	scenery_initialize_lightmap_object_index(object_index);
+	scenery->scenery.animation_relative_object_index = NONE;
+	scenery->scenery.pathfinding_policy = _pathfinding_policy_none;
+	object_set_at_rest(object_index, true);
+	scenery_animation_start_idle(object_index);
+	scenery->scenery.flags = 0;
+
+	match_assert(THIS_FILE, 158, !object_is_in_mopp_objects_list(object_index));
+
+	if (mopp_index != NONE)
+	{
+		havok_notify_mopp_object_created(object_index, mopp_index);
+	}
+
+	return true;
+}
+
+void scenery_delete(long scenery_index)
+{
+	scenery_detach_from_physics(scenery_index);
+}
+
+void scenery_detach_from_physics(long scenery_index)
+{
+	scenery_datum *scenery = scenery_get(scenery_index);
+
+	havok_notify_static_geometry_deleted();
+
+	if (!TEST_BIT(scenery->scenery.flags, _scenery_detached_from_physics_bit))
+	{
+		long mopp_index = scenery_get_mopp_index(scenery_index);
+
+		if (mopp_index != NONE)
+		{
+			havok_notify_mopp_object_deleted(scenery_index, mopp_index);
+		}
+
+		SET_BIT(scenery->scenery.flags, _scenery_detached_from_physics_bit, true);
+	}
+
+	match_assert(THIS_FILE, 195, !object_is_in_mopp_objects_list(scenery_index));
+}
 
 bool scenery_update(long scenery_index)
 {

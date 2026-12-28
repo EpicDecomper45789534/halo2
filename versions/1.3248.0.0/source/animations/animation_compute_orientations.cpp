@@ -82,12 +82,33 @@ __declspec(thread) s_compute_node_orientations_workspace g_workspace;
 
 struct s_node_correction_masks
 {
+	~s_node_correction_masks()
+	{
+		if (rotation)
+		{
+			match_free(THIS_FILE, 68, rotation);
+			rotation = NULL;
+		}
+
+		if (translation)
+		{
+			match_free(THIS_FILE, 73, translation);
+			translation = NULL;
+		}
+
+		if (scale)
+		{
+			match_free(THIS_FILE, 78, scale);
+			scale = NULL;
+		}
+	}
+
 	c_static_flags<k_max_nodes_per_animation> *rotation;
 	c_static_flags<k_max_nodes_per_animation> *translation;
 	c_static_flags<k_max_nodes_per_animation> *scale;
 };
 
-static __declspec(thread) s_node_correction_masks g_correction_masks;
+static thread_local s_node_correction_masks g_correction_masks;
 
 /* ---------- code */
 
@@ -252,6 +273,10 @@ static __forceinline void blend_translation_into_output_buffer(real_orientation 
 			output->translation.y = (g_orientation.translation.y - output->translation.y) * g_settings.blend_weight + output->translation.y;
 			output->translation.z = (g_orientation.translation.z - output->translation.z) * g_settings.blend_weight + output->translation.z;
 		}
+		else if (BLEND_METHOD != k_no_blend)
+		{
+			match_unreachable(THIS_FILE, 253);
+		}
 	}
 }
 
@@ -278,6 +303,10 @@ static __forceinline void blend_scale_into_output_buffer(real_orientation *outpu
 	else if (BLEND_METHOD == k_interpolate_blend)
 	{
 		output->scale = (g_orientation.scale - output->scale) * g_settings.blend_weight + output->scale;
+	}
+	else if (BLEND_METHOD != k_no_blend)
+	{
+		match_unreachable(THIS_FILE, 292);
 	}
 }
 
@@ -316,14 +345,15 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = &g_settings.destination_orientation_list[0];
+		g_workspace.output = g_settings.destination_orientation_list;
 	}
 
 	bit_vector = (byte const *)g_settings.rotation_bit_flags;
 	source_node_index = 0;
 	while (source_node_index < total_nodes_to_process)
 	{
-		long flags = *bit_vector++;
+		long flags = *bit_vector;
+		bit_vector++;
 		if (flags == 0)
 		{
 			source_node_index += CHAR_BITS;
@@ -359,7 +389,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 					}
 					else if (DESTINATION_MASK)
 					{
-						process_node = g_settings.destination_node_mask->test(destination_node_index);
+						process_node = g_settings.destination_node_mask->test(destination_node_index) != false;
 					}
 
 					if (process_node)
@@ -399,13 +429,13 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if constexpr (BLEND_METHOD != k_no_blend)
+						else if (BLEND_METHOD != k_no_blend)
 						{
 							blend_rotation_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}
 					}
 
-					g_workspace.rotation_node_index++;
+					++g_workspace.rotation_node_index;
 				}
 
 				if (REMAP_NODES == k_no_remapping)
@@ -437,7 +467,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = &g_settings.destination_orientation_list[0];
+		g_workspace.output = g_settings.destination_orientation_list;
 	}
 
 	bit_vector = (byte const *)g_settings.translation_bit_flags;
@@ -480,7 +510,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 					}
 					else if (DESTINATION_MASK)
 					{
-						process_node = g_settings.destination_node_mask->test(destination_node_index);
+						process_node = g_settings.destination_node_mask->test(destination_node_index) != false;
 					}
 
 					if (process_node)
@@ -555,7 +585,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = &g_settings.destination_orientation_list[0];
+		g_workspace.output = g_settings.destination_orientation_list;
 	}
 
 	bit_vector = (byte const *)g_settings.scale_bit_flags;
@@ -598,7 +628,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 					}
 					else if (DESTINATION_MASK)
 					{
-						process_node = g_settings.destination_node_mask->test(destination_node_index);
+						process_node = g_settings.destination_node_mask->test(destination_node_index) != false;
 					}
 
 					if (process_node)
@@ -638,7 +668,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if constexpr (BLEND_METHOD != k_no_blend)
+						else if (BLEND_METHOD != k_no_blend)
 						{
 							blend_scale_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}

@@ -38,15 +38,62 @@ struct s_webstats_globals
 
 /* ---------- prototypes */
 
+extern "C"
+{
+	__declspec(dllimport) unsigned short __stdcall htons(unsigned short hostshort);
+}
+
+void *shell_get_game_engine(void);
 bool network_webstats_submit(void const *buffer, long size, char const *content_type);
 
 /* ---------- globals */
+
+/* in network byte order; nothing reads them any more, the names are ours */
+static word const k_webstats_lsp_port = htons(1000);
+static word const k_webstats_upload_port = htons(80);
 
 char const *k_webstats_upload_url = "/upload_server/stats.ashx";
 
 s_webstats_globals g_webstats_globals = { false };
 
 /* ---------- code */
+
+void network_webstats_memory_initialize(
+	e_map_memory_configuration memory_configuration)
+{
+	long buffer_size = 0;
+
+	if (map_memory_configuration_is_online_campaign(memory_configuration))
+	{
+		buffer_size = k_small_upload_buffer_size;
+	}
+	else if (!map_memory_configuration_is_campaign(memory_configuration))
+	{
+		buffer_size = k_large_upload_buffer_size;
+	}
+
+	if (buffer_size > 0 && shell_get_game_engine() == NULL)
+	{
+		match_assert(THIS_FILE, 106, g_webstats_globals.upload_buffer==NULL);
+		g_webstats_globals.upload_buffer = (byte *)_physical_memory_malloc(_memory_stage_map_configuration, "webstats", buffer_size, 0, THIS_FILE, 107);
+		match_assert(THIS_FILE, 108, g_webstats_globals.upload_buffer!=NULL);
+		g_webstats_globals.upload_buffer_size = buffer_size;
+	}
+}
+
+void network_webstats_memory_dispose(
+	void)
+{
+	if (g_webstats_globals.upload_buffer != NULL)
+	{
+		g_webstats_globals.upload_client.stop();
+		match_physical_memory_free(THIS_FILE, 122, g_webstats_globals.upload_buffer);
+		g_webstats_globals.upload_buffer = NULL;
+		g_webstats_globals.upload_buffer_size = 0;
+		g_webstats_globals.upload_buffer_count = 0;
+		g_webstats_globals.upload_ready = false;
+	}
+}
 
 bool network_webstats_submit_game_results(
 	s_game_results const *game_results)
@@ -73,4 +120,10 @@ bool network_webstats_submit(
 	match_assert(THIS_FILE, 233, content_type);
 
 	return false;
+}
+
+void network_webstats_disable(
+	bool disabled)
+{
+	g_webstats_globals.disabled = disabled;
 }

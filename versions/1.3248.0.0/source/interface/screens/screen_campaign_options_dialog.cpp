@@ -29,6 +29,7 @@
 #include "memory/data.h"
 #include "saved_games/game_state.h"
 #include "saved_games/saved_game_files.h"
+#include "shell/halo_guid.h"
 #include "tag_files/string_ids.h"
 
 /* ---------- constants */
@@ -54,6 +55,10 @@ struct s_campaign_option_datum : s_datum_header
 };
 
 /* ---------- prototypes */
+
+bool game_state_query_persistent_storage_header(byte const (&header_storage)[k_maximum_game_state_header_size], s_halo_guid *out_map_id, e_campaign_difficulty_level *out_difficulty);
+void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
+void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id);
 
 /* of user_interface_dialog_callbacks.cpp; the name is ours */
 bool confirmed_start_solo_campaign(e_controller_index controller_index);
@@ -215,6 +220,56 @@ void c_campaign_options_list::item_selected(s_event_record *const &event, long c
 	if (should_transition_out)
 	{
 		get_parent_screen()->transition_out();
+	}
+}
+
+void c_campaign_options_list::update()
+{
+	c_list_widget::update();
+
+	if (g_campaign_start_state == _campaign_start_state_started)
+	{
+		get_parent_screen()->transition_out();
+		g_campaign_start_state = _campaign_start_state_none;
+	}
+
+	if (m_reading_persistent_storage_header && m_io_completion.done)
+	{
+		m_reading_persistent_storage_header = false;
+		m_resume_state = 0;
+		if (m_io_completion.success)
+		{
+			s_halo_guid map;
+			e_campaign_difficulty_level difficulty;
+
+			game_state_query_persistent_storage_header(m_persistent_storage_header, &map, &difficulty);
+			user_interface_set_selected_campaign_id(g_default_campaign_id);
+			user_interface_set_selected_campaign_map_id(map);
+			user_interface_set_selected_campaign_difficulty(difficulty);
+			user_interface_set_reload_from_persistent_storage(true);
+
+			c_screen_widget_setup_parameters setup_parameters;
+			setup_parameters.initialize(
+				get_controller_mask(),
+				_user_interface_channel_gameshell_screen,
+				_console_window,
+				&c_screen_loading_progress::load);
+			c_screen_loading_progress *screen = (c_screen_loading_progress *)setup_parameters.load();
+			match_assert(THIS_FILE, 284, screen!=NULL);
+			screen->set_loading_mode(_loading_mode_campaign);
+			get_parent_screen()->transition_out();
+			achievement_manager::get()->continue_without_achievements();
+		}
+		else
+		{
+			display_error_dialog_ok(
+				_user_interface_channel_game_error,
+				_ui_error_saved_game_cannot_be_loaded,
+				_console_window,
+				get_controller_mask(),
+				NULL,
+				NULL);
+		}
 	}
 }
 

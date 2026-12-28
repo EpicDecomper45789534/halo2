@@ -34,6 +34,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\sector_environment_objects.cpp"
 
 #define POINT_ON_PLANE_EPSILON 0.005
@@ -152,6 +154,93 @@ void environment_objects_fix_runtime_references(scenario *scenario, short bsp_in
 			object_update_collision_culling(machine_iterator.get_index());
 		}
 	}
+}
+
+long find_runtime_environment_objects(scenario *scenario, long *out_runtime_object_indices, long maximum_object_count)
+{
+	short instanced_geometry_count = 0;
+
+	match_assert(THIS_FILE, 1909, out_runtime_object_indices);
+	match_assert(THIS_FILE, 1910, scenario && scenario->scenery.count<=maximum_object_count);
+
+	memset(out_runtime_object_indices, NONE, maximum_object_count * sizeof(long));
+
+	{
+		c_object_iterator<scenery_datum> scenery_iterator;
+		scenery_iterator.begin(_object_mask_scenery, 0);
+		while (scenery_iterator.next())
+		{
+			long placement_index;
+			long scenery_index = scenery_iterator.get_index();
+			scenery_datum *scenery = scenery_iterator.get_datum();
+			placement_index = NONE;
+
+			if (scenery->object.object_identifier.find_scenario_object(&placement_index) != NULL)
+			{
+				match_assert(THIS_FILE, 1927, placement_index!=NONE);
+				match_assert(THIS_FILE, 1928, IN_RANGE(placement_index, 0, scenario->scenery.count-1));
+
+				short eo_index = (short)placement_index;
+				if (eo_index < maximum_object_count)
+				{
+					match_assert(THIS_FILE, 1933, out_runtime_object_indices[eo_index]==NONE);
+					out_runtime_object_indices[eo_index] = scenery_index;
+				}
+				else
+				{
+					break;
+				}
+			}
+		}
+	}
+
+	{
+		c_object_iterator<machine_datum> machine_iterator;
+		machine_iterator.begin(_object_mask_machine, 0);
+		while (machine_iterator.next())
+		{
+			long machine_index = machine_iterator.get_index();
+			machine_datum *machine = machine_iterator.get_datum();
+			long placement_index = NONE;
+
+			if (machine->object.object_identifier.find_scenario_object(&placement_index) != NULL)
+			{
+				match_assert(THIS_FILE, 1958, placement_index!=NONE);
+				match_assert(THIS_FILE, 1959, IN_RANGE(placement_index, 0, scenario->machines.count-1));
+
+				short eo_index = (short)(placement_index + scenario->scenery.count);
+				if (eo_index < maximum_object_count)
+				{
+					match_assert(THIS_FILE, 1964, out_runtime_object_indices[eo_index]==NONE);
+					out_runtime_object_indices[eo_index] = machine_index;
+				}
+				else
+				{
+					break;
+				}
+			}
+		}
+	}
+
+	{
+		structure_bsp *bsp = global_structure_bsp_get();
+		instanced_geometry_count = (short)bsp->instanced_geometry_instances.count;
+
+		for (short index = 0; index < instanced_geometry_count; index++)
+		{
+			short eo_index = (short)(index + scenario->machines.count + scenario->scenery.count);
+			if (eo_index < maximum_object_count)
+			{
+				out_runtime_object_indices[eo_index] = NONE;
+			}
+			else
+			{
+				break;
+			}
+		}
+	}
+
+	return scenario->scenery.count + scenario->machines.count + instanced_geometry_count;
 }
 
 short environment_object_get_node_count(long runtime_object_index)

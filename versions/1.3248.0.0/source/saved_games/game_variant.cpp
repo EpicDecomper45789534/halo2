@@ -15,6 +15,10 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\saved_games\\game_variant.cpp"
 
+/* ---------- forward declarations */
+
+class c_user_interface_storage_work_pool;
+
 /* ---------- types */
 
 class c_game_variant_block
@@ -42,6 +46,9 @@ struct s_built_in_game_variant
 };
 
 /* ---------- prototypes */
+
+long saved_game_file_create_autosave(wchar_t const *file_name);
+void user_interface_storage_save_game_variant(e_controller_index controller_index, long saved_game_file_index, s_game_variant *variant, c_user_interface_storage_work_pool *work_pool, s_mcc_game_variant const *additional_game_variant_data);
 
 static bool game_variant_write(long saved_game_file_index, s_game_variant *variant);
 
@@ -282,13 +289,6 @@ bool game_variant_save_blocking(long saved_game_file_index, s_game_variant *vari
 
 	return result;
 }
-
-// This call reads only the serialized size after the autosave storage.
-struct s_game_variant_autosave_data
-{
-	byte m_storage[0x750];
-	long m_storage_size;
-};
 
 bool saved_game_file_write_nonblocking(long saved_game_file_index, wchar_t const *new_display_name, void *buffer, long size, s_saved_game_io_completion *in_out_completion, bool autosave);
 
@@ -566,4 +566,22 @@ static bool game_variant_write(long saved_game_file_index, s_game_variant *varia
 	result = saved_game_file_write_blocking(saved_game_file_index, variant->name, &block, sizeof(block));
 
 	return result;
+}
+
+/* The name is a guess: keeps the variant of the running game as "autosave.game". */
+bool game_variant_autosave(s_game_variant *game_variant, s_mcc_game_variant const *additional_game_variant_data)
+{
+	long saved_game_file_index;
+
+	match_assert(THIS_FILE, 626, game_variant);
+	match_assert(THIS_FILE, 627, additional_game_variant_data);
+
+	saved_game_file_index = saved_game_file_create_autosave(L"autosave.game");
+	if (saved_game_file_index != NONE)
+	{
+		user_interface_storage_save_game_variant(k_no_controller, saved_game_file_index, game_variant, NULL, additional_game_variant_data);
+		return true;
+	}
+
+	return false;
 }

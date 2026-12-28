@@ -127,7 +127,7 @@ static_assert(sizeof(s_error_file_cache) == 0xE018, "error file cache");
 
 s_error_global_data error_globals;
 s_error_file_cache g_error_file_cache;
-extern s_error_report_output_buffers g_error_report_buffers;
+s_error_report_output_buffers g_error_report_buffers;
 
 struct s_error_report_globals
 {
@@ -516,6 +516,11 @@ public:
 		return m_string;
 	}
 
+	char *get_buffer()
+	{
+		return m_string;
+	}
+
 private:
 	char m_string[k_maximum_count];
 };
@@ -900,7 +905,7 @@ extern "C" __declspec(dllimport) size_t strftime(char *, size_t, char const *, t
 extern "C" int sprintf_s(char *, size_t, char const *, ...);
 extern "C" char *strchr(char const *, int);
 
-static char g_error_category_paths[k_error_category_count][260];
+static c_static_string<260> g_error_category_paths[k_error_category_count];
 
 void errors_initialize(void)
 {
@@ -922,8 +927,8 @@ void errors_initialize(void)
 			tm local_time = *_localtime64(&now);
 			char timestamp[80];
 			strftime(timestamp, sizeof(timestamp), "%m-%d-%H-%M", &local_time);
-			sprintf_s(g_error_category_paths[category], sizeof(g_error_category_paths[category]), k_category_constants[category].path, timestamp);
-			k_category_constants[category].path = g_error_category_paths[category];
+			sprintf_s(g_error_category_paths[category].get_buffer(), sizeof(g_error_category_paths[category]), k_category_constants[category].path, timestamp);
+			k_category_constants[category].path = g_error_category_paths[category].get_string();
 		}
 	}
 

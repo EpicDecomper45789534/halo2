@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
@@ -106,7 +107,7 @@ static void rasterizer_error_report_model_begin(long object_index, short flags)
 					real_matrix4x3 const *node_matrices;
 
 					node_matrices = object_get_node_matrices(object_index, &count);
-					csmemset(&skinning_storage, 0, sizeof(skinning_storage));
+					memset(&skinning_storage, 0, sizeof(skinning_storage));
 					skinning_storage.base_node_matrix_count = (word)render_model_build_skinning_for_base_nodes(model_definition->render_model.index, node_matrices, skinning_storage.matrices);
 					skinning = &skinning_storage;
 #ifdef TAG_BUILD

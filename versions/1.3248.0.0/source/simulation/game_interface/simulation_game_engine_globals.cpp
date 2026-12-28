@@ -75,12 +75,12 @@ void c_simulation_game_engine_globals_definition::write_creation_description_to_
 	csnzprintf(buffer, buffer_length, "game engine global creation: relevance=%5.3f", relevance);
 }
 
-void c_simulation_game_engine_globals_definition::entity_creation_encode(long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet)
+void c_simulation_game_engine_globals_definition::entity_creation_encode(long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, bool use_entity_index)
 {
 	match_assert(THIS_FILE, 296, creation_data_size==0);
 }
 
-bool c_simulation_game_engine_globals_definition::entity_creation_decode(long creation_data_size, void *creation_data, c_bitstream *packet)
+bool c_simulation_game_engine_globals_definition::entity_creation_decode(long creation_data_size, void *creation_data, c_bitstream *packet, bool use_entity_index)
 {
 	match_assert(THIS_FILE, 309, creation_data_size==0);
 
@@ -304,7 +304,7 @@ void c_simulation_game_engine_event_definition::write_description_to_string(c_re
 	csnzprintf(buffer, buffer_length, "game engine");
 }
 
-void c_simulation_game_engine_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_game_engine_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)payload;
 
@@ -369,7 +369,7 @@ void c_simulation_game_engine_event_definition::event_payload_encode(long payloa
 	}
 }
 
-bool c_simulation_game_engine_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_game_engine_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_game_engine_event_data *event_data = (s_game_engine_event_data *)payload;
 
@@ -438,6 +438,12 @@ bool c_simulation_game_engine_event_definition::event_payload_decode(long payloa
 	}
 
 	return true;
+}
+
+void c_simulation_game_engine_event_definition::prepare_event_payload(
+	long payload_size,
+	void *payload)
+{
 }
 
 bool c_simulation_game_engine_event_definition::apply_game_event(long entity_reference_count, long const *entity_reference_indices, long payload_size, void const *payload)
@@ -529,7 +535,7 @@ void c_simulation_game_engine_request_boot_player_event_definition::write_descri
 	csnzprintf(buffer, buffer_length, "game engine request boot player");
 }
 
-void c_simulation_game_engine_request_boot_player_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
+void c_simulation_game_engine_request_boot_player_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_game_engine_request_boot_player_event_data const *event_data = (s_game_engine_request_boot_player_event_data const *)payload;
 
@@ -541,7 +547,7 @@ void c_simulation_game_engine_request_boot_player_event_definition::event_payloa
 	packet->write_integer("booting-player-index", event_data->booting_player_index, 4);
 }
 
-bool c_simulation_game_engine_request_boot_player_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
+bool c_simulation_game_engine_request_boot_player_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool use_entity_index)
 {
 	s_game_engine_request_boot_player_event_data *event_data = (s_game_engine_request_boot_player_event_data *)payload;
 
@@ -553,6 +559,12 @@ bool c_simulation_game_engine_request_boot_player_event_definition::event_payloa
 	event_data->booting_player_index = packet->read_integer("booting-player-index", 4);
 
 	return true;
+}
+
+void c_simulation_game_engine_request_boot_player_event_definition::prepare_event_payload(
+	long payload_size,
+	void *payload)
+{
 }
 
 bool c_simulation_game_engine_request_boot_player_event_definition::apply_game_event(long entity_reference_count, long const *entity_reference_indices, long payload_size, void const *payload)
@@ -603,7 +615,7 @@ bool c_simulation_game_engine_globals_definition::entity_replication_required_fo
 	return true;
 }
 
-bool c_simulation_game_engine_globals_definition::entity_attached_to_object(s_simulation_entity const *entity)
+bool c_simulation_game_engine_globals_definition::entity_attached_to_object()
 {
 	return false;
 }
@@ -754,6 +766,24 @@ bool c_simulation_game_engine_globals_definition::build_updated_state_data(s_sim
 
 void c_simulation_game_engine_globals_definition::rotate_entity_indices(s_simulation_entity const *entity)
 {
+}
+
+void c_simulation_game_engine_globals_definition::prepare_creation_data_for_gameworld(
+	long creation_data_size,
+	void *creation_data)
+{
+}
+
+void c_simulation_game_engine_globals_definition::prepare_state_data_for_gameworld(
+	unsigned long update_mask,
+	long state_data_size,
+	void *state_data)
+{
+}
+
+bool c_simulation_game_engine_globals_definition::global_state_compare(s_game_engine_state_data *state_data_a, s_game_engine_state_data *state_data_b)
+{
+	return true;
 }
 
 long simulation_gamestate_entity_get_object_index(long gamestate_index);

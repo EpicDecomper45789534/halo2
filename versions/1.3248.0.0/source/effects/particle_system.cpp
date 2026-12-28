@@ -73,9 +73,6 @@ public:
 	~c_mcc_pix_event() { pix_end_event(); }
 };
 
-real_point3d particle_get_interpolated_position(long particle_index);
-real_vector3d particle_get_interpolated_velocity(long particle_index);
-void particle_update_interpolation(void);
 __forceinline real distance3d_mcc(real_point3d const *a, real_point3d const *b)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1377, a && b);
@@ -159,7 +156,7 @@ bool render_debug_particles = false;
 
 /* ---------- code */
 
-real c_particle_system::shader_context_function(long user_data, string_id function_name)
+real c_particle_system::shader_context_function(ptrdiff_t user_data, string_id function_name)
 {
 	real result = 0.0f;
 	c_particle_system const *system = (c_particle_system const *)user_data;
@@ -671,7 +668,7 @@ void c_particle_system::update_all(real delta_time)
 		}
 	}
 
-	particle_update_interpolation();
+	c_particle::interpolation_update();
 }
 
 bool c_particle_system::update(real delta_time)
@@ -1175,8 +1172,8 @@ void render_particles(c_particle_system const *system, c_particle_location const
 		{
 			real_matrix3x3 emitter_orientation_buffer;
 			real_point3d emitter_position_buffer;
-			real_matrix3x3 const *emitter_orientation;
-			real_point3d const *emitter_position;
+			real_matrix3x3 const *emitter_orientation = NULL;
+			real_point3d const *emitter_position = NULL;
 			real_argb_color particle_tint;
 			real average_radius = 1.0f;
 			real render_scale = system->get_scale();
@@ -1200,8 +1197,8 @@ void render_particles(c_particle_system const *system, c_particle_location const
 			while (particle_index != NONE)
 			{
 				c_particle const *particle = c_particle::get(particle_index);
-				real_point3d pos = particle_get_interpolated_position(particle_index);
-				real_vector3d velocity = particle_get_interpolated_velocity(particle_index);
+				real_point3d pos = c_particle::get_interpolated_position(particle_index);
+				real_vector3d velocity = c_particle::get_interpolated_velocity(particle_index);
 
 				particle_states->set_particle(particle);
 				particle_states->update_states(used_states & c_particle_state::k_particle_states);

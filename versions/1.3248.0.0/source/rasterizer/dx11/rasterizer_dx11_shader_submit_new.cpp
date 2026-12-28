@@ -1255,7 +1255,6 @@ void rasterizer_debug_crap_pixel_shader(bool enable)
 	g_shader_submit_crap_pixel_shader = enable;
 }
 
-extern ID3D11PixelShader *g_crap_pixel_shader_183ed46c0;
 extern void const *shader_submit_new_pixel_shader_bytecode[NUMBER_OF_SHADER_SUBMIT_SHADERS];
 
 #ifndef TAG_BUILD
@@ -1269,7 +1268,7 @@ void c_shader_submission_interface_new::submit_pixel_shader()
 	}
 	else
 	{
-		rasterizer_get_context()->PSSetShader(g_crap_pixel_shader_183ed46c0, NULL, 0);
+		rasterizer_get_context()->PSSetShader(lens_flare_pixel_shaders[_shader_sun_texture], NULL, 0);
 	}
 
 	m_pixel_shader_is_new = false;
@@ -1756,8 +1755,8 @@ void rasterizer_shader_submit(long shader_index, long level_of_detail, long laye
 
 	g_shader_submit_interface.submit(shader_index, level_of_detail, layer_index, pass_index, implementation_index, lod_screen_pixels);
 
-	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, FtoDW(global_rasterizer_state.shader_depth_bias + global_rasterizer_state.shader_pass_depth_bias + *((real *)&global_rasterizer_state.shader_pass_slope_scale_depth_bias + 1)));
-	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, FtoDW(global_rasterizer_state.shader_slope_scale_depth_bias + global_rasterizer_state.shader_pass_slope_scale_depth_bias + *((real *)&global_rasterizer_state.shader_pass_slope_scale_depth_bias + 2)));
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, FtoDW(global_rasterizer_state.shader_depth_bias + global_rasterizer_state.shader_pass_depth_bias + global_rasterizer_state.shadow_generation_depth_bias));
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, FtoDW(global_rasterizer_state.shader_slope_scale_depth_bias + global_rasterizer_state.shader_pass_slope_scale_depth_bias + global_rasterizer_state.shadow_generation_slope_scale_depth_bias));
 
 	profile_exit();
 }

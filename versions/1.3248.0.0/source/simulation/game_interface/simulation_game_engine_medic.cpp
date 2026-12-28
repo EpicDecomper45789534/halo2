@@ -60,7 +60,7 @@ bool c_simulation_medic_engine_globals_definition::entity_update_encode(
 	void const *state_data,
 	s_simulation_view_telemetry_data const *telemetry_data,
 	c_bitstream *packet,
-	long must_leave_space_bits)
+	long must_leave_space_bits, bool use_entity_index)
 {
 	s_medic_engine_state_data const *medic_state_data = (s_medic_engine_state_data const *)state_data;
 	bool wrote_update = false;
@@ -102,7 +102,7 @@ bool c_simulation_medic_engine_globals_definition::entity_update_decode(
 	unsigned long *update_mask,
 	long state_data_size,
 	void *state_data,
-	c_bitstream *packet)
+	c_bitstream *packet, bool use_entity_index)
 {
 	s_medic_engine_state_data *medic_state_data = (s_medic_engine_state_data *)state_data;
 	unsigned long update_mask_read = 0;

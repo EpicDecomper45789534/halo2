@@ -7,6 +7,7 @@
 #include "camera/director.h"
 #include "camera/observer.h"
 #include "game/aim_assist.h"
+#include "game/cheats.h"
 #include "game/game.h"
 #include "game/game_allegiance.h"
 #include "game/game_globals.h"
@@ -17,6 +18,7 @@
 #include "items/weapons.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
+#include "memory/bitstream.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
 #include "models/model_definitions.h"
@@ -42,6 +44,8 @@
 
 #include <stdlib.h>
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\aim_assist.cpp"
@@ -61,6 +65,12 @@ enum e_aim_assist_parameters_flags
 	_aim_assist_parameters_plasma_tracking_bit,
 	_aim_assist_parameters_prefers_human_tracking_bit,
 	k_number_of_aim_assist_parameters_flags
+};
+
+/* takes the aim assistance away; the name is ours */
+enum
+{
+	_ice_cream_flavor_eye_patch = 17
 };
 
 /* s_aim_assist_target.lock_on_flags */
@@ -95,9 +105,11 @@ struct s_aim_assist_target
 /* ---------- prototypes */
 
 bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, aim_assist_parameters *parameters);
+static bool aim_assist_compute(aim_assist_parameters const *parameters, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, s_aim_assist_target *target);
 long find_aim_assist_targets(aim_assist_parameters const *parameters, short cluster_index, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
 long find_aim_assist_targets_recursive(aim_assist_parameters const *parameters, long object_index, real_point3d const *position, real_vector3d const *direction, real distance, real angle_sine, real angle_cosine, long ignore_object_index, short ignore_team_index, long target_count, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
 bool aim_assist_object_can_be_considered(long object_index);
+static bool aim_assist_object_within_cone(long object_index, real_point3d const *position, real_vector3d const *direction, real distance, real angle_sine, real angle_cosine);
 bool aim_assist_object_should_be_aimed_at(long object_index, long ignore_object_index, short ignore_team_index, bool *friendly_target);
 static bool aim_assist_teamless_vehicle_should_be_aimed_at(long vehicle_index, long ignore_object_index, short ignore_team_index, bool *friendly_target);
 bool aim_assist_teamless_vehicle_has_passenger(long vehicle_index, short ignore_team_index, bool *has_friendly_passenger);
@@ -109,8 +121,10 @@ void pill_compute_autoaim_target(real_point3d const *base, real_vector3d const *
 static void sphere_compute_autoaim_target(real_point3d const *center, real radius, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
 int __cdecl compare_targets(void const *vt0, void const *vt1);
 bool aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d const *p1, real radius, long ignore_object_index, long target_object_index);
+static void aim_assist_object_get_translational_velocity(long object_index, real_vector3d *translational_velocity);
 bool aim_assist_from_targeting(real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, s_aim_assist_targeting_result const *targeting, s_aim_assist_target *target);
 static bool aim_assist_retrieve_targeting_info(s_aim_assist_targeting_result const *targeting, long *object_index, long *model_target_index, s_model_target const **model_target, real_matrix4x3 *primary_model_target_matrix, real_matrix4x3 *secondary_model_target_matrix, bool *secondary_target_matrix_valid);
+static bool pin_aiming_for_player(long player_index);
 
 /* ---------- globals */
 
@@ -120,6 +134,7 @@ static aim_assist_parameters const *qsort_aim_assist_parameters;
 /* ---------- inline code */
 
 __declspec(noinline) real normalize3d(real_vector3d *v);
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 
 inline real compute_attenuation(real value, real maximum)
 {
@@ -173,6 +188,294 @@ bool aim_assist_targeting_valid(s_aim_assist_targeting_result const *targeting)
 	}
 
 	return valid;
+}
+
+void aim_assist_targeting_result_encode(c_bitstream *bitstream, s_aim_assist_targeting_result const *aim_assist)
+{
+	match_assert(THIS_FILE, 170, aim_assist);
+	match_assert(THIS_FILE, 171, bitstream);
+
+	if (aim_assist->primary_autoaim_level > 0.0f
+		|| aim_assist->secondary_autoaim_level > 0.0f
+		|| TEST_BIT(aim_assist->flags, _aim_assist_targeting_result_cached_bit)
+		|| aim_assist->object_index != NONE)
+	{
+		bitstream->write_bool("autoaim-exists", true);
+
+		real primary_autoaim_level = MAX(aim_assist->primary_autoaim_level, 0.0f);
+		real secondary_autoaim_level = MAX(aim_assist->secondary_autoaim_level, 0.0f);
+
+		bitstream->write_quantized_real("primary-autoaim-level", primary_autoaim_level, 0.0f, 1.0f, 4, false);
+		bitstream->write_quantized_real("secondary-autoaim-level", secondary_autoaim_level, 0.0f, 1.0f, 4, false);
+		bitstream->write_integer("flags", aim_assist->flags, 2);
+		bitstream->write_integer("target-object", aim_assist->object_index, 32);
+		if (aim_assist->object_index != NONE)
+		{
+			bitstream->write_bool("model-target-exists", aim_assist->model_target_index != NONE);
+			if (aim_assist->model_target_index != NONE)
+			{
+				bitstream->write_integer("model-target", aim_assist->model_target_index, 5);
+			}
+		}
+		else
+		{
+			match_assert(THIS_FILE, 205, aim_assist->model_target_index == NONE);
+		}
+	}
+	else
+	{
+		bitstream->write_bool("autoaim-exists", false);
+	}
+
+	bitstream->write_bool("target-player-exists", aim_assist->target_player_index != NONE);
+	if (aim_assist->target_player_index != NONE)
+	{
+		bitstream->write_integer("target-player", DATUM_INDEX_TO_ABSOLUTE_INDEX(aim_assist->target_player_index), 4);
+	}
+}
+
+bool aim_assist_targeting_result_decode(c_bitstream *bitstream, s_aim_assist_targeting_result *aim_assist)
+{
+	match_assert(THIS_FILE, 231, aim_assist);
+	match_assert(THIS_FILE, 232, bitstream);
+
+	aim_assist_targeting_clear(aim_assist);
+
+	if (bitstream->read_bool("autoaim-exists"))
+	{
+		aim_assist->primary_autoaim_level = bitstream->read_quantized_real("primary-autoaim-level", 0.0f, 1.0f, 4, false);
+		aim_assist->secondary_autoaim_level = bitstream->read_quantized_real("secondary-autoaim-level", 0.0f, 1.0f, 4, false);
+		aim_assist->flags = (short)bitstream->read_integer("flags", 2);
+		aim_assist->object_index = bitstream->read_integer("target-object", 32);
+		if (aim_assist->object_index != NONE)
+		{
+			if (bitstream->read_bool("model-target-exists"))
+			{
+				aim_assist->model_target_index = bitstream->read_integer("model-target", 5);
+			}
+		}
+	}
+
+	if (bitstream->read_bool("target-player-exists"))
+	{
+		aim_assist->target_player_index = player_try_and_get_player_index_from_absolute_player_index(bitstream->read_integer("target-player", 4));
+	}
+
+	return true;
+}
+
+void player_aim_assist(long user_index, s_aim_assist_control_result *out_aim_assist_control, s_aim_assist_targeting_result *out_aim_assist_targeting)
+{
+	short perspective = director_get_perspective(user_index);
+
+	match_assert(THIS_FILE, 302, out_aim_assist_control);
+	match_assert(THIS_FILE, 303, out_aim_assist_targeting);
+
+	memset(out_aim_assist_control, 0, sizeof(s_aim_assist_control_result));
+	aim_assist_targeting_clear(out_aim_assist_targeting);
+
+	if (perspective == _director_perspective_first_person || perspective == _director_perspective_third_person)
+	{
+		long player_index = player_index_from_user_index(user_index);
+		player_datum *player = player_get(player_index);
+		long unit_index = unit_get_aiming_unit_index(player->unit_index);
+		aim_assist_parameters parameters;
+
+		if (unit_get_aim_assist_parameters(unit_index, player_control_get_zoom_level(user_index), &parameters))
+		{
+			s_observer_result const *camera = observer_get_camera(user_index);
+			real_vector3d aiming_vector;
+			long parent_object_index = object_get_root_object(unit_index);
+			s_aim_assist_target target;
+
+			player_control_get_aiming_vector(user_index, &aiming_vector);
+
+			if (aim_assist_compute(&parameters, &camera->position, &aiming_vector, parent_object_index, player->configuration.team_index, &target))
+			{
+				out_aim_assist_targeting->primary_autoaim_level = target.primary_autoaim_level;
+				out_aim_assist_targeting->secondary_autoaim_level = target.secondary_autoaim_level;
+				out_aim_assist_control->magnetism_level = TEST_BIT(parameters.flags, _aim_assist_parameters_clamp_magnetism_to_max_bit) ? 1.0f : target.magnetism_level;
+				if (TEST_BIT(player->flags, _player_unlicensed_bit))
+				{
+					out_aim_assist_control->magnetism_level = 0.0f;
+				}
+
+				{
+					real_vector3d velocity;
+					real_vector3d target_velocity;
+					real_vector3d magnetism_velocity;
+
+					aim_assist_object_get_translational_velocity(player->unit_index, &velocity);
+					aim_assist_object_get_translational_velocity(target.object_index, &target_velocity);
+					subtract_vectors3d(&target_velocity, &velocity, &magnetism_velocity);
+
+					{
+						real_vector3d const *p = &target.vector;
+						real_vector3d const *v = &magnetism_velocity;
+						real rr = p->i * p->i + p->j * p->j;
+
+						if (rr > _real_epsilon)
+						{
+							real r = square_root(rr);
+
+							out_aim_assist_control->target_angular_velocity.yaw = (p->i * v->j - p->j * v->i) / rr;
+							out_aim_assist_control->target_angular_velocity.pitch = (r * v->k - p->k / r * (p->i * v->i + p->j * v->j)) / (p->k * p->k + rr);
+						}
+						else
+						{
+							out_aim_assist_control->target_angular_velocity.yaw = 0.0f;
+							out_aim_assist_control->target_angular_velocity.pitch = 0.0f;
+						}
+					}
+				}
+
+				if (out_aim_assist_targeting->primary_autoaim_level > 0.0f || out_aim_assist_targeting->secondary_autoaim_level > 0.0f || target.friendly_target)
+				{
+					out_aim_assist_targeting->object_index = target.object_index;
+					out_aim_assist_targeting->model_target_index = target.model_target_index;
+				}
+
+				if (out_aim_assist_targeting->object_index != NONE)
+				{
+					e_object_type target_object_type = object_get_type(out_aim_assist_targeting->object_index);
+
+					if (TEST_MASK(FLAG(target_object_type), _object_mask_unit))
+					{
+						unit_datum const *target_unit = unit_get(out_aim_assist_targeting->object_index);
+
+						out_aim_assist_targeting->target_player_index = target_unit->unit.player_index;
+					}
+				}
+			}
+		}
+	}
+}
+
+bool player_aim_projectile(long player_index, s_aim_assist_targeting_result const *targeting, bool primary_weapon, real_point3d const *position, real_vector3d *direction)
+{
+	player_datum *player = player_get(player_index);
+	long unit_index = unit_get_aiming_unit_index(player->unit_index);
+	aim_assist_parameters parameters;
+	long aimed_object_index = NONE;
+	bool aimed_directly = false;
+
+	match_assert(THIS_FILE, 412, targeting);
+	match_assert(THIS_FILE, 413, position);
+	match_assert_valid_real_normal3d(THIS_FILE, 414, direction);
+
+	collision_log_begin_user(THIS_FILE, 416, _collision_user_aim_assist);
+
+	if (game_is_distributed() && TEST_BIT(targeting->flags, _aim_assist_targeting_result_predicted_projectile_impact_position_valid_bit))
+	{
+		vector_from_points3d(position, &targeting->aiming_point, direction);
+		normalize3d(direction);
+		aimed_directly = true;
+	}
+	else if (unit_get_aim_assist_parameters(unit_index, unit_get_zoom_level(unit_index), &parameters))
+	{
+		real_point3d camera_position;
+		real_vector3d camera_direction;
+
+		director_camera_deterministic(player->unit_index, &camera_position, &camera_direction);
+
+		real_vector3d target_direction = *direction;
+		real_vector3d unmodified_direction;
+		real_vector3d aimed_direction;
+		real autoaim_level = 0.0f;
+		long autoaim_object_index = NONE;
+
+		{
+			s_aim_assist_target target;
+
+			if (aim_assist_from_targeting(&camera_position, &camera_direction, player->unit_index, player->configuration.team_index, targeting, &target) && !target.friendly_target)
+			{
+				vector_from_points3d(position, &target.position, &target_direction);
+
+				if (normalize3d(&target_direction) == 0.0f)
+				{
+					target_direction = *direction;
+				}
+
+				autoaim_level = primary_weapon ? target.primary_autoaim_level : target.secondary_autoaim_level;
+				autoaim_object_index = target.object_index;
+			}
+		}
+
+		{
+			real_vector3d camera_vector;
+			collision_result collision;
+			real_vector3d camera_displacement;
+			real_point3d unit_position;
+			real camera_to_unit_distance;
+
+			object_get_origin(unit_index, &unit_position);
+			camera_to_unit_distance = distance3d(&camera_position, &unit_position);
+			camera_displacement = camera_direction;
+			normalize3d(&camera_displacement);
+			scale_vector3d(&camera_displacement, camera_to_unit_distance, &camera_displacement);
+			set_real_point3d(&camera_position, camera_position.x + camera_displacement.i, camera_position.y + camera_displacement.j, camera_position.z + camera_displacement.k);
+			scale_vector3d(&camera_direction, k_maximum_untargeted_aim_assist_distance, &camera_vector);
+			collision_test_vector(_collision_test_for_projectiles_flags, &camera_position, &camera_vector, object_get_ultimate_parent(unit_index), NONE, &collision);
+			vector_from_points3d(position, &collision.point, &unmodified_direction);
+
+			if (normalize3d(&unmodified_direction) == 0.0f)
+			{
+				unmodified_direction = *direction;
+			}
+
+			if (debug_objects_unit_vectors)
+			{
+				render_debug_point(true, &collision.point, 0.5f, global_real_argb_pink);
+				render_debug_point(true, &camera_position, 0.5f, global_real_argb_white);
+				render_debug_vector(true, &camera_position, &camera_vector, 1.5f, global_real_argb_white);
+			}
+		}
+
+		fast_normals_interpolate(&unmodified_direction, &target_direction, autoaim_level, &aimed_direction);
+
+		{
+			bool aim_exactly;
+
+			if (pin_aiming_for_player(player_index))
+			{
+				aim_exactly = !pin_normal_to_cone3d(&aimed_direction, direction, sine(parameters.deviation_angle), cosine(parameters.deviation_angle), direction);
+			}
+			else
+			{
+				*direction = aimed_direction;
+				aim_exactly = true;
+			}
+
+			if (autoaim_level >= 1.0f && aim_exactly)
+			{
+				aimed_directly = true;
+				aimed_object_index = autoaim_object_index;
+			}
+		}
+
+		if (ice_cream_flavor_available(_ice_cream_flavor_eye_patch))
+		{
+			*direction = unmodified_direction;
+		}
+
+		if (debug_objects_unit_vectors)
+		{
+			render_debug_vector(true, position, direction, 0.5f, global_real_argb_yellow);
+			render_debug_vector(true, position, &aimed_direction, 0.7f, global_real_argb_violet);
+			render_debug_vector(true, position, &target_direction, 0.9f, global_real_argb_darkgreen);
+			render_debug_vector(true, position, &unmodified_direction, 1.1f, global_real_argb_pink);
+		}
+
+		if (aimed_directly)
+		{
+			player->aim_assist_object_index = aimed_object_index;
+			player->aim_assist_timestamp = game_time_get();
+		}
+	}
+
+	collision_log_end_user(THIS_FILE, 554);
+
+	return aimed_directly;
 }
 
 bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, aim_assist_parameters *parameters)
@@ -253,6 +556,37 @@ bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, aim_assis
 	return success;
 }
 
+static bool aim_assist_compute(aim_assist_parameters const *parameters, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, s_aim_assist_target *target)
+{
+	bool found_target = false;
+	short cluster_index = scenario_cluster_index_from_leaf_index(scenario_leaf_index_from_point(position));
+
+	if (cluster_index != NONE)
+	{
+		c_static_array<s_aim_assist_target, k_maximum_target_count> targets;
+		long target_count = find_aim_assist_targets(parameters, cluster_index, position, direction, ignore_object_index, ignore_team_index, targets);
+
+		if (target_count > 0)
+		{
+			qsort_aim_assist_parameters = parameters;
+			qsort(targets.get_elements(), target_count, sizeof(s_aim_assist_target), compare_targets);
+			parameters = NULL;
+
+			for (long target_index = 0; target_index < target_count; target_index++)
+			{
+				if (aim_assist_clear_line_of_sight(position, &targets[target_index].position, targets[target_index].radius, ignore_object_index, targets[target_index].object_index))
+				{
+					*target = targets[target_index];
+					found_target = true;
+					break;
+				}
+			}
+		}
+	}
+
+	return found_target;
+}
+
 long find_aim_assist_targets(aim_assist_parameters const *parameters, short cluster_index, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets)
 {
 	long target_count = 0;
@@ -305,6 +639,62 @@ long find_aim_assist_targets(aim_assist_parameters const *parameters, short clus
 	match_assert(THIS_FILE, 743, target_count<=k_maximum_target_count);
 
 	return target_count;
+}
+
+static long find_aim_assist_targets_recursive(aim_assist_parameters const *parameters, long object_index, real_point3d const *position, real_vector3d const *direction, real distance, real angle_sine, real angle_cosine, long ignore_object_index, short ignore_team_index, long target_count, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets)
+{
+	do
+	{
+		object_datum *object = object_get(object_index);
+		bool friendly_target = false;
+		real k_friendly_distance = 20.0f;
+
+		/* an original bug: friendly_target is only set by the last of the three calls, so k_friendly_distance is never used */
+		if (aim_assist_object_can_be_considered(object_index) &&
+			aim_assist_object_within_cone(object_index, position, direction, friendly_target ? k_friendly_distance : distance, angle_sine, angle_cosine) &&
+			aim_assist_object_should_be_aimed_at(object_index, ignore_object_index, ignore_team_index, &friendly_target))
+		{
+			target_count = aim_assist_compute_targets_from_object(parameters, object_index, friendly_target, position, direction, target_count, targets);
+			if (target_count >= k_maximum_target_count)
+			{
+				break;
+			}
+
+			if (object->object.first_child_object_index != NONE)
+			{
+				target_count = find_aim_assist_targets_recursive(parameters, object->object.first_child_object_index, position, direction, distance, angle_sine, angle_cosine, ignore_object_index, ignore_team_index, target_count, targets);
+				if (target_count >= k_maximum_target_count)
+				{
+					break;
+				}
+			}
+		}
+
+		object_index = object->object.next_object_index;
+	}
+	while (object_index != NONE);
+
+	return target_count;
+}
+
+static bool aim_assist_object_can_be_considered(long object_index)
+{
+	bool consider_object = true;
+	object_header_datum const *object_header = DATUM_GET(object_header_data, object_index, object_header_datum const);
+	object_datum const *object = object_header_get_datum(object_header);
+
+	consider_object = consider_object && TEST_MASK(FLAG(object_header->type), _object_mask_unit | _object_mask_machine);
+	consider_object = consider_object && !object_is_hidden_internal(object_header, object);
+	consider_object = consider_object && (!TEST_MASK(FLAG(object_header->type), _object_mask_unit) || ((unit_datum const *)object)->unit.active_camouflage < 1.0f);
+
+	return consider_object;
+}
+
+static bool aim_assist_object_within_cone(long object_index, real_point3d const *position, real_vector3d const *direction, real distance, real angle_sine, real angle_cosine)
+{
+	object_datum *object = object_get(object_index);
+
+	return sphere_intersects_cone3d(&object->object.bounding_sphere_center, object->object.bounding_sphere_radius, position, direction, distance, angle_sine, angle_cosine);
 }
 
 bool aim_assist_object_should_be_aimed_at(long object_index, long ignore_object_index, short ignore_team_index, bool *friendly_target)
@@ -928,6 +1318,25 @@ static bool aim_assist_retrieve_targeting_info(s_aim_assist_targeting_result con
 	}
 
 	return target_valid;
+}
+
+static bool pin_aiming_for_player(long player_index)
+{
+	bool pin_aiming = true;
+	player_datum *player = player_get(player_index);
+	long unit_index = player->unit_index;
+
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.parent_object_index == NONE || unit->unit.parent_seat_index == NONE)
+		{
+			pin_aiming = false;
+		}
+	}
+
+	return pin_aiming;
 }
 
 

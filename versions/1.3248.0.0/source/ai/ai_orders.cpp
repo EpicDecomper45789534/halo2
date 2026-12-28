@@ -1,8 +1,17 @@
 #include "mcc/vista.h"
 
+#define _strnicmp _strnicmp_unused
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include <string.h>
+#undef memset
+#pragma intrinsic(memset)
+#undef csmemset
+#define csmemset memset
+#undef _strnicmp
+extern "C" __declspec(dllimport) int __cdecl _strnicmp(char const *, char const *, size_t);
 #include "ai/ai.h"
 #include "ai/ai_dialogue.h"
 #include "ai/ai_orders.h"
@@ -22,8 +31,6 @@
 #include "scenario/scenario.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
-
-#include <string.h>
 
 /* ---------- constants */
 
@@ -100,6 +107,11 @@ c_static_flags<k_maximum_triggers> *g_trigger_activations;
 void orders_initialize(void)
 {
 	g_trigger_activations = (c_static_flags<k_maximum_triggers> *)game_state_malloc("orders activations", NULL, sizeof(c_static_flags<k_maximum_triggers>));
+}
+
+void orders_initialize_for_new_map(void)
+{
+	g_trigger_activations->clear();
 }
 
 short order_dialogue_type_convert(short type)
@@ -729,6 +741,50 @@ bool trigger_verify_script_references(trigger_definition *trigger, bool suppress
 	}
 
 	return valid;
+}
+
+short orders_get_by_name(char const *name)
+{
+	short index = NONE;
+	scenario *scenario = global_scenario_get();
+
+	if (scenario)
+	{
+		for (short i = 0; i < scenario->ai_orders.count; i++)
+		{
+			orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&scenario->ai_orders, i, orders_definition);
+
+			if (_strnicmp(orders->name, name, sizeof(orders->name)) == 0)
+			{
+				index = i;
+				break;
+			}
+		}
+	}
+
+	return index;
+}
+
+short trigger_get_by_name(char const *name)
+{
+	short trigger_index = NONE;
+	scenario *scenario = global_scenario_get();
+
+	if (scenario)
+	{
+		for (short i = 0; i < scenario->ai_triggers.count; i++)
+		{
+			trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_triggers, i, trigger_definition);
+
+			if (_strnicmp(trigger->name, name, sizeof(trigger->name)) == 0)
+			{
+				trigger_index = i;
+				break;
+			}
+		}
+	}
+
+	return trigger_index;
 }
 
 bool order_locked(short order_index)

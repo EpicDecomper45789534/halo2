@@ -30,6 +30,9 @@
 #include "tag_files/tag_groups.h"
 #include "units/bipeds.h"
 
+#undef memcpy
+#include <string.h>
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\collisions.cpp"
@@ -754,17 +757,19 @@ short collision_move_point(
 						}
 					}
 				}
-				else if (clip_count > 1 &&
-					dot_product3d(&clipped_velocity, &collisions[clip_collisions[1]].plane.n) < -_real_epsilon &&
-					line_from_planes3d(&collisions[new_clip_collisions[0]].plane, &collisions[clip_collisions[1]].plane, &clip_line_point, &clip_line_vector))
+				else if (clip_count > 1)
 				{
-					match_assert_valid_real_point3d(THIS_FILE, 1614, &clip_line_point);
-					match_assert_valid_real_vector3d(THIS_FILE, 1615, &clip_line_vector);
+					if (dot_product3d(&clipped_velocity, &collisions[clip_collisions[1]].plane.n) < -_real_epsilon &&
+						line_from_planes3d(&collisions[new_clip_collisions[0]].plane, &collisions[clip_collisions[1]].plane, &clip_line_point, &clip_line_vector))
+					{
+						match_assert_valid_real_point3d(THIS_FILE, 1614, &clip_line_point);
+						match_assert_valid_real_vector3d(THIS_FILE, 1615, &clip_line_vector);
 
-					new_clip_count = 2;
-					new_clip_collisions[1] = clip_collisions[1];
-					clip_velocity_to_line(&velocity, &clip_line_point, &clip_line_vector, &clipped_velocity);
-					clip_position_to_line(&position, &clip_line_point, &clip_line_vector, &clipped_position);
+						new_clip_count = 2;
+						new_clip_collisions[1] = clip_collisions[1];
+						clip_velocity_to_line(&velocity, &clip_line_point, &clip_line_vector, &clipped_velocity);
+						clip_position_to_line(&position, &clip_line_point, &clip_line_vector, &clipped_position);
+					}
 				}
 			}
 
@@ -772,7 +777,7 @@ short collision_move_point(
 			match_assert_valid_real_vector3d(THIS_FILE, 1627, &clipped_velocity);
 
 			clip_count = new_clip_count;
-			csmemcpy(clip_collisions, new_clip_collisions, new_clip_count * sizeof(short));
+			memcpy(clip_collisions, new_clip_collisions, new_clip_count * sizeof(short));
 
 			if (collision_count >= maximum_collision_count)
 			{
@@ -1790,7 +1795,7 @@ bool collision_test_vector(
 							if (fog_plane->runtime_global_material_type.valid())
 							{
 								real distance = plane3d_distance_to_point(&fog_plane->plane, point);
-								real projection = dot_product3d(vector, &fog_plane->plane.n);
+								real projection = dot_product3d(&fog_plane->plane.n, vector);
 
 								if ((distance > 0.0f) != (projection > 0.0f) && (real)fabs(distance) < (real)fabs(projection) && (real)fabs(projection) >= _real_epsilon)
 								{
@@ -1798,13 +1803,11 @@ bool collision_test_vector(
 
 									if (collision->t > t)
 									{
-										bool below_plane = distance < 0.0f;
-
 										collision->type = _collision_result_media;
 										collision->t = t;
 										collision->global_material_type = fog_plane->runtime_global_material_type;
 										collision->plane = fog_plane->plane;
-										if (below_plane)
+										if (distance < 0.0f)
 										{
 											plane3d_negate(&collision->plane, &collision->plane);
 										}

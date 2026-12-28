@@ -129,8 +129,7 @@ void c_keyboard_settings_edit_list::setting_selected(s_event_record * const &eve
 {
 	short index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(data_index);
 	s_player_profile *profile = user_interface_get_edit_player_profile();
-	/* MCC moved keyboard_preset to s_controller_settings + 0x1e (profile + 0x30a), currently unknown1E[0] in mcc_vista.py */
-	byte previous_keyboard_preset = profile->controller_settings.unknown1E[0];
+	byte previous_keyboard_preset = profile->controller_settings.keyboard_preset;
 	byte keyboard_preset;
 
 	switch (index)
@@ -512,8 +511,7 @@ void c_screen_keyboard_settings_menu::post_initialize()
 
 	if (profile != NULL)
 	{
-		/* MCC moved keyboard_preset to s_controller_settings + 0x1e (profile + 0x30a), currently unknown1E[0] in mcc_vista.py */
-		switch (profile->controller_settings.unknown1E[0])
+		switch (profile->controller_settings.keyboard_preset)
 		{
 		case 0:
 			m_edit_list.restore_focused_list_item_by_absolute_index(_keyboard_settings_item_right_hold);
@@ -561,8 +559,7 @@ void c_screen_keyboard_settings_menu::update()
 
 				match_assert(THIS_FILE, 221, profile);
 
-				/* MCC moved keyboard_preset to s_controller_settings + 0x1e (profile + 0x30a), currently unknown1E[0] in mcc_vista.py */
-				profile->controller_settings.unknown1E[0] = k_custom_keyboard_preset;
+				profile->controller_settings.keyboard_preset = k_custom_keyboard_preset;
 				input_abstraction_controller_settings_to_preferences(&m_preferences, &profile->controller_settings);
 			}
 

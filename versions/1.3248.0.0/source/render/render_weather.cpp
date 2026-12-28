@@ -20,36 +20,9 @@ void profile_exit(void);
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/dx11/rasterizer_dx11.h"
-#include "rasterizer/dx11/rasterizer_dx11_constants.h"
+#include "rasterizer/dx11/rasterizer_dx11_constants.inl"
 #include "rasterizer/dx11/rasterizer_dx11_context.h"
 
-template<unsigned int size>
-inline bool c_shader_constants<size>::set(unsigned int index, void const *values, unsigned int count)
-{
-	s_register const *src = (s_register const *)values;
-	unsigned int i;
-	for (i = 0; i < count; i++)
-	{
-		unsigned int reg = index + i;
-		if (((registers[reg].data[0] ^ src[i].data[0]) |
-			(registers[reg].data[1] ^ src[i].data[1]) |
-			(registers[reg].data[2] ^ src[i].data[2]) |
-			(registers[reg].data[3] ^ src[i].data[3])) != 0)
-		{
-			break;
-		}
-	}
-	if (i < count)
-	{
-		for (unsigned int j = i; j < count; j++)
-		{
-			registers[index + j] = src[j];
-		}
-		up_to_date = up_to_date && (count - i == 0);
-		return true;
-	}
-	return false;
-}
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
@@ -1022,12 +995,12 @@ bool c_particle_system_lite::render()
 		if (!is_rain)
 		{
 			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_particles], NULL, 0);
-			rasterizer_submit_primitive_up(D3DPT_POINTLIST, vertex_index, vertices, sizeof(s_weather_particle_vertex));
+			rasterizer_submit_primitive_up(D3DPT_POINTLIST, vertex_index, vertices, sizeof(s_weather_particle_vertex), weather_vertices_buffer);
 		}
 		else
 		{
 			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_rain], NULL, 0);
-			rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, vertex_index / 3, vertices, sizeof(s_weather_particle_vertex));
+			rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, vertex_index / 3, vertices, sizeof(s_weather_particle_vertex), weather_vertices_buffer);
 		}
 
 		delete[] vertices;
@@ -1249,4 +1222,59 @@ void render_weather_release_pixel_shaders(void)
 static unsigned long FtoDW(real value)
 {
 	return *(unsigned long *)&value;
+}
+
+void c_weather_scripting::update(real elapsed_time)
+{
+	load_game_states();
+
+	if (m_current_action != _weather_scripting_action_none)
+	{
+		switch (m_current_action)
+		{
+			case _weather_scripting_action_start:
+			{
+				m_current_intensity += m_intensity_incr * elapsed_time;
+				if (m_current_intensity >= m_target_intensity)
+				{
+					m_current_intensity = m_target_intensity;
+					m_current_action = _weather_scripting_action_none;
+				}
+				m_current_state = _weather_state_on;
+				break;
+			}
+			case _weather_scripting_action_stop:
+			{
+				m_current_intensity += m_intensity_incr * elapsed_time;
+				if (m_current_intensity <= 0.0f)
+				{
+					m_current_intensity = 0.0f;
+					m_current_action = _weather_scripting_action_none;
+					m_current_state = _weather_state_off;
+				}
+				break;
+			}
+			case _weather_scripting_action_change_intensity:
+			{
+				m_current_intensity += m_intensity_incr * elapsed_time;
+				if (m_intensity_incr > 0.0f && m_current_intensity >= m_target_intensity)
+				{
+					m_current_intensity = m_target_intensity;
+					m_current_action = _weather_scripting_action_none;
+				}
+				else if (m_intensity_incr < 0.0f && m_current_intensity <= m_target_intensity)
+				{
+					m_current_intensity = m_target_intensity;
+					m_current_action = _weather_scripting_action_none;
+					if (m_target_intensity == 0.0f)
+					{
+						m_current_state = _weather_state_off;
+					}
+				}
+				break;
+			}
+		}
+	}
+
+	write_game_states();
 }

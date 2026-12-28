@@ -19,12 +19,85 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\effects\\particle.cpp"
 
+/* ---------- types */
+
+/* where a particle was in one tick */
+struct s_particle_interpolation_state
+{
+	long particle_index;
+	real_point3d position;
+	real_vector3d velocity;
+};
+
+struct s_particle_interpolation_data
+{
+	bool valid;
+	s_particle_interpolation_state states[c_particle::k_max_particles];
+};
+
+/* ---------- prototypes */
+
+#undef debug_malloc
+#undef debug_free
+#undef memset
+void *debug_malloc(size_t size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
+void debug_free(void *pointer, char const *source_file, long source_line);
+
 /* ---------- globals */
 
 s_particle_information c_particle::g_particle_information;
 s_data_array *c_particle::g_memory_pool = NULL;
 
+/* the frames are drawn between the last two ticks */
+real g_particle_interpolation_fraction;
+s_particle_interpolation_data *g_particle_interpolation_data_storage;
+s_particle_interpolation_data *g_particle_interpolation_current;
+s_particle_interpolation_data *g_particle_interpolation_previous;
+
 /* ---------- public code */
+
+void c_particle::initialize_for_game()
+{
+	match_vassert(THIS_FILE, 57, g_memory_pool == NULL, "c_particle::initialize_for_map()- called before dispose called");
+	g_memory_pool = data_new("particles", k_max_particles, sizeof(c_particle), 0, THIS_FILE, 59, g_gamestate_allocation);
+	match_vassert(THIS_FILE, 61, g_memory_pool != NULL, "c_particle::initialize_for_map()- failed to allocate memory pool");
+}
+
+void c_particle::initialize_for_map()
+{
+	data_make_valid(g_memory_pool);
+	interpolation_initialize();
+}
+
+void c_particle::dispose_from_map()
+{
+	interpolation_dispose();
+	data_make_invalid(g_memory_pool);
+}
+
+void c_particle::dispose_from_game()
+{
+	g_memory_pool = NULL;
+}
+
+void c_particle::play_effect(long particle_definition_index, unsigned long effect_type, long effect_index, c_particle_collision_event const *collision_event) const
+{
+	if (effect_index != NONE)
+	{
+		switch (effect_type)
+		{
+		case EFFECT_DEFINITION_TAG:
+			spawn_effect(effect_index, collision_event);
+			break;
+		case SOUND_DEFINITION_TAG:
+			spawn_sound(effect_index, collision_event);
+			break;
+		case MATERIAL_EFFECTS_DEFINITION_TAG:
+			spawn_material_effect(particle_definition_index, effect_index, collision_event);
+			break;
+		}
+	}
+}
 
 real c_particle::calculate_effect_scale() const
 {
@@ -72,35 +145,6 @@ void c_particle::spawn_sound(long sound_definition_index, c_particle_collision_e
 	unattached_impulse_sound_new(sound_definition_index, &location, calculate_effect_scale());
 }
 
-
-
-
-void c_particle::initialize_for_game()
-{
-	match_vassert(THIS_FILE, 57, g_memory_pool == NULL, "c_particle::initialize_for_map()- called before dispose called");
-	g_memory_pool = data_new("particles", k_max_particles, sizeof(c_particle), 0, THIS_FILE, 59, g_gamestate_allocation);
-	match_vassert(THIS_FILE, 61, g_memory_pool != NULL, "c_particle::initialize_for_map()- failed to allocate memory pool");
-}
-
-void c_particle::play_effect(long particle_definition_index, unsigned long effect_type, long effect_index, c_particle_collision_event const *collision_event) const
-{
-	if (effect_index != NONE)
-	{
-		switch (effect_type)
-		{
-		case EFFECT_DEFINITION_TAG:
-			spawn_effect(effect_index, collision_event);
-			break;
-		case SOUND_DEFINITION_TAG:
-			spawn_sound(effect_index, collision_event);
-			break;
-		case MATERIAL_EFFECTS_DEFINITION_TAG:
-			spawn_material_effect(particle_definition_index, effect_index, collision_event);
-			break;
-		}
-	}
-}
-
 void c_particle::spawn_material_effect(long particle_definition_index, long material_effects_definition_index, c_particle_collision_event const *collision_event) const
 {
 	location location;
@@ -117,4 +161,113 @@ void c_particle::spawn_material_effect(long particle_definition_index, long mate
 
 		material_effect_new(material_effects_definition_index, NONE, _material_effect_collision_small, sweetener_size, type, collision_event->get_collision_point(), collision_event->get_collision_forward(), collision_event->get_collision_normal(), &location, calculate_effect_scale());
 	}
+}
+
+void c_particle::interpolation_initialize()
+{
+	match_assert(THIS_FILE, 216, !g_particle_interpolation_data_storage);
+	g_particle_interpolation_data_storage = (s_particle_interpolation_data *)debug_malloc(2 * sizeof(s_particle_interpolation_data), 0, THIS_FILE, 217, "interpolation", "", "g_particle_interpolation_data_storage");
+	memset(g_particle_interpolation_data_storage, 0, 2 * sizeof(s_particle_interpolation_data));
+	g_particle_interpolation_previous = &g_particle_interpolation_data_storage[0];
+	g_particle_interpolation_current = &g_particle_interpolation_data_storage[1];
+}
+
+void c_particle::interpolation_dispose()
+{
+	if (g_particle_interpolation_data_storage)
+	{
+		debug_free(g_particle_interpolation_data_storage, THIS_FILE, 229);
+		g_particle_interpolation_data_storage = NULL;
+	}
+
+	g_particle_interpolation_previous = NULL;
+	g_particle_interpolation_current = NULL;
+}
+
+void c_particle::interpolation_reset()
+{
+	if (g_particle_interpolation_data_storage)
+	{
+		memset(g_particle_interpolation_data_storage, 0, 2 * sizeof(s_particle_interpolation_data));
+	}
+}
+
+void c_particle::interpolation_update()
+{
+	s_particle_interpolation_data *current = g_particle_interpolation_previous;
+
+	g_particle_interpolation_previous = g_particle_interpolation_current;
+	g_particle_interpolation_current = current;
+
+	c_data_iterator<c_particle> particle_iterator;
+
+	particle_iterator.begin(g_memory_pool);
+	while (particle_iterator.next())
+	{
+		c_particle const *particle = particle_iterator.get_datum();
+		s_particle_interpolation_state *state = &g_particle_interpolation_current->states[(short)particle_iterator.get_index()];
+
+		state->particle_index = particle_iterator.get_index();
+		state->position = particle->m_position;
+		state->velocity = particle->m_velocity;
+	}
+
+	g_particle_interpolation_current->valid = true;
+}
+
+void c_particle::set_interpolation_fraction(real fraction)
+{
+	g_particle_interpolation_fraction = fraction;
+}
+
+real_point3d c_particle::get_interpolated_position(long particle_index)
+{
+	c_particle const *particle = get(particle_index);
+	real_point3d position = particle->m_position;
+
+	if (g_particle_interpolation_current->valid)
+	{
+		s_particle_interpolation_state const *current_state = &g_particle_interpolation_current->states[DATUM_INDEX_TO_ABSOLUTE_INDEX(particle_index)];
+		s_particle_interpolation_state const *previous_state = &g_particle_interpolation_previous->states[DATUM_INDEX_TO_ABSOLUTE_INDEX(particle_index)];
+
+		if (current_state->particle_index == particle_index)
+		{
+			if (g_particle_interpolation_previous->valid && previous_state->particle_index == particle_index)
+			{
+				points_interpolate(&previous_state->position, &current_state->position, g_particle_interpolation_fraction, &position);
+
+				return position;
+			}
+
+			return current_state->position;
+		}
+	}
+
+	return particle->m_position;
+}
+
+real_vector3d c_particle::get_interpolated_velocity(long particle_index)
+{
+	c_particle const *particle = get(particle_index);
+	real_vector3d velocity = particle->m_velocity;
+
+	if (g_particle_interpolation_current->valid)
+	{
+		s_particle_interpolation_state const *current_state = &g_particle_interpolation_current->states[DATUM_INDEX_TO_ABSOLUTE_INDEX(particle_index)];
+		s_particle_interpolation_state const *previous_state = &g_particle_interpolation_previous->states[DATUM_INDEX_TO_ABSOLUTE_INDEX(particle_index)];
+
+		if (current_state->particle_index == particle_index)
+		{
+			if (g_particle_interpolation_previous->valid && previous_state->particle_index == particle_index)
+			{
+				vectors_interpolate(&previous_state->velocity, &current_state->velocity, g_particle_interpolation_fraction, &velocity);
+
+				return velocity;
+			}
+
+			return current_state->velocity;
+		}
+	}
+
+	return particle->m_velocity;
 }

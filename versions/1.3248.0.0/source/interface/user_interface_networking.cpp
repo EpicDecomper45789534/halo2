@@ -6,7 +6,6 @@
 #include "shell/halo_guid.h"
 #define user_interface_reset_networking_to_pregame user_interface_reset_networking_to_pregame_legacy_unused
 #define levels_get_default_multiplayer_map_id levels_get_default_multiplayer_map_id_legacy_unused
-#define global_preferences_get_last_used_custom_game_map global_preferences_get_last_used_custom_game_map_legacy_unused
 #include "bink/bink_playback.h"
 #include "cseries/cseries_errors.h"
 #include "data_mining/data_mining.h"
@@ -63,6 +62,7 @@
 #include "networking/transport/transport_security.h"
 #include "saved_games/game_variant.h"
 #include "scenario/scenario.h"
+#include "shell/shell.h"
 #include "simulation/simulation.h"
 #include "tag_files/string_ids.h"
 #include "text/unicode.h"
@@ -71,7 +71,6 @@
 
 #undef user_interface_reset_networking_to_pregame
 #undef levels_get_default_multiplayer_map_id
-#undef global_preferences_get_last_used_custom_game_map
 #undef memset
 
 /* ---------- constants */
@@ -96,10 +95,13 @@ struct s_user_interface_networking_globals
 
 static long get_another_squad_member();
 static long user_interface_local_player_count();
+static char const *user_interface_get_session_game_mode_string(e_session_game_mode mode);
 
 /* ---------- globals */
 
 static s_user_interface_networking_globals g_user_interface_networking_globals;
+static long g_last_matchmaking_status = 12;
+static e_active_multiplayer_mode g_last_active_multiplayer_mode = _active_multiplayer_mode_none;
 static wchar_t const g_no_map_name[1] = { L'\0' };
 
 /* ---------- public code */
@@ -109,31 +111,6 @@ struct s_campaign_level_id : s_halo_guid
 	bool is_null(void) const;
 };
 static_assert(sizeof(s_campaign_level_id) == 0x10, "s_campaign_level_id");
-
-struct s_mcc_game_variant_sub
-{
-	unsigned __int64 data[0x408 / 8];
-
-	s_mcc_game_variant_sub(void);
-};
-static_assert(sizeof(s_mcc_game_variant_sub) == 0x408, "s_mcc_game_variant_sub");
-
-struct s_mcc_game_variant_base
-{
-	unsigned char data[0x220];
-
-	s_mcc_game_variant_base(void)
-	{
-		memset(data, 0, sizeof(data));
-	}
-};
-static_assert(sizeof(s_mcc_game_variant_base) == 0x220, "s_mcc_game_variant_base");
-
-struct s_mcc_game_variant : s_mcc_game_variant_base
-{
-	s_mcc_game_variant_sub sub;
-};
-static_assert(sizeof(s_mcc_game_variant) == 0x628, "s_mcc_game_variant");
 
 struct s_network_squad_status_game_mcc
 {
@@ -161,13 +138,15 @@ char const *levels_get_path(s_halo_guid const &campaign_id, s_halo_guid const &m
 s_campaign_level_id levels_get_default_multiplayer_map_id();
 bool levels_get_multiplayer_team_count(s_halo_guid const &map_id, long game_engine_index, long *out_maximum_teams);
 s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
-void global_preferences_set_last_used_custom_game_map(s_campaign_level_id map_id);
-s_campaign_level_id global_preferences_get_last_used_custom_game_map();
-long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant, s_mcc_game_variant *mcc_variant);
 void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
+extern void (*h2a2_on_disconect)(long reason);
+extern bool (*g_shell_player_booted)(e_controller_index controller_index);
 void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id);
 void user_interface_initialize_coop_game_settings();
+bool user_interface_game_settings_set_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
 void *shell_get_game_engine();
+bool shell_flag_14(void);
+extern bool g_h2a2_movie_playing;
 
 void user_interface_networking_dispose()
 {
@@ -1234,6 +1213,28 @@ bool user_interface_squad_is_player_leader(long player_index)
 	return squad_leader;
 }
 
+e_controller_index user_interface_squad_get_player_controller_index(long player_index)
+{
+	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	e_controller_index controller_index = k_no_controller;
+
+	match_assert(THIS_FILE, 2459, absolute_index>= 0&& absolute_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 2460, user_interface_squad_is_player_valid(player_index));
+
+	dword player_valid_flags;
+	s_network_session_player const *players;
+
+	if (network_squad_session_get_membership(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, &players))
+	{
+		if (TEST_BIT(player_valid_flags, absolute_index))
+		{
+			controller_index = players[absolute_index].controller_index;
+		}
+	}
+
+	return controller_index;
+}
+
 s_player_configuration const *user_interface_squad_get_player_data(long player_index)
 {
 	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
@@ -1466,7 +1467,7 @@ void user_interface_networking_select_network_adapter(long adapter_index)
 	network_configuration_select_adapter(adapter_index);
 }
 
-void user_interface_networking_get_network_adapter_name(long adapter_index, wchar_t *string, unsigned long string_count)
+void user_interface_networking_get_network_adapter_name(long adapter_index, wchar_t *string, size_t string_count)
 {
 	network_configuration_get_adapter_display_name(adapter_index, string, string_count);
 }
@@ -1546,6 +1547,515 @@ void user_interface_try_to_join_available_squad(long available_squad_index, e_co
 	else
 	{
 		user_interface_play_sound(_user_interface_sound_effect_error);
+	}
+}
+
+/* the last two arguments are not used: the function names the channel and the window itself */
+void user_interface_recover_from_disconnection(e_session_game_mode current_mode, e_session_game_mode network_mode, e_screen_id current_screen, e_user_interface_channel channel, e_window_index window_index)
+{
+	e_active_multiplayer_mode active_mode;
+
+	if (network_mode != _session_game_mode_none)
+	{
+		active_mode = user_interface_get_active_multiplayer_mode();
+
+		if (active_mode != _active_multiplayer_mode_none)
+		{
+			g_last_active_multiplayer_mode = active_mode;
+		}
+	}
+	else
+	{
+		if (main_game_change_in_progress())
+		{
+			return;
+		}
+
+		short signed_in_mask = user_interface_controller_get_signed_in_controllers_mask();
+		bool load_main_menu;
+		bool load_syslink;
+		load_syslink = false;
+		load_main_menu = false;
+		c_screen_widget_setup_parameters setup_params;
+
+		active_mode = g_last_active_multiplayer_mode;
+		g_last_active_multiplayer_mode = _active_multiplayer_mode_none;
+
+		switch (current_mode)
+		{
+		case _session_game_mode_none:
+			break;
+
+		case _session_game_mode_ingame:
+			if (simulation_aborted() || (game_is_networked() && !game_is_playback()))
+			{
+				if (g_user_interface_networking_globals.xbox_voluntarily_left_session)
+				{
+					network_connection_lost_return_to_main_menu(k_no_controller);
+				}
+				else if (g_user_interface_networking_globals.xbox_booted_from_session && g_shell_player_booted != NULL && g_shell_player_booted(k_no_controller))
+				{
+					NETWORK_EVENT(_network_event_level_message, ("h2a2: user_interface_recover_from_disconnection() reset booted_from_session=false;"));
+					g_user_interface_networking_globals.xbox_booted_from_session = false;
+				}
+				else
+				{
+					e_ui_error error_code = _ui_error_none;
+					bool display_ok_cancel = false;
+					bool (*ok_callback)(e_controller_index controller_index) = network_connection_lost_return_to_main_menu;
+					bool (*cancel_button_callback)(e_controller_index controller_index) = NULL;
+
+					if (g_user_interface_networking_globals.xbox_booted_from_session)
+					{
+						NETWORK_EVENT(_network_event_level_message, ("h2a2: user_interface_recover_from_disconnection() reset booted_from_session=false;"));
+						error_code = _ui_error_booted_from_session;
+						g_user_interface_networking_globals.xbox_booted_from_session = false;
+
+						if (g_shell_player_booted != NULL)
+						{
+							ok_callback = g_shell_player_booted;
+						}
+					}
+					else
+					{
+						switch (active_mode)
+						{
+						case _active_multiplayer_mode_splitscreen_coop:
+						case _active_multiplayer_mode_splitscreen_custom:
+							network_connection_lost_return_to_main_menu(k_no_controller);
+							break;
+
+						case _active_multiplayer_mode_system_link_coop:
+						case _active_multiplayer_mode_system_link_custom:
+							error_code = _ui_error_system_link_connection_lost;
+							break;
+
+						case _active_multiplayer_mode_xbox_live_coop:
+						case _active_multiplayer_mode_xbox_live_custom:
+						case _active_multiplayer_mode_xbox_live_matchmaking:
+							if (online_connection_established())
+							{
+								error_code = _ui_error_connection_to_host_lost;
+							}
+							else
+							{
+								error_code = _ui_error_xblive_connection_to_xbox_live_lost;
+								display_ok_cancel = true;
+								ok_callback = xbox_live_logon_failure_proceed_to_trouble_shooter;
+								cancel_button_callback = xbox_live_logon_failure_default_callback;
+							}
+							break;
+						}
+					}
+
+					if (error_code != _ui_error_none && !user_interface_dialog_error_active(_user_interface_channel_game_error, _console_window, error_code))
+					{
+						if (display_ok_cancel)
+						{
+							display_error_dialog_ok_cancel(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), ok_callback, cancel_button_callback, NULL);
+						}
+						else
+						{
+							match_assert(THIS_FILE, 3049, cancel_button_callback==NULL);
+							display_error_dialog_ok(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), ok_callback, NULL);
+						}
+					}
+
+					if (game_is_campaign() && h2a2_on_disconect != NULL)
+					{
+						NETWORK_EVENT(_network_event_level_message, ("h2a2: user_interface_recover_from_disconnection() call h2a2_on_disconect()"));
+						h2a2_on_disconect(11);
+					}
+				}
+			}
+			break;
+
+		case _session_game_mode_browsing:
+			break;
+
+		case _session_game_mode_pregame:
+			{
+				bool handled = false;
+
+				switch (active_mode)
+				{
+				case _active_multiplayer_mode_splitscreen_coop:
+				case _active_multiplayer_mode_splitscreen_custom:
+					match_unreachable(THIS_FILE, 3089);
+					break;
+
+				case _active_multiplayer_mode_system_link_coop:
+				case _active_multiplayer_mode_system_link_custom:
+					if (current_screen == _screen_multiplayer_pregame_lobby)
+					{
+						handled = user_interface_go_back_to_screen(_user_interface_channel_gameshell_screen, _console_window, _screen_network_squad_browser);
+
+						if (!handled)
+						{
+							handled = user_interface_go_back_to_screen(_user_interface_channel_gameshell_screen, _console_window, _screen_main_menu);
+
+							if (!handled)
+							{
+								load_syslink = true;
+								handled = true;
+							}
+						}
+					}
+					break;
+
+				case _active_multiplayer_mode_xbox_live_coop:
+				case _active_multiplayer_mode_xbox_live_custom:
+					if (current_screen == _screen_multiplayer_pregame_lobby)
+					{
+						handled = true;
+					}
+					break;
+
+				case _active_multiplayer_mode_xbox_live_matchmaking:
+					if (current_screen == _screen_multiplayer_pregame_lobby)
+					{
+						handled = user_interface_go_back_to_screen(_user_interface_channel_gameshell_screen, _console_window, _screen_xbox_live_main_menu);
+					}
+					else if (active_mode == _active_multiplayer_mode_xbox_live_matchmaking &&
+						(current_screen == _screen_playlist_listing_online || current_screen == _screen_playlist_listing_online_game_options || current_screen == _screen_playlist_listing_offline))
+					{
+						handled = true;
+					}
+					break;
+				}
+
+				if (handled)
+				{
+					break;
+				}
+			}
+			// fall through
+
+		case _session_game_mode_postgame:
+			if (current_screen == _screen_postgame_statistics)
+			{
+				switch (active_mode)
+				{
+				case _active_multiplayer_mode_splitscreen_coop:
+				case _active_multiplayer_mode_splitscreen_custom:
+					match_unreachable(THIS_FILE, 3155);
+					break;
+
+				case _active_multiplayer_mode_system_link_coop:
+				case _active_multiplayer_mode_system_link_custom:
+					load_syslink = true;
+					break;
+
+				case _active_multiplayer_mode_xbox_live_coop:
+				case _active_multiplayer_mode_xbox_live_custom:
+				case _active_multiplayer_mode_xbox_live_matchmaking:
+					load_main_menu = true;
+					break;
+				}
+				break;
+			}
+			// fall through
+
+		default:
+			error(_error_silent, "networking has gone down, trying to recover UI");
+			load_main_menu = true;
+			break;
+		}
+
+		if (load_syslink)
+		{
+			setup_params.initialize_with_flags(
+				FLAG(_screen_widget_setup_going_backward_bit) | FLAG(_screen_widget_setup_no_history_bit) | FLAG(_screen_widget_setup_clear_history_bit),
+				signed_in_mask, _user_interface_channel_gameshell_screen, _console_window, c_screen_network_squad_browser::load_for_system_link);
+			setup_params.load();
+		}
+		else if (load_main_menu)
+		{
+			if (online_connection_established())
+			{
+				setup_params.initialize_with_flags(
+					FLAG(_screen_widget_setup_going_backward_bit) | FLAG(_screen_widget_setup_no_history_bit) | FLAG(_screen_widget_setup_clear_history_bit),
+					signed_in_mask, _user_interface_channel_gameshell_screen, _console_window, c_screen_bungie_news::load);
+				setup_params.load();
+			}
+			else
+			{
+				user_interface_controller_sign_out_all();
+				user_interface_enter_game_shell(_main_menu_entry_point_default);
+			}
+		}
+	}
+}
+
+static e_session_game_mode user_interface_get_current_user_interface_game_mode(e_screen_id screen_id)
+{
+	e_session_game_mode mode = _session_game_mode_none;
+
+	if (game_in_progress() && !game_is_ui_shell())
+	{
+		mode = _session_game_mode_ingame;
+	}
+	else
+	{
+		e_active_multiplayer_mode active_mode = user_interface_get_active_multiplayer_mode();
+
+		switch (screen_id)
+		{
+		case _screen_network_squad_browser:
+		case _screen_filter_select:
+			mode = _session_game_mode_browsing;
+			break;
+
+		case _screen_matchmaking_progress:
+			mode = _session_game_mode_matchmaking;
+			break;
+
+		case _screen_multiplayer_pregame_lobby:
+		case _screen_squad_settings:
+		case _screen_squad_game_settings:
+		case _screen_squad_privacy_settings:
+			mode = _session_game_mode_pregame;
+			break;
+
+		case _screen_playlist_map_select:
+		case _screen_custom_game_map_select:
+			switch (active_mode)
+			{
+			case _active_multiplayer_mode_none:
+				mode = _session_game_mode_none;
+				break;
+			default:
+				mode = _session_game_mode_pregame;
+				break;
+			}
+			break;
+
+		case _screen_custom_game_menu:
+		case _screen_slayer_quick_options:
+		case _screen_king_of_the_hill_quick_options:
+		case _screen_oddball_quick_options:
+		case _screen_juggernaut_quick_options:
+		case _screen_capture_the_flag_quick_options:
+		case _screen_assault_quick_options:
+		case _screen_territories_quick_options:
+			mode = _session_game_mode_pregame;
+			break;
+
+		case _screen_custom_game_profile_select_editing:
+		case _screen_game_engine_category:
+		case _screen_game_engine_category_play:
+		case _screen_custom_game_profile_select_play:
+			switch (active_mode)
+			{
+			case _active_multiplayer_mode_none:
+				mode = _session_game_mode_none;
+				break;
+			default:
+				mode = _session_game_mode_pregame;
+				break;
+			}
+			break;
+
+		case _screen_playlist_listing_edit:
+			mode = _session_game_mode_none;
+			break;
+
+		case _screen_playlist_listing_online:
+		case _screen_playlist_listing_online_game_options:
+			mode = _session_game_mode_none;
+			break;
+
+		case _screen_playlist_listing_offline:
+			mode = _session_game_mode_pregame;
+			break;
+
+		case _screen_postgame_statistics:
+			mode = _session_game_mode_postgame;
+			break;
+		}
+	}
+
+	return mode;
+}
+
+void user_interface_load_appropriate_screen(e_session_game_mode current_mode, e_screen_id current_screen, e_session_game_mode network_mode)
+{
+	if (current_mode == _session_game_mode_ingame && simulation_starting_up() && game_is_networked() && !game_is_playback())
+	{
+		if (current_screen != _screen_network_transition_progress)
+		{
+			if (g_h2a2_movie_playing)
+			{
+				NETWORK_EVENT(_network_event_level_status, ("networking:ui: won't show network transition screen because h2a2_playing_remastered_cinematic_video is on"));
+			}
+			else if (game_is_campaign() && simulation_in_progress())
+			{
+				NETWORK_EVENT(_network_event_level_status, ("networking:ui: won't show network transition screen because we're co-op and the simulation is already in progress"));
+			}
+			else
+			{
+				load_console_screen(user_interface_controller_get_signed_in_controllers_mask(), c_screen_network_transition_progress::load);
+			}
+		}
+	}
+	else if (network_mode != _session_game_mode_none && network_mode != current_mode)
+	{
+		bool handled = false;
+
+		if (current_mode == _session_game_mode_ingame)
+		{
+			switch (network_mode)
+			{
+			case _session_game_mode_unused4:
+				handled = true;
+				break;
+
+			case _session_game_mode_postgame:
+				{
+					bool wait_for_other_machines = false;
+
+					if (shell_get_game_engine() != NULL)
+					{
+						c_network_session *session = NULL;
+
+						if (network_life_cycle_in_squad_session(&session) && session != NULL && session->is_host())
+						{
+							wait_for_other_machines = user_interface_squad_get_machine_count() > 1;
+						}
+					}
+
+					if (!wait_for_other_machines)
+					{
+						main_menu_launch_postgame();
+					}
+					handled = true;
+				}
+				break;
+
+			case _session_game_mode_pregame:
+				if (!shell_flag_14())
+				{
+					main_menu_launch();
+				}
+				handled = true;
+				break;
+
+			default:
+				main_menu_launch();
+				handled = true;
+				break;
+			}
+		}
+		else if (network_mode == _session_game_mode_ingame)
+		{
+		}
+		else if ((user_interface_matchmaking_failed() || user_interface_matchmaking_aborted()) &&
+			g_last_matchmaking_status != user_interface_matchmaking_get_status())
+		{
+			g_last_matchmaking_status = user_interface_matchmaking_get_status();
+			handled = true;
+		}
+		else if (user_interface_matchmaking_in_progress())
+		{
+			handled = true;
+		}
+		else
+		{
+			switch (network_mode)
+			{
+			case _session_game_mode_joining:
+				{
+					long matchmaking_status = user_interface_matchmaking_get_status();
+
+					bool joining_match = matchmaking_status >= 7 && matchmaking_status <= 10;
+
+					if (!joining_match && current_screen != _screen_squad_join_progress_dialog && current_screen != _screen_matchmaking_progress)
+					{
+						load_console_screen(user_interface_controller_get_signed_in_controllers_mask(), c_screen_squad_join_progress_dialog::load);
+					}
+					handled = true;
+				}
+				break;
+
+			case _session_game_mode_browsing:
+				if (current_mode == _session_game_mode_browsing)
+				{
+					handled = true;
+				}
+				break;
+
+			case _session_game_mode_matchmaking:
+				if (current_screen != _screen_matchmaking_progress && current_screen != _screen_bungie_news)
+				{
+					load_console_screen(user_interface_controller_get_signed_in_controllers_mask(), c_screen_matchmaking_progress::load);
+				}
+				handled = true;
+				break;
+
+			case _session_game_mode_pregame:
+				{
+					bool should_load = false;
+
+					switch (current_mode)
+					{
+					case _session_game_mode_browsing:
+						should_load = true;
+						break;
+					case _session_game_mode_postgame:
+						should_load = true;
+						break;
+					case _session_game_mode_none:
+						should_load = true;
+						break;
+					}
+
+					if (!is_dedicated_server())
+					{
+						should_load &= (user_interface_controller_get_signed_in_controller_count() > 0);
+					}
+
+					if (should_load)
+					{
+						bool xbox_live = user_interface_is_this_active_mode_xbox_live(user_interface_get_active_multiplayer_mode());
+
+						if (xbox_live)
+						{
+							user_interface_go_back_multiple(_user_interface_channel_online_menu, _console_window, 2);
+						}
+
+						load_console_screen(NONE, xbox_live ? c_screen_multiplayer_pregame_lobby::load_for_xbox_live : c_screen_multiplayer_pregame_lobby::load);
+						handled = true;
+					}
+				}
+				break;
+
+			case _session_game_mode_unused4:
+				handled = true;
+				break;
+
+			case _session_game_mode_postgame:
+				if (user_interface_is_this_active_mode_xbox_live(user_interface_get_active_multiplayer_mode()))
+				{
+					user_interface_go_back(_user_interface_channel_online_menu, _console_window);
+				}
+				user_interface_load_postgame_stats();
+				handled = true;
+				break;
+			}
+		}
+
+		if (!handled)
+		{
+			error(_error_silent, "networking in mode %s but we can't get there, goodbye!", user_interface_get_session_game_mode_string(network_mode));
+			user_interface_leave_squad(false);
+		}
+	}
+	else if (current_screen != _screen_press_start_introduction && current_screen != _screen_esrb_warning &&
+		!main_startup_sequence_pending() && !bink_playback_active() &&
+		game_in_progress() && game_is_ui_shell() &&
+		user_interface_controller_get_signed_in_controller_count() == 0)
+	{
+		main_menu_launch();
 	}
 }
 
@@ -1773,7 +2283,6 @@ bool user_interface_squad_are_player_stats_available(long player_index)
 	return valid;
 }
 
-void global_preferences_set_last_used_custom_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
 
 bool user_interface_game_settings_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant)
 {
@@ -1852,6 +2361,24 @@ void user_interface_reset_game_settings()
 	{
 		user_interface_game_settings_set_game_variant(NULL, NULL);
 	}
+}
+
+void user_interface_select_network_screen()
+{
+	e_screen_id current_screen = user_interface_get_current_driving_screen();
+	e_session_game_mode current_mode = user_interface_get_current_user_interface_game_mode(current_screen);
+	e_session_game_mode network_game_mode = user_interface_get_session_game_mode();
+
+	if (user_interface_get_bungie_news_active() && user_interface_is_active_mode_xbox_live())
+	{
+		user_interface_set_bungie_news_active(true);
+	}
+
+	if (!user_interface_guide_get()->get_joining_game())
+	{
+		user_interface_load_appropriate_screen(current_mode, current_screen, network_game_mode);
+	}
+	user_interface_recover_from_disconnection(current_mode, network_game_mode, current_screen, _user_interface_channel_gameshell_screen, _console_window);
 }
 
 void user_interface_set_desired_multiplayer_mode(e_desired_multiplayer_mode desired_mode)
@@ -2037,8 +2564,8 @@ e_session_game_start_status user_interface_get_session_game_start_status(real *p
 
 			switch (map_status)
 			{
-			case static_cast<e_network_session_map_status>(1):
-				if (network_life_cycle_get_local_map_precache_status(&percentage) == static_cast<e_network_session_map_status>(1))
+			case _network_session_map_status_failed:
+				if (network_life_cycle_get_local_map_precache_status(&percentage) == _network_session_map_status_failed)
 				{
 					game_start_status = _session_game_start_status_local_map_load_failure;
 				}
@@ -2048,23 +2575,24 @@ e_session_game_start_status user_interface_get_session_game_start_status(real *p
 				}
 				break;
 
-			case static_cast<e_network_session_map_status>(5):
+			case _network_session_map_status_downloading:
 				game_start_status = _session_game_start_status_downloading_map;
 				break;
 
-			case static_cast<e_network_session_map_status>(2):
+			case _network_session_map_status_precaching:
 				game_start_status = _session_game_start_status_precaching;
-			case static_cast<e_network_session_map_status>(3):
-			case static_cast<e_network_session_map_status>(4):
+			case _network_session_map_status_precached:
+				; /* the two do not share their label in the original */
+			case _network_session_map_status_loaded:
 				if (progress != NULL)
 				{
 					*progress = precache_progress;
 					status_printf("session precache progress= %g (%d) (%s)",
 						precache_progress,
 						percentage,
-						map_status == static_cast<e_network_session_map_status>(2) ? "_network_session_map_status_precaching" :
-						map_status == static_cast<e_network_session_map_status>(3) ? "_network_session_map_status_precached" :
-						map_status == static_cast<e_network_session_map_status>(4) ? "_network_session_map_status_loaded" :
+						map_status == _network_session_map_status_precaching ? "_network_session_map_status_precaching" :
+						map_status == _network_session_map_status_precached ? "_network_session_map_status_precached" :
+						map_status == _network_session_map_status_loaded ? "_network_session_map_status_loaded" :
 						"<unknown precache status>");
 				}
 				break;
@@ -2169,6 +2697,99 @@ e_session_game_start_status user_interface_get_session_game_start_status(real *p
 	return game_start_status;
 }
 
+string_id get_game_start_status_string_id(e_session_game_start_status status)
+{
+	string_id result = _string_id_empty_string;
+
+	switch (status)
+	{
+	case _session_game_start_status_need_teams:
+	case _session_game_start_status_not_leader:
+	case _session_game_start_status_countdown:
+		match_display_assert(THIS_FILE, 1775, false, "this needs more info and must be handled higher up", true);
+		break;
+
+	case _session_game_start_status_none:
+		result = _string_id_no_session;
+		break;
+	case _session_game_start_status_not_pregame:
+		result = _string_id_not_pregame;
+		break;
+	case _session_game_start_status_no_map_selected:
+		result = _string_id_no_map_selected;
+		break;
+	case _session_game_start_status_join_in_progress:
+		result = _string_id_machine_joining;
+		break;
+	case _session_game_start_status_map_load_failure:
+		result = _string_id_precaching_failed;
+		break;
+	case _session_game_start_status_downloading_map:
+		result = _string_id_downloading_map;
+		break;
+	case _session_game_start_status_local_map_load_failure:
+		{
+			s_halo_guid campaign_id;
+			s_halo_guid map_id;
+			s_map_id const *custom_map_id = NULL;
+
+			user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
+			result = (custom_map_id == NULL) ? _string_id_error_missing_default_map : _string_id_precaching_failed_locally;
+		}
+		break;
+	case _session_game_start_status_precaching:
+		result = _string_id_precaching;
+		break;
+	case _session_game_start_status_ready:
+		result = _string_id_game_start_when_you_get_off_your_ass;
+		break;
+	case _session_game_start_status_not_in_squad:
+		result = _string_id_not_in_squad;
+		break;
+	case _session_game_start_status_invalid_hopper:
+		result = _string_id_invalid_hopper;
+		break;
+	case _session_game_start_status_levels_not_found:
+		result = _string_id_player_skill_levels_not_available;
+		break;
+	case _session_game_start_status_experience_not_found:
+		result = _string_id_player_skill_levels_not_available;
+		break;
+	case _session_game_start_status_level_spread_exceeded:
+		result = _string_id_skill_maximum_level_spread_exceeded;
+		break;
+	case _session_game_start_status_squad_too_small:
+		result = _string_id_squad_too_small;
+		break;
+	case _session_game_start_status_squad_too_large:
+		result = _string_id_squad_too_large;
+		break;
+	case _session_game_start_status_players_without_clan:
+		result = _string_id_squad_not_clan_based;
+		break;
+	case _session_game_start_status_players_of_different_clan:
+		result = _string_id_squad_with_multiple_clans;
+		break;
+	case _session_game_start_status_host_bandwidth_low:
+		result = _string_id_host_bandwidth_too_low;
+		break;
+	case _session_game_start_status_missing_content:
+		result = _string_id_missing_content;
+		break;
+	case _session_game_start_status_guest_not_allowed:
+		result = _string_id_squad_can_not_contain_guests;
+		break;
+	case _session_game_start_status_player_is_joining:
+		result = _string_id_machine_joining;
+		break;
+	case _session_game_start_status_bn_user_restriction:
+		result = _string_id_bungienet_user_restriction;
+		break;
+	}
+
+	return result;
+}
+
 __declspec(noinline) e_session_game_mode user_interface_get_session_game_mode()
 {
 	e_session_game_mode game_mode = _session_game_mode_none;
@@ -2267,4 +2888,36 @@ e_squad_map_download_status user_interface_squad_get_map_download_status()
 	}
 
 	return status;
+}
+
+static char const *user_interface_get_session_game_mode_string(e_session_game_mode mode)
+{
+	char const *result = "<unknown mode>";
+
+	switch (mode)
+	{
+	case _session_game_mode_none:
+		result = "none";
+		break;
+	case _session_game_mode_joining:
+		result = "joining";
+		break;
+	case _session_game_mode_matchmaking:
+		result = "matchmaking";
+		break;
+	case _session_game_mode_browsing:
+		result = "browsing";
+		break;
+	case _session_game_mode_pregame:
+		result = "pregame";
+		break;
+	case _session_game_mode_ingame:
+		result = "ingame";
+		break;
+	case _session_game_mode_postgame:
+		result = "postgame";
+		break;
+	}
+
+	return result;
 }

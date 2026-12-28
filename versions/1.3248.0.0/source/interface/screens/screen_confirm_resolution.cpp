@@ -51,6 +51,25 @@ c_screen_confirm_resolution::c_screen_confirm_resolution(e_user_interface_channe
 	m_start_time = NONE;
 }
 
+void c_screen_confirm_resolution::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map =
+	{
+		NULL,
+		1,
+		{
+			{ 0, NULL, NULL, 0 },
+		},
+	};
+
+	setup_from_tag(tag_index, &layout_map);
+	c_user_interface_widget::initialize();
+
+	/* the countdown must not wait for its digits */
+	precache_wchar_string_for_font(L"0123456789", try_and_get_nth_text_widget(2)->get_text()->get_font());
+}
+
 void c_screen_confirm_resolution::accept()
 {
 	user_interface_go_back(get_channel(), get_render_window());

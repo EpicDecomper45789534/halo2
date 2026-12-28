@@ -11,6 +11,12 @@
 #include "networking/replication/replication_entity_manager.h"
 #include "networking/replication/replication_entity_manager_view.h"
 #include "networking/replication/replication_scheduler.h"
+#include "simulation/simulation.h"
+#include "simulation/simulation_world.h"
+
+/* Requests are cleared and copied with the CRT memory intrinsics. */
+#undef memset
+#undef memcpy
 
 /* ---------- constants */
 
@@ -42,6 +48,10 @@ struct s_replication_entity_request_data
 	long entity_type;
 	unsigned long entity_update_mask;
 };
+
+/* ---------- prototypes */
+
+void simulation_gamestate_entity_delete(long gamestate_index);
 
 /* ---------- public code */
 
@@ -171,6 +181,110 @@ bool c_replication_entity_manager_view::has_data_to_transmit()
 	return has_data;
 }
 
+long c_replication_entity_manager_view::build_outgoing_requests(void const *telemetry_data, long maximum_number_of_requests, s_replication_outgoing_request *requests)
+{
+	long number_of_requests = 0;
+	long deletions_pending = 0;
+	long creations_pending = 0;
+	long updates_pending = 0;
+
+	match_assert(THIS_FILE, 228, has_data_to_transmit());
+	match_assert(THIS_FILE, 229, m_initialized);
+	match_assert(THIS_FILE, 230, m_entity_manager!=NULL);
+
+	if (m_replicating)
+	{
+		long absolute_index = m_first_active_entity_absolute_index;
+		while (absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 238, absolute_index>=0&&absolute_index<k_replication_entity_table_length);
+			if (number_of_requests >= maximum_number_of_requests)
+			{
+				break;
+			}
+
+			if (m_entity_data[absolute_index].state != _replication_entity_view_state_none)
+			{
+				long entity_index = m_entity_data[absolute_index].entity_index;
+				s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
+				long request_type = NONE;
+				long minimum_required_bits;
+				real priority;
+
+				match_assert(THIS_FILE, 255, entity_index!=NONE);
+				match_assert(THIS_FILE, 256, entity!=NULL);
+
+				if (m_entity_data[absolute_index].state == _replication_entity_view_state_ready)
+				{
+					match_assert(THIS_FILE, 261, entity->deletion_mask==0);
+					match_assert(THIS_FILE, 262, !TEST_BIT(entity->flags, _replication_entity_marked_for_deletion_flag));
+
+					request_type = _replication_entity_packet_code_creation;
+					m_entity_manager->calculate_creation_requirements(
+						entity_index,
+						m_entity_data[absolute_index].update_mask,
+						telemetry_data,
+						&priority,
+						&minimum_required_bits);
+					creations_pending++;
+				}
+				else if (m_entity_data[absolute_index].state == _replication_entity_view_state_active)
+				{
+					if (TEST_BIT(entity->deletion_mask, m_view_index))
+					{
+						request_type = _replication_entity_packet_code_deletion;
+						m_entity_manager->calculate_deletion_requirements(
+							entity_index,
+							telemetry_data,
+							&priority);
+						minimum_required_bits = 0;
+						deletions_pending++;
+					}
+					else if (m_entity_data[absolute_index].update_mask != 0)
+					{
+						request_type = _replication_entity_packet_code_update;
+						m_entity_manager->calculate_update_requirements(
+							entity_index,
+							m_entity_data[absolute_index].update_mask,
+							m_entity_data[absolute_index].update_timestamp,
+							telemetry_data,
+							&priority,
+							&minimum_required_bits);
+						updates_pending++;
+					}
+				}
+
+				if (request_type != NONE && priority > 0.0f)
+				{
+					s_replication_outgoing_request *request = &requests[number_of_requests];
+					number_of_requests++;
+					match_assert(THIS_FILE, 309, number_of_requests<=maximum_number_of_requests);
+
+					request->client_index = m_client_index;
+					request->priority = priority;
+					request->request_identifier = absolute_index;
+					request->request_type = request_type;
+					request->minimum_bits_required =
+						k_replication_entity_packet_code_bits +
+						k_replication_entity_index_encoding_bits +
+						minimum_required_bits;
+				}
+			}
+
+			absolute_index = m_entity_data[absolute_index].next_active_entity_absolute_index;
+		}
+	}
+
+	if (number_of_requests < maximum_number_of_requests)
+	{
+		match_assert(THIS_FILE, 335, m_statistics.creations_pending==creations_pending);
+		match_assert(THIS_FILE, 336, m_statistics.deletions_pending==deletions_pending);
+		match_assert(THIS_FILE, 337, m_statistics.updates_pending==updates_pending);
+	}
+
+	return number_of_requests;
+}
+
 void c_replication_entity_manager_view::write_request_description_to_string(s_replication_outgoing_request const *request, void const *telemetry_data, long buffer_length, char *buffer)
 {
 	char client_description_buffer[k_entity_description_buffer_length];
@@ -240,6 +354,67 @@ long c_replication_entity_manager_view::pending_creations_iterate(long entity_in
 	}
 
 	return entity_index;
+}
+
+void c_replication_entity_manager_view::write_to_packet(void *request_pointer, long request_identifier, long request_type, void const *telemetry_data, long packet_sequence_number, c_bitstream *packet, long must_leave_space_bits)
+{
+	match_assert(THIS_FILE, 445, m_initialized);
+	match_assert(THIS_FILE, 446, packet_sequence_number!=NONE);
+	match_assert(THIS_FILE, 447, m_replicating);
+
+	if (m_outgoing_packet == NULL)
+	{
+		m_outgoing_packet = new c_replication_entity_packet_record();
+		if (m_outgoing_packet != NULL)
+		{
+			m_outgoing_packet->m_packet_sequence_number = packet_sequence_number;
+			m_outgoing_packet->m_status_list = NULL;
+			m_outgoing_packet->m_update_list = NULL;
+			m_outgoing_packet->m_packet_next = NULL;
+
+			c_replication_entity_packet_record **next_packet = &m_packet_list;
+			while (*next_packet != NULL)
+			{
+				next_packet = &(*next_packet)->m_packet_next;
+			}
+			*next_packet = m_outgoing_packet;
+		}
+		else
+		{
+			static c_network_event event;
+			if (event.query(_network_event_level_error))
+			{
+				char heapbuf[k_network_heap_description_buffer_length];
+				event.generate("replication:entity: OUT OF MEMORY allocating outgoing entity packet record [%s]", network_heap_describe(heapbuf, sizeof(heapbuf)));
+			}
+			m_fatal_error = true;
+		}
+	}
+
+	if (!m_fatal_error)
+	{
+		long absolute_index = request_identifier;
+		match_assert(THIS_FILE, 485, absolute_index>=0 && absolute_index<k_replication_entity_table_length);
+		long entity_index = m_entity_data[absolute_index].entity_index;
+		match_assert(THIS_FILE, 488, entity_index!=NONE);
+		s_replication_entity_data *entity = m_entity_manager->get_entity(entity_index);
+
+		switch (request_type)
+		{
+		case _replication_entity_packet_code_creation:
+			write_creation_to_packet(request_identifier, telemetry_data, packet, must_leave_space_bits);
+			break;
+		case _replication_entity_packet_code_deletion:
+			write_deletion_to_packet(request_identifier, telemetry_data, packet, must_leave_space_bits);
+			break;
+		case _replication_entity_packet_code_update:
+			write_update_to_packet(request_identifier, telemetry_data, packet, must_leave_space_bits);
+			break;
+		default:
+			match_unreachable(THIS_FILE, 506);
+			break;
+		}
+	}
 }
 
 bool c_replication_entity_manager_view::write_creation_to_packet(long request_identifier, void const *telemetry_data, c_bitstream *packet, long must_leave_space_bits)
@@ -533,6 +708,319 @@ void c_replication_entity_manager_view::record_entity_update(long entity_index, 
 	}
 
 	NETWORK_EVENT(_network_event_level_verbose, ("replication:entity:[%d] entity update sent: index=0x%08X, update=0x%08X, packet=%d", m_view_index, entity_index, update_mask_written, m_outgoing_packet->m_packet_sequence_number));
+}
+
+long c_replication_entity_manager_view::read_from_packet(long packet_sequence_number, c_bitstream *packet, long maximum_number_of_requests, s_replication_incoming_request *requests, long *out_number_of_requests)
+{
+	long result = _network_read_result_ok;
+	long number_of_requests = 0;
+
+	match_assert(THIS_FILE, 894, m_initialized);
+
+	if (m_fatal_error)
+	{
+		result = _network_read_result_discard;
+	}
+
+	while (result == _network_read_result_ok)
+	{
+		unsigned long code;
+		long entity_count;
+
+		packet->push_structure("entity-control", NONE, 0);
+		code = packet->read_integer("code", k_replication_entity_packet_code_bits);
+		if (code >= 0 && code < k_replication_entity_packet_code_count)
+		{
+			switch (code)
+			{
+			case _replication_entity_packet_code_done:
+				entity_count = 0;
+				break;
+			default:
+				entity_count = 1;
+				break;
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("replication:entity:read_from_packet: invalid entity code (%d)", code));
+			result = _network_read_result_corrupt;
+		}
+		packet->pop_structure("entity-control", NONE);
+
+		if (result == _network_read_result_ok && number_of_requests >= maximum_number_of_requests && entity_count > 0)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("replication:entity:read_from_packet: ran out of requests"));
+			result = _network_read_result_corrupt;
+		}
+
+		if (result != _network_read_result_ok || entity_count == 0)
+		{
+			break;
+		}
+
+		if (entity_count == 1)
+		{
+			long entity_index = NONE;
+			s_replication_entity_request_data request_data;
+			memset(&request_data, 0, sizeof(request_data));
+			request_data.entity_count = entity_count;
+
+			long entity_block_count = 0;
+			s_replication_allocation_block entity_blocks[k_maximum_blocks_per_incoming_request];
+
+			packet->push_structure("entity-index", NONE, 0);
+			replication_entity_index_decode(packet, &entity_index);
+			packet->pop_structure("entity-index", NONE);
+
+			request_data.entity_index = entity_index;
+			long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
+			match_assert(THIS_FILE, 962, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+
+			switch (code)
+			{
+			case _replication_entity_packet_code_creation:
+				packet->push_structure("entity-creation", entity_index, 0);
+				result = m_entity_manager->read_creation_from_packet(
+					entity_index,
+					&request_data.entity_type,
+					&request_data.entity_update_mask,
+					NUMBEROF(entity_blocks),
+					&entity_block_count,
+					entity_blocks,
+					packet);
+				if (result == _network_read_result_ok)
+				{
+					packet->pop_structure("entity-creation", entity_index);
+				}
+				break;
+
+			case _replication_entity_packet_code_deletion:
+				break;
+
+			case _replication_entity_packet_code_update:
+				if (m_entity_data[absolute_index].entity_index == entity_index &&
+					m_entity_data[absolute_index].state == _replication_entity_view_state_active)
+				{
+					packet->push_structure("entity-update", entity_index, 0);
+					result = m_entity_manager->read_update_from_packet(
+						entity_index,
+						&request_data.entity_update_mask,
+						NUMBEROF(entity_blocks),
+						&entity_block_count,
+						entity_blocks,
+						packet);
+					if (result == _network_read_result_ok)
+					{
+						match_assert(THIS_FILE, 990, request_data.entity_update_mask!=0);
+						packet->pop_structure("entity-update", entity_index);
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("replication:entity:[%d] update for non-existant entity=%08X, packet discarded", m_view_index, entity_index));
+					result = _network_read_result_discard;
+				}
+				break;
+
+			default:
+				{
+					NETWORK_EVENT(_network_event_level_error, ("replication:entity:read_from_packet: unexepected request code %d", code));
+					result = _network_read_result_corrupt;
+				}
+				break;
+			}
+
+			match_assert(THIS_FILE, 1007, entity_block_count>=0 && entity_block_count<=NUMBEROF(entity_blocks));
+
+			if (result == _network_read_result_ok)
+			{
+				s_replication_incoming_request *request = &requests[number_of_requests];
+				number_of_requests++;
+				match_assert(THIS_FILE, 1012, number_of_requests<=maximum_number_of_requests);
+
+				request->request_type = code;
+				request->request_identifier = request_data.entity_index;
+				match_assert(THIS_FILE, 1018, sizeof(request_data)<=sizeof(request->storage));
+				memcpy(request->storage, &request_data, sizeof(request_data));
+				match_assert(THIS_FILE, 1022, NUMBEROF(request->blocks)==NUMBEROF(entity_blocks));
+				request->block_count = entity_block_count;
+				memcpy(request->blocks, entity_blocks, sizeof(entity_blocks));
+			}
+			else
+			{
+				for (long i = 0; i < entity_block_count; i++)
+				{
+					if (entity_blocks[i].block_data != NULL)
+					{
+						if (packet->read_only_for_consistency())
+						{
+							network_heap_free_block(THIS_FILE, 1037, entity_blocks[i].block_type, entity_blocks[i].block_data);
+						}
+						else
+						{
+							switch (entity_blocks[i].block_type)
+							{
+							case _network_memory_block_forward_simulation_queue:
+								{
+									s_simulation_queue_element *element = *static_cast<s_simulation_queue_element **>(entity_blocks[i].block_data);
+									simulation_get_world()->simulation_queue_deallocate(element);
+								}
+								break;
+							case _network_memory_block_forward_gamestate:
+								simulation_gamestate_entity_delete(*static_cast<long *>(entity_blocks[i].block_data));
+								break;
+							}
+							network_heap_free_block(THIS_FILE, 1060, entity_blocks[i].block_type, entity_blocks[i].block_data);
+						}
+						entity_blocks[i].block_data = NULL;
+					}
+				}
+			}
+		}
+		else
+		{
+			match_unreachable(THIS_FILE, 1070);
+		}
+	}
+
+	*out_number_of_requests = number_of_requests;
+	return result;
+}
+
+void c_replication_entity_manager_view::process_incoming_request(s_replication_incoming_request *request)
+{
+	s_replication_entity_request_data *request_data = reinterpret_cast<s_replication_entity_request_data *>(request->storage);
+
+	match_assert(THIS_FILE, 1087, m_initialized);
+	match_assert(THIS_FILE, 1088, !m_fatal_error);
+	match_assert(THIS_FILE, 1091, request);
+
+	long entity_index = request->request_identifier;
+	match_assert(THIS_FILE, 1093, entity_index!=NONE);
+	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
+	match_assert(THIS_FILE, 1095, absolute_index>=0 && absolute_index<NUMBEROF(m_entity_data));
+
+	switch (request->request_type)
+	{
+	case _replication_entity_packet_code_creation:
+		match_assert(THIS_FILE, 1103, request_data->entity_count == 1);
+		match_assert(THIS_FILE, 1110, request->block_count==4);
+		if (!handle_incoming_creation(request_data->entity_index, request_data->entity_type, request->blocks))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:replication:entity: [%d] creation of entity 0x%08X rejected", m_view_index, request_data->entity_index));
+		}
+		else
+		{
+			m_entity_manager->process_creation(
+				entity_index,
+				request_data->entity_type,
+				request_data->entity_update_mask,
+				request->block_count,
+				request->blocks);
+			set_state(request_data->entity_index, _replication_entity_view_state_active);
+		}
+		break;
+
+	case _replication_entity_packet_code_deletion:
+		if (m_entity_data[absolute_index].state == _replication_entity_view_state_none)
+		{
+			byte table_seed = m_entity_manager->m_entity_data[absolute_index].seed;
+			if (table_seed == ENTITY_INDEX_TO_SEED(entity_index))
+			{
+				NETWORK_EVENT(_network_event_level_status, ("replication:entity:[%d] discarded entity deletion 0x%08X, duplicate deletion (manager seed %d)", m_view_index, entity_index, table_seed));
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("replication:entity:[%d] discarded entity deletion 0x%08X, no such entity (manager seed %d)", m_view_index, entity_index, table_seed));
+			}
+		}
+		else if (m_entity_data[absolute_index].entity_index != entity_index)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("replication:entity:[%d] discarded entity deletion 0x%08X, is actually 0x%08X", m_view_index, entity_index, m_entity_data[absolute_index].entity_index));
+		}
+		else if (m_entity_data[absolute_index].state != _replication_entity_view_state_active)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("replication:entity:[%d] discarded entity deletion 0x%08X, not active (%d)", m_view_index, entity_index, m_entity_data[absolute_index].state));
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1166, request_data->entity_count==1);
+			set_state(entity_index, _replication_entity_view_state_none);
+			m_entity_manager->notify_delete_remote_entity(entity_index, false);
+		}
+		break;
+
+	case _replication_entity_packet_code_update:
+		match_assert(THIS_FILE, 1176, request_data->entity_count==1);
+		match_assert(THIS_FILE, 1177, request_data->entity_update_mask!=0);
+		m_entity_manager->process_update(
+			entity_index,
+			request_data->entity_update_mask,
+			request->block_count,
+			request->blocks);
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 1182);
+		break;
+	}
+}
+
+bool c_replication_entity_manager_view::handle_incoming_creation(long entity_index, long entity_type, s_replication_allocation_block const *block)
+{
+	long absolute_index = ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity_index);
+	bool entity_available = false;
+
+	if (m_entity_data[absolute_index].state != _replication_entity_view_state_none)
+	{
+		long existing_entity_index = m_entity_data[absolute_index].entity_index;
+		bool delete_existing_entity = true;
+		byte existing_seed;
+		byte incoming_seed;
+		incoming_seed = static_cast<byte>(ENTITY_INDEX_TO_SEED(entity_index));
+		existing_seed = static_cast<byte>(ENTITY_INDEX_TO_SEED(existing_entity_index));
+		long seed_range = 1 << k_replication_entity_seed_bits;
+		long seed_difference = (incoming_seed + seed_range) - existing_seed;
+
+		if (seed_difference > seed_range / 2)
+		{
+			seed_difference -= seed_range;
+		}
+
+		if (seed_difference >= 0 && seed_difference < seed_range / 4)
+		{
+		}
+		else if (seed_difference > (-seed_range) / 4)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("replication:entity: [%d] keeping existing entity 0x%08X and ignoring colliding creation of 0x%08X, seed delta %d", m_view_index, existing_entity_index, entity_index, seed_difference));
+			delete_existing_entity = false;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("replication:entity: [%d] entity 0x%08X has colliding creation of 0x%08X, large seed delta %d", m_view_index, existing_entity_index, entity_index, seed_difference));
+		}
+
+		if (delete_existing_entity)
+		{
+			m_entity_manager->notify_entity_collision(existing_entity_index, entity_index, entity_type, block);
+			set_state(existing_entity_index, _replication_entity_view_state_none);
+			m_entity_manager->notify_delete_remote_entity(existing_entity_index, true);
+			entity_available = true;
+		}
+	}
+	else
+	{
+		entity_available = true;
+	}
+
+	if (entity_available)
+	{
+		match_assert(THIS_FILE, 1269, m_entity_data[absolute_index].entity_index==NONE);
+		match_assert(THIS_FILE, 1270, m_entity_data[absolute_index].state==_replication_entity_view_state_none);
+	}
+
+	return entity_available;
 }
 
 void c_replication_entity_manager_view::notify_packet_acknowledged(long outgoing_packet_sequence_number)

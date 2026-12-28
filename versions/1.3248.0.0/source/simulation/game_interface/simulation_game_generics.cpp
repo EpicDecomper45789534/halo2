@@ -281,3 +281,200 @@ long c_simulation_generic_entity_definition::create_object(
 
 	return generic_index;
 }
+
+void c_simulation_generic_entity_definition::entity_creation_encode(
+	long creation_data_size,
+	void const *creation_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_generic_creation_data const *generic_creation_data = (s_simulation_generic_creation_data const *)creation_data;
+
+	match_assert(THIS_FILE, 393, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 394, creation_data);
+	match_assert(THIS_FILE, 395, packet);
+
+	packet->push_structure("generic-creation", NONE, 0);
+	object_creation_encode(&generic_creation_data->object_creation, packet, use_entity_index);
+	packet->write_raw_data("variant-name", &generic_creation_data->variant_name, SIZEOF_BITS(generic_creation_data->variant_name));
+	packet->pop_structure("generic-creation", NONE);
+}
+
+bool c_simulation_generic_entity_definition::entity_creation_decode(
+	long creation_data_size,
+	void *creation_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_generic_creation_data *generic_creation_data = (s_simulation_generic_creation_data *)creation_data;
+	bool decode_success;
+
+	match_assert(THIS_FILE, 418, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 419, creation_data);
+	match_assert(THIS_FILE, 420, packet);
+
+	packet->push_structure("generic-creation", NONE, 0);
+	bool object_success = object_creation_decode(&generic_creation_data->object_creation, packet, use_entity_index);
+	packet->read_raw_data("variant-name", &generic_creation_data->variant_name, SIZEOF_BITS(generic_creation_data->variant_name));
+	packet->pop_structure("generic-creation", NONE);
+
+	decode_success = !packet->overflowed();
+	decode_success = decode_success && object_success;
+
+	return decode_success;
+}
+
+bool c_simulation_generic_entity_definition::entity_update_encode(
+	bool initial_update,
+	unsigned long update_mask,
+	unsigned long *update_mask_written,
+	long state_data_size,
+	void const *state_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	long must_leave_space_bits,
+	bool use_entity_index)
+{
+	s_simulation_generic_state_data const *generic_state_data = (s_simulation_generic_state_data const *)state_data;
+	bool wrote_update = false;
+
+	match_assert(THIS_FILE, 551, update_mask!=0);
+	match_assert(THIS_FILE, 552, (update_mask & ~MASK(k_simulation_generic_update_flag_count))==0);
+	match_assert(THIS_FILE, 553, update_mask_written);
+	match_assert(THIS_FILE, 554, *update_mask_written==0);
+	match_assert(THIS_FILE, 555, state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 556, state_data);
+	match_assert(THIS_FILE, 557, packet);
+
+	packet->push_structure("generic-update", NONE, 0);
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	long object_must_leave_space_bits = must_leave_space_bits;
+	if (object_update_encode(initial_update, object_update_mask, update_mask_written, &generic_state_data->object_state, packet, object_must_leave_space_bits, ensure_object_position_update_quantization_inside_bsp(), use_entity_index))
+	{
+		wrote_update = true;
+	}
+	packet->pop_structure("generic-update", NONE);
+
+	return wrote_update;
+}
+
+bool c_simulation_generic_entity_definition::entity_update_decode(
+	bool initial_update,
+	unsigned long *update_mask,
+	long state_data_size,
+	void *state_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_generic_state_data *generic_state_data = (s_simulation_generic_state_data *)state_data;
+	bool decode_success = true;
+
+	match_assert(THIS_FILE, 597, update_mask);
+	match_assert(THIS_FILE, 598, *update_mask==0);
+	match_assert(THIS_FILE, 599, state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 600, state_data);
+	match_assert(THIS_FILE, 601, packet);
+
+	packet->push_structure("generic-update", NONE, 0);
+	bool object_success = object_update_decode(initial_update, update_mask, &generic_state_data->object_state, packet, use_entity_index);
+	packet->pop_structure("generic-update", NONE);
+
+	decode_success = decode_success && object_success;
+	decode_success = decode_success && !packet->overflowed();
+
+	return decode_success;
+}
+
+void c_simulation_generic_entity_definition::prepare_creation_data_for_gameworld(
+	long creation_data_size,
+	void *creation_data)
+{
+}
+
+void c_simulation_generic_entity_definition::prepare_state_data_for_gameworld(
+	unsigned long update_mask,
+	long state_data_size,
+	void *state_data)
+{
+	s_simulation_generic_state_data *generic_state_data = (s_simulation_generic_state_data *)state_data;
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+
+	match_assert(THIS_FILE, 203, state_data_size == c_simulation_generic_entity_definition::state_data_size());
+
+	if (object_update_mask != 0)
+	{
+		object_prepare_state_data_for_gameworld(object_update_mask, &generic_state_data->object_state);
+	}
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_generic_entity_definition::entity_creation_lossy_compare(
+	void *creation_data_a,
+	void *creation_data_b,
+	long creation_data_size)
+{
+	s_simulation_generic_creation_data *generic_creation_data_a = (s_simulation_generic_creation_data *)creation_data_a;
+	s_simulation_generic_creation_data *generic_creation_data_b = (s_simulation_generic_creation_data *)creation_data_b;
+
+	match_assert(THIS_FILE, 446, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+
+	bool result = object_creation_compare(&generic_creation_data_a->object_creation, &generic_creation_data_b->object_creation);
+
+	return result;
+}
+
+bool c_simulation_generic_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_generic_creation_data const *generic_creation_data = (s_simulation_generic_creation_data const *)creation_data;
+	s_simulation_generic_state_data *generic_baseline_state_data = (s_simulation_generic_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 152, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 153, baseline_state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 154, creation_data);
+	match_assert(THIS_FILE, 155, baseline_state_data);
+
+	memset(generic_baseline_state_data, 0, sizeof(s_simulation_generic_state_data));
+	if (object_build_baseline_state_data(&generic_creation_data->object_creation, &generic_baseline_state_data->object_state))
+	{
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_generic_entity_definition::build_object_creation_data(
+	long generic_index,
+	long creation_data_size,
+	void *creation_data)
+{
+	s_simulation_generic_creation_data *generic_creation_data = (s_simulation_generic_creation_data *)creation_data;
+	object_datum *object = object_get(generic_index);
+
+	match_assert(THIS_FILE, 112, creation_data_size==sizeof(struct s_simulation_generic_creation_data));
+	match_assert(THIS_FILE, 113, creation_data);
+
+	memset(generic_creation_data, 0, sizeof(s_simulation_generic_creation_data));
+	object_build_creation_data(generic_index, &generic_creation_data->object_creation);
+
+	object_definition *generic_object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	if (object->object.model_variant_index != NONE && generic_object_definition->object.model.index != NONE)
+	{
+		s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, generic_object_definition->object.model.index);
+		s_model_variant *model_variant = TAG_BLOCK_GET_ELEMENT(&model_definition->variants, object->object.model_variant_index, s_model_variant);
+		generic_creation_data->variant_name = model_variant->name;
+	}
+	else
+	{
+		generic_creation_data->variant_name = _string_id_empty_string;
+	}
+}
+
+#pragma pop_macro("memset")

@@ -6,6 +6,7 @@
 #include "cseries/cseries_errors.h"
 #include "input/input.h"
 #include "memory/secure_signature.h"
+#include "shell/halo_guid.h"
 #include "tag_files/files.h"
 
 /* ---------- constants */
@@ -179,7 +180,7 @@ struct s_global_preferences_data
 	long version;
 	e_language last_language;
 	e_language last_font_language;
-	s_campaign_level_id last_campaign_level;
+	s_halo_guid last_campaign_level;
 	s_file_last_modification_date last_fonts_modification_date;
 	wchar_t last_used_player_profile_names[k_number_of_controllers][k_global_preferences_name_length];
 	s_game_variant last_used_custom_game_variant;
@@ -279,13 +280,13 @@ void global_preferences_flush(void)
 	}
 }
 
-void global_preferences_set_last_campaign_level(s_campaign_level_id map_id)
+void global_preferences_set_last_campaign_level(s_halo_guid const &map_id)
 {
 	g_global_preferences.current.data.last_campaign_level = map_id;
 	g_global_preferences.dirty = true;
 }
 
-s_campaign_level_id global_preferences_get_last_campaign_level(void)
+s_halo_guid global_preferences_get_last_campaign_level(void)
 {
 	return g_global_preferences.current.data.last_campaign_level;
 }
@@ -396,7 +397,7 @@ void global_preferences_set_last_used_custom_game_map_id(s_map_id const *map_id)
 	g_global_preferences.dirty = true;
 }
 
-void global_preferences_set_last_used_custom_game_map(s_campaign_level_id map_id)
+void global_preferences_set_last_used_custom_game_map(s_campaign_level_id const &map_id)
 {
 	g_global_preferences.current.data.last_used_custom_game_map = map_id;
 	g_global_preferences.dirty = true;

@@ -35,10 +35,21 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\event_handling.cpp"
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+#undef memset
+#undef csmemset
+#define csmemset memset
+
 #define k_information_transfer_distance 30.0f
 #define k_sound_transfer_distance 40.0f
 
 /* ---------- prototypes */
+
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 
 bool test_actor_audibility(long actor_index, long actor_source_index, unsigned long *pas, real_point3d *source_position, location *source_location, ai_sound_data *sound);
 void clump_handle_sound(long clump_index, long actor_source_index, long object_source_index, bool test_audibility, unsigned long *pas, ai_sound_data *sound);
@@ -47,7 +58,6 @@ bool actor_handle_speech(long actor_index, long source_actor_index, ai_informati
 
 /* ---------- globals */
 
-static profile_section ai_general_handle_sound_section = { "ai_general_handle_sound", NONE, true };
 static unsigned long g_cached_pas[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 static short g_cached_pas_cluster_index;
 
@@ -56,6 +66,13 @@ static short g_cached_pas_cluster_index;
 void event_handling_initialize(void)
 {
 	g_cached_pas_cluster_index = NONE;
+}
+
+void ai_information_packet_new(ai_information_packet *information)
+{
+	information->dialogue_index = NONE;
+	information->listener_object_index = NONE;
+	information->information_data.information_type = _ai_information_none;
 }
 
 bool actor_say(short dialogue_type, long subject_actor_index, long cause_object_index, short damage_type, ai_information_data *information_data)
@@ -105,6 +122,34 @@ bool squad_group_say(short dialogue_index, long group_index)
 	return result;
 }
 
+unsigned long *calculate_pas(short source_cluster_index)
+{
+	if (source_cluster_index != g_cached_pas_cluster_index)
+	{
+		struct structure_bsp *structure_bsp = global_structure_bsp_get();
+		short cluster_index;
+
+		csmemset(g_cached_pas, 0, BIT_VECTOR_SIZE_IN_LONGS(structure_bsp->clusters.count) * sizeof(unsigned long));
+
+		for (cluster_index = 0; cluster_index < structure_bsp->clusters.count; cluster_index++)
+		{
+			bool deafened = structure_get_cluster_ai_deafening(structure_bsp, source_cluster_index, cluster_index);
+			if (!deafened)
+			{
+				real distance = structure_get_cluster_distance(structure_bsp, source_cluster_index, cluster_index);
+				if (distance < k_sound_transfer_distance)
+				{
+					BIT_VECTOR_SET_FLAG(g_cached_pas, cluster_index, true);
+				}
+			}
+		}
+
+		g_cached_pas_cluster_index = source_cluster_index;
+	}
+
+	return g_cached_pas;
+}
+
 bool test_actor_audibility(long actor_index, long actor_source_index, unsigned long *pas, real_point3d *source_position, location *source_location, ai_sound_data *sound)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -127,7 +172,131 @@ bool test_actor_audibility(long actor_index, long actor_source_index, unsigned l
 	return result;
 }
 
-void handle_sound(long actor_source_index, long object_source_index, short recipients, bool test_audibility, ai_sound_data *sound);
+void handle_sound(long actor_source_index, long object_source_index, short recipients, bool test_audibility, ai_sound_data *sound)
+{
+	profile_enter(L"ai_general_handle_sound");
+
+	object_datum *object = object_get(object_source_index);
+	short source_team = NONE;
+	actor_datum *actor = NULL;
+	real_point3d source_position;
+
+	object_get_origin(object_source_index, &source_position);
+
+	location *source_location = &object->object.location;
+	if (object->object.parent_object_index != NONE)
+	{
+		long parent_object_index = object_get_ultimate_parent(object_source_index);
+		object_datum *parent_object = object_get(parent_object_index);
+		source_location = &parent_object->object.location;
+	}
+
+	if (actor_source_index != NONE)
+	{
+		actor = actor_get(actor_source_index);
+		source_team = actor->meta.team_index;
+	}
+	else if (object->object.object_identifier.get_type() == _object_type_biped)
+	{
+		unit_datum *unit = unit_get(object_source_index);
+		if (unit->unit.player_index != NONE)
+		{
+			player_datum *player = player_get(unit->unit.player_index);
+			source_team = player->configuration.team_index;
+		}
+	}
+
+	if (sound->type == _sound_type_shooting && object->object.object_identifier.get_type() == _object_type_biped)
+	{
+		unit_datum *unit = (unit_datum *)object;
+		if (unit->unit.player_index != NONE)
+		{
+			ai_player_state *player_state = ai_player_state_get(unit->unit.player_index);
+			if (player_state != NULL)
+			{
+				player_state->last_shooting_time = game_time_get();
+			}
+		}
+	}
+
+	unsigned long *pas = NULL;
+	if (test_audibility && source_location->cluster_index != NONE)
+	{
+		pas = calculate_pas(source_location->cluster_index);
+	}
+
+	real sensory_range = 0.0f;
+	if (sound->type == _sound_type_speech)
+	{
+		sensory_range = k_information_transfer_distance;
+	}
+	else
+	{
+		sensory_range = k_sound_transfer_distance;
+	}
+
+	clump_datum *source_clump = NULL;
+	if (recipients == _recipients_joint)
+	{
+		match_assert(THIS_FILE, 305, sound->type == _sound_type_speech);
+
+		ai_information_data *info = &sound->comm;
+		match_assert(THIS_FILE, 309, info->information_type == _ai_information_joint_invitation);
+
+		joint_state_datum *joint = DATUM_GET(joint_data, info->invitation.jindex, joint_state_datum);
+
+		for (short i = 0; i < MAX_JOINT_PARTICIPANTS; i++)
+		{
+			long member_actor_index = joint->participants[i].actor_index;
+			if (member_actor_index != NONE && joint->participants[i].status == _joint_actor_undecided)
+			{
+				if (!test_audibility || test_actor_audibility(member_actor_index, actor_source_index, pas, &source_position, source_location, sound))
+				{
+					actor_handle_sound(member_actor_index, actor_source_index, object_source_index, NONE, sound);
+				}
+			}
+		}
+	}
+	else if (recipients == _recipients_clump && actor != NULL && actor->meta.clump_index != NONE)
+	{
+		source_clump = clump_get(actor->meta.clump_index);
+		clump_handle_sound(actor->meta.clump_index, actor_source_index, object_source_index, test_audibility, pas, sound);
+	}
+	else if (recipients >= _recipients_friends)
+	{
+		clump_iterator iterator;
+
+		clump_iterator_new(&iterator);
+		clump_datum *clump;
+		while ((clump = clump_iterator_next(&iterator)) != NULL)
+		{
+			if ((actor_source_index == NONE ||
+				recipients >= _recipients_all ||
+				source_team == clump->team_index ||
+				!game_team_is_enemy(source_team, clump->team_index)))
+			{
+				real distance = distance3d(&clump->position, &source_position);
+				if (distance < sensory_range + 6.0)
+				{
+					clump_handle_sound(iterator.index, actor_source_index, object_source_index, test_audibility, pas, sound);
+				}
+			}
+		}
+	}
+
+	if (sound->type == _sound_type_weapon_detonation)
+	{
+		flocks_handle_weapon_detonation(&source_position);
+	}
+	else if (sound->type == _sound_type_shooting &&
+		TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()) &&
+		((unit_datum *)object)->unit.player_index != NONE)
+	{
+		ai_globals->last_player_shooting_time = game_time_get();
+	}
+
+	profile_exit();
+}
 
 void clump_handle_sound(long clump_index, long actor_source_index, long object_source_index, bool test_audibility, unsigned long *pas, ai_sound_data *sound)
 {

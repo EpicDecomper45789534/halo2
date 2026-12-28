@@ -87,6 +87,11 @@ bool character_ground_adhesion_forces_disabled(void)
 	return g_physics_constants->character_ground_adhesion_forces_enable_time - game_time_get() > 0;
 }
 
+real global_standard_gravity_get(void)
+{
+	return k_standard_gravity;
+}
+
 s_physics_constants const *global_physics_constants_get(void)
 {
 	match_assert(THIS_FILE, 189, g_physics_constants);
@@ -117,6 +122,13 @@ real global_air_density_get(void)
 }
 #endif
 
+void physics_constants_set_gravity_absolute(real meters_per_second_squared)
+{
+	match_assert(THIS_FILE, 90, g_physics_constants!=NULL);
+
+	g_physics_constants->gravity = meters_per_second_squared;
+}
+
 void physics_constants_set_gravity_halo_relative(real halo_relative_scale)
 {
 	match_assert(THIS_FILE, 100, g_physics_constants!=NULL);
@@ -131,6 +143,12 @@ struct location;
 real global_gravity_get(location const *position)
 {
 	return g_physics_constants->gravity;
+}
+
+// Nothing in MCC calls this; the name is a guess.
+real global_gravity_scale_get(void)
+{
+	return 1.0f;
 }
 
 void physics_constants_reset(void)
