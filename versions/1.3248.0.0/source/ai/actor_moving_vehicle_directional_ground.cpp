@@ -44,6 +44,8 @@ enum
 #undef profile_exit
 void profile_enter(wchar_t const *name);
 void profile_exit(void);
+extern "C" float ceilf(float);
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 
 static void generate_turns(
 	long actor_index,
@@ -206,7 +208,7 @@ bool test_turn(
 	point_from_line2d((real_point2d *)local_position, (real_vector2d *)local_left_vector, -right.t, (real_point2d *)&last_right_point);
 	last_right_point.z = local_position->z;
 
-	num_steps = (short)ceil(fabs(turn->angle) / (0.25f * _pi));
+	num_steps = (short)ceilf((real)fabs((double)turn->angle) / (0.25f * _pi));
 	for (short i = 1; i <= num_steps; i++)
 	{
 		real cur_angle;
@@ -253,7 +255,7 @@ bool test_turn(
 			right_point.z = position->z;
 		}
 
-		vector_from_points3d(&last_middle_point, &middle_point, &cur_facing);
+		subtract_vectors3d((real_vector3d *)&middle_point, (real_vector3d *)&last_middle_point, &cur_facing);
 		middle_arc_distance = normalize3d(&cur_facing);
 
 		if (!left_collision)
@@ -405,8 +407,7 @@ bool test_turn(
 					{
 						rotate_vector2d((real_vector2d *)left_vector, sine(-turn->angle), cosine(-turn->angle), &endpoint);
 					}
-					scale_vector2d(&endpoint, turning_radius, &endpoint);
-					point_from_line2d(&center, &endpoint, 1.0f, (real_point2d *)&endpoint);
+					point_from_line2d(&center, &endpoint, turning_radius, (real_point2d *)&endpoint);
 					distance = distance2d(&disc->center, (real_point2d *)&endpoint);
 					overlap = disc->radius + vehicle_radius - distance;
 					if (overlap > 0.0f)
@@ -533,8 +534,7 @@ void actor_move_calculate_directional_ground_movement(
 				right_vector.k = 0.0f;
 				normalize3d(&right_vector);
 
-				::obstacles obstacles_storage;
-				obstacles = &obstacles_storage;
+				obstacles = &g_obstacles_cache;
 				if (actor->orders.move.ignore_obstacles)
 				{
 					obstacles = NULL;
