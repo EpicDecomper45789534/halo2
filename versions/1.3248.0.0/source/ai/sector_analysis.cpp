@@ -40,6 +40,127 @@ bool runtime_leanable_wall_alignment(pathfinding_data *pf_data, long link_index,
 
 __declspec(noinline) real normalize3d(real_vector3d *v);
 
+bool runtime_cornering_get_info(
+	pathfinding_data *pf_data,
+	long link_index,
+	ai_point3d const *search_point,
+	long search_sector_index,
+	real_vector3d *target_vector,
+	real_point3d *marker_point_out,
+	real_vector3d *alignment_out,
+	char *corner_out)
+{
+	bool found = false;
+	real_vector3d alignment;
+	real_point3d marker_point;
+
+	if (link_index >= 0 && link_index < pf_data->sector_links.count && runtime_leanable_wall_alignment(pf_data, link_index, &alignment))
+	{
+		bool test_valid = true;
+		real_vector3d local_target_vector;
+		sector_link *link;
+		real_point3d *p0;
+		real_point3d *p1;
+		real_vector3d link_vector;
+		real length;
+
+		if (target_vector != NULL)
+		{
+			ai_reference_frame_inverse_transform_vector(search_point->reference_frame, target_vector, &local_target_vector);
+			if (dot_product3d(&local_target_vector, &alignment) < 0.0f)
+			{
+				test_valid = false;
+			}
+		}
+		if (test_valid)
+		{
+			if (alignment_out != NULL)
+			{
+				*alignment_out = alignment;
+			}
+			/* the line numbers of these three assertions are estimates (the Vista lines); the checks fold away */
+			link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 114, pf_data)->sector_links, link_index, sector_link);
+			p0 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 115, pf_data)->sector_vertices, link->index, sector_vertex)->point;
+			p1 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 116, pf_data)->sector_vertices, link->index2, sector_vertex)->point;
+			vector_from_points3d(p0, p1, &link_vector);
+			length = normalize3d(&link_vector);
+			if (length > 0.0f)
+			{
+				bool left_corner = false;
+				real_vector3d base_to_search_point;
+				real t;
+
+				vector_from_points3d(p0, &search_point->point, &base_to_search_point);
+				t = dot_product3d(&base_to_search_point, &link_vector);
+				t = PIN(t, 0.0f, length);
+				{
+					bool search_left = false;
+					bool search_right = false;
+					real_vector3d left;
+
+					if (corner_out != NULL)
+					{
+						*corner_out = _action_corner_none;
+					}
+					left.i = alignment.j;
+					left.j = -alignment.i;
+					left.k = alignment.k;
+					if (target_vector != NULL)
+					{
+						if (dot_product3d(&local_target_vector, &left) > 0.0f)
+						{
+							search_left = true;
+							search_right = false;
+						}
+						else
+						{
+							search_left = false;
+							search_right = true;
+						}
+					}
+					else
+					{
+						search_left = true;
+						search_right = true;
+					}
+					if (search_left)
+					{
+						if (t < 0.4f && TEST_BIT(link->flags, _sector_link_leanable_start_corner))
+						{
+							found = true;
+							t = 0.0f;
+						}
+						if (found && corner_out != NULL)
+						{
+							*corner_out = _action_corner_left;
+						}
+						left_corner = true;
+					}
+					if (search_right)
+					{
+						if (length - t < 0.4f && TEST_BIT(link->flags, _sector_link_leanable_end_corner))
+						{
+							found = true;
+							t = length;
+						}
+						if (found && corner_out != NULL)
+						{
+							*corner_out = _action_corner_right;
+						}
+						left_corner = false;
+					}
+				}
+				point_from_line3d(p0, &link_vector, t, &marker_point);
+				if (marker_point_out != NULL)
+				{
+					*marker_point_out = marker_point;
+				}
+			}
+		}
+	}
+	return found;
+}
+
 bool firing_position_get_normal(firing_position_ref firing_position_index, real_vector3d *normal)
 {
 	bool result = false;
