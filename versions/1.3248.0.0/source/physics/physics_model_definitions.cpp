@@ -96,16 +96,24 @@ struct hkCollisionInput;
 long havok_entity_get_havok_component_index(hkEntity const *entity);
 long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
 
-// The phantom material index is stored at offset 0x10. Other inherited
-// fields and slots of the external shape are omitted.
-class c_phantom_shape : public s_hk_shape_base
+class hkPhantomCallbackShape : public s_hk_shape_base
 {
 public:
-	c_phantom_shape(bool finish) : s_hk_shape_base(finish)
+	hkPhantomCallbackShape(bool finish) : s_hk_shape_base(finish) {}
+	hkPhantomCallbackShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
+	virtual ~hkPhantomCallbackShape() {}
+};
+
+// The phantom material index is stored at offset 0x10. Other inherited
+// fields and slots of the external shape are omitted.
+class c_phantom_shape : public hkPhantomCallbackShape
+{
+public:
+	c_phantom_shape(bool finish) : hkPhantomCallbackShape(finish)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	c_phantom_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	c_phantom_shape(bool finish, void *user_data) : hkPhantomCallbackShape(finish, user_data)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}

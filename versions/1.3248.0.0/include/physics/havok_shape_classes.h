@@ -468,6 +468,20 @@ static_assert(sizeof(hkMoppBvTreeShape) == 0x28);
 class hkTransformShape : public hkShape
 {
 public:
+	static void *operator new(size_t, void *buffer) noexcept
+	{
+		return buffer;
+	}
+
+	static void operator delete(void *object, void *buffer) noexcept
+	{
+	}
+
+	static void operator delete(void *p)
+	{
+		g_visibility_query_memory->chunkFree(p, sizeof(hkTransformShape), k_havok_memory_class_shape);
+	}
+
 	hkTransformShape(hkShape const *child_shape);
 
 	virtual hkShapeType getType() const;
