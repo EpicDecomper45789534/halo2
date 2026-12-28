@@ -29,6 +29,7 @@ enum
 class c_particle;
 class c_particle_event_information;
 class c_particle_system;
+struct s_shader_postprocess_global_lighting_model;
 
 /* ---------- classes */
 
@@ -75,6 +76,7 @@ public:
 	tag_block const *get_shader_parameters(void) const;
 	tag_block *get_runtime_postprocess_layers(long index);
 	tag_block const *get_runtime_postprocess_layers(long index) const;
+	s_shader_postprocess_global_lighting_model const *get_postprocess_definition(long index) const;
 	long get_shader_template_index(void) const;
 	long get_global_lighting_model_index(long index) const;
 

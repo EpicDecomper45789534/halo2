@@ -831,6 +831,31 @@ static hs_function_definition const ai_debug_communication_focus_definition =
 	0
 };
 
+/* ---------- prototypes */
+
+void hs_damage_object_list(long definition_index, long object_list_index);
+void hs_object_destroy_all_type_mask(long mask);
+void hs_object_hide(long object_index, bool hide);
+void hs_object_set_shadowless(long object_index, bool shadowless);
+void object_uses_cinematic_lighting(long object_index, bool uses_cinematic_lighting);
+void cinematic_lighting_set_primary_light(real pitch, real yaw, real red, real green, real blue);
+void cinematic_lighting_set_secondary_light(real pitch, real yaw, real red, real green, real blue);
+void cinematic_lighting_set_ambient_light(real red, real green, real blue);
+void hs_objects_predict_high(long object_list_index);
+void hs_object_definition_predict_all(long definition_index);
+void hs_position_predict(real x, real y, real z);
+void hs_shader_predict(char const *shader_name);
+void hs_bitmap_predict(char const *bitmap_name);
+void unit_set_desires_tight_camera_track(long unit_index, bool desires_tight_camera_track);
+void rasterizer_screen_effect_set_bloom(real size, real layer0, real layer1, real layer2, real layer3);
+void rasterizer_global_bloom_set_normal(real brightness, real overbrightness, real delta_time);
+void rasterizer_global_bloom_set_cinematic(real brightness, real overbrightness, real delta_time);
+void rasterizer_screen_effect_transition_bloom(real size, real layer0, real layer1, real layer2, real layer3, real time);
+void rasterizer_screen_effect_set_bloom_layer_0_tint(real red, real green, real blue);
+void rasterizer_screen_effect_set_bloom_layer_1_tint(real red, real green, real blue);
+void rasterizer_screen_effect_set_bloom_layer_2_tint(real red, real green, real blue);
+void rasterizer_screen_effect_set_bloom_layer_3_tint(real red, real green, real blue);
+
 /* ---------- public code */
 
 HS_FUNCTION_1(_hs_type_boolean, not, hs_not, "returns the opposite of the expression.", _hs_type_boolean);
@@ -846,6 +871,7 @@ HS_FUNCTION_2(_hs_type_void, effect_new, hs_effect_new, "starts the specified ef
 HS_FUNCTION_3(_hs_type_void, effect_new_on_object_marker, hs_effect_new_from_object_marker, "starts the specified effect on the specified object at the specified marker.", _hs_type_effect, _hs_type_object, _hs_type_string);
 HS_FUNCTION_2(_hs_type_void, damage_new, hs_damage_new, "causes the specified damage at the specified flag.", _hs_type_damage, _hs_type_cutscene_flag);
 HS_FUNCTION_2(_hs_type_void, damage_object, hs_damage_object, "causes the specified damage at the specified object.", _hs_type_damage, _hs_type_object);
+HS_FUNCTION_2(_hs_type_void, damage_objects, hs_damage_object_list, "causes the specified damage at the specified object list.", _hs_type_damage, _hs_type_object_list);
 HS_FUNCTION_2(_hs_type_void, sound_set_gain, hs_sound_set_gain, "absolutely do not use this", _hs_type_string, _hs_type_real);
 HS_FUNCTION_1(_hs_type_real, sound_get_gain, hs_sound_get_gain, "absolutely do not use this either", _hs_type_string);
 HS_FUNCTION_1(_hs_type_void, object_create, hs_object_create, "creates an object from the scenario.", _hs_type_object_name);
@@ -857,7 +883,10 @@ HS_FUNCTION_1(_hs_type_void, object_create_anew_containing, hs_object_create_ane
 HS_FUNCTION_1(_hs_type_void, object_destroy, hs_object_destroy, "destroys an object.", _hs_type_object);
 HS_FUNCTION_1(_hs_type_void, object_destroy_containing, hs_object_destroy_containing, "destroys all objects from the scenario whose names contain the given substring.", _hs_type_string);
 HS_FUNCTION_0(_hs_type_void, object_destroy_all, hs_object_destroy_all, "destroys all non player objects.");
+HS_FUNCTION_1(_hs_type_void, object_destroy_type_mask, hs_object_destroy_all_type_mask, "destroys all objects matching the type mask", _hs_type_long_integer);
 HS_FUNCTION_1(_hs_type_void, objects_delete_by_definition, hs_objects_delete_by_definition, "deletes all objects of type <definition>", _hs_type_object_definition);
+HS_FUNCTION_2(_hs_type_void, object_hide, hs_object_hide, "hides or shows the object passed in", _hs_type_object, _hs_type_boolean);
+HS_FUNCTION_2(_hs_type_void, object_set_shadowless, hs_object_set_shadowless, "set/reset shadow castingness of object", _hs_type_object, _hs_type_boolean);
 HS_FUNCTION_2(_hs_type_void, object_set_ranged_attack_inhibited, object_set_ranged_attack_inhibited, "FALSE prevents object from using ranged attack", _hs_type_object, _hs_type_boolean);
 HS_FUNCTION_2(_hs_type_void, object_set_melee_attack_inhibited, object_set_melee_attack_inhibited, "FALSE prevents object from using melee attack", _hs_type_object, _hs_type_boolean);
 HS_FUNCTION_0(_hs_type_void, objects_dump_memory, objects_dump_memory, "debugs object memory usage");
@@ -874,7 +903,13 @@ HS_FUNCTION_1(_hs_type_void, object_cannot_take_damage, object_cannot_take_damag
 HS_FUNCTION_1(_hs_type_void, object_can_take_damage, object_can_take_damage, "allows an object to take damage again", _hs_type_object_list);
 HS_FUNCTION_2(_hs_type_void, object_cinematic_lod, object_cinematic_lod, "makes an object use the highest lod for the remainder of the levels' cutscenes.", _hs_type_object, _hs_type_boolean);
 HS_FUNCTION_2(_hs_type_void, object_cinematic_collision, object_cinematic_collision, "makes an object not collide with other cinematic collision objects.", _hs_type_object, _hs_type_boolean);
+HS_FUNCTION_2(_hs_type_void, object_uses_cinematic_lighting, object_uses_cinematic_lighting, "makes an object use the cinematic directional and ambient lights instead of sampling the lightmap.", _hs_type_object, _hs_type_boolean);
+HS_FUNCTION_5(_hs_type_void, cinematic_lighting_set_primary_light, cinematic_lighting_set_primary_light, "sets the pitch, yaw, and color (red, green, blue) of the cinematic shadowing diffuse and specular directional light.", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_5(_hs_type_void, cinematic_lighting_set_secondary_light, cinematic_lighting_set_secondary_light, "sets the pitch, yaw, and color (red, green, blue) of the cinematic non-shadowing diffuse directional light.", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_3(_hs_type_void, cinematic_lighting_set_ambient_light, cinematic_lighting_set_ambient_light, "sets the color (red, green, blue) of the cinematic ambient light.", _hs_type_real, _hs_type_real, _hs_type_real);
 HS_FUNCTION_1(_hs_type_void, objects_predict, hs_objects_predict, "loads textures necessary to draw a objects that are about to come on-screen.", _hs_type_object_list);
+HS_FUNCTION_1(_hs_type_void, objects_predict_high, hs_objects_predict_high, "loads textures/geometry/sounds necessary to present objects that are about to come on-screen", _hs_type_object_list);
+HS_FUNCTION_1(_hs_type_void, object_type_predict_high, hs_object_definition_predict_all, "loads textures necessary to draw an object that's about to come on-screen.", _hs_type_object_definition);
 HS_FUNCTION_1(_hs_type_void, object_type_predict, object_definition_predict, "loads textures necessary to draw an object that's about to come on-screen.", _hs_type_object_definition);
 HS_FUNCTION_1(_hs_type_void, object_pvs_set_object, object_pvs_set_object, "sets the specified object as the special place that activates everything it sees.", _hs_type_object);
 HS_FUNCTION_1(_hs_type_void, object_pvs_set_camera, object_pvs_set_camera_point, "sets the specified cutscene camera point as the special place that activates everything it sees.", _hs_type_cutscene_camera_point);
@@ -889,6 +924,9 @@ HS_FUNCTION_3(_hs_type_boolean, objects_can_see_object, hs_objects_can_see_objec
 HS_FUNCTION_3(_hs_type_boolean, objects_can_see_flag, hs_objects_can_see_flag, "returns true if any of the specified units are looking within the specified number of degrees of the flag.", _hs_type_object_list, _hs_type_cutscene_flag, _hs_type_real);
 HS_FUNCTION_2(_hs_type_real, objects_distance_to_object, hs_objects_distance_to_object, "returns minimum distance from any of the specified objects to the specified destination object. (returns -1 if there are no objects to check)", _hs_type_object_list, _hs_type_object);
 HS_FUNCTION_2(_hs_type_real, objects_distance_to_flag, hs_objects_distance_to_flag, "returns minimum distance from any of the specified objects to the specified flag. (returns -1 if there are no objects, or no flag, to check)", _hs_type_object_list, _hs_type_cutscene_flag);
+HS_FUNCTION_3(_hs_type_void, position_predict, hs_position_predict, "in: x, y, z position. loads textures/geometry/sounds necessary to present locations that are about to come on-screen.", _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_1(_hs_type_void, shader_predict, hs_shader_predict, "in: shader name. loads textures necessary for a shader.", _hs_type_string);
+HS_FUNCTION_1(_hs_type_void, bitmap_predict, hs_bitmap_predict, "in: bitmap name. loads all the bitmaps in that bitmap group", _hs_type_string);
 HS_FUNCTION_0(_hs_type_void, script_recompile, hs_recompile, "recompiles scripts.");
 HS_FUNCTION_0(_hs_type_void, script_doc, hs_doc, "saves a file called hs_doc.txt with parameters for all script commands.");
 HS_FUNCTION_1(_hs_type_void, help, hs_help, "prints a description of the named function.", _hs_type_string);
@@ -933,6 +971,7 @@ HS_FUNCTION_2(_hs_type_void, unit_board_vehicle, unit_scripting_board_vehicle, "
 HS_FUNCTION_3(_hs_type_boolean, vehicle_test_seat_list, unit_scripting_vehicle_test_seat_list, "tests whether the named seat has an object in the object list (use \"\" to test all seats for any unit in the list)", _hs_type_vehicle, _hs_type_string, _hs_type_object_list);
 HS_FUNCTION_3(_hs_type_boolean, vehicle_test_seat, unit_scripting_vehicle_test_seat, "tests whether the named seat has a specified unit in it (use \"\" to test all seats for this unit)", _hs_type_vehicle, _hs_type_string, _hs_type_unit);
 HS_FUNCTION_2(_hs_type_void, unit_set_emotion_animation, unit_scripting_set_emotion_animation, "sets the emotion animation to be used for the given unit", _hs_type_unit, _hs_type_string);
+HS_FUNCTION_2(_hs_type_void, unit_set_prefer_tight_camera_track, unit_set_desires_tight_camera_track, "sets the unit to prefer a tight camera track", _hs_type_unit, _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, unit_exit_vehicle, unit_scripting_exit_vehicle, "makes a unit exit its vehicle", _hs_type_unit);
 HS_FUNCTION_2(_hs_type_void, unit_exit_vehicle, unit_scripting_exit_vehicle2, "makes a unit exit its vehicle (0 = normal exit, 1 = ejection, 2= ejection + death)", _hs_type_unit, _hs_type_short_integer);
 HS_FUNCTION_3(_hs_type_void, unit_set_maximum_vitality, unit_scripting_set_maximum_vitality, "sets a unit's maximum body and shield vitality", _hs_type_unit, _hs_type_real, _hs_type_real);
@@ -1089,6 +1128,7 @@ HS_FUNCTION_COMMAND_SCRIPT_3(_hs_type_void, cs_move_in_direction, cs_move_in_dir
 HS_FUNCTION_COMMAND_SCRIPT_1(_hs_type_void, cs_pause, cs_pause, "The actor does nothing for the given number of seconds", _hs_type_real);
 HS_FUNCTION_1(_hs_type_void, cs_shoot, cs_shoot_at_target, "Actor is allowed to shoot at its target or not", _hs_type_boolean);
 HS_FUNCTION_2(_hs_type_void, cs_shoot, cs_shoot_at_target2, "Actor shoots at given target", _hs_type_boolean, _hs_type_object);
+HS_FUNCTION_2(_hs_type_void, cs_shoot_point, cs_shoot_at_point, "Actor shoots at given point", _hs_type_boolean, _hs_type_point_ref);
 HS_FUNCTION_1(_hs_type_void, cs_vehicle_speed, cs_vehicle_speed, "Set the speed at which the actor will drive a vehicle, expressed as a multiplier 0-1", _hs_type_real);
 HS_FUNCTION_COMMAND_SCRIPT_2(_hs_type_void, cs_grenade, cs_grenade, "Actor throws a grenade, either by tossing (arg2=0), lobbing (1) or bouncing (2)", _hs_type_point_ref, _hs_type_short_integer);
 HS_FUNCTION_COMMAND_SCRIPT_2(_hs_type_void, cs_jump, cs_jump, "Actor jumps in direction of angle at the given velocity (angle, velocity)", _hs_type_real, _hs_type_real);
@@ -1315,6 +1355,16 @@ HS_FUNCTION_3(_hs_type_void, cinematic_screen_effect_set_filter_desaturation_tin
 HS_FUNCTION_2(_hs_type_void, cinematic_screen_effect_set_video, rasterizer_screen_effect_set_video, "sets the video effect: <noise intensity[0,1]>, <overbright: 0=none, 1=2x, 2=4x>", _hs_type_short_integer, _hs_type_real);
 HS_FUNCTION_7(_hs_type_void, cinematic_screen_effect_set_depth_of_field, rasterizer_screen_effect_set_depth_of_field, "sets dof: <seperation dist>, <near blur lower bound> <upper bound> <time> <far blur lower bound> <upper bound> <time>", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
 HS_FUNCTION_4(_hs_type_void, cinematic_screen_effect_bloom_LEGACY_OLD_SHIT, rasterizer_screen_effect_bloom, "ALL-YOUR-BASE-ARE-BELONG-TO-US", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_5(_hs_type_void, cinematic_screen_effect_set_bloom, rasterizer_screen_effect_set_bloom, "blur threshold overbright tint modulation", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_3(_hs_type_void, bloom, rasterizer_global_bloom_set_normal, "new brightness, new overbrightness, delta time", _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_3(_hs_type_void, cinematic_bloom, rasterizer_global_bloom_set_cinematic, "new brightness, new overbrightness, delta time", _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_6(_hs_type_void, cinematic_screen_effect_set_bloom_transition, rasterizer_screen_effect_transition_bloom, "blur threshold overbright tint modulation transition-time", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_3(_hs_type_void, cinematic_screen_effect_set_bloom_threshold_color, rasterizer_screen_effect_set_bloom_layer_0_tint, "red green blue", _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_3(_hs_type_void, cinematic_screen_effect_set_bloom_overbright_color, rasterizer_screen_effect_set_bloom_layer_1_tint, "red green blue", _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_3(_hs_type_void, cinematic_screen_effect_set_bloom_tint_color, rasterizer_screen_effect_set_bloom_layer_2_tint, "red green blue", _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_3(_hs_type_void, cinematic_screen_effect_set_bloom_modulation_color, rasterizer_screen_effect_set_bloom_layer_3_tint, "red green blue", _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_1(_hs_type_void, cinematic_screen_effect_set_crossfade, rasterizer_screen_effect_set_crossfade, "transition-time", _hs_type_real);
+HS_FUNCTION_2(_hs_type_void, cinematic_screen_effect_set_crossfade2, rasterizer_screen_effect_set_crossfade2, "transition-time, exponent", _hs_type_real, _hs_type_real);
 HS_FUNCTION_0(_hs_type_void, cinematic_screen_effect_stop, rasterizer_screen_effect_stop, "returns control of the screen effects to the rest of the game");
 HS_FUNCTION_1(_hs_type_void, cinematic_set_near_clip_distance, rasterizer_set_near_clip_distance, "", _hs_type_real);
 HS_FUNCTION_1(_hs_type_void, cinematic_set_far_clip_distance, rasterizer_set_far_clip_distance, "", _hs_type_real);
@@ -1396,6 +1446,7 @@ hs_function_definition const *hs_function_table[] =
 	&hs_effect_new_from_object_marker_definition,
 	&hs_damage_new_definition,
 	&hs_damage_object_definition,
+	&hs_damage_object_list_definition,
 	&hs_sound_set_gain_definition,
 	&hs_sound_get_gain_definition,
 	&hs_object_create_definition,
@@ -1407,7 +1458,10 @@ hs_function_definition const *hs_function_table[] =
 	&hs_object_destroy_definition,
 	&hs_object_destroy_containing_definition,
 	&hs_object_destroy_all_definition,
+	&hs_object_destroy_all_type_mask_definition,
 	&hs_objects_delete_by_definition_definition,
+	&hs_object_hide_definition,
+	&hs_object_set_shadowless_definition,
 	&object_set_ranged_attack_inhibited_definition,
 	&object_set_melee_attack_inhibited_definition,
 	&objects_dump_memory_definition,
@@ -1424,7 +1478,13 @@ hs_function_definition const *hs_function_table[] =
 	&object_can_take_damage_definition,
 	&object_cinematic_lod_definition,
 	&object_cinematic_collision_definition,
+	&object_uses_cinematic_lighting_definition,
+	&cinematic_lighting_set_primary_light_definition,
+	&cinematic_lighting_set_secondary_light_definition,
+	&cinematic_lighting_set_ambient_light_definition,
 	&hs_objects_predict_definition,
+	&hs_objects_predict_high_definition,
+	&hs_object_definition_predict_all_definition,
 	&object_definition_predict_definition,
 	&object_pvs_set_object_definition,
 	&object_pvs_set_camera_point_definition,
@@ -1439,6 +1499,9 @@ hs_function_definition const *hs_function_table[] =
 	&hs_objects_can_see_flag_definition,
 	&hs_objects_distance_to_object_definition,
 	&hs_objects_distance_to_flag_definition,
+	&hs_position_predict_definition,
+	&hs_shader_predict_definition,
+	&hs_bitmap_predict_definition,
 	&hs_recompile_definition,
 	&hs_doc_definition,
 	&hs_help_definition,
@@ -1483,6 +1546,7 @@ hs_function_definition const *hs_function_table[] =
 	&unit_scripting_vehicle_test_seat_list_definition,
 	&unit_scripting_vehicle_test_seat_definition,
 	&unit_scripting_set_emotion_animation_definition,
+	&unit_set_desires_tight_camera_track_definition,
 	&unit_scripting_exit_vehicle_definition,
 	&unit_scripting_exit_vehicle2_definition,
 	&unit_scripting_set_maximum_vitality_definition,
@@ -1639,6 +1703,7 @@ hs_function_definition const *hs_function_table[] =
 	&cs_pause_definition,
 	&cs_shoot_at_target_definition,
 	&cs_shoot_at_target2_definition,
+	&cs_shoot_at_point_definition,
 	&cs_vehicle_speed_definition,
 	&cs_grenade_definition,
 	&cs_jump_definition,
@@ -1865,6 +1930,16 @@ hs_function_definition const *hs_function_table[] =
 	&rasterizer_screen_effect_set_video_definition,
 	&rasterizer_screen_effect_set_depth_of_field_definition,
 	&rasterizer_screen_effect_bloom_definition,
+	&rasterizer_screen_effect_set_bloom_definition,
+	&rasterizer_global_bloom_set_normal_definition,
+	&rasterizer_global_bloom_set_cinematic_definition,
+	&rasterizer_screen_effect_transition_bloom_definition,
+	&rasterizer_screen_effect_set_bloom_layer_0_tint_definition,
+	&rasterizer_screen_effect_set_bloom_layer_1_tint_definition,
+	&rasterizer_screen_effect_set_bloom_layer_2_tint_definition,
+	&rasterizer_screen_effect_set_bloom_layer_3_tint_definition,
+	&rasterizer_screen_effect_set_crossfade_definition,
+	&rasterizer_screen_effect_set_crossfade2_definition,
 	&rasterizer_screen_effect_stop_definition,
 	&rasterizer_set_near_clip_distance_definition,
 	&rasterizer_set_far_clip_distance_definition,

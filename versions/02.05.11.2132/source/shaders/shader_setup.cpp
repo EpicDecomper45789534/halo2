@@ -178,7 +178,9 @@ struct s_shader_submit_state
 
 	void set_texture(long texture_stage_index, long bitmap_group_index, long bitmap_index, long texture_extern, unsigned long flags) const;
 	void set_ps_constant(long stage_index, long register_index, unsigned long value) const;
+	void set_vs_Vn_constant(long register_index, real_vector4d const *value) const;
 	void set_vs_Cn_constants(long count, char const *register_indices, bool const *dirty, real_vector4d const *values) const;
+	void set_state(long texture_stage, long state, unsigned long value) const;
 	void build_pixel_shader(long hack_pixel_shader_index, D3DPIXELSHADERDEF *result) const;
 	void set_pixel_shader(long hack_pixel_shader_index, D3DPIXELSHADERDEF const *pixel_shader) const;
 };
@@ -187,10 +189,7 @@ struct s_shader_submit_state
 
 extern real_vector4d const *global_zero_vector4d;
 
-extern void __fastcall rasterizer_profile_insert_marker(char const *text, real_argb_color const *color);
-extern void __stdcall rasterizer_shader_set_vs_Vn_constant(long register_index, real_vector4d const *value);
-extern void __stdcall rasterizer_shader_set_ps_constant(long stage_index, long register_index, unsigned long value);
-extern void __stdcall rasterizer_shader_set_state(long texture_stage, long state, unsigned long value);
+extern void __stdcall rasterizer_profile_insert_marker(char const *text, real_argb_color const *color);
 
 /* ---------- globals */
 
@@ -522,26 +521,26 @@ void shader_setup_submit(long shader_index, long global_lighting_model_index, lo
 
 		if (g_postprocess_ps_constant_count == 0)
 		{
-			if (g_pass_implementation->pixel_shader_type == _pixel_shader_type_data)
+			if (g_pass_implementation->pixel_shader_type != _pixel_shader_type_data)
 			{
-				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, (D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader);
+				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, NULL);
 			}
 			else
 			{
-				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, NULL);
+				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, (D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader);
 			}
 		}
 		else
 		{
 			D3DPIXELSHADERDEF local_pixel_shader;
 
-			if (g_pass_implementation->pixel_shader_type == _pixel_shader_type_data)
+			if (g_pass_implementation->pixel_shader_type != _pixel_shader_type_data)
 			{
-				csmemcpy(&local_pixel_shader, g_pass_implementation->pixel_shader, sizeof(local_pixel_shader));
+				g_submit_state->build_pixel_shader(g_pass_implementation->pixel_shader_type, &local_pixel_shader);
 			}
 			else
 			{
-				g_submit_state->build_pixel_shader(g_pass_implementation->pixel_shader_type, &local_pixel_shader);
+				csmemcpy(&local_pixel_shader, g_pass_implementation->pixel_shader, sizeof(local_pixel_shader));
 			}
 
 			shader_setup_fill_ps_constants(&local_pixel_shader);
@@ -599,7 +598,7 @@ static void shader_setup_submit_default_vs_Vn_constants(void)
 			char const *register_indices = (char const *)g_pass_implementation->vs_Vn_constants.address;
 			real_vector4d const *values = (real_vector4d const *)g_pass_implementation->vs_Vn_constant_data.address;
 
-			rasterizer_shader_set_vs_Vn_constant(register_indices[index], &values[index]);
+			g_submit_state->set_vs_Vn_constant(register_indices[index], &values[index]);
 			g_submit_state->vs_Vn_dirty[index] = false;
 		}
 	}
@@ -641,20 +640,20 @@ static void shader_setup_submit_default_ps_constants(void)
 
 			if (pixel_shader == NULL)
 			{
-				if (g_pass_implementation->pixel_shader_type == _pixel_shader_type_data)
-				{
-					pixel_shader = (D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader;
-				}
-				else
+				if (g_pass_implementation->pixel_shader_type != _pixel_shader_type_data)
 				{
 					g_submit_state->build_pixel_shader(g_pass_implementation->pixel_shader_type, &local_pixel_shader);
 					pixel_shader = &local_pixel_shader;
+				}
+				else
+				{
+					pixel_shader = (D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader;
 				}
 			}
 
 			unsigned long value = *(unsigned long const *)((byte const *)pixel_shader + k_ps_constant_offsets[stage_index * 2 + register_index]);
 
-			rasterizer_shader_set_ps_constant(stage_index, register_index, value);
+			g_submit_state->set_ps_constant(stage_index, register_index, value);
 			g_submit_state->ps_dirty[index] = false;
 		}
 	}
@@ -689,7 +688,7 @@ static void shader_setup_submit_states(void)
 		{
 			s_shader_pass_postprocess_state const *state = TAG_BLOCK_GET_ELEMENT(&g_pass_implementation->states, index, s_shader_pass_postprocess_state);
 
-			rasterizer_shader_set_state(state->texture_stage, state->state, state->value);
+			g_submit_state->set_state(state->texture_stage, state->state, state->value);
 		}
 	}
 }
@@ -1035,7 +1034,7 @@ static unsigned long shader_setup_evaluate_overlays(real_vector4d *result, long 
 
 			valid_components |= shader_setup_evaluate_overlay_override(overlay->extern_index, name, overlay->component_mask, shader_animation_type, vs_ps, result);
 		}
-		else if (overlay->parameter_index != NONE)
+		else
 		{
 			if (shader_animation_type != NONE)
 			{
@@ -1067,12 +1066,12 @@ static void shader_setup_submit_vs_Vn_constants(bool all)
 
 		if (g_submit_state->new_pass ||
 			!g_submit_state->vs_Vn_dirty[constant->data_index] ||
-			!(fabs(g_submit_state->vs_Vn_constants[constant->data_index].i - value.i) < k_real_epsilon &&
-			  fabs(g_submit_state->vs_Vn_constants[constant->data_index].j - value.j) < k_real_epsilon &&
-			  fabs(g_submit_state->vs_Vn_constants[constant->data_index].k - value.k) < k_real_epsilon &&
-			  fabs(g_submit_state->vs_Vn_constants[constant->data_index].l - value.l) < k_real_epsilon))
+			!(realcmp(g_submit_state->vs_Vn_constants[constant->data_index].i, value.i) &&
+			  realcmp(g_submit_state->vs_Vn_constants[constant->data_index].j, value.j) &&
+			  realcmp(g_submit_state->vs_Vn_constants[constant->data_index].k, value.k) &&
+			  realcmp(g_submit_state->vs_Vn_constants[constant->data_index].l, value.l)))
 		{
-			rasterizer_shader_set_vs_Vn_constant(constant->register_index, &value);
+			g_submit_state->set_vs_Vn_constant(constant->register_index, &value);
 			g_submit_state->vs_Vn_constants[constant->data_index] = value;
 		}
 
@@ -1097,10 +1096,10 @@ static long shader_setup_fill_vs_Cn_constants(bool all, real_vector4d *values, b
 
 		if (g_submit_state->new_pass ||
 			!g_submit_state->vs_Cn_dirty[constant->data_index] ||
-			!(fabs(g_submit_state->vs_Cn_constants[constant->data_index].i - value.i) < k_real_epsilon &&
-			  fabs(g_submit_state->vs_Cn_constants[constant->data_index].j - value.j) < k_real_epsilon &&
-			  fabs(g_submit_state->vs_Cn_constants[constant->data_index].k - value.k) < k_real_epsilon &&
-			  fabs(g_submit_state->vs_Cn_constants[constant->data_index].l - value.l) < k_real_epsilon))
+			!(realcmp(g_submit_state->vs_Cn_constants[constant->data_index].i, value.i) &&
+			  realcmp(g_submit_state->vs_Cn_constants[constant->data_index].j, value.j) &&
+			  realcmp(g_submit_state->vs_Cn_constants[constant->data_index].k, value.k) &&
+			  realcmp(g_submit_state->vs_Cn_constants[constant->data_index].l, value.l)))
 		{
 			values[constant->data_index] = value;
 			dirty[constant->data_index] = true;

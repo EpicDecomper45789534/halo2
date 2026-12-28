@@ -536,7 +536,7 @@ static void render_decals(long layer)
 	if (render_decals_enabled)
 	{
 		rasterizer_decals_begin(layer);
-		render_visible_clusters_iterate(rasterizer_decals_draw);
+		render_visible_clusters_iterate((void (*)(long, long))rasterizer_decals_draw, 0);
 		rasterizer_decals_end();
 	}
 }

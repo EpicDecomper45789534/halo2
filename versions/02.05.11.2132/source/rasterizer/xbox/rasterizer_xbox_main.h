@@ -178,6 +178,9 @@ void rasterizer_flush_palettes_for_bsp_load(void);
 long rasterizer_build_hack_palette(unsigned long *palette_data);
 void rasterizer_global_bloom_initialize_for_new_map(void);
 void rasterizer_global_bloom_enter_cinematics(bool enter);
+void __stdcall rasterizer_global_bloom_get_parameters(real *out_threshold, real *out_intensity);
+void rasterizer_global_bloom_set_normal(real threshold, real intensity, real fade_time);
+void rasterizer_global_bloom_set_cinematic(real threshold, real intensity, real fade_time);
 
 /* ---------- globals */
 

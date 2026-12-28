@@ -91,6 +91,7 @@ enum
 	_object_no_collisions_bit,
 	_object_static_pathfinding_bit,
 	_object_reconnect_when_moved_bit,
+	_object_uses_cinematic_lighting_bit,
 	NUMBER_OF_OBJECT_DATA_FLAGS
 };
 
@@ -153,6 +154,7 @@ class hkRigidBody;
 struct cluster_partition;
 struct object_marker;
 struct real_matrix4x3;
+struct render_lighting;
 struct s_scenario_object;
 struct s_scenario_object_permutation;
 struct tag_block;
@@ -402,6 +404,12 @@ void object_predict_low(long object_index);
 void object_set_shadowless(long object_index, bool shadowless);
 void object_cinematic_lod(long object_index, bool beautiful);
 void object_cinematic_collision(long object_index, bool beautiful);
+void object_uses_cinematic_lighting(long object_index, bool uses_cinematic_lighting);
+void cinematic_lighting_set_primary_light(real pitch, real yaw, real red, real green, real blue);
+void cinematic_lighting_set_secondary_light(real pitch, real yaw, real red, real green, real blue);
+void cinematic_lighting_set_ambient_light(real red, real green, real blue);
+render_lighting *objects_get_cinematic_lighting(void);
+void hs_object_definition_predict_all(long definition_index);
 void objects_paparazzi(void);
 bool object_force_inside_bsp(long object_index, real_point3d const *known_good_point);
 bool object_header_block_allocate(long object_index, short block_reference_offset, short size);
@@ -513,6 +521,20 @@ inline void object_get_bounding_sphere(long object_index, real_point3d *center, 
 	*radius = object->object.bounding_sphere_radius;
 }
 
+__forceinline bool object_unmarked(long object_index)
+{
+	object_datum const *object = object_get(object_index);
+
+	return (object->object.magic_number & 0x0000FFFF) != global_object_marker_primary;
+}
+
+__forceinline bool object_unmarked_secondary(long object_index)
+{
+	object_datum const *object = object_get(object_index);
+
+	return ((object->object.magic_number >> 16) & 0x0000FFFF) != global_object_marker_secondary;
+}
+
 __forceinline bool object_mark(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -520,6 +542,18 @@ __forceinline bool object_mark(long object_index)
 	if ((object->object.magic_number & 0x0000FFFF) != global_object_marker_primary)
 	{
 		object->object.magic_number = (object->object.magic_number & 0xFFFF0000) | global_object_marker_primary;
+		return true;
+	}
+	return false;
+}
+
+__forceinline bool object_mark_secondary(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	if (((object->object.magic_number >> 16) & 0x0000FFFF) != global_object_marker_secondary)
+	{
+		object->object.magic_number = (object->object.magic_number & 0x0000FFFF) | (global_object_marker_secondary << 16);
 		return true;
 	}
 	return false;

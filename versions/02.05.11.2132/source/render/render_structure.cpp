@@ -25,7 +25,8 @@
 
 enum
 {
-	MAXIMUM_STRIP_SECTIONS_PER_CLUSTER = 16384
+	MAXIMUM_STRIP_SECTIONS_PER_CLUSTER = 16384,
+	k_maximum_depth_bands = 8
 };
 
 /* ---------- types */
@@ -38,11 +39,11 @@ struct s_render_structure_debug_strip
 
 /* ---------- prototypes */
 
-static void render_structure_build_geometry(long visible_cluster_count, long *visible_cluster_indices, long *visible_cluster_first_subcluster_indices, unsigned long *visible_cluster_bitvector, long visible_subcluster_count, unsigned long *visible_subcluster_bitvector, s_render_structure_built_geometry *out_geometry);
+static void render_structure_build_geometry(long visible_cluster_count, long *visible_cluster_indices, long *visible_cluster_first_subcluster_indices, unsigned long *visible_cluster_bitvector, long visible_subcluster_count, unsigned long *visible_subcluster_bitvector, byte *visible_subcluster_flags, s_render_structure_built_geometry *out_geometry, long depth_range);
 static long render_structure_build_material_strip(long cluster_index, long part_index, unsigned long const *section_bitvector, word *strip_indices, long max_strip_indices);
-static long append_strip_to_strip(word *strip_indices, long max_strip_indices, long index_count, bool flipped, word const *new_indices, long new_index_count);
-static void append_strip_index(word *strip_indices, long max_strip_indices, long *index_count, long index);
-static void append_strip_section(word *strip_indices, long max_strip_indices, long *index_count, word const *indices, long add_index_count);
+static __forceinline long append_strip_to_strip(word *strip_indices, long max_strip_indices, long index_count, bool flipped, word const *new_indices, long new_index_count);
+static inline void append_strip_index(word *strip_indices, long max_strip_indices, long *index_count, long index);
+static inline void append_strip_section(word *strip_indices, long max_strip_indices, long *index_count, word const *indices, long add_index_count);
 
 /* ---------- globals */
 
@@ -131,16 +132,18 @@ void render_structure_build_visible_geometry(long depth_range)
 		render_visibility.cluster_bitvector,
 		render_visibility.subcluster_count,
 		render_visibility.subcluster_bitvector,
-		&render_structure_globals.geometry[_render_scene_type_visible]);
+		render_visibility.subcluster_flags,
+		&render_structure_globals.geometry[_render_scene_type_visible],
+		depth_range);
 	profile_exit(profile_section_visibility_build_visible_strips);
 }
 
 void render_structure_build_lit_geometry(void)
 {
+	static profile_section profile_section_visibility_build_lit_strips = { "visibility_build_lit_strips", NONE, true };
+
 	if (render_visible_light.valid)
 	{
-		static profile_section profile_section_visibility_build_lit_strips = { "visibility_build_lit_strips", NONE, true };
-
 		profile_enter(profile_section_visibility_build_lit_strips);
 		render_structure_build_geometry(
 			render_visible_light.cluster_count,
@@ -149,17 +152,19 @@ void render_structure_build_lit_geometry(void)
 			render_visible_light.cluster_bitvector,
 			render_visible_light.subcluster_count,
 			render_visible_light.subcluster_lit_bitvector,
-			&render_structure_globals.geometry[_render_scene_type_lit]);
+			render_visible_light.subcluster_flags,
+			&render_structure_globals.geometry[_render_scene_type_lit],
+			_render_scene_depth_range_all);
 		profile_exit(profile_section_visibility_build_lit_strips);
 	}
 }
 
 /* ---------- private code */
 
-static void render_structure_build_geometry(long visible_cluster_count, long *visible_cluster_indices, long *visible_cluster_first_subcluster_indices, unsigned long *visible_cluster_bitvector, long visible_subcluster_count, unsigned long *visible_subcluster_bitvector, s_render_structure_built_geometry *out_geometry)
+static void render_structure_build_geometry(long visible_cluster_count, long *visible_cluster_indices, long *visible_cluster_first_subcluster_indices, unsigned long *visible_cluster_bitvector, long visible_subcluster_count, unsigned long *visible_subcluster_bitvector, byte *visible_subcluster_flags, s_render_structure_built_geometry *out_geometry, long depth_range)
 {
 	structure_bsp *structure = global_structure_bsp_get();
-	unsigned long section_visible_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_STRIP_SECTIONS_PER_CLUSTER)];
+	unsigned long section_visible_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_STRIP_SECTIONS_PER_CLUSTER + 1) * k_maximum_depth_bands];
 	long material_strip_count = 0;
 	long strip_index_count = 0;
 	long index;
@@ -182,9 +187,12 @@ static void render_structure_build_geometry(long visible_cluster_count, long *vi
 
 			if (subcluster_base_index != NONE)
 			{
+				long band_section_stride = ((cluster_data->strip_section_end_indices.count + LONG_BITS - 1) / LONG_BITS) * LONG_BITS;
+				unsigned long band_visible_bitmask = 0;
+
 				match_assert(THIS_FILE, 279, (subcluster_base_index >= 0) && (subcluster_base_index + cluster->subclusters.count <= visible_subcluster_count));
 
-				csmemset(section_visible_bitvector, 0, BIT_VECTOR_SIZE_IN_LONGS(cluster_data->strip_section_end_indices.count) * sizeof(long));
+				csmemset(section_visible_bitvector, 0, BIT_VECTOR_SIZE_IN_LONGS(render_visibility.depth_band_count * band_section_stride) * sizeof(long));
 
 				for (long subcluster_index = 0; subcluster_index < cluster->subclusters.count; subcluster_index++)
 				{
@@ -192,31 +200,75 @@ static void render_structure_build_geometry(long visible_cluster_count, long *vi
 
 					if (BIT_VECTOR_TEST_FLAG(visible_subcluster_bitvector, subcluster_base_index + subcluster_index))
 					{
-						for (long reference_index = 0; reference_index < subcluster->strip_section_reference_count; reference_index++)
-						{
-							structure_strip_section_reference *reference = TAG_BLOCK_GET_ELEMENT(&cluster_data->strip_section_references, subcluster->first_strip_section_reference_index + reference_index, structure_strip_section_reference);
+						bool draw = true;
 
-							BIT_VECTOR_SET_FLAG(section_visible_bitvector, reference->strip_section_index, true);
+						switch (depth_range)
+						{
+						case _render_scene_depth_range_all:
+							break;
+
+						case _render_scene_depth_range_far:
+							draw = TEST_BIT(visible_subcluster_flags[subcluster_base_index + subcluster_index], 4);
+							break;
+
+						default:
+							draw = TEST_BIT(visible_subcluster_flags[subcluster_base_index + subcluster_index], 3);
+							break;
+						}
+
+						if (draw)
+						{
+							long depth_band_index = visible_subcluster_flags[subcluster_base_index + subcluster_index] & 0x7;
+
+							band_visible_bitmask |= FLAG(depth_band_index);
+
+							for (long reference_index = 0; reference_index < subcluster->strip_section_reference_count; reference_index++)
+							{
+								structure_strip_section_reference *reference = TAG_BLOCK_GET_ELEMENT(&cluster_data->strip_section_references, subcluster->first_strip_section_reference_index + reference_index, structure_strip_section_reference);
+
+								long bit_index = depth_band_index * band_section_stride + reference->strip_section_index;
+
+								BIT_VECTOR_SET_FLAG(section_visible_bitvector, bit_index, true);
+							}
 						}
 					}
 				}
 
 				for (long part_index = 0; part_index < cluster_data->geometry.parts.count; part_index++)
 				{
-					long material_strip_index_count = render_structure_build_material_strip(cluster_index, part_index, section_visible_bitvector, &out_geometry->strip_indices[strip_index_count], NUMBEROF(out_geometry->strip_indices) - strip_index_count);
-
-					if (material_strip_index_count > 0 && material_strip_count < NUMBEROF(out_geometry->material_strips))
+					for (long depth_band_index = 0; depth_band_index < render_visibility.depth_band_count; depth_band_index++)
 					{
-						s_render_structure_material_strip *material_strip = &out_geometry->material_strips[material_strip_count++];
+						if (TEST_BIT(band_visible_bitmask, depth_band_index))
+						{
+							long material_strip_index_count = render_structure_build_material_strip(
+								cluster_index,
+								part_index,
+								&section_visible_bitvector[depth_band_index * band_section_stride / LONG_BITS],
+								&out_geometry->strip_indices[strip_index_count],
+								NUMBEROF(out_geometry->strip_indices) - strip_index_count);
 
-						material_strip->cluster_index = cluster_index;
-						material_strip->part_index = part_index;
-						material_strip->first_strip_index_offset = strip_index_count;
-						material_strip->strip_index_count = material_strip_index_count;
-						strip_index_count += material_strip_index_count;
+							if (material_strip_index_count > 0 && material_strip_count < NUMBEROF(out_geometry->material_strips))
+							{
+								s_render_structure_material_strip *material_strip = &out_geometry->material_strips[material_strip_count++];
+
+								material_strip->cluster_index = (short)cluster_index;
+								material_strip->part_index = (byte)part_index;
+								material_strip->flags = (byte)depth_band_index;
+								material_strip->first_strip_index_offset = strip_index_count;
+								material_strip->strip_index_count = material_strip_index_count;
+								strip_index_count += material_strip_index_count;
+							}
+						}
 					}
 				}
 			}
+		}
+		else if (debug_geometry_cache)
+		{
+			char text[256];
+
+			csnzprintf(text, sizeof(text), "STABBED cluster %d", cluster_index);
+			OLD_render_debug_box_outline(false, &cluster->bounds, global_real_argb_red);
 		}
 	}
 
@@ -225,6 +277,150 @@ static void render_structure_build_geometry(long visible_cluster_count, long *vi
 
 	out_geometry->material_strip_count = material_strip_count;
 	out_geometry->strip_index_count = strip_index_count;
+}
+
+static inline void append_strip_index(word *strip_indices, long max_strip_indices, long *index_count, long index)
+{
+#ifdef DEBUG
+	if (*index_count < max_strip_indices)
+	{
+		strip_indices[*index_count] = (word)index;
+		(*index_count)++;
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 447, false, csprintf(temporary, "### ERROR environment material strip overflowed max indices %d", max_strip_indices));
+	}
+#else
+	strip_indices[*index_count] = (word)index;
+	(*index_count)++;
+#endif
+}
+
+static inline void append_strip_section(word *strip_indices, long max_strip_indices, long *index_count, word const *indices, long add_index_count)
+{
+	match_assert(THIS_FILE, 460, add_index_count > 0);
+
+#ifdef DEBUG
+	if (*index_count + add_index_count <= max_strip_indices)
+	{
+		csmemcpy(&strip_indices[*index_count], indices, add_index_count * sizeof(word));
+		*index_count += add_index_count;
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 469, false, csprintf(temporary, "### ERROR environment material strip overflowed max indices %d", max_strip_indices));
+	}
+#else
+	csmemcpy(&strip_indices[*index_count], indices, add_index_count * sizeof(word));
+	*index_count += add_index_count;
+#endif
+}
+
+/* Joins the strips with degenerate triangles, so that the winding of the new one stays what it was. */
+static __forceinline long append_strip_to_strip(word *strip_indices, long max_strip_indices, long index_count, bool flipped, word const *new_indices, long new_index_count)
+{
+	match_assert(THIS_FILE, 510, index_count + new_index_count + 3 <= max_strip_indices);
+
+	if (index_count < 3)
+	{
+		match_assert(THIS_FILE, 514, index_count==0);
+
+		if (flipped)
+		{
+			append_strip_index(strip_indices, max_strip_indices, &index_count, new_indices[0]);
+		}
+		append_strip_section(strip_indices, max_strip_indices, &index_count, new_indices, new_index_count);
+	}
+	else
+	{
+		word last_index = strip_indices[index_count - 1];
+		word second_to_last_index = strip_indices[index_count - 2];
+		word new_strip_second = new_indices[1];
+		word new_strip_first = new_indices[0];
+
+		flipped = flipped ^ (index_count & 1);
+
+		if (last_index == new_strip_second && second_to_last_index == new_strip_first)
+		{
+#ifdef DEBUG
+			if (flipped)
+			{
+				real_point3d points[4];
+
+				if (debug_strip.cluster && debug_strip.cluster_data &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, last_index, &points[0]) &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, second_to_last_index, &points[1]) &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, strip_indices[index_count - 3], &points[2]) &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, new_indices[2], &points[3]))
+				{
+					OLD_render_debug_k_graph(points, NUMBEROF(points), global_real_argb_cyan);
+				}
+				match_vwarn(THIS_FILE, 546, false, "append_strip_to_strip: triangle is incorrectly flipped");
+			}
+#endif // DEBUG
+			append_strip_section(strip_indices, max_strip_indices, &index_count, &new_indices[2], new_index_count - 2);
+		}
+		else if (last_index == new_strip_first && second_to_last_index == new_strip_second)
+		{
+#ifdef DEBUG
+			if (!flipped)
+			{
+				real_point3d points[4];
+
+				if (debug_strip.cluster && debug_strip.cluster_data &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, last_index, &points[0]) &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, second_to_last_index, &points[1]) &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, strip_indices[index_count - 3], &points[2]) &&
+					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, new_indices[2], &points[3]))
+				{
+					OLD_render_debug_k_graph(points, NUMBEROF(points), global_real_argb_magenta);
+				}
+				match_vwarn(THIS_FILE, 568, false, "append_strip_to_strip: triangle is incorrectly not flipped");
+			}
+#endif // DEBUG
+			append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_second);
+			append_strip_section(strip_indices, max_strip_indices, &index_count, &new_indices[2], new_index_count - 2);
+		}
+		else
+		{
+			if (last_index == new_strip_second)
+			{
+				append_strip_index(strip_indices, max_strip_indices, &index_count, last_index);
+				if (!flipped)
+				{
+					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
+				}
+			}
+			else if (second_to_last_index == new_strip_first)
+			{
+				append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
+				if (!flipped)
+				{
+					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
+				}
+			}
+			else
+			{
+				if (last_index != new_strip_first)
+				{
+					append_strip_index(strip_indices, max_strip_indices, &index_count, last_index);
+					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
+				}
+				if (flipped)
+				{
+					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
+				}
+			}
+			append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
+			append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_second);
+			append_strip_section(strip_indices, max_strip_indices, &index_count, &new_indices[2], new_index_count - 2);
+		}
+	}
+
+	match_assert(THIS_FILE, 604, index_count<max_strip_indices);
+
+	return index_count;
 }
 
 static long render_structure_build_material_strip(long cluster_index, long part_index, unsigned long const *section_bitvector, word *strip_indices, long max_strip_indices)
@@ -280,136 +476,6 @@ static long render_structure_build_material_strip(long cluster_index, long part_
 
 	debug_strip.cluster = NULL;
 	debug_strip.cluster_data = NULL;
-
-	return index_count;
-}
-
-static inline void append_strip_index(word *strip_indices, long max_strip_indices, long *index_count, long index)
-{
-	if (*index_count < max_strip_indices)
-	{
-		strip_indices[*index_count] = (word)index;
-		(*index_count)++;
-	}
-	else
-	{
-		match_vassert(THIS_FILE, 447, false, csprintf(temporary, "### ERROR environment material strip overflowed max indices %d", max_strip_indices));
-	}
-}
-
-static inline void append_strip_section(word *strip_indices, long max_strip_indices, long *index_count, word const *indices, long add_index_count)
-{
-	match_assert(THIS_FILE, 460, add_index_count > 0);
-
-	if (*index_count + add_index_count <= max_strip_indices)
-	{
-		csmemcpy(&strip_indices[*index_count], indices, add_index_count * sizeof(word));
-		*index_count += add_index_count;
-	}
-	else
-	{
-		match_vassert(THIS_FILE, 469, false, csprintf(temporary, "### ERROR environment material strip overflowed max indices %d", max_strip_indices));
-	}
-}
-
-/* Joins the strips with degenerate triangles, so that the winding of the new one stays what it was. */
-static long append_strip_to_strip(word *strip_indices, long max_strip_indices, long index_count, bool flipped, word const *new_indices, long new_index_count)
-{
-	match_assert(THIS_FILE, 510, index_count + new_index_count + 3 <= max_strip_indices);
-
-	if (index_count < 3)
-	{
-		match_assert(THIS_FILE, 514, index_count==0);
-
-		if (flipped)
-		{
-			append_strip_index(strip_indices, max_strip_indices, &index_count, new_indices[0]);
-		}
-		append_strip_section(strip_indices, max_strip_indices, &index_count, new_indices, new_index_count);
-	}
-	else
-	{
-		word last_index = strip_indices[index_count - 1];
-		word second_to_last_index = strip_indices[index_count - 2];
-		word new_strip_second = new_indices[1];
-		word new_strip_first = new_indices[0];
-
-		flipped = flipped ^ (index_count & 1);
-
-		if (last_index == new_strip_second && second_to_last_index == new_strip_first)
-		{
-			if (flipped)
-			{
-				real_point3d points[4];
-
-				if (debug_strip.cluster && debug_strip.cluster_data &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, last_index, &points[0]) &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, second_to_last_index, &points[1]) &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, strip_indices[index_count - 3], &points[2]) &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, new_indices[2], &points[3]))
-				{
-					OLD_render_debug_k_graph(points, NUMBEROF(points), global_real_argb_cyan);
-				}
-				match_vwarn(THIS_FILE, 546, false, "append_strip_to_strip: triangle is incorrectly flipped");
-			}
-			append_strip_section(strip_indices, max_strip_indices, &index_count, &new_indices[2], new_index_count - 2);
-		}
-		else if (last_index == new_strip_first && second_to_last_index == new_strip_second)
-		{
-			if (!flipped)
-			{
-				real_point3d points[4];
-
-				if (debug_strip.cluster && debug_strip.cluster_data &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, last_index, &points[0]) &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, second_to_last_index, &points[1]) &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, strip_indices[index_count - 3], &points[2]) &&
-					rasterizer_debug_get_cluster_vertex_position(debug_strip.cluster, debug_strip.cluster_data, new_indices[2], &points[3]))
-				{
-					OLD_render_debug_k_graph(points, NUMBEROF(points), global_real_argb_magenta);
-				}
-				match_vwarn(THIS_FILE, 568, false, "append_strip_to_strip: triangle is incorrectly not flipped");
-			}
-			append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_second);
-			append_strip_section(strip_indices, max_strip_indices, &index_count, &new_indices[2], new_index_count - 2);
-		}
-		else
-		{
-			if (last_index == new_strip_second)
-			{
-				append_strip_index(strip_indices, max_strip_indices, &index_count, last_index);
-				if (!flipped)
-				{
-					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
-				}
-			}
-			else if (second_to_last_index == new_strip_first)
-			{
-				append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
-				if (!flipped)
-				{
-					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
-				}
-			}
-			else
-			{
-				if (last_index != new_strip_first)
-				{
-					append_strip_index(strip_indices, max_strip_indices, &index_count, last_index);
-					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
-				}
-				if (flipped)
-				{
-					append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
-				}
-			}
-			append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_first);
-			append_strip_index(strip_indices, max_strip_indices, &index_count, new_strip_second);
-			append_strip_section(strip_indices, max_strip_indices, &index_count, &new_indices[2], new_index_count - 2);
-		}
-	}
-
-	match_assert(THIS_FILE, 604, index_count<max_strip_indices);
 
 	return index_count;
 }

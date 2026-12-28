@@ -1283,3 +1283,94 @@ _global_d3d_surface_sun_glow_secondary = 0x00360D28 rasterizer_xbox_main.obj siz
 
 # rasterizer_xbox_shader_submit.obj
 _D3DDIRTYFROMTEXTURESTATE = 0x0026B780 rasterizer_xbox_shader_submit.obj size:0x58
+?object_light_new@@3_NA = 0x002EC730 object_lights.obj size:0x1
+?object_light_ambient_brightness@@3MA = 0x002EC734 object_lights.obj size:0x4
+?object_light_primary_brightness@@3MA = 0x002EC738 object_lights.obj size:0x4
+?object_light_secondary_brightness@@3MA = 0x002EC73C object_lights.obj size:0x4
+?object_light_primary_exclusion_cone_lower_bound@@3MA = 0x002EC740 object_lights.obj size:0x4
+?object_light_primary_exclusion_cone_upper_bound@@3MA = 0x002EC744 object_lights.obj size:0x4
+?object_light_secondary_exclusion_cone_lower_bound@@3MA = 0x002EC748 object_lights.obj size:0x4
+?object_light_secondary_exclusion_cone_upper_bound@@3MA = 0x002EC74C object_lights.obj size:0x4
+?object_light_secondary_rotation@@3MA = 0x002EC750 object_lights.obj size:0x4
+_k_light_illumination_fade_distances = 0x0027871C object_lights.obj size:0x14
+_k_light_shadow_fade_distances = 0x00278730 object_lights.obj size:0x14
+_k_light_specular_fade_distances = 0x00278744 object_lights.obj size:0x14
+?render_depth_band_distance@@3MA = 0x002E83B8 render_visibility.obj size:0x4
+?visibility_debug_subcluster_lighting@@3_NA = 0x009CED29 render_visibility.obj size:0x1
+?visibility_debug_subcluster_cycle@@3_NA = 0x009CED2A render_visibility.obj size:0x1
+_global_d3d_texture_render_secondary = 0x00360D50 rasterizer_xbox_main.obj size:0x4
+_global_d3d_surface_render_secondary = 0x00360D54 rasterizer_xbox_main.obj size:0x4
+_global_d3d_texture_shadow_primary = 0x00360D58 rasterizer_xbox_main.obj size:0x4
+_global_d3d_surface_shadow_primary = 0x00360D5C rasterizer_xbox_main.obj size:0x4
+_global_d3d_texture_water = 0x00360D60 rasterizer_xbox_main.obj size:0x4
+_global_d3d_surface_water = 0x00360D64 rasterizer_xbox_main.obj size:0x10
+?global_d3d_texture_bloom_source@@3PAUD3DTexture@@A = 0x00360D74 rasterizer_xbox_main.obj size:0x4
+?global_d3d_surface_bloom_source@@3PAUD3DSurface@@A = 0x00360D78 rasterizer_xbox_main.obj size:0x4
+?global_d3d_texture_bloom_target@@3PAUD3DTexture@@A = 0x00360D7C rasterizer_xbox_main.obj size:0x4
+?global_d3d_surface_bloom_target@@3PAUD3DSurface@@A = 0x00360D80 rasterizer_xbox_main.obj size:0x4
+_last_texture_width = 0x00360E18 rasterizer_xbox_main.obj size:0x2
+_last_texture_height = 0x00360E1A rasterizer_xbox_main.obj size:0x2
+_previous_window_index = 0x00360E1C rasterizer_xbox_main.obj size:0x4
+?k_maximum_diameter_in_pixels@@3MB = 0x002798D0 render_submit.obj size:0x4
+_damage_part_fallback_list = 0x002734DC units.obj size:0x16
+_damage_direction_fallback_list = 0x002734F4 units.obj size:0x8
+?damage_part_string_id_list@@3PAW4string_id@@A = 0x00300E04 units.obj
+?damage_type_string_id_list@@3PAW4string_id@@A = 0x00300E30 units.obj
+?damage_direction_string_id_list@@3PAW4string_id@@A = 0x00300E40 units.obj
+_g_scene_type_from_render_layer = 0x002ECD68 render_layers.obj
+_g_render_layer_globals = 0x002ECE44 render_layers.obj
+_k_profile_lighting_model_colors = 0x002E08DC rasterizer_xbox_shader_submit.obj size:0x14
+_k_profile_layer_count_colors = 0x002E08F0 rasterizer_xbox_shader_submit.obj size:0x18
+
+# ai_communication.obj
+_communication_player_absolute_range = 0x002ADFB4 ai_communication.obj size:0x4
+_communication_player_ideal_range_min = 0x002ADFB8 ai_communication.obj size:0x4
+_communication_player_ideal_range_max = 0x002ADFBC ai_communication.obj size:0x4
+_communication_player_ideal_fov = 0x002ADFC0 ai_communication.obj size:0x4
+_global_reply_table = 0x002AF1D8 ai_communication.obj size:0x678
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# rasterizer_xbox_main.obj
+?global_d3d_texture_dynamic_cubemap@@3PAUD3DCubeTexture@@A = 0x00360DC4 rasterizer_xbox_main.obj size:0x4
+?global_d3d_surface_dynamic_cubemap@@3PAPAUD3DSurface@@A = 0x00360DC8 rasterizer_xbox_main.obj size:0x18
+_global_d3d_surface_dynamic_cubemap_z = 0x00360DE0 rasterizer_xbox_main.obj size:0x4
+
+# rasterizer_xbox_shader_submit.obj
+_k_ps_constant_render_states = 0x00274858 rasterizer_xbox_shader_submit.obj size:0x48
+
+# render.obj
+?profile_section_rsgp_render_layer_transparent@?GE@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D38D0 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_fog@?FN@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D3EC8 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_self_illumination@?FG@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D44C0 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_environment_map@?EP@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D4AB8 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_lightmap_diffuse@?EI@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D50B0 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_lightmap_shadow@?EB@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D56A8 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_lightmap_indirect@?DK@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D5CA0 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_texaccum@?DA@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D6298 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_bumpaccum@?CJ@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D6890 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_texaccum@?CA@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D6E88 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_debug_view@?BE@??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D7480 render.obj size:0x5F8
+?profile_section_rsgp_render_layer_bumpaccum@?8??render_scene@@YIXJ_N00JJM@Z@4Uprofile_section@@A = 0x002D7A78 render.obj size:0x5F8
+
+# render_structure.obj
+?render_structure_globals@@3Us_render_structure_globals@@A = 0x008BA978 render_structure.obj size:0xE4024
+_debug_strip = 0x0099E99C render_structure.obj size:0x8
+
+# render_visibility.obj
+?warn@?1??render_visibility_find_objects@@YIJPAJPAEJ@Z@4_NA = 0x002E8FB0 render_visibility.obj size:0x1
+?profile_section_visibility_visit_subcluster@?2??visit_subcluster@find_lit_or_shadow_casting_object_visitor@@QAEXJJJ_N@Z@4Uprofile_section@@A = 0x002E95B0 render_visibility.obj size:0x5F8
+
+# shader_setup.obj
+_k_ps_constant_offsets = 0x0027E038 shader_setup.obj size:0x48
+_g_postprocess_implementation = 0x009C70A8 shader_setup.obj size:0x4
+_g_pass_implementation = 0x009C70AC shader_setup.obj size:0x4
+_g_shader_parameters = 0x009C70B0 shader_setup.obj size:0x4
+_g_vs_Vn_constant_count = 0x009C70B4 shader_setup.obj size:0x4
+_g_postprocess_ps_constant_count = 0x009C70C8 shader_setup.obj size:0x4
+_g_postprocess_texture_count = 0x009C70CC shader_setup.obj size:0x4
+_g_postprocess_ps_constants = 0x009C70DC shader_setup.obj size:0x4
+_g_postprocess_textures = 0x009C70E0 shader_setup.obj size:0x4
+?g_submit_state@@3PAUs_shader_submit_state@@A = 0x009C70F0 shader_setup.obj size:0x4

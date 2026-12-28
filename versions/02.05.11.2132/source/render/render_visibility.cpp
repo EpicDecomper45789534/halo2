@@ -52,9 +52,10 @@ typedef bool (*marker_proc)(long index);
 
 static void render_visibility_generate_camera_bounds(void);
 static void render_visibility_build_projection(render_camera const *camera, render_projection const *projection, long camera_cluster_reference, visibility_projection *visibility_projection);
-static long render_visibility_find_objects(long *object_indices, long maximum_object_count);
-static long render_visibility_find_lights(long *light_indices, long maximum_light_count);
-static long render_visibility_find_clusters(long *visible_cluster_indices, long *visible_cluster_first_subcluster_bitvector_indices, long maximum_visible_cluster_count, unsigned long *cluster_visible_bitvector, long maximum_cluster_count, long *subcluster_visible_count, unsigned long *subcluster_visible_bitvector, long maximum_subcluster_visible_bitvector_count);
+static long render_visibility_find_objects(long *object_indices, byte *object_flags, long maximum_object_count);
+static long render_visibility_find_lights(long *light_indices, byte *light_flags, long maximum_light_count);
+static long render_visibility_find_clusters(long *visible_cluster_indices, long *visible_cluster_first_subcluster_bitvector_indices, long maximum_visible_cluster_count, unsigned long *cluster_visible_bitvector, long maximum_cluster_count, long *subcluster_visible_count, unsigned long *subcluster_visible_bitvector, byte *subcluster_flags, long maximum_subcluster_visible_bitvector_count);
+static byte render_visibility_compute_box_flags(real_rectangle3d const *bounds);
 static void render_visibility_find_lit_objects_in_region_cluster(long projection_index, long region_cluster_index, bool visit_subclusters, bool visit_objects, bool casts_shadows);
 static void render_visibility_find_shadow_casting_objects_in_region_cluster(long projection_index, long region_cluster_index, bool visit_subclusters, bool visit_objects);
 
@@ -64,6 +65,7 @@ bool render_use_full_pvs;
 long debug_spherical_projection_index;
 bool debug_spherical_projection_select;
 bool debug_portals;
+real render_depth_band_distance = 1024.0f;
 render_visible_light_globals render_visible_light;
 render_visibility_globals render_visibility;
 
@@ -75,31 +77,45 @@ void debug_pvs(bool on)
 	render_use_full_pvs = on;
 }
 
-long render_visible_clusters_iterate(void (*render_cluster_iterator)(long cluster_index))
+void render_visible_clusters_iterate(void (*render_cluster_iterator)(long cluster_index, long user_data), long user_data)
 {
 	match_assert(THIS_FILE, 86, render_cluster_iterator);
 
 	for (long index = 0; index < render_visibility.cluster_count; index++)
 	{
-		render_cluster_iterator(render_visibility.cluster_indices[index]);
+		render_cluster_iterator(render_visibility.cluster_indices[index], user_data);
 	}
-
-	return render_visibility.cluster_count;
 }
 
-long render_visible_objects_iterate(void (*render_object_iterator)(long object_index))
+void render_visible_objects_iterate(void (*render_object_iterator)(long object_index, unsigned char flags), long depth_range)
 {
 	match_assert(THIS_FILE, 101, render_object_iterator);
 
 	for (long index = 0; index < render_visibility.object_count; index++)
 	{
-		render_object_iterator(render_visibility.object_indices[index]);
-	}
+		bool draw;
 
-	return render_visibility.object_count;
+		switch (depth_range)
+		{
+		case 0:
+			draw = true;
+			break;
+		case 1:
+			draw = TEST_BIT(render_visibility.object_flags[index], 4);
+			break;
+		default:
+			draw = TEST_BIT(render_visibility.object_flags[index], 3);
+			break;
+		}
+
+		if (draw)
+		{
+			render_object_iterator(render_visibility.object_indices[index], render_visibility.object_flags[index]);
+		}
+	}
 }
 
-long render_visible_lights_iterate(void (*render_light_iterator)(long light_index))
+void render_visible_lights_iterate(void (*render_light_iterator)(long light_index))
 {
 	match_assert(THIS_FILE, 116, render_light_iterator);
 
@@ -107,8 +123,6 @@ long render_visible_lights_iterate(void (*render_light_iterator)(long light_inde
 	{
 		render_light_iterator(render_visibility.visible_light_indices[index]);
 	}
-
-	return render_visibility.visible_light_count;
 }
 
 long render_lit_objects_iterate(void (*render_object_iterator)(long object_index, bool lit, bool shadow_casting, bool carmack_reverse))
@@ -207,6 +221,24 @@ void render_visibility_compute(render_camera const *camera, long camera_cluster_
 	render_visibility.region.intersections = NULL;
 	render_visibility.region.cluster_remap_table = render_visibility.region_cluster_remap_table;
 
+	{
+		rasterizer_screen_effect_parameters const *parameters = rasterizer_screen_effect_get_cinematic_parameters(NULL);
+
+		if (parameters && parameters->depth_of_field_enabled)
+		{
+			render_visibility.depth_of_field_enabled = true;
+			render_visibility.depth_of_field_distance = parameters->depth_of_field_separation_distance - render_visibility.projection.near_distance;
+		}
+		else
+		{
+			render_visibility.depth_of_field_enabled = false;
+		}
+
+		render_visibility.depth_band_count = 2;
+		render_visibility.depth_band_distances[0] = render_depth_band_distance;
+		render_visibility.depth_band_distances[1] = REAL_MAX;
+	}
+
 	if (render_use_full_pvs)
 	{
 		visibility_build_region_from_pvs(&render_visibility.projection, camera_cluster_reference, &render_visibility.region);
@@ -228,9 +260,10 @@ void render_visibility_compute(render_camera const *camera, long camera_cluster_
 		k_render_visibility_cluster_bit_count,
 		&render_visibility.subcluster_count,
 		render_visibility.subcluster_bitvector,
+		render_visibility.subcluster_flags,
 		MAXIMUM_RENDERED_SUBCLUSTERS);
-	render_visibility.object_count = render_visibility_find_objects(render_visibility.object_indices, MAXIMUM_RENDERED_OBJECTS);
-	render_visibility.visible_light_count = render_visibility_find_lights(render_visibility.visible_light_indices, MAXIMUM_RENDERED_LIGHTS);
+	render_visibility.object_count = render_visibility_find_objects(render_visibility.object_indices, render_visibility.object_flags, MAXIMUM_RENDERED_OBJECTS);
+	render_visibility.visible_light_count = render_visibility_find_lights(render_visibility.visible_light_indices, render_visibility.visible_light_flags, MAXIMUM_RENDERED_LIGHTS);
 
 	profile_attribute_exit_private(_profile_system_render, _profile_render_subsystem_visibility);
 }
@@ -829,7 +862,48 @@ static void render_visibility_build_projection(render_camera const *camera, rend
 	match_assert(THIS_FILE, 1041, success);
 }
 
-static inline long visibility_region_find_items_in_cluster_partition(visibility_region *region, long *indices, long maximum_count, cluster_get_first_proc get_first, cluster_get_next_proc get_next, get_bounding_sphere_proc get_bounding_sphere, marker_proc unmarked, marker_proc mark)
+static __forceinline byte render_visibility_compute_sphere_flags(real_point3d const *center, real radius)
+{
+	byte flags = 0;
+
+	if (render_visibility.depth_of_field_enabled)
+	{
+		real distance = plane3d_distance_to_point(&render_visibility.projection.near_plane, center) - render_visibility.depth_of_field_distance;
+
+		if (distance > radius)
+		{
+			flags |= FLAG(4);
+		}
+		if (distance < -radius)
+		{
+			flags |= FLAG(3);
+		}
+		if ((real)fabs(distance) <= radius)
+		{
+			flags |= FLAG(3) | FLAG(4);
+		}
+	}
+
+	if (render_visibility.depth_band_count > 1)
+	{
+		real distance = MAX(0.0f, plane3d_distance_to_point(&render_visibility.projection.near_plane, center) - radius);
+		long band_index;
+
+		for (band_index = 0; band_index < render_visibility.depth_band_count - 1; band_index++)
+		{
+			if (distance <= render_visibility.depth_band_distances[band_index])
+			{
+				break;
+			}
+		}
+
+		flags |= (byte)band_index;
+	}
+
+	return flags;
+}
+
+static inline long visibility_region_find_items_in_cluster_partition(visibility_region *region, long *indices, byte *flags, long maximum_count, cluster_get_first_proc get_first, cluster_get_next_proc get_next, get_bounding_sphere_proc get_bounding_sphere, marker_proc unmarked, marker_proc mark)
 {
 	long region_cluster_index;
 	long result_count = 0;
@@ -868,7 +942,10 @@ static inline long visibility_region_find_items_in_cluster_partition(visibility_
 
 					if (is_visible)
 					{
+						byte item_flags = render_visibility_compute_sphere_flags(&center, radius);
+
 						indices[result_count] = index;
+						flags[result_count] = item_flags;
 						result_count++;
 						mark(index);
 					}
@@ -880,13 +957,13 @@ static inline long visibility_region_find_items_in_cluster_partition(visibility_
 	return result_count;
 }
 
-static long render_visibility_find_objects(long *object_indices, long maximum_object_count)
+static long render_visibility_find_objects(long *object_indices, byte *object_flags, long maximum_object_count)
 {
 	long object_count = 0;
 
 	object_marker_begin();
-	object_count += visibility_region_find_items_in_cluster_partition(&render_visibility.region, object_indices, maximum_object_count, cluster_get_first_collideable_object, cluster_get_next_collideable_object, object_get_bounding_sphere, object_unmarked_function, object_mark_function);
-	object_count += visibility_region_find_items_in_cluster_partition(&render_visibility.region, object_indices + object_count, maximum_object_count - object_count, cluster_get_first_noncollideable_object, cluster_get_next_noncollideable_object, object_get_bounding_sphere, object_unmarked_function, object_mark_function);
+	object_count += visibility_region_find_items_in_cluster_partition(&render_visibility.region, object_indices, object_flags, maximum_object_count, cluster_get_first_collideable_object, cluster_get_next_collideable_object, object_get_bounding_sphere, object_unmarked_function, object_mark_function);
+	object_count += visibility_region_find_items_in_cluster_partition(&render_visibility.region, object_indices + object_count, object_flags + object_count, maximum_object_count - object_count, cluster_get_first_noncollideable_object, cluster_get_next_noncollideable_object, object_get_bounding_sphere, object_unmarked_function, object_mark_function);
 	object_marker_end();
 
 	static bool warn = true;
@@ -900,18 +977,68 @@ static long render_visibility_find_objects(long *object_indices, long maximum_ob
 	return object_count;
 }
 
-static long render_visibility_find_lights(long *light_indices, long maximum_light_count)
+static long render_visibility_find_lights(long *light_indices, byte *light_flags, long maximum_light_count)
 {
 	long light_count;
 
 	light_marker_begin();
-	light_count = visibility_region_find_items_in_cluster_partition(&render_visibility.region, light_indices, maximum_light_count, cluster_get_first_light, cluster_get_next_light, light_get_bounding_sphere, light_unmarked, light_mark);
+	light_count = visibility_region_find_items_in_cluster_partition(&render_visibility.region, light_indices, light_flags, maximum_light_count, cluster_get_first_light, cluster_get_next_light, light_get_bounding_sphere, light_unmarked, light_mark);
 	light_marker_end();
 
 	return light_count;
 }
 
-static long render_visibility_find_clusters(long *visible_cluster_indices, long *visible_cluster_first_subcluster_bitvector_indices, long maximum_visible_cluster_count, unsigned long *cluster_visible_bitvector, long maximum_cluster_count, long *subcluster_visible_count, unsigned long *subcluster_visible_bitvector, long maximum_subcluster_visible_bitvector_count)
+static byte render_visibility_compute_box_flags(real_rectangle3d const *bounds)
+{
+	byte flags = 0;
+
+	if (render_visibility.depth_of_field_enabled)
+	{
+		real_point3d vertices[8];
+
+		rectangle3d_build_vertices(bounds, NUMBEROF(vertices), vertices);
+
+		for (long i = 0; i < NUMBEROF(vertices); i++)
+		{
+			real distance = plane3d_distance_to_point(&render_visibility.projection.near_plane, &vertices[i]);
+
+			if (distance < render_visibility.depth_of_field_distance)
+			{
+				flags |= FLAG(3);
+			}
+			if (distance > render_visibility.depth_of_field_distance)
+			{
+				flags |= FLAG(4);
+			}
+		}
+	}
+
+	if (render_visibility.depth_band_count > 1)
+	{
+		real_point3d nearest_point;
+		real distance_squared;
+		long band_index;
+
+		rectangle3d_compute_nearest_point(bounds, &render_visibility.projection.basis_to_world.origin, &nearest_point);
+		distance_squared = distance_squared3d(&render_visibility.projection.basis_to_world.origin, &nearest_point);
+
+		for (band_index = 0; band_index < render_visibility.depth_band_count - 1; band_index++)
+		{
+			real band_distance = render_visibility.depth_band_distances[band_index];
+
+			if (distance_squared <= band_distance * band_distance)
+			{
+				break;
+			}
+		}
+
+		flags |= (byte)band_index;
+	}
+
+	return flags;
+}
+
+static long render_visibility_find_clusters(long *visible_cluster_indices, long *visible_cluster_first_subcluster_bitvector_indices, long maximum_visible_cluster_count, unsigned long *cluster_visible_bitvector, long maximum_cluster_count, long *subcluster_visible_count, unsigned long *subcluster_visible_bitvector, byte *subcluster_flags, long maximum_subcluster_visible_bitvector_count)
 {
 	structure_bsp *structure = global_structure_bsp_get();
 	long subcluster_bitvector_count = 0;
@@ -952,6 +1079,11 @@ static long render_visibility_find_clusters(long *visible_cluster_indices, long 
 
 				BIT_VECTOR_SET_FLAG(subcluster_visible_bitvector, subcluster_bitvector_count + subcluster_index, subcluster_visible);
 				any_subcluster_visible |= subcluster_visible;
+				subcluster_flags[subcluster_bitvector_count + subcluster_index] = 0;
+				if (subcluster_visible)
+				{
+					subcluster_flags[subcluster_bitvector_count + subcluster_index] = render_visibility_compute_box_flags(&subcluster->bounds);
+				}
 			}
 		}
 		else
@@ -1263,6 +1395,8 @@ public:
 											}
 										}
 									}
+
+									render_visible_light.subcluster_flags[render_visible_light.cluster_first_subcluster_indices[lit_cluster_index] + subcluster_index] = render_visibility_compute_box_flags(&subcluster->bounds);
 
 									if (m_find_lit)
 									{

@@ -942,7 +942,7 @@ void object_type_reset(long object_index)
 	}
 }
 
-void object_type_render_debug(long object_index)
+void object_type_render_debug(long object_index, unsigned char flags)
 {
 	object_datum const *object = object_get(object_index);
 	object_type_definition const *definition = object_type_definition_get(object->object.type);
@@ -960,7 +960,7 @@ void object_type_render_debug(long object_index)
 
 	for (long child_object_index = object->object.first_child_object_index; child_object_index != NONE; child_object_index = object_get(child_object_index)->object.next_object_index)
 	{
-		object_type_render_debug(child_object_index);
+		object_type_render_debug(child_object_index, flags);
 	}
 }
 

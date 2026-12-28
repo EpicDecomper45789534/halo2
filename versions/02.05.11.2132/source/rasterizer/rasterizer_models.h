@@ -37,6 +37,8 @@ struct s_render_submission_parameters
 	real_matrix4x3 const *node_matrices;
 	char const *region_permutation_indices;
 	s_rendered_model_storage *rendered_model_storage;
+	byte visibility_flags;
+	byte unused_pad0;
 	byte function_value_count;
 	byte change_color_count;
 	real function_values[k_maximum_rasterizer_model_function_values];
@@ -91,7 +93,9 @@ struct s_rasterizer_model
 	long skinning_memory_index;
 
 	render_lighting const *lighting;
-	bool shadow_manifold;
+	byte shadow_manifold;
+	bool lightmap_shadow_carmack_reverse;
+	byte unused_pad_da[2];
 	real diameter_in_pixels;
 	long object_index;
 };

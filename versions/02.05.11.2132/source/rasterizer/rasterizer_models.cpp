@@ -169,6 +169,7 @@ bool rasterizer_model_process(s_render_submission_parameters const *parameters, 
 	model->level_of_detail= (char)info->level_of_detail;
 	model->model_alpha= (byte)(info->model_alpha*UNSIGNED_CHAR_MAX);
 	model->shadow_alpha= (byte)(info->shadow_alpha*UNSIGNED_CHAR_MAX);
+	model->unused_pad0= info->object_index==NONE;
 	model->object_index= info->object_index;
 	rasterizer_model_compute_fake_lighting(parameters, model);
 	rasterizer_model_compute_region_section_indices(info, model->region_section_indices);
@@ -213,6 +214,7 @@ bool rasterizer_model_process(s_render_submission_parameters const *parameters, 
 void rasterizer_model_draw(s_rasterizer_model const *model, long object_index)
 {
 	render_model_definition const *render_model= NULL;
+	bool draw_model= true;
 
 	match_assert(THIS_FILE, 288, global_rasterizer_state.pass_index!=_render_layer_none);
 	match_assert(THIS_FILE, 289, model);
@@ -221,36 +223,38 @@ void rasterizer_model_draw(s_rasterizer_model const *model, long object_index)
 
 	if (global_rasterizer_state.pass_index==_render_layer_lightmap_shadow && !model->shadow_manifold)
 	{
-		return;
+		draw_model= false;
 	}
 	if (global_rasterizer_state.pass_index==_render_layer_stencil_shadow && !model->shadow_alpha)
 	{
-		return;
+		draw_model= false;
 	}
-
-	global_rasterizer_state.model= model;
-	global_rasterizer_state.model_skinning= rasterizer_model_get_skinning(model);
-	global_rasterizer_state.lighting= NULL;
-	render_model= render_model_definition_get(model->render_model_index);
-	global_rasterizer_state.lighting= model->lighting;
-	global_rasterizer_state.object_index= object_index;
-	global_rasterizer_state.object_name= object_index==NONE ? NULL : tag_get_name(object_get(object_index)->definition_index);
-	if (rasterizer_model_begin(render_model, model->shadow_carmack_reverse))
+	if (draw_model)
 	{
-		long region_index;
-
-		for (region_index= 0; region_index<render_model->regions.count; region_index++)
+		global_rasterizer_state.model= model;
+		global_rasterizer_state.model_skinning= rasterizer_model_get_skinning(model);
+		global_rasterizer_state.lighting= NULL;
+		render_model= render_model_definition_get(model->render_model_index);
+		global_rasterizer_state.lighting= model->lighting;
+		global_rasterizer_state.object_index= object_index;
+		global_rasterizer_state.object_name= object_index==NONE ? NULL : tag_get_name(object_get(object_index)->definition_index);
+		if (rasterizer_model_begin(render_model, model->shadow_carmack_reverse))
 		{
-			long section_index= model->region_section_indices[region_index];
+			long region_index;
 
-			rasterizer_model_section_draw(region_index, section_index);
+			for (region_index= 0; region_index<render_model->regions.count; region_index++)
+			{
+				long section_index= model->region_section_indices[region_index];
+
+				rasterizer_model_section_draw(region_index, section_index);
+			}
+			rasterizer_model_end();
 		}
-		rasterizer_model_end();
+		global_rasterizer_state.model= NULL;
+		global_rasterizer_state.model_skinning= NULL;
+		global_rasterizer_state.object_index= NONE;
+		global_rasterizer_state.object_name= NULL;
 	}
-	global_rasterizer_state.model= NULL;
-	global_rasterizer_state.model_skinning= NULL;
-	global_rasterizer_state.object_index= NONE;
-	global_rasterizer_state.object_name= NULL;
 }
 
 /* ---------- private code */

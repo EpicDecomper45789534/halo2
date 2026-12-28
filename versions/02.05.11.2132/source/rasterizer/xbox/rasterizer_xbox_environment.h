@@ -4,6 +4,7 @@
 
 /* ---------- types */
 
+struct s_rasterizer_primitive_sort_key;
 struct structure_cluster;
 struct structure_cluster_data;
 
@@ -26,6 +27,6 @@ void rasterizer_xbox_stencilshadow_draw_environment_fog(void);
 void rasterizer_xbox_stencilshadow_draw_environment_lightmaps(void);
 void rasterizer_xbox_stencilshadow_draw_environment_dof_prepare(void);
 void rasterizer_xbox_stencilshadow_draw_environment_transparent(void);
-void rasterize_environment_strip(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long strip_reference);
+void rasterize_environment_strip(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long strip_reference, s_rasterizer_primitive_sort_key *sort_key);
 
 #endif // __RASTERIZER_XBOX_ENVIRONMENT_H__

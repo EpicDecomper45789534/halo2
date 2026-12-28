@@ -153,9 +153,16 @@ static bool rasterizer_primary_targets_initialize(void);
 static bool rasterizer_secondary_targets_initialize(void);
 static void rasterizer_primary_targets_dispose(void);
 static void rasterizer_secondary_targets_dispose(void);
-static void __stdcall rasterizer_global_bloom_get_parameters(real *out_threshold, real *out_intensity);
-static void rasterizer_global_bloom_set_normal(real threshold, real intensity, real fade_time);
-static void rasterizer_global_bloom_set_cinematic(real threshold, real intensity, real fade_time);
+void __stdcall rasterizer_global_bloom_get_parameters(real *out_threshold, real *out_intensity);
+void rasterizer_global_bloom_set_normal(real threshold, real intensity, real fade_time);
+void rasterizer_global_bloom_set_cinematic(real threshold, real intensity, real fade_time);
+
+/* Missing from rasterizer_xbox_targets.h */
+bool rasterizer_targets_initialize(void);
+void rasterizer_targets_idle(void);
+bool rasterizer_target_allocate_from_texture_cache(long rasterizer_target, long width, long height, long unknown);
+D3DSurface *rasterizer_target_get_d3d_surface(long rasterizer_target);
+D3DTexture *rasterizer_target_get_d3d_texture(long rasterizer_target);
 
 /* ---------- globals */
 
@@ -358,7 +365,6 @@ void rasterizer_initialize(void)
 		success= success && rasterizer_device_initialize((rasterizer_device_parameters const *)&rasterizer_debug_options);
 		if (success)
 		{
-			SetupSmartStates();
 			rasterizer_shader_submit_initialize();
 			rasterizer_stencilshadow_isq_initialize();
 			rasterizer_xbox_stencilshadow_draw_initialize();
@@ -407,6 +413,8 @@ void rasterizer_initialize(void)
 		system_debug_memory("after rasterizer_primary_targets_initialize()");
 		success= success && rasterizer_secondary_targets_initialize();
 		system_debug_memory("after rasterizer_secondary_targets_initialize()");
+		success= success && rasterizer_targets_initialize();
+		system_debug_memory("after rasterizer_targets_initialize()");
 		success= success && rasterizer_default_bitmaps_initialize();
 		system_debug_memory("after rasterizer_default_bitmaps_initialize()");
 		success= success && rasterizer_transparent_geometry_initialize();
@@ -569,6 +577,7 @@ void rasterizer_frame_begin(rasterizer_frame_begin_parameters const *parameters)
 	rasterizer_dynamic_geometry_frame_begin();
 	geometry_cache_idle();
 	texture_cache_idle();
+	rasterizer_targets_idle();
 	SetRenderStateSmart(D3DRS_DXT1NOISEENABLE, rasterizer_debug_options.DXTC_noise);
 	RASTERIZER_XBOX_CALL(663, IDirect3DDevice8_BeginScene(global_d3d_device));
 	if (!success)
@@ -598,7 +607,7 @@ bool rasterizer_window_begin(rasterizer_window_begin_parameters const *parameter
 		global_rasterizer_state.rasterizer_target= _rasterizer_target_render_primary;
 		break;
 	case _rasterizer_window_target_render_secondary:
-		global_rasterizer_state.rasterizer_target= _rasterizer_target_render_secondary;
+		global_rasterizer_state.rasterizer_target= _rasterizer_target_depth_of_field_near;
 		break;
 	default:
 		match_unreachable(THIS_FILE, 716);
@@ -821,24 +830,41 @@ void rasterizer_render_scene(void)
 	{
 		render_scene(_render_scene_type_debug_view, false, false, false, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
 	}
+	else if (stencilshadow_control.shader_profile_mode > 0)
+	{
+		render_scene(_render_scene_type_untextured, false, false, false, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
+	}
 	else if (global_window_parameters.rasterizer_target == _rasterizer_window_target_dynamic_environment_map)
 	{
 		render_scene(_render_scene_type_normal, true, false, false, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
 	}
-	else if (cinematic_parameters && cinematic_parameters->depth_of_field_enabled && rasterizer_debug_options.screen_effects && !rasterizer_multiple_page_screenshot_in_progress())
-	{
-		bool lens_flares_near= rasterizer_debug_options.lens_flares_dof_region == _lens_flares_dof_region_near;
-		bool lens_flares_far= rasterizer_debug_options.lens_flares_dof_region == _lens_flares_dof_region_far;
-
-		render_scene(_render_scene_type_normal, true, lens_flares_near, false, _render_scene_depth_range_far, _render_scene_depth_range_far, cinematic_parameters->depth_of_field_separation_distance);
-		render_scene(_render_scene_type_normal, true, lens_flares_far, false, _render_scene_depth_range_near, _render_scene_depth_range_near, cinematic_parameters->depth_of_field_separation_distance);
-		rasterizer_dof_blur_far_field(cinematic_parameters->depth_of_field_far_blur);
-		rasterizer_dof_blur_near_field(cinematic_parameters->depth_of_field_near_blur, cinematic_parameters->depth_of_field_separation_distance);
-		rasterizer_dof_composite();
-	}
 	else
 	{
-		render_scene(_render_scene_type_normal, true, true, true, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
+		bool draw_lens_flares= global_frame_parameters.frame_type != _render_frame_screenshot_page_bloom;
+		bool draw_bloom= global_frame_parameters.frame_type != _render_frame_screenshot_page_no_bloom;
+
+		if (!rasterizer_multiple_page_screenshot_in_progress() &&
+			rasterizer_debug_options.screen_effects &&
+			cinematic_parameters &&
+			cinematic_parameters->depth_of_field_enabled &&
+			cinematic_parameters->depth_of_field_separation_distance > 0.0f &&
+			rasterizer_target_is_usable(_rasterizer_target_depth_of_field_near))
+		{
+			bool lens_flares_near= draw_lens_flares && rasterizer_debug_options.lens_flares_dof_region == _lens_flares_dof_region_near;
+			bool lens_flares_far= draw_lens_flares && rasterizer_debug_options.lens_flares_dof_region == _lens_flares_dof_region_far;
+
+			render_scene(_render_scene_type_normal, true, lens_flares_far, draw_bloom, _render_scene_depth_range_far, _render_scene_depth_range_far, cinematic_parameters->depth_of_field_separation_distance);
+			render_scene(_render_scene_type_normal, true, lens_flares_near, draw_bloom, _render_scene_depth_range_near, _render_scene_depth_range_near, cinematic_parameters->depth_of_field_separation_distance);
+			rasterizer_profile_begin(_rasterizer_profile_screen_effect);
+			rasterizer_dof_blur_far_field(cinematic_parameters->depth_of_field_far_blur);
+			rasterizer_dof_blur_near_field(cinematic_parameters->depth_of_field_near_blur, cinematic_parameters->depth_of_field_separation_distance);
+			rasterizer_dof_composite();
+			rasterizer_profile_end(_rasterizer_profile_screen_effect);
+		}
+		else
+		{
+			render_scene(_render_scene_type_normal, true, draw_lens_flares, draw_bloom, _render_scene_depth_range_all, _render_scene_depth_range_all, 0.0f);
+		}
 	}
 	profile_attribute_exit_private(_profile_system_render, _profile_render_subsystem_rasterizer);
 }
@@ -862,82 +888,96 @@ void rasterizer_global_bloom_enter_cinematics(bool enter)
 	global_bloom_state.in_cinematics= enter;
 }
 
-static void __stdcall rasterizer_global_bloom_get_parameters(real *out_threshold, real *out_intensity)
+void __stdcall rasterizer_global_bloom_get_parameters(real *out_threshold, real *out_intensity)
 {
 	real now= game_time_get() * SECONDS_PER_TICK;
-	s_global_bloom_fade_state const *state= global_bloom_state.in_cinematics ? &global_bloom_state.cinematic : &global_bloom_state.normal;
+	real const *time;
+	real const *threshold;
+	real const *intensity;
+	real current_threshold;
+	real current_intensity;
 
-	if (now <= state->time[0])
+	if (global_bloom_state.in_cinematics)
 	{
-		*out_threshold= state->threshold[0];
-		*out_intensity= state->intensity[0];
-	}
-	else if (now < state->time[1])
-	{
-		real duration= state->time[1] - state->time[0];
-
-		if (duration >= 0.0001f)
-		{
-			real ratio= (now - state->time[0]) / duration;
-
-			*out_threshold= state->threshold[0] + (state->threshold[1] - state->threshold[0]) * ratio;
-			*out_intensity= state->intensity[0] + (state->intensity[1] - state->intensity[0]) * ratio;
-		}
-		else
-		{
-			*out_threshold= state->threshold[1];
-			*out_intensity= state->intensity[1];
-		}
+		time= global_bloom_state.cinematic.time;
+		threshold= global_bloom_state.cinematic.threshold;
+		intensity= global_bloom_state.cinematic.intensity;
 	}
 	else
 	{
-		*out_threshold= state->threshold[1];
-		*out_intensity= state->intensity[1];
+		time= global_bloom_state.normal.time;
+		threshold= global_bloom_state.normal.threshold;
+		intensity= global_bloom_state.normal.intensity;
 	}
+	if (now <= time[0])
+	{
+		current_threshold= threshold[0];
+		current_intensity= intensity[0];
+	}
+	else if (now > time[1])
+	{
+		current_threshold= threshold[1];
+		current_intensity= intensity[1];
+	}
+	else
+	{
+		real duration= time[1] - time[0];
+
+		if (duration > 0.0001f)
+		{
+			real ratio= (now - time[0]) / duration;
+
+			current_threshold= threshold[0] + (threshold[1] - threshold[0]) * ratio;
+			current_intensity= intensity[0] + (intensity[1] - intensity[0]) * ratio;
+		}
+		else
+		{
+			current_threshold= threshold[1];
+			current_intensity= intensity[1];
+		}
+	}
+	*out_threshold= current_threshold;
+	*out_intensity= current_intensity;
 }
 
-static void rasterizer_global_bloom_set_normal(real threshold, real intensity, real fade_time)
+void rasterizer_global_bloom_set_normal(real threshold, real intensity, real fade_time)
 {
+	real now= 0.0f;
+	real current_threshold;
+	real current_intensity;
+
 	if (game_in_progress())
 	{
-		real now= game_time_get() * SECONDS_PER_TICK;
-		real current_threshold;
-		real current_intensity;
-
-		rasterizer_global_bloom_get_parameters(&current_threshold, &current_intensity);
-		if (fade_time < 0.0f)
-		{
-			fade_time= 0.0f;
-		}
-		global_bloom_state.normal.time[0]= now;
-		global_bloom_state.normal.time[1]= now + fade_time;
-		global_bloom_state.normal.threshold[0]= current_threshold;
-		global_bloom_state.normal.threshold[1]= threshold;
-		global_bloom_state.normal.intensity[0]= current_intensity;
-		global_bloom_state.normal.intensity[1]= intensity;
+		now= game_time_get() * SECONDS_PER_TICK;
 	}
+	rasterizer_global_bloom_get_parameters(&current_threshold, &current_intensity);
+	fade_time= MAX(0.0f, fade_time);
+	global_bloom_state.normal.time[0]= now;
+	global_bloom_state.normal.time[1]= now + fade_time;
+	global_bloom_state.normal.threshold[0]= current_threshold;
+	global_bloom_state.normal.threshold[1]= threshold;
+	global_bloom_state.normal.intensity[0]= current_intensity;
+	global_bloom_state.normal.intensity[1]= intensity;
 }
 
-static void rasterizer_global_bloom_set_cinematic(real threshold, real intensity, real fade_time)
+void rasterizer_global_bloom_set_cinematic(real threshold, real intensity, real fade_time)
 {
+	real now= 0.0f;
+	real current_threshold;
+	real current_intensity;
+
 	if (game_in_progress())
 	{
-		real now= game_time_get() * SECONDS_PER_TICK;
-		real current_threshold;
-		real current_intensity;
-
-		rasterizer_global_bloom_get_parameters(&current_threshold, &current_intensity);
-		if (fade_time < 0.0f)
-		{
-			fade_time= 0.0f;
-		}
-		global_bloom_state.cinematic.time[0]= now;
-		global_bloom_state.cinematic.time[1]= now + fade_time;
-		global_bloom_state.cinematic.threshold[0]= current_threshold;
-		global_bloom_state.cinematic.threshold[1]= threshold;
-		global_bloom_state.cinematic.intensity[0]= current_intensity;
-		global_bloom_state.cinematic.intensity[1]= intensity;
+		now= game_time_get() * SECONDS_PER_TICK;
 	}
+	rasterizer_global_bloom_get_parameters(&current_threshold, &current_intensity);
+	fade_time= MAX(0.0f, fade_time);
+	global_bloom_state.cinematic.time[0]= now;
+	global_bloom_state.cinematic.time[1]= now + fade_time;
+	global_bloom_state.cinematic.threshold[0]= current_threshold;
+	global_bloom_state.cinematic.threshold[1]= threshold;
+	global_bloom_state.cinematic.intensity[0]= current_intensity;
+	global_bloom_state.cinematic.intensity[1]= intensity;
 }
 
 void rasterizer_postprocess_scene(long user_index, bool draw_lens_flares, bool draw_bloom)
@@ -973,6 +1013,33 @@ void rasterizer_postprocess_scene(long user_index, bool draw_lens_flares, bool d
 
 void rasterizer_postprocess_frame(void)
 {
+	rasterizer_screen_effect_parameters const *cinematic_parameters;
+
+	rasterizer_profile_begin(_rasterizer_profile_screen_effect);
+	rasterizer_profile_insert_section_begin("screen effect", NULL);
+	rasterizer_shader_submit_initialize();
+	cinematic_parameters= rasterizer_screen_effect_get_cinematic_parameters(NULL);
+	if (cinematic_parameters)
+	{
+		rasterizer_profile_insert_section_begin("crossfade", NULL);
+		if (cinematic_parameters->crossfade_capture)
+		{
+			if (!rasterizer_target_is_usable(_rasterizer_target_depth_of_field_near) &&
+				!rasterizer_target_allocate_from_texture_cache(_rasterizer_target_depth_of_field_near, RASTERIZER_TARGET_RENDER_PRIMARY_WIDTH, RASTERIZER_TARGET_RENDER_PRIMARY_HEIGHT, 0))
+			{
+				rasterizer_screen_effect_stop();
+			}
+			else
+			{
+				rasterizer_crossfade_capture();
+				rasterizer_screen_effect_crossfade_capture_complete();
+			}
+		}
+		rasterizer_crossfade(cinematic_parameters->crossfade_amount, cinematic_parameters->crossfade_exponent);
+		rasterizer_profile_insert_section_end();
+	}
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_screen_effect);
 }
 
 void rasterizer_window_end(void)
@@ -1425,10 +1492,13 @@ bool rasterizer_set_texture_non_blocking(short stage, short type, short usage, l
 			{
 				if (bitmap->type == type)
 				{
-					rasterizer_set_texture_bitmap_data(stage, bitmap, 0.0f);
-					texture_found= true;
-					last_texture_width= bitmap->width;
-					last_texture_height= bitmap->height;
+					if (bitmap)
+					{
+						rasterizer_set_texture_bitmap_data(stage, bitmap, 0.0f);
+						texture_found= true;
+						last_texture_width= bitmap->width;
+						last_texture_height= bitmap->height;
+					}
 				}
 				else
 				{
@@ -1691,22 +1761,15 @@ void rasterizer_set_target(short rasterizer_target, short mipmap_index, bool zbu
 		match_assert(THIS_FILE, 2483, d3d_surface);
 		primary= true;
 		break;
-	case _rasterizer_target_render_secondary:
+	case 13:
 		match_assert(THIS_FILE, 2487, mipmap_index==0);
 		d3d_surface= global_d3d_surface_render_secondary;
-		d3d_surface_z= global_d3d_surface_render_secondary_z ? global_d3d_surface_render_secondary_z : global_d3d_surface_render_primary_z;
 		match_assert(THIS_FILE, 2490, d3d_surface);
-		primary= true;
 		break;
-	case _rasterizer_target_shadow_primary:
+	case 14:
 		match_assert(THIS_FILE, 2494, mipmap_index==0);
 		d3d_surface= global_d3d_surface_shadow_primary;
 		match_assert(THIS_FILE, 2496, d3d_surface);
-		break;
-	case _rasterizer_target_shadow_secondary:
-		match_assert(THIS_FILE, 2499, mipmap_index==0);
-		d3d_surface= global_d3d_surface_shadow_secondary;
-		match_assert(THIS_FILE, 2501, d3d_surface);
 		break;
 	case _rasterizer_target_sun_glow_primary:
 	case _rasterizer_target_motion_sensor:
@@ -1732,35 +1795,19 @@ void rasterizer_set_target(short rasterizer_target, short mipmap_index, bool zbu
 		primary= true;
 		break;
 	case _rasterizer_target_bump_accumulate:
-		match_assert(THIS_FILE, 2527, mipmap_index==0);
-		d3d_surface= global_d3d_surface_b;
+	case _rasterizer_target_render_secondary:
+	case _rasterizer_target_shadow_primary:
+	case _rasterizer_target_shadow_secondary:
+		d3d_surface= rasterizer_target_get_d3d_surface(rasterizer_target);
 		d3d_surface_z= global_d3d_surface_render_primary_z;
-		match_assert(THIS_FILE, 2530, zbuffer);
-		match_assert(THIS_FILE, 2531, d3d_surface);
-		primary= true;
-		break;
-	case _rasterizer_target_diffuse_accumulate:
-		match_assert(THIS_FILE, 2535, mipmap_index==0);
-		d3d_surface= global_d3d_surface_d;
-		d3d_surface_z= global_d3d_surface_render_primary_z;
-		match_assert(THIS_FILE, 2538, zbuffer);
-		match_assert(THIS_FILE, 2539, d3d_surface);
-		primary= true;
 		break;
 	case _rasterizer_target_texture_accumulate:
-		match_assert(THIS_FILE, 2543, mipmap_index==0);
-		d3d_surface= global_d3d_surface_t;
+		d3d_surface= rasterizer_target_get_d3d_surface(2);
 		d3d_surface_z= global_d3d_surface_render_primary_z;
-		match_assert(THIS_FILE, 2546, zbuffer);
-		match_assert(THIS_FILE, 2547, d3d_surface);
-		primary= true;
 		break;
 	case _rasterizer_target_depth_of_field_near:
-		match_assert(THIS_FILE, 2551, mipmap_index==0);
-		d3d_surface= global_d3d_surface_dof_near;
+		d3d_surface= rasterizer_target_get_d3d_surface(1);
 		d3d_surface_z= global_d3d_surface_render_primary_z;
-		match_assert(THIS_FILE, 2555, d3d_surface);
-		primary= true;
 		break;
 	case _rasterizer_target_bloom_source:
 		match_assert(THIS_FILE, 2559, mipmap_index==0);
@@ -1822,7 +1869,7 @@ void rasterizer_set_target(short rasterizer_target, short mipmap_index, bool zbu
 			d3d_viewport.MinZ= 0.0f;
 			d3d_viewport.MaxZ= 1.0f;
 		}
-		else if (rasterizer_target == _rasterizer_target_render_primary || rasterizer_target == _rasterizer_target_bump_accumulate || rasterizer_target == _rasterizer_target_diffuse_accumulate || rasterizer_target == _rasterizer_target_texture_accumulate || rasterizer_target == _rasterizer_target_depth_of_field_near)
+		else if (rasterizer_target == _rasterizer_target_render_primary || rasterizer_target == _rasterizer_target_diffuse_accumulate || rasterizer_target == _rasterizer_target_texture_accumulate || rasterizer_target == _rasterizer_target_depth_of_field_near)
 		{
 			d3d_viewport.X= (DWORD)(global_window_parameters.camera.viewport_bounds.x0 * stencilshadow_control.viewport_scale);
 			d3d_viewport.Y= (DWORD)(global_window_parameters.camera.viewport_bounds.y0 * stencilshadow_control.viewport_scale);
@@ -1879,17 +1926,13 @@ void rasterizer_set_target_as_texture(short stage, short rasterizer_target, shor
 		d3d_texture= global_d3d_texture_render_primary[rasterizer_globals.frame_index & 1];
 		break;
 	}
-	case _rasterizer_target_render_secondary:
+	case 13:
 		match_assert(THIS_FILE, 2715, max_mipmap==0);
 		d3d_texture= global_d3d_texture_render_secondary;
 		break;
-	case _rasterizer_target_shadow_primary:
+	case 14:
 		match_assert(THIS_FILE, 2719, max_mipmap==0);
 		d3d_texture= global_d3d_texture_shadow_primary;
-		break;
-	case _rasterizer_target_shadow_secondary:
-		match_assert(THIS_FILE, 2723, max_mipmap==0);
-		d3d_texture= global_d3d_texture_shadow_secondary;
 		break;
 	case _rasterizer_target_sun_glow_primary:
 	case _rasterizer_target_motion_sensor:
@@ -1909,20 +1952,16 @@ void rasterizer_set_target_as_texture(short stage, short rasterizer_target, shor
 		d3d_texture= global_d3d_texture_z_as_target;
 		break;
 	case _rasterizer_target_bump_accumulate:
-		match_assert(THIS_FILE, 2744, max_mipmap==0);
-		d3d_texture= global_d3d_texture_b;
-		break;
-	case _rasterizer_target_diffuse_accumulate:
-		match_assert(THIS_FILE, 2748, max_mipmap==0);
-		d3d_texture= global_d3d_texture_d;
+	case _rasterizer_target_render_secondary:
+	case _rasterizer_target_shadow_primary:
+	case _rasterizer_target_shadow_secondary:
+		d3d_texture= rasterizer_target_get_d3d_texture(rasterizer_target);
 		break;
 	case _rasterizer_target_texture_accumulate:
-		match_assert(THIS_FILE, 2752, max_mipmap==0);
-		d3d_texture= global_d3d_texture_t;
+		d3d_texture= rasterizer_target_get_d3d_texture(2);
 		break;
 	case _rasterizer_target_depth_of_field_near:
-		match_assert(THIS_FILE, 2756, max_mipmap==0);
-		d3d_texture= global_d3d_texture_dof_near;
+		d3d_texture= rasterizer_target_get_d3d_texture(1);
 		break;
 	case _rasterizer_target_bloom_source:
 		match_assert(THIS_FILE, 2760, max_mipmap==0);

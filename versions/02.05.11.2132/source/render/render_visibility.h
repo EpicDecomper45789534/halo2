@@ -60,6 +60,7 @@ struct render_visible_light_globals
 	unsigned long cluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(k_render_visibility_cluster_bit_count)];
 	long subcluster_count;
 	unsigned long subcluster_lit_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_LIT_SUBCLUSTERS)];
+	byte subcluster_flags[MAXIMUM_LIT_SUBCLUSTERS];
 	unsigned long subcluster_shadow_casting_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_LIT_SUBCLUSTERS)];
 	unsigned long subcluster_carmack_reverse_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_LIT_SUBCLUSTERS)];
 	long object_count;
@@ -84,14 +85,21 @@ struct render_visibility_globals
 	unsigned long cluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(k_render_visibility_cluster_bit_count)];
 	long subcluster_count;
 	unsigned long subcluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_RENDERED_SUBCLUSTERS)];
+	byte subcluster_flags[MAXIMUM_RENDERED_SUBCLUSTERS];
 
 	/* the clusters that any of the views of this frame saw */
 	unsigned long frame_cluster_bitvector[BIT_VECTOR_SIZE_IN_LONGS(k_render_visibility_cluster_bit_count)];
 
 	long object_count;
 	long object_indices[MAXIMUM_RENDERED_OBJECTS];
+	byte object_flags[MAXIMUM_RENDERED_OBJECTS];
 	long visible_light_count;
 	long visible_light_indices[MAXIMUM_RENDERED_LIGHTS];
+	byte visible_light_flags[MAXIMUM_RENDERED_LIGHTS];
+	bool depth_of_field_enabled;
+	real depth_of_field_distance;
+	long depth_band_count;
+	real depth_band_distances[4];
 };
 
 /* ---------- prototypes */
@@ -100,9 +108,9 @@ void debug_pvs(bool on);
 void render_visibility_predict_resources_for_pvs(long cluster_index);
 void render_visibility_predict_resources_for_cluster(long cluster_index);
 void render_visibility_predict_resources_for_camera_point(scenario_cutscene_camera_point const *camera_point);
-long render_visible_clusters_iterate(void (*render_cluster_iterator)(long cluster_index));
-long render_visible_objects_iterate(void (*render_object_iterator)(long object_index));
-long render_visible_lights_iterate(void (*render_light_iterator)(long light_index));
+void render_visible_clusters_iterate(void (*render_cluster_iterator)(long cluster_index, long user_data), long user_data);
+void render_visible_objects_iterate(void (*render_object_iterator)(long object_index, unsigned char flags), long depth_range);
+void render_visible_lights_iterate(void (*render_light_iterator)(long light_index));
 long render_lit_objects_iterate(void (*render_object_iterator)(long object_index, bool lit, bool shadow_casting, bool carmack_reverse));
 long render_visibility_get_visible_light_count(void);
 long render_visibility_get_visible_light(long visible_light_index);

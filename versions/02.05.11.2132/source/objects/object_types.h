@@ -117,7 +117,7 @@ bool object_type_handle_parent_destroyed(long object_index);
 void object_type_preprocess_node_orientations(long object_index, real_orientation *node_orientations);
 void object_type_postprocess_node_matrices(long object_index, real_matrix4x3 *node_matrices);
 void object_type_reset(long object_index);
-void object_type_render_debug(long object_index);
+void object_type_render_debug(long object_index, unsigned char flags);
 void object_type_notify_impulse_sound(long object_index, long sound_definition_index, long impulse_sound_index);
 
 /* ---------- inline code */

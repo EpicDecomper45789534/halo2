@@ -22,7 +22,20 @@ enum
 
 /* ---------- types */
 
-typedef void (*rasterizer_primitive_rasterize_function)(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data);
+struct s_rasterizer_primitive_sort_key
+{
+	word primitive_index;
+	byte pad2;
+	byte pass_index;
+	word shader_pass_index;
+	word field_6;
+	word field_8;
+	word field_a;
+	unsigned long field_c;
+};
+
+typedef bool (*rasterizer_primitive_prepare_function)(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key *sort_key);
+typedef void (*rasterizer_primitive_rasterize_function)(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key const *sort_key);
 
 class c_rasterizer_primitive_list
 {
@@ -32,7 +45,7 @@ public:
 	static void dispose_from_map();
 	static void dispose_from_game();
 
-	bool add_primitive(long shader_index, long global_lighting_model_index, rasterizer_primitive_rasterize_function rasterize, long user_data, long pass_index);
+	bool add_primitive(long shader_index, long global_lighting_model_index, long part_type, rasterizer_primitive_prepare_function prepare, rasterizer_primitive_rasterize_function rasterize, long user_data, long pass_index);
 	void render_primitives(long scene_type, long layer_index);
 
 	static c_rasterizer_primitive_list *get_by_scene_type(long scene_type)
@@ -45,49 +58,36 @@ public:
 	void reset()
 	{
 		m_primitive_count = 0;
+		m_layer_flags = 0;
 	}
 
-	bool get_has_layer(long layer_index) const
-	{
-		return true;
-	}
+	bool get_has_layer(long layer_index) const;
 
 private:
 	struct s_rasterizer_primitive
 	{
+		rasterizer_primitive_prepare_function prepare;
 		rasterizer_primitive_rasterize_function rasterize;
-		long user_data;
 		long shader_index;
-		char const *shader_name;
+		long user_data;
 		unsigned long layer_flags;
 		byte pass_index;
 		byte global_lighting_model_index;
 		word pad;
 	};
 
-	typedef bool (*sort_function)(short a, short b, void const *compare_data);
+	long build_rendered_geometry(long scene_type, long layer_index, s_rasterizer_primitive_sort_key *sort_keys, long max_sort_keys);
 
-	void initialize(short maximum_primitive_count);
-	void dispose();
-	void sort_primitives(long layer);
-	void render_primitive(long scene_type, long layer_index, s_rasterizer_primitive const *primitive);
-
-	static bool sort_by_pass(short inA, short inB, void const *compare_data);
-	static bool sort_by_pass_shader(short inA, short inB, void const *compare_data);
-	static bool sort_by_pass_vertex(short inA, short inB, void const *compare_data);
-	static bool sort_by_pass_shader_vertex(short inA, short inB, void const *compare_data);
-	static bool sort_by_pass_vertex_shader(short inA, short inB, void const *compare_data);
-	static bool sort_by_pass_template(short inA, short inB, void const *compare_data);
+	static bool sort_order_0(void const *a, void const *b, void const *compare_data);
+	static bool sort_order_1(void const *a, void const *b, void const *compare_data);
+	static bool sort_order_2(void const *a, void const *b, void const *compare_data);
 
 	static c_rasterizer_primitive_list g_rasterizer_primitives_by_scene_type[NUMBER_OF_RENDER_SCENE_TYPES];
-	static sort_function g_sort_func[];
-	static word g_sort_orders_by_layer[k_number_of_render_layers];
 
-	short m_maximum_primitive_count;
-	short m_primitive_count;
+	long m_maximum_primitive_count;
+	long m_primitive_count;
+	unsigned long m_layer_flags;
 	s_rasterizer_primitive *m_primitives;
-	short *m_sorted_indices;
-	long m_sort_order;
 };
 
 #endif // __RASTERIZER_PRIMITIVE_H__

@@ -306,6 +306,8 @@ struct s_shader_definition
 
 	/* long, by global lighting model */
 	tag_block lighting_model_indices;
+
+	tag_block predicted_resources;
 };
 
 struct s_shader_template_property

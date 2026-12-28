@@ -37,6 +37,8 @@
 
 #define THIS_FILE "\\prophets\\source\\render\\render_submit.cpp"
 
+static real const k_maximum_diameter_in_pixels = 100000.0f;
+
 /* ---------- types */
 
 struct s_rasterizer_transparent_geometry_node_data
@@ -90,21 +92,13 @@ bool render_submit_profile_enabled;
 
 /* ---------- code */
 
-void render_submit_dynamic_geometry(long scene_type, long shader_index, long global_lighting_model_index, rasterizer_primitive_rasterize_function rasterize, long user_data)
+void render_submit_dynamic_geometry(long scene_type, long shader_index, long global_lighting_model_index, long part_type, rasterizer_primitive_prepare_function prepare, rasterizer_primitive_rasterize_function rasterize, long user_data)
 {
-	long pass_count = 1;
 	c_rasterizer_primitive_list *primitive_list = c_rasterizer_primitive_list::get_by_scene_type(scene_type);
-	long pass;
 
 	match_assert(THIS_FILE, 63, primitive_list!=NULL);
 
-	pass = 0;
-	while (pass_count)
-	{
-		primitive_list->add_primitive(shader_index, global_lighting_model_index, rasterize, user_data, pass);
-		pass_count--;
-		pass++;
-	}
+	primitive_list->add_primitive(shader_index, global_lighting_model_index, part_type, prepare, rasterize, user_data, 0);
 }
 
 void render_submit_scene(long scene_type)
@@ -244,7 +238,7 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 	}
 	else
 	{
-		model->diameter_in_pixels = 100000.0f;
+		model->diameter_in_pixels = k_maximum_diameter_in_pixels;
 	}
 
 	match_assert(THIS_FILE, 330, model->object_node_matrices);
@@ -292,7 +286,7 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 
 						if (global_lighting_model_index != NONE)
 						{
-							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, rasterize_model_part, model_part.user_data);
+							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, part->type, NULL, rasterize_model_part, model_part.user_data);
 						}
 					}
 #ifdef _XBOX
@@ -306,7 +300,7 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 							s_shader_postprocess_global_lighting_model *lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
 							s_shader_postprocess_layer *layer = TAG_BLOCK_GET_ELEMENT(&lighting_model->layers, _render_layer_transparent, s_shader_postprocess_layer);
 
-							if (layer->passes.count > 0)
+							if (layer->pass_count > 0)
 							{
 								s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
 
@@ -414,16 +408,16 @@ static void render_submit_environment(long scene_type)
 			geometry_part *geometry_part = TAG_BLOCK_GET_ELEMENT(&data->geometry.parts, strip->part_index, struct geometry_part);
 			real_point3d point;
 
-			if (point_in_rectangle3d(&render.camera.position, &geometry_part->bounds))
-			{
-				built_geometry->diameter_in_pixels = 100000.0f;
-			}
-			else
+			if (!point_in_rectangle3d(&render.camera.position, &geometry_part->bounds))
 			{
 				rectangle2d_compute_nearest_point((real_rectangle2d const *)&geometry_part->bounds, (real_point2d const *)&render.camera.position, (real_point2d *)&point);
 				built_geometry->diameter_in_pixels = MAX(
 					built_geometry->diameter_in_pixels,
 					render_projection_sphere_diameter_in_pixels(&render.projection, &point, 0.5f));
+			}
+			else
+			{
+				built_geometry->diameter_in_pixels = k_maximum_diameter_in_pixels;
 			}
 
 			if (!geometry_part_type_is_shadow_only(geometry_part->type))
@@ -440,7 +434,7 @@ static void render_submit_environment(long scene_type)
 
 						if (global_lighting_model_index != NONE)
 						{
-							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, rasterize_environment_strip, (long)strip);
+							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, geometry_part->type, NULL, (rasterizer_primitive_rasterize_function)rasterize_environment_strip, (long)strip);
 						}
 					}
 #ifdef _XBOX
@@ -454,7 +448,7 @@ static void render_submit_environment(long scene_type)
 							s_shader_postprocess_global_lighting_model *lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
 							s_shader_postprocess_layer *layer = TAG_BLOCK_GET_ELEMENT(&lighting_model->layers, _render_layer_transparent, s_shader_postprocess_layer);
 
-							if (layer->passes.count > 0)
+							if (layer->pass_count > 0)
 							{
 								s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
 
@@ -499,7 +493,7 @@ static void transparent_environment_node_draw(byte *user_data)
 
 	if (global_lighting_model_index != NONE)
 	{
-		rasterize_environment_strip(data->shader_index, _render_scene_type_visible, global_lighting_model_index, _render_layer_transparent, 0, (long)data->strip);
+		rasterize_environment_strip(data->shader_index, _render_scene_type_visible, global_lighting_model_index, _render_layer_transparent, 0, (long)data->strip, NULL);
 	}
 }
 

@@ -131,7 +131,7 @@ void rasterizer_sky_draw(long render_model_index, real_matrix4x3 const *node_mat
 
 							render_submit_profile_increment(_render_submit_profile_type_visible, _render_submit_geometry_type_sky, _render_submit_attribute_primitives);
 
-							for (long pass_index = 0; pass_index < layer->passes.count; pass_index++)
+							for (long pass_index = 0; pass_index < layer->pass_count; pass_index++)
 							{
 								s_shader_setup_data shader_setup_data;
 

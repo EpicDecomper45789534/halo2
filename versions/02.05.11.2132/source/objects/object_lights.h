@@ -24,6 +24,7 @@ enum
 	_distant_lighting_result_success = 0,
 	_distant_lighting_result_temporary_failure,
 	_distant_lighting_result_failure,
+	_distant_lighting_result_low_res,
 	k_distant_lighting_result_count
 };
 

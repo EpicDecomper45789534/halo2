@@ -139,8 +139,8 @@ static void unit_euler_axis_buildplan(real current_location, real current_veloci
 static void unit_euler_axis_couple(euler_axis_plan *plan1, euler_axis_plan *plan2, real velocity_limit, real acceleration_limit);
 static bool unit_test_seat(long unit_index, string_id mode_name);
 static bool unit_integrated_night_vision_is_active(long unit_index);
-static void unit_animation_ping_or_kill(long unit_index, bool died, bool feign_death, bool died_flying, bool ignore_hard_pings, bool force_hard_pings, real angle, short damage_part, real_vector2d *alignment_vector);
-static void unit_set_ping_or_kill_impulse(long unit_index, string_id mode_name, long damage_type, long damage_direction, long damage_part);
+static bool unit_animation_ping_or_kill(long unit_index, bool died, bool feign_death, bool died_flying, bool ignore_hard_pings, bool force_hard_pings, real angle, short damage_part, real_vector2d *alignment_vector);
+static bool unit_set_ping_or_kill_impulse(long unit_index, string_id mode_name, short damage_type, short damage_direction, short damage_part, short *actual_damage_direction, short *actual_damage_part);
 static string_id unit_get_seat_label(long unit_index);
 static void unit_add_initial_weapons(long unit_index);
 static long unit_create_starting_weapon(long unit_index, starting_weapon_info const *weapon_info);
@@ -529,11 +529,11 @@ bool unit_update(long unit_index)
 				state_name = gunner_unit->object.animation.get_state_name();
 
 				if ((state_name != _string_id_enter ||
-					((anim = gunner_unit->object.animation.get_animation()) != NULL &&
-						gunner_unit->object.animation.get_frame_index() > animation_key_frame_index(anim))) &&
+					(anim = gunner_unit->object.animation.get_animation()) == NULL ||
+					gunner_unit->object.animation.get_frame_index() > animation_key_frame_index(anim)) &&
 					(state_name != _string_id_exit ||
-					((anim = gunner_unit->object.animation.get_animation()) != NULL &&
-						gunner_unit->object.animation.get_frame_index() < animation_key_frame_index(anim))))
+					(anim = gunner_unit->object.animation.get_animation()) == NULL ||
+					gunner_unit->object.animation.get_frame_index() < animation_key_frame_index(anim)))
 				{
 					unit->unit.control_flags |= gunner_unit->unit.control_flags & UNIT_CONTROL_GUNNER_MASK;
 					unit->unit.primary_trigger = gunner_unit->unit.primary_trigger;
@@ -2624,6 +2624,22 @@ void unit_render_debug(long unit_index)
 			csprintf(line, "%s base= %s \r\n", line, animation->name.get_string());
 		}
 
+		animation = unit->unit.animation.aiming_screen.get_animation(&unit->object.animation);
+
+		if (animation)
+		{
+			text_point.z += 0.05f;
+			csprintf(line, "%s aim= %s \r\n", line, animation->name.get_string());
+		}
+
+		animation = unit->unit.animation.looking_screen.get_animation(&unit->object.animation);
+
+		if (animation)
+		{
+			text_point.z += 0.05f;
+			csprintf(line, "%s look= %s \r\n", line, animation->name.get_string());
+		}
+
 		animation = unit->unit.animation.action.get_animation(&unit->object.animation);
 
 		if (animation)
@@ -2868,12 +2884,148 @@ bool unit_can_enter_seat(long unit_index, long parent_unit_index, short seat_ind
 	return can_enter_seat;
 }
 
-static void unit_animation_ping_or_kill(long unit_index, bool died, bool feign_death, bool died_flying, bool ignore_hard_pings, bool force_hard_pings, real angle, short damage_part, real_vector2d *alignment_vector)
+static short const damage_part_fallback_list[NUMBER_OF_DAMAGE_PARTS] =
 {
+	_damage_part_head,
+	_damage_part_gut,
+	_damage_part_chest,
+	_damage_part_chest,
+	_damage_part_left_shoulder,
+	_damage_part_gut,
+	_damage_part_left_leg,
+	_damage_part_chest,
+	_damage_part_right_shoulder,
+	_damage_part_gut,
+	_damage_part_right_leg
+};
+
+static short const damage_direction_fallback_list[NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS] =
+{
+	_animation_damage_direction_left,
+	_animation_damage_direction_back,
+	_animation_damage_direction_front,
+	_animation_damage_direction_right
+};
+
+static bool unit_set_ping_or_kill_impulse(long unit_index, string_id mode_name, short damage_type, short damage_direction, short damage_part, short *actual_damage_direction, short *actual_damage_part)
+{
+	bool result = false;
+	unit_datum *unit = unit_get(unit_index);
+	c_animation2_graph_definition *graph = unit->object.animation.get_graph();
+	string_id desired_state = _string_id_invalid;
+	string_id impulse_name = _string_id_default;
+	c_animation2_impulse_navigator *impulse;
+	long initial_impulse_index;
+	long damage_impulse_index;
+
+	if (damage_type_string_id_list[damage_type] == _string_id_s_ping)
+	{
+		unit_animation_find_parallel_impulse(unit_index, &unit->unit.animation.soft_ping, _string_id_s_ping);
+		impulse = &unit->unit.animation.soft_ping;
+	}
+	else
+	{
+		if (damage_type == _animation_damage_type_hard_ping)
+		{
+			desired_state = _string_id_h_ping;
+		}
+		else
+		{
+			desired_state = _string_id_landing_dead;
+			impulse_name = damage_type_string_id_list[damage_type];
+		}
+
+		unit_animation_set_seat_and_state(unit_index, mode_name, desired_state, true);
+
+		if (impulse_name != _string_id_default)
+		{
+			unit->object.animation.next_impulse(&unit->unit.animation.weapon, impulse_name, NULL);
+		}
+
+		impulse = &unit->object.animation.m_impulse;
+	}
+
+	initial_impulse_index = impulse->get_impulse_index();
+	damage_impulse_index = graph->impulse_find_impulse(initial_impulse_index, damage_direction_string_id_list[damage_direction]);
+
+	if (damage_impulse_index == NONE)
+	{
+		short original_direction = damage_direction;
+
+		damage_direction = damage_direction_fallback_list[damage_direction];
+		damage_impulse_index = graph->impulse_find_impulse(initial_impulse_index, damage_direction_string_id_list[damage_direction]);
+
+		while (original_direction != damage_direction && damage_impulse_index == NONE)
+		{
+			damage_direction = damage_direction_fallback_list[damage_direction];
+			damage_impulse_index = graph->impulse_find_impulse(initial_impulse_index, damage_direction_string_id_list[damage_direction]);
+		}
+	}
+
+	if (damage_impulse_index != NONE)
+	{
+		long damage_part_impulse_index = graph->impulse_find_impulse(damage_impulse_index, damage_part_string_id_list[damage_part]);
+
+		if (damage_part_impulse_index == NONE)
+		{
+			short original_part = damage_part;
+
+			damage_part = damage_part_fallback_list[damage_part];
+			damage_part_impulse_index = graph->impulse_find_impulse(damage_impulse_index, damage_part_string_id_list[damage_part]);
+
+			while (original_part != damage_part && damage_part_impulse_index == NONE)
+			{
+				damage_part = damage_part_fallback_list[damage_part];
+				damage_part_impulse_index = graph->impulse_find_impulse(damage_impulse_index, damage_part_string_id_list[damage_part]);
+			}
+		}
+
+		if (damage_part_impulse_index != NONE)
+		{
+			long animation_index = graph->impulse_get_animation(damage_part_impulse_index, &unit->unit.animation.weapon);
+
+			if (animation_index != NONE)
+			{
+				c_animation2_rig_definition *rig;
+
+				result = true;
+				rig = NULL;
+				unit->object.animation.get_graph_classes(NULL, &rig);
+
+				if (rig)
+				{
+					animation_index = rig->animation_choose_random_permutation(animation_index, true);
+				}
+
+				impulse->set_animation(&unit->object.animation, animation_index);
+			}
+			else
+			{
+				impulse->reset();
+			}
+		}
+	}
+
+	if (actual_damage_part)
+	{
+		*actual_damage_part = damage_part;
+	}
+
+	if (actual_damage_direction)
+	{
+		*actual_damage_direction = damage_direction;
+	}
+
+	return result;
+}
+
+static bool unit_animation_ping_or_kill(long unit_index, bool died, bool feign_death, bool died_flying, bool ignore_hard_pings, bool force_hard_pings, real angle, short damage_part, real_vector2d *alignment_vector)
+{
+	bool result = false;
 	unit_datum *unit = unit_get(unit_index);
 	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-	long damage_type;
-	long damage_direction;
+	short damage_type;
+	short damage_direction;
 	bool soft;
 	bool hard;
 
@@ -2950,13 +3102,15 @@ static void unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 
 		interrupt = false;
 
-		if (!died && (TEST_FLAG(unit->object.damage_flags, _object_dead_bit) || unit->object.parent_object_index != NONE))
+		if (died)
 		{
-			interrupt = false;
+			interrupt = true;
 		}
-		else if (died ||
-			unit_animation_state_interruptable(unit_index, state_name) ||
-			unit->object.animation.get_state_name() == _string_id_h_ping && unit->object.animation.get_frame_time() > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks)
+		else if (!TEST_FLAG(unit->object.damage_flags, _object_dead_bit) &&
+			unit->object.parent_object_index == NONE &&
+			(unit_animation_state_interruptable(unit_index, state_name) ||
+			(unit->object.animation.get_state_name() == _string_id_h_ping &&
+			unit->object.animation.get_frame_time() > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks)))
 		{
 			interrupt = true;
 		}
@@ -2967,7 +3121,7 @@ static void unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 
 			if (state_name != _string_id_airborne_dead)
 			{
-				unit_set_ping_or_kill_impulse(unit_index, (string_id)seat_name, damage_type, damage_direction, damage_part);
+				result = unit_set_ping_or_kill_impulse(unit_index, (string_id)seat_name, damage_type, damage_direction, damage_part, &damage_direction, &damage_part);
 
 				if (unit->object.animation.valid())
 				{
@@ -2984,7 +3138,7 @@ static void unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 						}
 						else
 						{
-							unit->unit.weapon_drop_delay_ticks = (char)_random_range(get_global_random_seed_address(), THIS_FILE, 4491, animation->frame_count >> 2, (animation->frame_count >> 2) + (animation->frame_count >> 1));
+							unit->unit.weapon_drop_delay_ticks = (char)_random_range(get_global_random_seed_address(), THIS_FILE, 4642, animation->frame_count >> 2, (animation->frame_count >> 2) + (animation->frame_count >> 1));
 							unit->unit.weapon_drop_delay_ticks = MAX(unit->unit.weapon_drop_delay_ticks, 1);
 						}
 
@@ -3000,35 +3154,39 @@ static void unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 					{
 						unit_destroy(unit_index);
 					}
+
+					unit_test_spawning(unit_index);
+					result = true;
 				}
-			}
 
-			if (alignment_vector &&
-				!TEST_FLAG(unit_definition->unit.flags, _unit_does_not_reorient_during_pings_bit) &&
-				unit->object.type == _object_type_biped &&
-				unit->object.parent_object_index == NONE)
-			{
-				real_vector2d adjusted_alignment_vector;
-
-				switch (damage_direction)
+				if (result &&
+					alignment_vector &&
+					!TEST_FLAG(unit_definition->unit.flags, _unit_does_not_reorient_during_pings_bit) &&
+					unit->object.type == _object_type_biped &&
+					unit->object.parent_object_index == NONE)
 				{
-				case _animation_damage_direction_back:
-					adjusted_alignment_vector = *alignment_vector;
-					break;
-				case _animation_damage_direction_front:
-					negate_vector2d(alignment_vector, &adjusted_alignment_vector);
-					break;
-				case _animation_damage_direction_left:
-					set_real_vector2d(&adjusted_alignment_vector, -alignment_vector->j, alignment_vector->i);
-					break;
-				case _animation_damage_direction_right:
-					set_real_vector2d(&adjusted_alignment_vector, alignment_vector->j, -alignment_vector->i);
-					break;
-				default:
-					match_halt(THIS_FILE, 4538);
-				}
+					real_vector2d adjusted_alignment_vector;
 
-				unit_align_facing(unit_index, &adjusted_alignment_vector);
+					switch (damage_direction)
+					{
+					case _animation_damage_direction_back:
+						adjusted_alignment_vector = *alignment_vector;
+						break;
+					case _animation_damage_direction_front:
+						negate_vector2d(alignment_vector, &adjusted_alignment_vector);
+						break;
+					case _animation_damage_direction_left:
+						set_real_vector2d(&adjusted_alignment_vector, -alignment_vector->j, alignment_vector->i);
+						break;
+					case _animation_damage_direction_right:
+						set_real_vector2d(&adjusted_alignment_vector, alignment_vector->j, -alignment_vector->i);
+						break;
+					default:
+						match_halt(THIS_FILE, 4538);
+					}
+
+					unit_align_facing(unit_index, &adjusted_alignment_vector);
+				}
 			}
 		}
 	}
@@ -3036,73 +3194,11 @@ static void unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 	{
 		if (!unit->unit.animation.soft_ping.valid() || unit->unit.animation.soft_ping.get_frame_time() > unit_definition->unit.runtime_soft_ping_minimum_interrupt_ticks)
 		{
-			unit_set_ping_or_kill_impulse(unit_index, _string_id_invalid, damage_type, damage_direction, damage_part);
+			result = unit_set_ping_or_kill_impulse(unit_index, _string_id_invalid, damage_type, damage_direction, damage_part, NULL, NULL);
 		}
 	}
-}
 
-static void unit_set_ping_or_kill_impulse(long unit_index, string_id mode_name, long damage_type, long damage_direction, long damage_part)
-{
-	unit_datum *unit = unit_get(unit_index);
-	c_animation2_graph_definition *graph = unit->object.animation.get_graph();
-	string_id desired_state = _string_id_invalid;
-	string_id impulse_name = _string_id_default;
-	c_animation2_impulse_navigator *impulse;
-	long damage_impulse_index;
-
-	if (damage_type_string_id_list[damage_type] == _string_id_s_ping)
-	{
-		unit_animation_find_parallel_impulse(unit_index, &unit->unit.animation.soft_ping, _string_id_s_ping);
-		impulse = &unit->unit.animation.soft_ping;
-	}
-	else
-	{
-		if (damage_type == _animation_damage_type_hard_ping)
-		{
-			desired_state = _string_id_h_ping;
-		}
-		else
-		{
-			desired_state = _string_id_landing_dead;
-			impulse_name = damage_type_string_id_list[damage_type];
-		}
-
-		unit_animation_set_seat_and_state(unit_index, mode_name, desired_state, true);
-
-		if (impulse_name != _string_id_default)
-		{
-			unit->object.animation.next_impulse(&unit->unit.animation.weapon, impulse_name, NULL);
-		}
-
-		impulse = &unit->object.animation.m_impulse;
-	}
-
-	damage_impulse_index = impulse->get_impulse_index();
-	damage_impulse_index = graph->impulse_find_impulse(damage_impulse_index, damage_direction_string_id_list[damage_direction]);
-
-	if (damage_impulse_index != NONE)
-	{
-		damage_impulse_index = graph->impulse_find_impulse(damage_impulse_index, damage_part_string_id_list[damage_part]);
-
-		if (damage_impulse_index != NONE)
-		{
-			long animation_index = graph->impulse_get_animation(damage_impulse_index, &unit->unit.animation.weapon);
-
-			if (animation_index != NONE)
-			{
-				c_animation2_rig_definition *rig = NULL;
-
-				unit->object.animation.get_graph_classes(NULL, &rig);
-
-				if (rig)
-				{
-					animation_index = rig->animation_choose_random_permutation(animation_index, true);
-				}
-			}
-
-			impulse->force_animation(animation_index);
-		}
-	}
+	return result;
 }
 
 void unit_impulse(long unit_index, real_point3d const *origin, real_vector3d const *velocity, real mass)
@@ -3176,9 +3272,9 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 		damage_definition *damage_definition = &damage_effect_definition->damage;
 		unit_datum *damage_owner_unit;
 		real total_damage = shield_damage + body_damage;
-		bool died = TEST_FLAG(being_damaged_flags, _object_being_damaged_body_depleted_bit);
-		bool feign_death = false;
-		bool died_flying = false;
+		bool died;
+		bool feign_death;
+		bool died_flying;
 
 #ifdef DEBUG
 		if (debug_damage_taken && unit->unit.player_index != NONE)
@@ -3202,6 +3298,10 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 			console_printf("p%d: body %.2f shld %.2f from %s %s", DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index), body_damage, shield_damage, attacker_name, effect_name);
 		}
 #endif
+
+		died = TEST_FLAG(being_damaged_flags, _object_being_damaged_body_depleted_bit);
+		feign_death = false;
+		died_flying = false;
 
 		{
 			real recent_damage = unit->object.recent_body_damage + unit->object.recent_shield_damage;
@@ -6937,6 +7037,16 @@ bool unit_desires_tight_camera_track(long unit_index)
 	}
 
 	return result;
+}
+
+void unit_set_desires_tight_camera_track(long unit_index, bool setting)
+{
+	unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
+
+	if (unit)
+	{
+		SET_FLAG(unit->unit.flags, _unit_has_already_been_hacky_hacky_hacked_bit, setting);
+	}
 }
 
 bool unit_flying_through_air(long unit_index)

@@ -13,6 +13,7 @@
 #include "math/random_math.h"
 #include "math/real_math.h"
 #include "memory/data.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "render/old_render_debug.h"
@@ -24,6 +25,9 @@
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
 #include "shaders/shader_definitions.h"
+#include "shaders/shader_postprocess_definitions.h"
+#include "shaders/shader_setup.h"
+#include "tag_files/tag_files.h"
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
@@ -38,7 +42,8 @@
 /* ---------- prototypes */
 
 static void particle_system_render_transparent(unsigned char *render_func_data);
-static void particle_system_render_opaque(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data);
+static bool particle_system_prepare_opaque(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key *sort_key);
+static void particle_system_render_opaque(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key const *sort_key);
 
 /* ---------- globals */
 
@@ -194,21 +199,33 @@ void c_particle_system::submit_systems(long scene_type)
 			if (BIT_VECTOR_TEST_FLAG(render_visibility.cluster_bitvector, system->m_location.cluster_index))
 			{
 				c_particle_definition const *particle_def = system->get_particle_definition();
-				tag_block const *layers = particle_def->get_runtime_postprocess_layers(0);
+				tag_block const *layers = &particle_def->get_postprocess_definition(0)->layers;
 				s_shader_postprocess_layer const *layer = TAG_BLOCK_GET_ELEMENT(layers, _render_layer_transparent, s_shader_postprocess_layer const);
 
-				if (layer->passes.count > 0)
+				if (layer->pass_count > 0)
 				{
 					if (scene_type == 0)
 					{
+						real_point3d centroid = system->m_world_orientation.position;
 						c_particle_system const *data = system;
+						char name[1024];
 
-						rasterizer_submit_transparent_geometry(particle_system_render_transparent, &data, sizeof(data), &system->m_world_orientation.position, NULL);
+						csnzprintf(name, sizeof(name), "particle %s", tag_name_strip_path(tag_get_name(system->m_particle_definition_index)));
+						if (system->m_sort_bias != 0)
+						{
+							point_from_line3d(&centroid, &global_window_parameters.camera.forward, system->m_sort_bias * 0.05f, &centroid);
+						}
+						rasterizer_submit_transparent_geometry(particle_system_render_transparent, &data, sizeof(data), &centroid, name);
 					}
 				}
 				else
 				{
-					render_submit_dynamic_geometry(scene_type, system->m_particle_definition_index, 0, particle_system_render_opaque, system_index);
+					long global_lighting_model_index = shader_setup_get_global_lighting_model_index(system->m_particle_definition_index, 0);
+
+					if (global_lighting_model_index != NONE)
+					{
+						render_submit_dynamic_geometry(scene_type, system->m_particle_definition_index, global_lighting_model_index, NONE, particle_system_prepare_opaque, particle_system_render_opaque, system_index);
+					}
 				}
 			}
 		}
@@ -224,7 +241,25 @@ static void particle_system_render_transparent(unsigned char *render_func_data)
 	(*data)->render(_render_layer_transparent, 0);
 }
 
-static void particle_system_render_opaque(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data)
+static bool particle_system_prepare_opaque(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key *sort_key)
+{
+	s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+	s_shader_postprocess_global_lighting_model const *lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model const);
+	s_shader_postprocess_layer const *layer = TAG_BLOCK_GET_ELEMENT(&lighting_model->layers, layer_index, s_shader_postprocess_layer const);
+	s_shader_postprocess_pass const *pass = TAG_BLOCK_GET_ELEMENT(&lighting_model->passes, layer->first_pass_index + pass_index, s_shader_postprocess_pass const);
+
+	sort_key->pass_index = 3;
+	sort_key->pad2 = 0;
+	sort_key->shader_pass_index = (word)(pass->shader_pass.index << 3);
+	sort_key->field_6 = (word)shader_index;
+	sort_key->field_a = (word)user_data;
+	sort_key->field_c = NONE;
+	sort_key->field_8 = (word)NONE;
+
+	return true;
+}
+
+static void particle_system_render_opaque(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key const *sort_key)
 {
 	c_particle_system const *system = c_particle_system::get(user_data);
 
@@ -240,7 +275,7 @@ bool c_particle_system::update(real_matrix4x3 const *world_orientation, real del
 	profile_enter(profile_section_update);
 	profile_attribute_enter_private(_profile_system_render, _profile_render_subsystem_particles);
 
-	if (get_looping())
+	if (get_looping() && !TEST_FLAG(m_flags, _system_cinematics_bit))
 	{
 		if (render_visibility_location_visible_in_frame(&m_location))
 		{
@@ -315,7 +350,7 @@ bool c_particle_system::update(real_matrix4x3 const *world_orientation, real del
 	m_age += delta_time * m_inverse_duration;
 	if (m_age >= 1.0f)
 	{
-		if (get_looping() && !get_cinematics())
+		if (TEST_FLAG(m_flags, _system_looping_bit))
 		{
 			m_duration = emitter_def->calc_lifespan(this);
 			m_inverse_duration = 1.0f / MAX(m_duration, 1.0f);

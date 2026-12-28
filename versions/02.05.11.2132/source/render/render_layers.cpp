@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "geometry/geometry_definitions_new.h"
+#include "math/color_math.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_primitive.h"
@@ -45,25 +46,29 @@ struct s_render_layer_globals
 
 /* ---------- prototypes */
 
-static void render_layer_texaccum(bool begin);
-static void render_layer_error_report(bool begin);
+static bool render_layer_texaccum(bool begin);
+static bool render_layer_error_report(bool begin);
 
 #ifdef _XBOX
 
-static void render_layer_utility(bool begin);
-static void render_layer_bumpaccum(bool begin);
-static void render_layer_lightmap(bool begin);
-static void render_layer_self_illumination(bool begin);
-static void render_layer_lightmap_diffuse(bool begin);
-static void render_layer_environment_map(bool begin);
-static void render_layer_stencil_shadow(bool begin);
-static void render_layer_shadow_buffer_generate(bool begin);
-static void render_layer_shadow_buffer_apply(bool begin);
-static void render_layer_lightaccum(bool begin);
-static void render_layer_overlay(bool begin);
-static void render_layer_transparent(bool begin);
-static void render_layer_fog(bool begin);
-static void render_layer_debug_view(bool begin);
+static bool render_layer_utility(bool begin);
+static bool render_layer_bumpaccum(bool begin);
+static bool render_layer_lightmap(bool begin);
+static bool render_layer_lightmap_shadow(bool begin);
+static bool render_layer_self_illumination(bool begin);
+static bool render_layer_lightmap_diffuse(bool begin);
+static bool render_layer_environment_map(bool begin);
+static bool render_layer_stencil_shadow(bool begin);
+static bool render_layer_shadow_buffer_generate(bool begin);
+static bool render_layer_shadow_buffer_apply(bool begin);
+static bool render_layer_lightaccum(bool begin);
+static bool render_layer_lightaccum_diffuse(bool begin);
+static bool render_layer_lightaccum_specular(bool begin);
+static bool render_layer_overlay(bool begin);
+static bool render_layer_transparent(bool begin);
+static bool render_layer_fog(bool begin);
+static bool render_layer_debug_view(bool begin);
+static void render_layer_set_light_scissors(void);
 static void clip_d3d_rect_to_screen(D3DRECT *rect);
 static bool render_layer_lightmap_diffuse_setup(void *data);
 static bool render_layer_lightmap_diffuse_get_register(long stream_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
@@ -90,11 +95,11 @@ static unsigned long const g_layers_which_use_primitive_lists =
 	FLAG(_render_layer_shadow_buffer_apply) |
 	FLAG(_render_layer_lightaccum_utility) |
 	FLAG(_render_layer_lightaccum) |
+	FLAG(_render_layer_lightaccum_diffuse) |
+	FLAG(_render_layer_lightaccum_specular) |
 	FLAG(_render_layer_overlay_utility) |
 	FLAG(_render_layer_overlay) |
 	FLAG(_render_layer_transparent) |
-	FLAG(_render_layer_fog_utility) |
-	FLAG(_render_layer_fog) |
 	FLAG(_render_layer_debug_view)
 };
 
@@ -168,6 +173,7 @@ bool render_layer_begin(long layer)
 {
 	long scene_type;
 	c_rasterizer_primitive_list *primitive_list;
+	bool result = false;
 
 	match_assert(THIS_FILE, 713, layer>=0 && layer<k_number_of_render_layers);
 	match_assert(THIS_FILE, 714, g_render_layer_globals.current_render_layer==_render_layer_none);
@@ -175,57 +181,63 @@ bool render_layer_begin(long layer)
 	scene_type = g_scene_type_from_render_layer[layer];
 	match_assert(THIS_FILE, 716, scene_type != NONE);
 
-	g_render_layer_globals.current_render_layer = layer;
-	g_render_layer_globals.scene_type = scene_type;
-	g_render_layer_globals.primitive_list = NULL;
-
 	primitive_list = c_rasterizer_primitive_list::get_by_scene_type(g_scene_type_from_render_layer[layer]);
-	g_render_layer_globals.primitive_list = primitive_list;
 
 	match_assert(THIS_FILE, 729, !TEST_FLAG(g_layers_which_use_primitive_lists, layer) || primitive_list!=NULL);
 
-#ifdef _XBOX
-	if (rasterizer_debug_options.karma_events)
+	bool skip = false;
+
+	if (TEST_FLAG(g_layers_which_use_primitive_lists, layer))
 	{
-		char const *description;
-
-		switch (g_render_layer_globals.current_render_layer)
-		{
-		case _render_layer_bumpaccum_utility: description = "bump accumulate utility"; break;
-		case _render_layer_bumpaccum: description = "bump accumulate"; break;
-		case _render_layer_texaccum_utility: description = "texture accumulate utility"; break;
-		case _render_layer_texaccum: description = "texture accumulate"; break;
-		case _render_layer_lightmap_indirect: description = "lightmap (indirect)"; break;
-		case _render_layer_lightmap_shadow: description = "lightmap (shadow)"; break;
-		case _render_layer_lightmap_diffuse: description = "lightmap (diffuse)"; break;
-		case _render_layer_lightmap_specular: description = "lightmap (specular)"; break;
-		case _render_layer_self_illumination_utility: description = "self illumination utility"; break;
-		case _render_layer_self_illumination: description = "self illumination"; break;
-		case _render_layer_environment_map_utility: description = "env map utility"; break;
-		case _render_layer_environment_map: description = "env map"; break;
-		case _render_layer_stencil_shadow: description = "stencil shadows"; break;
-		case _render_layer_shadow_buffer_generate: description = "shadow buffer generate"; break;
-		case _render_layer_shadow_buffer_apply: description = "shadow buffer apply"; break;
-		case _render_layer_lightaccum_utility: description = "lightaccum utility"; break;
-		case _render_layer_lightaccum: description = "lightaccum"; break;
-		case _render_layer_lightaccum_diffuse: description = "lightaccum diffuse"; break;
-		case _render_layer_lightaccum_specular: description = "lightaccum specular"; break;
-		case _render_layer_overlay_utility: description = "overlay utility"; break;
-		case _render_layer_overlay: description = "overlay"; break;
-		case _render_layer_transparent: description = "transparent"; break;
-		case _render_layer_fog_utility: description = "fog utility"; break;
-		case _render_layer_fog: description = "fog"; break;
-		case _render_layer_error_report: description = "error report"; break;
-		case _render_layer_debug_view: description = "debug view"; break;
-		default: match_unreachable(THIS_FILE, 762); break;
-		}
-
-		D3DPERF_BeginEvent(0xffffff7f, "pass %s", description);
+		skip = !primitive_list->get_has_layer(layer);
 	}
+
+	if (!skip && (stencilshadow_control.lightmaps || layer != _render_layer_lightmap_indirect))
+	{
+		g_render_layer_globals.current_render_layer = layer;
+		g_render_layer_globals.scene_type = scene_type;
+		g_render_layer_globals.primitive_list = primitive_list;
+		result = true;
+
+#ifdef _XBOX
+		{
+			char const *description;
+
+			switch (g_render_layer_globals.current_render_layer)
+			{
+			case _render_layer_bumpaccum_utility: description = "bump accumulate utility"; break;
+			case _render_layer_bumpaccum: description = "bump accumulate"; break;
+			case _render_layer_texaccum_utility: description = "texture accumulate utility"; break;
+			case _render_layer_texaccum: description = "texture accumulate"; break;
+			case _render_layer_lightmap_indirect: description = "lightmap (indirect)"; break;
+			case _render_layer_lightmap_shadow: description = "lightmap (shadow)"; break;
+			case _render_layer_lightmap_diffuse: description = "lightmap (diffuse)"; break;
+			case _render_layer_lightmap_specular: description = "lightmap (specular)"; break;
+			case _render_layer_self_illumination_utility: description = "self illumination utility"; break;
+			case _render_layer_self_illumination: description = "self illumination"; break;
+			case _render_layer_environment_map_utility: description = "env map utility"; break;
+			case _render_layer_environment_map: description = "env map"; break;
+			case _render_layer_stencil_shadow: description = "stencil shadows"; break;
+			case _render_layer_shadow_buffer_generate: description = "shadow buffer generate"; break;
+			case _render_layer_shadow_buffer_apply: description = "shadow buffer apply"; break;
+			case _render_layer_lightaccum_utility: description = "lightaccum utility"; break;
+			case _render_layer_lightaccum: description = "lightaccum"; break;
+			case _render_layer_lightaccum_diffuse: description = "lightaccum diffuse"; break;
+			case _render_layer_lightaccum_specular: description = "lightaccum specular"; break;
+			case _render_layer_overlay_utility: description = "overlay utility"; break;
+			case _render_layer_overlay: description = "overlay"; break;
+			case _render_layer_transparent: description = "transparent"; break;
+			case _render_layer_fog_utility: description = "fog utility"; break;
+			case _render_layer_fog: description = "fog"; break;
+			case _render_layer_error_report: description = "error report"; break;
+			case _render_layer_debug_view: description = "debug view"; break;
+			default: match_unreachable(THIS_FILE, 762); break;
+			}
+
+			rasterizer_profile_insert_section_begin(description, global_real_argb_yellow);
+		}
 #endif // _XBOX
 
-	if (!TEST_FLAG(g_layers_which_use_primitive_lists, layer) || primitive_list->get_has_layer(layer))
-	{
 		switch (layer)
 		{
 #ifdef _XBOX
@@ -236,67 +248,70 @@ bool render_layer_begin(long layer)
 		case _render_layer_lightaccum_utility:
 		case _render_layer_overlay_utility:
 		case _render_layer_fog_utility:
-			render_layer_utility(true);
+			result = render_layer_utility(true);
 			break;
 		case _render_layer_bumpaccum:
-			render_layer_bumpaccum(true);
+			result = render_layer_bumpaccum(true);
 			break;
 		case _render_layer_texaccum:
-			render_layer_texaccum(true);
+			result = render_layer_texaccum(true);
 			break;
 		case _render_layer_lightmap_indirect:
-			render_layer_lightmap(true);
+			result = render_layer_lightmap(true);
 			break;
 		case _render_layer_lightmap_shadow:
-			render_layer_stencil_shadow(true);
+			result = render_layer_lightmap_shadow(true);
 			break;
 		case _render_layer_lightmap_diffuse:
-			render_layer_lightmap_diffuse(true);
+			result = render_layer_lightmap_diffuse(true);
 			break;
 		case _render_layer_lightmap_specular:
 			break;
 		case _render_layer_self_illumination:
-			render_layer_self_illumination(true);
+			result = render_layer_self_illumination(true);
 			break;
 		case _render_layer_environment_map:
-			render_layer_environment_map(true);
+			result = render_layer_environment_map(true);
 			break;
 		case _render_layer_stencil_shadow:
-			render_layer_stencil_shadow(true);
+			result = render_layer_stencil_shadow(true);
 			break;
 		case _render_layer_shadow_buffer_generate:
-			render_layer_shadow_buffer_generate(true);
+			result = render_layer_shadow_buffer_generate(true);
 			break;
 		case _render_layer_shadow_buffer_apply:
-			render_layer_shadow_buffer_apply(true);
+			result = render_layer_shadow_buffer_apply(true);
 			break;
 		case _render_layer_lightaccum:
-			render_layer_lightaccum(true);
+			result = render_layer_lightaccum(true);
 			break;
 		case _render_layer_lightaccum_diffuse:
+			result = render_layer_lightaccum_diffuse(true);
+			break;
 		case _render_layer_lightaccum_specular:
+			result = render_layer_lightaccum_specular(true);
 			break;
 		case _render_layer_overlay:
-			render_layer_overlay(true);
+			result = render_layer_overlay(true);
 			break;
 		case _render_layer_transparent:
-			render_layer_transparent(true);
+			result = render_layer_transparent(true);
 			break;
 		case _render_layer_fog:
-			render_layer_fog(true);
+			result = render_layer_fog(true);
 			break;
 		case _render_layer_error_report:
-			render_layer_error_report(true);
+			result = render_layer_error_report(true);
 			break;
 		case _render_layer_debug_view:
-			render_layer_debug_view(true);
+			result = render_layer_debug_view(true);
 			break;
 #else // _XBOX
 		case _render_layer_texaccum:
-			render_layer_texaccum(true);
+			result = render_layer_texaccum(true);
 			break;
 		case _render_layer_error_report:
-			render_layer_error_report(true);
+			result = render_layer_error_report(true);
 			break;
 		case _render_layer_bumpaccum_utility:
 		case _render_layer_bumpaccum:
@@ -328,47 +343,40 @@ bool render_layer_begin(long layer)
 			match_unreachable(THIS_FILE, 887);
 			break;
 		}
-		return true;
 	}
-	return false;
+
+	return result;
 }
 
 #ifdef _XBOX
 
-static void render_layer_utility(bool begin)
+static bool render_layer_utility(bool begin)
 {
 	if (begin)
 	{
-		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
-		rasterizer_profile_begin(_rasterizer_profile_light_utility);
-		rasterizer_set_target(_rasterizer_target_diffuse_accumulate, 0, true);
-		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-		rasterizer_submit_renderstate(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-		rasterizer_submit_renderstate(D3DRS_STENCILREF, 0x80);
-		rasterizer_submit_renderstate(D3DRS_STENCILMASK, 0xff);
-		rasterizer_submit_renderstate(D3DRS_STENCILWRITEMASK, 0);
-
-		if (global_rasterizer_state.light.valid && stencilshadow_control.scissor_enable)
-		{
-			D3DRECT rect;
-
-			rect.x1 = floor(global_rasterizer_state.light.projected_bounds.x0);
-			rect.x2 = ceil(global_rasterizer_state.light.projected_bounds.x1);
-			rect.y1 = floor(global_rasterizer_state.light.projected_bounds.y0);
-			rect.y2 = ceil(global_rasterizer_state.light.projected_bounds.y1);
-			clip_d3d_rect_to_screen(&rect);
-			D3DDevice::SetScissors(1, FALSE, &rect);
-			rasterizer_set_z_clipping(true, -global_rasterizer_state.light.projected_bounds.z1, -global_rasterizer_state.light.projected_bounds.z0);
-		}
+		return false;
 	}
 	else
 	{
 		rasterizer_profile_end(_rasterizer_profile_light_utility);
 		global_rasterizer_state.pass_index = _render_layer_none;
+		return true;
+	}
+}
+
+static void render_layer_set_light_scissors(void)
+{
+	if (global_rasterizer_state.light.valid && stencilshadow_control.scissor_enable)
+	{
+		D3DRECT rect;
+
+		rect.x1 = floor(global_rasterizer_state.light.projected_bounds.x0);
+		rect.x2 = ceil(global_rasterizer_state.light.projected_bounds.x1);
+		rect.y1 = floor(global_rasterizer_state.light.projected_bounds.y0);
+		rect.y2 = ceil(global_rasterizer_state.light.projected_bounds.y1);
+		clip_d3d_rect_to_screen(&rect);
+		D3DDevice::SetScissors(1, FALSE, &rect);
+		rasterizer_set_z_clipping(true, -global_rasterizer_state.light.projected_bounds.z1, -global_rasterizer_state.light.projected_bounds.z0);
 	}
 }
 
@@ -380,27 +388,28 @@ static void clip_d3d_rect_to_screen(D3DRECT *rect)
 	rect->y2 = MIN(rect->y2, rasterizer_globals.screen_bounds.y1);
 }
 
-static void render_layer_bumpaccum(bool begin)
+static bool render_layer_bumpaccum(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
 		rasterizer_profile_begin(_rasterizer_profile_bump_accumulate);
-		rasterizer_set_target(_rasterizer_target_bump_accumulate, 0, true);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, TRUE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, TRUE);
 		rasterizer_unset_hack_palette(0);
 	}
 	else
 	{
-		rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, FALSE);
 		rasterizer_submit_stipple(1.0f);
 		rasterizer_profile_end(_rasterizer_profile_bump_accumulate);
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_texaccum(bool begin)
+static bool render_layer_texaccum(bool begin)
 {
 	if (begin)
 	{
@@ -408,39 +417,55 @@ static void render_layer_texaccum(bool begin)
 		rasterizer_profile_begin(_rasterizer_profile_texture_accumulate);
 		rasterizer_set_target(_rasterizer_target_texture_accumulate, 0, true);
 		rasterizer_clear(FLAG(_rasterizer_clear_target_bit), 0, 1.0f, 0);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, TRUE);
 	}
 	else
 	{
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, FALSE);
+		rasterizer_submit_stipple(1.0f);
 		rasterizer_profile_end(_rasterizer_profile_texture_accumulate);
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_lightmap(bool begin)
+static bool render_layer_lightmap(bool begin)
 {
 	if (begin)
 	{
 		rasterizer_profile_begin(_rasterizer_profile_lightmap);
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
-		D3DDevice::SetDebugMarker(625);
 	}
 	else
 	{
 		rasterizer_profile_end(_rasterizer_profile_lightmap);
 		global_rasterizer_state.pass_index = _render_layer_none;
-		D3DDevice::SetDebugMarker(0);
 		rasterizer_unset_hack_palette(0);
 	}
+
+	return true;
 }
 
-static void render_layer_self_illumination(bool begin)
+static bool render_layer_lightmap_shadow(bool begin)
+{
+	if (stencilshadow_control.lightmap_shadow_darkening > 0.0f &&
+		stencilshadow_control.lightmap_shadow_extrusion > 0.0f)
+	{
+		render_layer_stencil_shadow(begin);
+	}
+
+	return true;
+}
+
+static bool render_layer_self_illumination(bool begin)
 {
 	if (begin)
 	{
 		rasterizer_profile_begin(_rasterizer_profile_selfillumination);
 		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
 	}
 	else
@@ -448,30 +473,40 @@ static void render_layer_self_illumination(bool begin)
 		rasterizer_profile_end(_rasterizer_profile_selfillumination);
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_lightmap_diffuse(bool begin)
+static bool render_layer_lightmap_diffuse(bool begin)
 {
 	if (begin)
 	{
-		real_rectangle2d bounds;
-
-		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
-		set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
-		rasterizer_draw_fullscreen_quad(&bounds, render_layer_lightmap_diffuse_setup, render_layer_lightmap_diffuse_get_register, NULL, NULL);
-
-		for (long index = 0; index < rasterizer_debug_options.busywork; index++)
+		if (stencilshadow_control.lightmap_shadow_darkening > 0.0f &&
+			stencilshadow_control.lightmap_shadow_extrusion > 0.0f)
 		{
-			rasterizer_draw_fullscreen_quad(&bounds, render_layer_lightmap_diffuse_setup, render_layer_lightmap_diffuse_get_register, NULL, NULL);
-		}
+			real_rectangle2d bounds;
 
-		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
+			global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
+			rasterizer_shader_set_render_state(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_4X);
+			set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
+			rasterizer_draw_fullscreen_quad(&bounds, render_layer_lightmap_diffuse_setup, render_layer_lightmap_diffuse_get_register, NULL, NULL);
+			rasterizer_shader_set_render_state(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_1X);
+
+			for (long index = 0; index < rasterizer_debug_options.busywork; index++)
+			{
+				rasterizer_draw_fullscreen_quad(&bounds, render_layer_lightmap_diffuse_setup, render_layer_lightmap_diffuse_get_register, NULL, NULL);
+			}
+
+			global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
+		}
 	}
 	else
 	{
 		global_rasterizer_state.pass_index = _render_layer_none;
 		global_rasterizer_state.light.valid = false;
 	}
+
+	return true;
 }
 
 static bool render_layer_lightmap_diffuse_setup(void *data)
@@ -479,20 +514,20 @@ static bool render_layer_lightmap_diffuse_setup(void *data)
 	long darkening = (1.0f - stencilshadow_control.lightmap_shadow_darkening) * 255.0f;
 
 	rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
-	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ZERO);
-	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
-	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
-	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
-	rasterizer_submit_renderstate(D3DRS_STENCILENABLE, TRUE);
-	rasterizer_submit_renderstate(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-	rasterizer_submit_renderstate(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-	rasterizer_submit_renderstate(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-	rasterizer_submit_renderstate(D3DRS_STENCILFUNC, D3DCMP_NOTEQUAL);
-	rasterizer_submit_renderstate(D3DRS_STENCILREF, 0x80);
+	rasterizer_shader_set_render_state(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_shader_set_render_state(D3DRS_ALPHABLENDENABLE, TRUE);
+	rasterizer_shader_set_render_state(D3DRS_SRCBLEND, D3DBLEND_ZERO);
+	rasterizer_shader_set_render_state(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+	rasterizer_shader_set_render_state(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	rasterizer_shader_set_render_state(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+	rasterizer_shader_set_render_state(D3DRS_CULLMODE, D3DCULL_NONE);
+	rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, TRUE);
+	rasterizer_shader_set_render_state(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+	rasterizer_shader_set_render_state(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+	rasterizer_shader_set_render_state(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+	rasterizer_shader_set_render_state(D3DRS_STENCILFUNC, D3DCMP_NOTEQUAL);
+	rasterizer_shader_set_render_state(D3DRS_STENCILREF, 0);
 
 	csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 	pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
@@ -525,185 +560,240 @@ static bool render_layer_lightmap_diffuse_get_register(long stream_index, real_r
 	return true;
 }
 
-static void render_layer_environment_map(bool begin)
+static bool render_layer_environment_map(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
 		rasterizer_profile_begin(_rasterizer_profile_environment_map);
 		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
 	}
 	else
 	{
 		rasterizer_profile_end(_rasterizer_profile_environment_map);
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_stencil_shadow(bool begin)
+static bool render_layer_stencil_shadow(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
 		rasterizer_profile_begin(_rasterizer_profile_stencil);
 		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_clear(FLAG(_rasterizer_clear_stencil_bit), 0, 1.0f, 0x80);
-		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, 0);
-		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_USEW);
-		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESS);
-		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-		rasterizer_submit_renderstate(D3DRS_DEPTHCLIPCONTROL, D3DDCC_CLAMP);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, TRUE);
-		rasterizer_submit_renderstate(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
-		rasterizer_submit_renderstate(D3DRS_STENCILREF, 1);
-		rasterizer_submit_renderstate(D3DRS_STENCILMASK, 0xff);
-		rasterizer_submit_renderstate(D3DRS_STENCILWRITEMASK, 0xff);
+		rasterizer_clear(FLAG(_rasterizer_clear_stencil_bit), 0, 1.0f, 0);
+		rasterizer_shader_set_render_state(D3DRS_COLORWRITEENABLE, 0);
+		rasterizer_shader_set_render_state(D3DRS_ALPHABLENDENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_ALPHATESTENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_ZENABLE, D3DZB_USEW);
+		rasterizer_shader_set_render_state(D3DRS_ZWRITEENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_LESS);
+		rasterizer_shader_set_render_state(D3DRS_ZBIAS, 0);
+		rasterizer_shader_set_render_state(D3DRS_DEPTHCLIPCONTROL, D3DDCC_CLAMP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, TRUE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
+		rasterizer_shader_set_render_state(D3DRS_STENCILREF, 1);
+		rasterizer_shader_set_render_state(D3DRS_STENCILMASK, 0xff);
+		rasterizer_shader_set_render_state(D3DRS_STENCILWRITEMASK, 0xff);
 
 		if (stencilshadow_control.shadow_view)
 		{
 			rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
-			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
-			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ONE);
-			rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+			rasterizer_shader_set_render_state(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_shader_set_render_state(D3DRS_SRCBLEND, D3DBLEND_ONE);
+			rasterizer_shader_set_render_state(D3DRS_DESTBLEND, D3DBLEND_ONE);
+			rasterizer_shader_set_render_state(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
 		}
+
+		if (stencilshadow_control.lightmap_force_non_bumped)
+		{
+			rasterizer_shader_set_render_state(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_4X);
+		}
+
+		render_layer_set_light_scissors();
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, 0);
+		pixel_shader.definition.PSConstant0[0] = D3DCOLOR_ARGB(0, 4, 8, 12);
 		pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, 0);
 		pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0);
 		pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ONE, 0);
 		rasterizer_submit_pixel_shader(&pixel_shader);
-
-		if (global_rasterizer_state.light.valid && stencilshadow_control.scissor_enable)
-		{
-			D3DRECT rect;
-
-			rect.x1 = floor(global_rasterizer_state.light.projected_bounds.x0);
-			rect.x2 = ceil(global_rasterizer_state.light.projected_bounds.x1);
-			rect.y1 = floor(global_rasterizer_state.light.projected_bounds.y0);
-			rect.y2 = ceil(global_rasterizer_state.light.projected_bounds.y1);
-			clip_d3d_rect_to_screen(&rect);
-			D3DDevice::SetScissors(1, FALSE, &rect);
-		}
 	}
 	else
 	{
 		rasterizer_profile_end(_rasterizer_profile_stencil);
 		rasterizer_submit_stipple(1.0f);
-		rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_DEPTHCLIPCONTROL, D3DDCC_CULLPRIMITIVE);
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_DEPTHCLIPCONTROL, D3DDCC_CULLPRIMITIVE);
 		global_rasterizer_state.pass_index = _render_layer_none;
+
+		if (stencilshadow_control.lightmap_force_non_bumped)
+		{
+			rasterizer_shader_set_render_state(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_1X);
+		}
 	}
+
+	return true;
 }
 
-static void render_layer_shadow_buffer_generate(bool begin)
+static bool render_layer_shadow_buffer_generate(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
 	}
 	else
 	{
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_shadow_buffer_apply(bool begin)
+static bool render_layer_shadow_buffer_apply(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
-		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
 	}
 	else
 	{
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_lightaccum(bool begin)
+static bool render_layer_lightaccum(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
 		rasterizer_profile_begin(_rasterizer_profile_light_accumulate);
 		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-		rasterizer_submit_renderstate(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-		rasterizer_submit_renderstate(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-		rasterizer_submit_renderstate(D3DRS_STENCILREF, 0x80);
-		rasterizer_submit_renderstate(D3DRS_STENCILMASK, 0xff);
-		rasterizer_submit_renderstate(D3DRS_STENCILWRITEMASK, 0);
-
-		if (global_rasterizer_state.light.valid && stencilshadow_control.scissor_enable)
-		{
-			D3DRECT rect;
-
-			rect.x1 = floor(global_rasterizer_state.light.projected_bounds.x0);
-			rect.x2 = ceil(global_rasterizer_state.light.projected_bounds.x1);
-			rect.y1 = floor(global_rasterizer_state.light.projected_bounds.y0);
-			rect.y2 = ceil(global_rasterizer_state.light.projected_bounds.y1);
-			clip_d3d_rect_to_screen(&rect);
-			D3DDevice::SetScissors(1, FALSE, &rect);
-			rasterizer_set_z_clipping(true, -global_rasterizer_state.light.projected_bounds.z1, -global_rasterizer_state.light.projected_bounds.z0);
-		}
+		rasterizer_shader_set_render_state(D3DRS_ZBIAS, 0);
+		rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+		rasterizer_shader_set_render_state(D3DRS_STENCILREF, 0);
+		rasterizer_shader_set_render_state(D3DRS_STENCILMASK, 0xff);
+		rasterizer_shader_set_render_state(D3DRS_STENCILWRITEMASK, 0);
+		render_layer_set_light_scissors();
 	}
 	else
 	{
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
 		rasterizer_profile_end(_rasterizer_profile_light_accumulate);
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_overlay(bool begin)
+static bool render_layer_lightaccum_diffuse(bool begin)
+{
+	if (begin)
+	{
+		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
+		rasterizer_profile_begin(_rasterizer_profile_lightaccum_diffuse);
+		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
+		rasterizer_shader_set_render_state(D3DRS_ZBIAS, 0);
+		rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+		rasterizer_shader_set_render_state(D3DRS_STENCILREF, 0);
+		rasterizer_shader_set_render_state(D3DRS_STENCILMASK, 0xff);
+		rasterizer_shader_set_render_state(D3DRS_STENCILWRITEMASK, 0);
+		render_layer_set_light_scissors();
+	}
+	else
+	{
+		rasterizer_profile_end(_rasterizer_profile_lightaccum_diffuse);
+		global_rasterizer_state.pass_index = _render_layer_none;
+	}
+
+	return true;
+}
+
+static bool render_layer_lightaccum_specular(bool begin)
+{
+	if (begin)
+	{
+		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
+		rasterizer_profile_begin(_rasterizer_profile_lightaccum_specular);
+		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
+		rasterizer_shader_set_render_state(D3DRS_ZBIAS, 0);
+		rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+		rasterizer_shader_set_render_state(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+		rasterizer_shader_set_render_state(D3DRS_STENCILREF, 0);
+		rasterizer_shader_set_render_state(D3DRS_STENCILMASK, 0xff);
+		rasterizer_shader_set_render_state(D3DRS_STENCILWRITEMASK, 0);
+		render_layer_set_light_scissors();
+	}
+	else
+	{
+		rasterizer_profile_end(_rasterizer_profile_lightaccum_specular);
+		global_rasterizer_state.pass_index = _render_layer_none;
+	}
+
+	return true;
+}
+
+static bool render_layer_overlay(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
 		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
 	}
 	else
 	{
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_transparent(bool begin)
+static bool render_layer_transparent(bool begin)
 {
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
 		rasterizer_profile_begin(_rasterizer_profile_transparent);
 		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, TRUE);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, TRUE);
 	}
 	else
 	{
-		rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, FALSE);
 		rasterizer_submit_stipple(1.0f);
 		rasterizer_profile_end(_rasterizer_profile_transparent);
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_fog(bool begin)
+static bool render_layer_fog(bool begin)
 {
 	if (begin)
 	{
@@ -716,9 +806,11 @@ static void render_layer_fog(bool begin)
 		rasterizer_profile_end(_rasterizer_profile_fog);
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_error_report(bool begin)
+static bool render_layer_error_report(bool begin)
 {
 	if (begin)
 	{
@@ -728,20 +820,18 @@ static void render_layer_error_report(bool begin)
 	{
 		rasterizer_pass_end();
 	}
+
+	return true;
 }
 
-static void render_layer_debug_view(bool begin)
+static bool render_layer_debug_view(bool begin)
 {
-	if (begin)
-	{
-		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
-	}
+	return true;
 }
 
 #else // _XBOX
 
-static void render_layer_texaccum(bool begin)
+static bool render_layer_texaccum(bool begin)
 {
 	if (begin)
 	{
@@ -751,9 +841,11 @@ static void render_layer_texaccum(bool begin)
 	{
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
-static void render_layer_error_report(bool begin)
+static bool render_layer_error_report(bool begin)
 {
 	if (begin)
 	{
@@ -765,6 +857,8 @@ static void render_layer_error_report(bool begin)
 		rasterizer_pass_end();
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
+
+	return true;
 }
 
 #endif // _XBOX
@@ -796,11 +890,16 @@ void render_layer_draw(void)
 			break;
 		case _render_layer_lightmap_shadow:
 #ifdef _XBOX
-			global_rasterizer_state.environment_scene_type = g_render_layer_globals.scene_type;
-			rendered_models_draw(g_render_layer_globals.scene_type);
+			if (stencilshadow_control.lightmap_shadow_darkening > 0.0f &&
+				stencilshadow_control.lightmap_shadow_extrusion > 0.0f)
+			{
+				global_rasterizer_state.environment_scene_type = g_render_layer_globals.scene_type;
+				rendered_models_draw(g_render_layer_globals.scene_type);
+			}
 #endif // _XBOX
 			break;
 		case _render_layer_lightmap_diffuse:
+		case _render_layer_fog:
 			break;
 		case _render_layer_lightmap_indirect:
 		case _render_layer_error_report:
@@ -824,24 +923,13 @@ void render_layer_draw(void)
 void render_layer_end(void)
 {
 #ifdef _XBOX
-	switch (g_render_layer_globals.current_render_layer)
+	if (g_render_layer_globals.current_render_layer == _render_layer_texaccum &&
+		stencilshadow_control.shader_profile_mode > 0)
 	{
-	case _render_layer_lightaccum:
-		if (stencilshadow_control.scissor_enable)
-		{
-			D3DDevice::SetScissors(0, FALSE, NULL);
-			rasterizer_set_z_clipping(false, 0.0f, 0.0f);
-		}
-		break;
-	case _render_layer_bumpaccum:
-		if (stencilshadow_control.bump_mode_debug)
-		{
-			real_rectangle2d bounds;
+		real_rectangle2d bounds;
 
-			set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
-			rasterizer_draw_fullscreen_quad(&bounds, rasterizer_stencilshadow_bumpmaps_setup, rasterizer_stencilshadow_bumpmaps_get_register, NULL, NULL);
-		}
-		break;
+		set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
+		rasterizer_draw_fullscreen_quad(&bounds, rasterizer_stencilshadow_bumpmaps_setup, rasterizer_stencilshadow_bumpmaps_get_register, NULL, NULL);
 	}
 #endif // _XBOX
 
@@ -867,7 +955,7 @@ void render_layer_end(void)
 		render_layer_lightmap(false);
 		break;
 	case _render_layer_lightmap_shadow:
-		render_layer_stencil_shadow(false);
+		render_layer_lightmap_shadow(false);
 		break;
 	case _render_layer_lightmap_specular:
 		break;
@@ -893,7 +981,10 @@ void render_layer_end(void)
 		render_layer_lightaccum(false);
 		break;
 	case _render_layer_lightaccum_diffuse:
+		render_layer_lightaccum_diffuse(false);
+		break;
 	case _render_layer_lightaccum_specular:
+		render_layer_lightaccum_specular(false);
 		break;
 	case _render_layer_overlay:
 		render_layer_overlay(false);
@@ -948,10 +1039,7 @@ void render_layer_end(void)
 	}
 
 #ifdef _XBOX
-	if (rasterizer_debug_options.karma_events)
-	{
-		D3DPERF_EndEvent();
-	}
+	rasterizer_profile_insert_section_end();
 #endif // _XBOX
 
 	g_render_layer_globals.current_render_layer = _render_layer_none;
@@ -962,14 +1050,14 @@ void render_layer_end(void)
 static bool rasterizer_stencilshadow_bumpmaps_setup(void *data)
 {
 	rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
-	rasterizer_set_target_as_texture(0, _rasterizer_target_bump_accumulate, 0);
+	rasterizer_set_target_as_texture(0, _rasterizer_target_texture_accumulate, 0);
 	rasterizer_set_texture_stage_usage(0, _texture_stage_usage_target_point);
-	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
-	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
-	rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+	rasterizer_shader_set_render_state(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_shader_set_render_state(D3DRS_ALPHABLENDENABLE, FALSE);
+	rasterizer_shader_set_render_state(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+	rasterizer_shader_set_render_state(D3DRS_CULLMODE, D3DCULL_NONE);
+	rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
 
 	csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 	pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
