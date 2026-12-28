@@ -370,8 +370,8 @@ __declspec(noinline) void c_havok_component::calculate_object_transform(real_mat
 	calculate_object_transform(object_transform, &object_space_rigid_body_transform);
 }
 
-/* NOT MATCHED YET: it does what the original does, but about 96 lines of the checks of 4018 and 4053 differ in registers
-   and in the order of operands. That the offset is a small function of its own, and its name, are ours. */
+/* NOT BYTE-IDENTICAL: the checks of lines 4018 and 4053 differ in registers and in the order of operands. See "The two
+   functions that are not identical" in docs/mcc_2023.md. The small function for the offset, and its name, are ours. */
 static void real_point3d_offset_z(real_point3d *point, real z)
 {
 	point->z += z;
@@ -3790,7 +3790,7 @@ void c_havok_component::clear_rigid_bodies()
 	for (long constraint_index = 0; constraint_index < get_constraint_count(); constraint_index++)
 	{
 		c_constraint *constraint = get_constraint(constraint_index);
-		reinterpret_cast<hkReferencedObject *>(constraint->get_constraint())->removeReference();
+		reinterpret_cast<hkSerializable *>(constraint->get_constraint())->removeReference();
 		constraint->~c_constraint();
 	}
 
@@ -3815,15 +3815,15 @@ void c_havok_component::clear_rigid_bodies()
 
 	if (m_simple_shape_phantom != NULL)
 	{
-		match_vassert(THIS_FILE, 1585, reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom)->getReferenceCount() == 1, "m_simple_shape_phantom->getReferenceCount()==1");
-		reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom)->removeReference();
+		match_vassert(THIS_FILE, 1585, reinterpret_cast<hkSerializable *>(m_simple_shape_phantom)->getReferenceCount() == 1, "m_simple_shape_phantom->getReferenceCount()==1");
+		reinterpret_cast<hkSerializable *>(m_simple_shape_phantom)->removeReference();
 		m_simple_shape_phantom = NULL;
 	}
 
 	if (m_aabb_phantom != NULL)
 	{
-		match_vassert(THIS_FILE, 1593, reinterpret_cast<hkReferencedObject *>(m_aabb_phantom)->getReferenceCount() == 1, "m_aabb_phantom->getReferenceCount()==1");
-		reinterpret_cast<hkReferencedObject *>(m_aabb_phantom)->removeReference();
+		match_vassert(THIS_FILE, 1593, reinterpret_cast<hkSerializable *>(m_aabb_phantom)->getReferenceCount() == 1, "m_aabb_phantom->getReferenceCount()==1");
+		reinterpret_cast<hkSerializable *>(m_aabb_phantom)->removeReference();
 		m_aabb_phantom = NULL;
 	}
 }
