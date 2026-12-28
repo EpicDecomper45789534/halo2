@@ -478,7 +478,8 @@ void vehicle_update_control_tank(long vehicle_index)
 
 	backward = is_throttle_backward(vehicle_index);
 
-	real angle = arctangent(dot_product2d(&throttle2d, &left2d), dot_product2d(&throttle2d, &forward2d));
+	/* the second one is dot_product2d(&forward2d, &throttle2d), too; the mixed members decide the order of its operands */
+	real angle = arctangent(dot_product2d(&left2d, &throttle2d), forward2d.n[0] * throttle2d.n[0] + forward2d.n[1] * throttle2d.j);
 	angle = angle + (backward ? (angle > 0.0f ? -_pi : _pi) : 0.0f);
 
 	vehicle->vehicle.gear = magnitude_squared3d(&vehicle->unit.throttle) != 0.0f ? !backward : vehicle->vehicle.gear;
@@ -486,7 +487,8 @@ void vehicle_update_control_tank(long vehicle_index)
 	match_assert(THIS_FILE, 493, vehicle_definition);
 
 	{
-		real desired_slide = physics_variable_speed_from_fraction(&vehicle_definition->vehicle.slide, PIN(vehicle_definition->vehicle.turn_scale * angle, -0.25f * _pi, 0.25f * _pi) / (0.25f * _pi));
+		real const k_full_slide_angle = 0.25f * _pi;
+		real desired_slide = physics_variable_speed_from_fraction(&vehicle_definition->vehicle.slide, PIN(vehicle_definition->vehicle.turn_scale * angle, -k_full_slide_angle, k_full_slide_angle) / k_full_slide_angle);
 
 		physics_variable_speed_update_seek(&vehicle->vehicle.slide, &vehicle_definition->vehicle.slide, desired_slide, 1.0f, game_tick_length());
 	}
