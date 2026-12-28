@@ -534,10 +534,12 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
 	profile_exit();
 	profile_enter(L"projectile_update_b");
 
+	real const & arming_time_delta = projectile->projectile.arming_time_delta;
+
 	while (time_left > 0.0f
 		&& (projectile->projectile.action == _projectile_action_none
 			|| (projectile->projectile.action == _projectile_action_detonate
-				&& projectile->projectile.arming_time_delta != 0.0f
+				&& arming_time_delta != 0.0f
 				&& projectile->projectile.arming_time < 1.0f))
 		&& !projectile->projectile.flags.test(_projectile_attached_bit)
 		&& !projectile->object.physics_flags.test(_object_at_rest_bit)
@@ -733,6 +735,10 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
 				if (collision.t > 1.0f)
 				{
 					reached = false;
+				}
+
+				if (!reached)
+				{
 					collision.t = 1.0f;
 					scenario_location_from_point(&collision.location, &new_position);
 				}
@@ -879,7 +885,7 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
 	switch (projectile->projectile.action)
 	{
 	case _projectile_action_detonate:
-		if (projectile->projectile.arming_time_delta != 0.0f && projectile->projectile.arming_time < 1.0f)
+		if (arming_time_delta != 0.0f && projectile->projectile.arming_time < 1.0f)
 		{
 			break;
 		}
