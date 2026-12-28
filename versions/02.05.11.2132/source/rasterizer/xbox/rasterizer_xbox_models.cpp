@@ -604,9 +604,11 @@ static void rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_lig
 	light_geometry geometry;
 	light_definition const *definition= &directional_light;
 
-	directional_light_state.position.x= -(800.0f * direction->i);
-	directional_light_state.position.y= -(800.0f * direction->j);
-	directional_light_state.position.z= -(800.0f * direction->k);
+	static real const k_fake_light_distance= 800.0f;
+
+	directional_light_state.position.x= -(k_fake_light_distance * direction->i);
+	directional_light_state.position.y= -(k_fake_light_distance * direction->j);
+	directional_light_state.position.z= -(k_fake_light_distance * direction->k);
 	light_get_geometry_from_definition(definition, &geometry);
 	light_build_intermediate_geometry(state, definition, &geometry);
 	global_rasterizer_state.light.valid= false;
@@ -779,8 +781,6 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 			else if (shader_index != NONE)
 			{
 				_shader_stencilshadow const *stencilshadow= &((shader_stencilshadow const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_stencilshadow))->stencilshadow;
-				real_rgb_color diffuse_color;
-				real_rgb_color specular_color;
 				real diffuse_bloom;
 				real specular_bloom;
 
@@ -804,6 +804,9 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 						specular_bloom*= global_rasterizer_state.light.bloom;
 					}
 				}
+
+				real_rgb_color diffuse_color;
+				real_rgb_color specular_color;
 
 				if (specular_enabled)
 				{
@@ -2068,7 +2071,7 @@ long rasterizer_get_light_type(void)
 
 bool prepare_model_part(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long part_reference, s_rasterizer_primitive_sort_key *sort_key)
 {
-	bool draw= true;
+	bool volatile draw= true;
 	s_model_part_reference packed= *(s_model_part_reference *)&part_reference;
 	s_rasterizer_model *model= rendered_model_get_rasterizer_model(packed.rendered_model_index);
 	render_model_definition const *render_model= render_model_definition_get(model->render_model_index);
@@ -2144,7 +2147,8 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 					switch (shader_template->pad1e)
 					{
 						case 0:
-							return false;
+							has_env_map= false;
+							break;
 						case 1:
 							has_env_map= model->unused_pad0;
 							break;
@@ -2176,7 +2180,8 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 					}
 					else
 					{
-						return false;
+						draw= false;
+						return draw;
 					}
 				}
 				break;
@@ -2237,12 +2242,11 @@ void rasterize_model_part(long shader_index, long scene_type, long level_of_deta
 	real pixel_ratio;
 	structure_lightmap_section *lightmap_section= NULL;
 	rasterizer_vertex_buffer const *region_vertex_buffer= NULL;
-	long region_index;
 
 	pixel_ratio= 0.0f;
-	region_index= packed.region_index;
+
 	global_rasterizer_state.model= model;
-	global_rasterizer_state.model_region_index= region_index;
+	global_rasterizer_state.model_region_index= packed.region_index;
 	global_rasterizer_state.model_skinning= rasterizer_model_get_skinning(model);
 	global_rasterizer_state.model_section= section;
 	global_rasterizer_state.model_section_index= packed.section_index;
@@ -2282,7 +2286,7 @@ void rasterize_model_part(long shader_index, long scene_type, long level_of_deta
 
 	if (sort_key->pass_index == 2)
 	{
-		rasterizer_set_model_skinning(region_index);
+		rasterizer_set_model_skinning(packed.region_index);
 	}
 
 	if (layer_index == _render_layer_lightmap_indirect && sort_key->pad2 == 1)
@@ -2356,9 +2360,9 @@ void rasterize_model_part(long shader_index, long scene_type, long level_of_deta
 
 bool rasterizer_submit_geometry_section(geometry_section const *section, geometry_section_info const *section_info, long stream_flags)
 {
-	D3DVertexBuffer *skinned_position_buffer= NULL;
 	long vertex_buffer_count= 0;
-	bool success= true;
+	D3DVertexBuffer *skinned_position_buffer= NULL;
+	bool volatile success= true;
 
 	if (global_rasterizer_state.model &&
 		global_rasterizer_state.model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index != NONE)
@@ -2366,10 +2370,13 @@ bool rasterizer_submit_geometry_section(geometry_section const *section, geometr
 		skinned_position_buffer= (D3DVertexBuffer *)rasterizer_memory_get_vertex_buffer(global_rasterizer_state.model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index)->hardware_format;
 	}
 
-	if (section_info->opaque_maximum_nodes_per_vertex == 0 &&
-		section_info->geometry_classification_OLD == _geometry_classification_skinned)
+	if (section_info->opaque_maximum_nodes_per_vertex == 0)
 	{
-		return false;
+		if (section_info->geometry_classification_OLD == _geometry_classification_skinned)
+		{
+			success= false;
+			return success;
+		}
 	}
 
 	if (global_rasterizer_state.pass_index == _render_layer_transparent ||

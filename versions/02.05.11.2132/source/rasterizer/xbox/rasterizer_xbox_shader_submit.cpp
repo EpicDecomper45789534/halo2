@@ -183,7 +183,7 @@ static s_shader_submit_state g_shader_submit_state_cache;
 
 static void rasterizer_shader_set_texture_extern(long texture_stage_index, long texture_extern, real lod_bias);
 static void rasterizer_shader_set_texture_stage_usage(long texture_stage, long usage);
-static void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXELSHADERDEF *pixel_shader);
+void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXELSHADERDEF *pixel_shader);
 static void rasterizer_shader_build_pixel_shader_internal(long pixel_shader_type, D3DPIXELSHADERDEF *pixel_shader, bool set_textures, bool build_pixel_shader);
 static unsigned long rasterizer_shader_get_stream_flags(long layer_index, long lighting_model, long lightmap_type);
 static long rasterizer_shader_get_vertex_shader_index(long layer_index, long lighting_model, long lightmap_type, long geometry_classification, long maximum_nodes_per_vertex, bool use_alt_envmap);
@@ -415,6 +415,68 @@ static void rasterizer_shader_set_texture_extern(long texture_stage_index, long 
 	}
 }
 
+static void rasterizer_shader_set_texture_stage_usage(long texture_stage, long usage)
+{
+	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXANISOTROPY, 0);
+	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPMAPLODBIAS, 0);
+	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXMIPLEVEL, 0);
+
+	switch (usage)
+	{
+	case _texture_stage_usage_point:
+	case _texture_stage_usage_target_point:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+		break;
+
+	case _texture_stage_usage_clamp:
+	case _texture_stage_usage_target_trilinear:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+		break;
+
+	case _texture_stage_usage_wrap:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_WRAP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+		break;
+
+	case _texture_stage_usage_target_linear:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+		break;
+
+	case _texture_stage_usage_border:
+	case _texture_stage_usage_target_border:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_BORDER);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 225);
+		break;
+	}
+}
+
 static void rasterizer_shader_set_default_texture(long texture_stage, long type, long usage)
 {
 	match_assert(THIS_FILE, 233, texture_stage>=0 && texture_stage<4);
@@ -442,7 +504,7 @@ static void rasterizer_shader_set_default_texture(long texture_stage, long type,
 	}
 }
 
-static void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXELSHADERDEF *pixel_shader)
+void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXELSHADERDEF *pixel_shader)
 {
 	if (pixel_shader_type != 14)
 	{
@@ -1081,68 +1143,6 @@ static void rasterizer_shader_build_pixel_shader_internal(long pixel_shader_type
 	}
 }
 
-static void rasterizer_shader_set_texture_stage_usage(long texture_stage, long usage)
-{
-	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXANISOTROPY, 0);
-	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPMAPLODBIAS, 0);
-	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXMIPLEVEL, 0);
-
-	switch (usage)
-	{
-	case _texture_stage_usage_point:
-	case _texture_stage_usage_target_point:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		break;
-
-	case _texture_stage_usage_clamp:
-	case _texture_stage_usage_target_trilinear:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-		break;
-
-	case _texture_stage_usage_wrap:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_WRAP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-		break;
-
-	case _texture_stage_usage_target_linear:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		break;
-
-	case _texture_stage_usage_border:
-	case _texture_stage_usage_target_border:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_BORDER);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-		break;
-
-	default:
-		match_unreachable(THIS_FILE, 225);
-		break;
-	}
-}
-
 /* Which vertex streams a layer needs. */
 static unsigned long rasterizer_shader_get_stream_flags(long layer_index, long lighting_model, long lightmap_type)
 {
@@ -1172,10 +1172,6 @@ static unsigned long rasterizer_shader_get_stream_flags(long layer_index, long l
 		{
 			switch (global_rasterizer_state.pass_index)
 			{
-			case _render_layer_bumpaccum:
-				flags = FLAG(_shader_stream_position_bit) | FLAG(_shader_stream_node_weights_bit) | FLAG(_shader_stream_tangent_space_bit) | FLAG(_shader_stream_texcoord_bit);
-				break;
-
 			case _render_layer_environment_map:
 			case _render_layer_lightaccum_utility:
 				flags = FLAG(_shader_stream_position_bit);
@@ -1201,6 +1197,10 @@ static unsigned long rasterizer_shader_get_stream_flags(long layer_index, long l
 					break;
 				}
 				break;
+
+			case _render_layer_bumpaccum:
+				flags = FLAG(_shader_stream_position_bit) | FLAG(_shader_stream_node_weights_bit) | FLAG(_shader_stream_tangent_space_bit) | FLAG(_shader_stream_texcoord_bit);
+				break;
 			}
 		}
 		else if (lighting_model == _shader_lighting_model_bump)
@@ -1209,13 +1209,6 @@ static unsigned long rasterizer_shader_get_stream_flags(long layer_index, long l
 			{
 			case _render_layer_bumpaccum:
 				flags = FLAG(_shader_stream_position_bit) | FLAG(_shader_stream_texcoord_bit);
-				break;
-
-			case _render_layer_environment_map:
-			case _render_layer_lightaccum_utility:
-			case _render_layer_lightaccum_diffuse:
-			case _render_layer_lightaccum_specular:
-				flags = FLAG(_shader_stream_position_bit) | FLAG(_shader_stream_node_weights_bit) | FLAG(_shader_stream_tangent_space_bit) | FLAG(_shader_stream_texcoord_bit);
 				break;
 
 			case _render_layer_lightmap_indirect:
@@ -1249,6 +1242,13 @@ static unsigned long rasterizer_shader_get_stream_flags(long layer_index, long l
 					match_unreachable(THIS_FILE, 0);
 					break;
 				}
+				break;
+
+			case _render_layer_environment_map:
+			case _render_layer_lightaccum_utility:
+			case _render_layer_lightaccum_diffuse:
+			case _render_layer_lightaccum_specular:
+				flags = FLAG(_shader_stream_position_bit) | FLAG(_shader_stream_node_weights_bit) | FLAG(_shader_stream_tangent_space_bit) | FLAG(_shader_stream_texcoord_bit);
 				break;
 			}
 		}
@@ -1726,6 +1726,7 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 			else if (layer > 26)
 			{
 				layer = 26;
+				stencilshadow_control.shader_profile_layer = layer;
 			}
 			else if (layer == _render_layer_environment_map)
 			{
@@ -1754,13 +1755,13 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 	}
 
 	g_shader_submit_globals.pixel_shader.PSConstant0[0] = color;
-	g_shader_submit_globals.pixel_shader.PSTextureModes = 0;
-	g_shader_submit_globals.pixel_shader.PSCombinerCount = PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_SAME_C0 | PS_COMBINERCOUNT_SAME_C1);
-	g_shader_submit_globals.pixel_shader.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_C0);
 	g_shader_submit_globals.pixel_shader.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ONE, PS_REGISTER_ZERO);
-	g_shader_submit_globals.pixel_shader.PSFinalCombinerConstant0 = color;
+	g_shader_submit_globals.pixel_shader.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_C0);
 	g_shader_submit_globals.pixel_shader.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 	g_shader_submit_globals.pixel_shader.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+	g_shader_submit_globals.pixel_shader.PSFinalCombinerConstant0 = color;
+	g_shader_submit_globals.pixel_shader.PSTextureModes = 0;
+	g_shader_submit_globals.pixel_shader.PSCombinerCount = PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_SAME_C0 | PS_COMBINERCOUNT_SAME_C1);
 	D3DDevice::SetPixelShaderProgram(&g_shader_submit_globals.pixel_shader);
 	g_shader_submit_globals.pixel_shader_data = NULL;
 	rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
