@@ -1218,9 +1218,9 @@ inline real distance3d(real_point3d const *a, real_point3d const *b)
 
 inline real_point3d *midpoint3d(real_point3d const *p0, real_point3d const *p1, real_point3d *result)
 {
-	result->n[0] = (p0->n[0] + p1->n[0]) * 0.5f;
-	result->n[1] = (p0->n[1] + p1->n[1]) * 0.5f;
-	result->n[2] = (p0->n[2] + p1->n[2]) * 0.5f;
+	result->x = (p0->x + p1->x) * 0.5f;
+	result->y = (p0->y + p1->y) * 0.5f;
+	result->z = (p0->z + p1->z) * 0.5f;
 	return result;
 }
 
