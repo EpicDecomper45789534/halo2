@@ -658,16 +658,18 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 				inner_corona_brightness = 1.0f;
 
 				vector_from_points3d(&render.camera.position, &position, &eye_to_corona_vector);
-				eye_to_corona_distance = dot_product3d(&render.camera.forward, &eye_to_corona_vector);
+				real_vector3d const *eye_to_corona = &eye_to_corona_vector;
+
+				eye_to_corona_distance = dot_product3d(&render.camera.forward, eye_to_corona);
 				scale_vector3d(&render.camera.forward, eye_to_corona_distance, &reflection_vector);
 				subtract_vectors3d(&reflection_vector, &eye_to_corona_vector, &reflection_vector);
 				scale_vector3d(&reflection_vector, 2.0f, &reflection_vector);
 
 				if (lens_flare->near_fade_distance != lens_flare->far_fade_distance)
 				{
-					real distance_scale = (eye_to_corona_distance - lens_flare->far_fade_distance) / (lens_flare->near_fade_distance - lens_flare->far_fade_distance);
+					real fade_distance = eye_to_corona_distance - lens_flare->far_fade_distance;
 
-					corona_brightness *= PIN(distance_scale, 0.0f, 1.0f);
+					corona_brightness *= PIN(fade_distance / (lens_flare->near_fade_distance - lens_flare->far_fade_distance), 0.0f, 1.0f);
 				}
 
 				if (lens_flare->runtime_cosine_falloff_angle != lens_flare->runtime_cosine_cutoff_angle)
@@ -705,7 +707,9 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 				if (corona_brightness > 0.0f)
 				{
 					real corona_rotation = rasterizer_lens_flare_evaluate_corona_rotation_function(lens_flare->corona_rotation_function, lens_flare->corona_rotation_function_scale, &position, &forward);
-					real corona_screen_rotation = arctangent(dot_product3d(&eye_to_corona_vector, &render.projection.view_to_world.forward), dot_product3d(&eye_to_corona_vector, &render.projection.view_to_world.left));
+					real corona_screen_y = dot_product3d(&eye_to_corona_vector, &render.projection.view_to_world.forward);
+					real corona_screen_x = dot_product3d(&eye_to_corona_vector, &render.projection.view_to_world.left);
+					real corona_screen_rotation = arctangent(corona_screen_y, corona_screen_x);
 					long reflection_index;
 
 					if (lens_flare->time_color_animation.count > 0)
