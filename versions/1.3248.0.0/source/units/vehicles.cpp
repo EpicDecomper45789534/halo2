@@ -2652,7 +2652,12 @@ real_vector3d *compute_acceleration(real_vector3d const *current_velocity, real_
 	real dot;
 
 	subtract_vectors3d(desired_velocity, current_velocity, acceleration);
-	scale_vector3d(acceleration, 1.0f / dt, acceleration);
+	real inverse_dt = 1.0f / dt;
+
+	/* scale_vector3d, written out: the cast decides the order of the operands where update_alien_fighter_physics expands this */
+	acceleration->i = inverse_dt * acceleration->i;
+	acceleration->j = (real)(inverse_dt * acceleration->j);
+	acceleration->k = inverse_dt * acceleration->k;
 
 	dot = dot_product3d(acceleration, desired_velocity);
 	if (dot > _real_epsilon)
