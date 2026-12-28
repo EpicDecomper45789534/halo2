@@ -1640,3 +1640,6 @@ constant 0x00800000 units.obj
 
 # units.obj
 ?profile_section_unit_damage_aftermath@?1??unit_damage_aftermath@@YIXJPAUdamage_data@@KMMF@Z@4Uprofile_section@@A = 0x002DCC20 units.obj size:0x5F8
+
+# rasterizer_xbox_models.obj
+constant 0x009E9EF8 rasterizer_xbox_models.obj

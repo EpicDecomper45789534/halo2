@@ -540,39 +540,49 @@ void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXEL
 		};
 		bool is_spherical = light_type_is_spherical(global_rasterizer_state.light.type);
 		unsigned long overbright = overbrighten_shifts[global_rasterizer_state.light.overbrighten_scale];
+		unsigned long specular_color = real_rgb_color_to_pixel32(&global_rasterizer_state.light.constants.specular_color);
 
+		long stage_count = 0;
 		pixel_shader->PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_NONE);
-		pixel_shader->PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2 | PS_INPUTMAPPING_EXPAND_NORMAL);
-		pixel_shader->PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_AB_DOT_PRODUCT | PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
-		pixel_shader->PSRGBInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2 | PS_INPUTMAPPING_HALFBIAS_NEGATE);
-		pixel_shader->PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_T0, PS_REGISTER_T1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
-		pixel_shader->PSAlphaInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R0, PS_REGISTER_ONE);
-		pixel_shader->PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_SHIFTLEFT_1);
-		pixel_shader->PSRGBInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_V0, PS_REGISTER_R1 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_V1);
-		pixel_shader->PSRGBOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY);
-		pixel_shader->PSAlphaInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_ONE, PS_REGISTER_T1 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_ONE);
-		pixel_shader->PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTLEFT_1);
-		pixel_shader->PSConstant0[3] = real_rgb_color_to_pixel32(&global_rasterizer_state.light.constants.specular_color);
-		pixel_shader->PSRGBInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R1, PS_REGISTER_C0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		pixel_shader->PSRGBOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2 | PS_INPUTMAPPING_EXPAND_NORMAL);
+		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_AB_DOT_PRODUCT | PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
+		stage_count++;
+		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2 | PS_INPUTMAPPING_HALFBIAS_NEGATE);
+		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_T0, PS_REGISTER_T1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
+		pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R0, PS_REGISTER_ONE);
+		pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_SHIFTLEFT_1);
+		stage_count++;
+		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_V0, PS_REGISTER_R1 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_V1);
+		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY);
+		pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_ONE, PS_REGISTER_T1 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_ONE);
+		pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTLEFT_1);
+		stage_count++;
+		pixel_shader->PSConstant0[stage_count] = specular_color;
+		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R1, PS_REGISTER_C0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 
 		switch (pixel_shader_type - 15)
 		{
 		case 0:
 		case 1:
-			pixel_shader->PSAlphaInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-			pixel_shader->PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			pixel_shader->PSAlphaInputs[4] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-			pixel_shader->PSAlphaOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			pixel_shader->PSAlphaInputs[5] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-			pixel_shader->PSAlphaOutputs[5] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			stage_count++;
+			pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			stage_count++;
+			pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			stage_count++;
 			break;
 
 		case 2:
-			pixel_shader->PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			pixel_shader->PSAlphaInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-			pixel_shader->PSAlphaOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			pixel_shader->PSAlphaInputs[4] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			stage_count++;
+			pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			stage_count += 2;
 			break;
 
 		default:
@@ -580,9 +590,10 @@ void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXEL
 			break;
 		}
 
-		pixel_shader->PSRGBInputs[6] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R1, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		pixel_shader->PSRGBOutputs[6] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, overbright);
-		pixel_shader->PSCombinerCount = PS_COMBINERCOUNT(7, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
+		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R1, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, overbright);
+		stage_count++;
+		pixel_shader->PSCombinerCount = PS_COMBINERCOUNT(stage_count, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
 		pixel_shader->PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(is_spherical ? PS_REGISTER_ONE : (PS_REGISTER_FOG | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT), PS_REGISTER_EF_PROD, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader->PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 	}
@@ -1322,9 +1333,6 @@ static long rasterizer_shader_get_vertex_shader_index(long layer_index, long lig
 
 	switch (layer_index)
 	{
-	case _render_layer_none:
-		break;
-
 	case _render_layer_bumpaccum:
 	{
 		long vertex_shader_indices[] = { 28, 22, 23, 24, 25, 26, 27 };
@@ -1357,7 +1365,6 @@ static long rasterizer_shader_get_vertex_shader_index(long layer_index, long lig
 
 			case _shader_lighting_model_no_bump:
 			{
-lightmap_texture_no_bump:
 				long vertex_shader_indices[] = { 102, 100, 101, 102, 102, 102, 102 };
 
 				result = vertex_shader_indices[vertex_shader_class];
@@ -1518,12 +1525,7 @@ lightmap_texture_no_bump:
 	case _render_layer_lightaccum_diffuse:
 		if (light_type_is_spherical(global_rasterizer_state.light.type))
 		{
-			if (lighting_model == _shader_lighting_model_accumulated_bump)
-			{
-				/* Original shares the lightmap_indirect texture no-bump table block. */
-				goto lightmap_texture_no_bump;
-			}
-			else
+			if (lighting_model != _shader_lighting_model_accumulated_bump)
 			{
 				long vertex_shader_indices[] = { 149, 143, 144, 145, 146, 147, 148 };
 
@@ -1532,11 +1534,7 @@ lightmap_texture_no_bump:
 		}
 		else
 		{
-			if (lighting_model == _shader_lighting_model_accumulated_bump)
-			{
-				goto lightmap_texture_no_bump;
-			}
-			else
+			if (lighting_model != _shader_lighting_model_accumulated_bump)
 			{
 				long vertex_shader_indices[] = { 142, 136, 137, 138, 139, 140, 141 };
 
@@ -1548,11 +1546,7 @@ lightmap_texture_no_bump:
 	case _render_layer_lightaccum_specular:
 		if (light_type_is_spherical(global_rasterizer_state.light.type))
 		{
-			if (lighting_model == _shader_lighting_model_accumulated_bump)
-			{
-				goto lightmap_texture_no_bump;
-			}
-			else
+			if (lighting_model != _shader_lighting_model_accumulated_bump)
 			{
 				long vertex_shader_indices[] = { 163, 157, 158, 159, 160, 161, 162 };
 
@@ -1561,11 +1555,7 @@ lightmap_texture_no_bump:
 		}
 		else
 		{
-			if (lighting_model == _shader_lighting_model_accumulated_bump)
-			{
-				goto lightmap_texture_no_bump;
-			}
-			else
+			if (lighting_model != _shader_lighting_model_accumulated_bump)
 			{
 				long vertex_shader_indices[] = { 156, 150, 151, 152, 153, 154, 155 };
 

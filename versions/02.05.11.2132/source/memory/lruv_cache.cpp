@@ -272,10 +272,9 @@ long lruv_block_new(lruv_cache *cache, long size, long minimum_age)
 						hole->last_used_frame_index = last_used_frame_index;
 					}
 
-					long new_page_count = hole->page_count + page_count;
-					hole->page_count = new_page_count;
+					hole->page_count += page_count;
 
-					if (new_page_count >= desired_page_count)
+					if (hole->page_count >= desired_page_count)
 					{
 						bool use_this_hole = false;
 
@@ -288,13 +287,14 @@ long lruv_block_new(lruv_cache *cache, long size, long minimum_age)
 							switch (cache->hole_algorithm)
 							{
 							case _lruv_hole_algorithm_age:
-								use_this_hole = should_use_this_hole_age(cache, &holes[hole_index], &best_hole);
+							case _lruv_hole_algorithm_blend:
+								use_this_hole = should_use_this_hole_age(cache, hole, &best_hole);
 								break;
 							case _lruv_hole_algorithm_fragmentation:
 								use_this_hole = should_use_this_hole_fragmentation(cache, hole, &best_hole);
 								break;
 							default:
-								use_this_hole = should_use_this_hole_age(cache, &holes[hole_index], &best_hole);
+								match_unreachable(THIS_FILE, 376);
 								break;
 							}
 						}
