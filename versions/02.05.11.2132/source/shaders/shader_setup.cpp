@@ -216,28 +216,31 @@ static unsigned long const k_ps_constant_offsets[k_ps_constant_count] =
 	offsetof(D3DPIXELSHADERDEF, PSFinalCombinerConstant1)
 };
 
-static long g_shader_index;
-static long g_shader_pass_index;
-static long g_implementation_index;
-static s_shader_postprocess_definition_flat const *g_postprocess_definition;
-static s_shader_postprocess_implementation_flat const *g_postprocess_implementation;
-static s_shader_pass_postprocess_implementation_flat const *g_pass_implementation;
-static tag_block const *g_shader_parameters;
-static long g_vs_Vn_constant_count;
-static long g_vs_Cn_constant_count;
-static long g_state_count;
-static long g_postprocess_vs_Vn_constant_count;
-static long g_postprocess_vs_Cn_constant_count;
-static long g_postprocess_ps_constant_count;
-static long g_postprocess_texture_count;
-static long g_postprocess_override_state_count;
-static s_shader_postprocess_vs_constant_flat const *g_postprocess_vs_Vn_constants;
-static s_shader_postprocess_vs_constant_flat const *g_postprocess_vs_Cn_constants;
-static s_shader_postprocess_ps_constant_flat const *g_postprocess_ps_constants;
-static s_shader_postprocess_texture_flat const *g_postprocess_textures;
-static s_shader_postprocess_state_flat const *g_postprocess_override_states;
-static long g_postprocess_overlay_count;
-static s_shader_postprocess_overlay_flat const *g_postprocess_overlays;
+extern "C"
+{
+long g_shader_index;
+long g_shader_pass_index;
+long g_implementation_index;
+s_shader_postprocess_definition_flat const *g_postprocess_definition;
+s_shader_postprocess_implementation_flat const *g_postprocess_implementation;
+s_shader_pass_postprocess_implementation_flat const *g_pass_implementation;
+tag_block const *g_shader_parameters;
+long g_vs_Vn_constant_count;
+long g_vs_Cn_constant_count;
+long g_state_count;
+long g_postprocess_vs_Vn_constant_count;
+long g_postprocess_vs_Cn_constant_count;
+long g_postprocess_ps_constant_count;
+long g_postprocess_texture_count;
+long g_postprocess_override_state_count;
+s_shader_postprocess_vs_constant_flat const *g_postprocess_vs_Vn_constants;
+s_shader_postprocess_vs_constant_flat const *g_postprocess_vs_Cn_constants;
+s_shader_postprocess_ps_constant_flat const *g_postprocess_ps_constants;
+s_shader_postprocess_texture_flat const *g_postprocess_textures;
+s_shader_postprocess_state_flat const *g_postprocess_override_states;
+long g_postprocess_overlay_count;
+s_shader_postprocess_overlay_flat const *g_postprocess_overlays;
+}
 s_shader_submit_state *g_submit_state;
 
 /* ---------- prototypes */
@@ -325,7 +328,7 @@ static long shader_setup_fill_default_vs_Cn_constants(bool *dirty, real_vector4d
 		if ((g_submit_state->new_pass || g_submit_state->vs_Cn_dirty[index]) &&
 			!g_submit_state->vs_Cn_set[index])
 		{
-			real_vector4d const *src = &((real_vector4d const *)g_pass_implementation->vs_Cn_constant_data.address)[index];
+			real_vector4d const *src = TAG_BLOCK_GET_ELEMENT(&g_pass_implementation->vs_Cn_constant_data, index, real_vector4d);
 
 			dirty[index] = true;
 			values[index] = *src;
@@ -945,10 +948,10 @@ void shader_setup_submit(long shader_index, long global_lighting_model_index, lo
 	g_shader_pass_index = pass->shader_pass.index;
 	g_pass_implementation = pass_implementation;
 	g_postprocess_definition = postprocess_definition;
-	g_submit_state = state;
 	g_shader_index = shader_index;
 	g_implementation_index = implementation_index;
 	g_postprocess_implementation = postprocess_implementation;
+	g_submit_state = state;
 
 	switch (tag_get_group_tag(shader_index))
 	{
@@ -1025,7 +1028,7 @@ void shader_setup_submit(long shader_index, long global_lighting_model_index, lo
 
 	g_postprocess_overlay_count = g_postprocess_implementation->overlays.count;
 
-	if (g_postprocess_overlay_count == 0)
+	if (g_postprocess_implementation->overlays.count == 0)
 	{
 		g_postprocess_overlays = NULL;
 	}

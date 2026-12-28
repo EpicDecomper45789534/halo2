@@ -130,17 +130,22 @@ void havok_initialize_for_new_map()
 	filter->removeReference();
 }
 
+static inline void hk_safe_remove_reference(hkWorld **object)
+{
+	if (*object)
+	{
+		(*object)->removeReference();
+		*object = NULL;
+	}
+}
+
 void havok_dispose_from_old_map()
 {
 	g_object_indices.clearAndDeallocate();
 
 	havok_debug_dispose_from_old_map();
 
-	if (g_world != NULL)
-	{
-		g_world->removeReference();
-		g_world = NULL;
-	}
+	hk_safe_remove_reference(&g_world);
 }
 
 void havok_initialize_for_new_structure_bsp()
@@ -385,12 +390,9 @@ void havok_update(real dt)
 				{
 					error(_error_silent, "a havok simulated object fell outside of the map");
 					entity->forceDeactivate();
-					SET_FLAG(object->object.flags, _object_at_rest_bit, true);
+					active = false;
 				}
-				else
-				{
-					SET_FLAG(object->object.flags, _object_at_rest_bit, !active);
-				}
+				SET_FLAG(object->object.flags, _object_at_rest_bit, !active);
 
 				profile_exit(profile_section_havok_update_object);
 			}
@@ -410,8 +412,8 @@ static void havok_get_entity_and_island_counts(long *active_island_count, long *
 	if (g_world)
 	{
 		c_havok_world_inspector const *world = static_cast<c_havok_world_inspector const *>(g_world);
-		hkArray<hkSimulationIsland *> const &inactive_islands = world->getInactiveSimulationIslands();
 		hkArray<hkSimulationIsland *> const &active_islands = world->getActiveSimulationIslands();
+		hkArray<hkSimulationIsland *> const &inactive_islands = world->getInactiveSimulationIslands();
 		long inactive_island_count = inactive_islands.getSize();
 		long inactive_entity_count = 0;
 
@@ -629,7 +631,7 @@ void havok_object_delete(long object_index)
 {
 	if (havok_object_get_entity(object_index))
 	{
-		hkRigidBody *entity = havok_object_disconnect_entity(object_index);
+		hkEntity *entity = havok_object_disconnect_entity(object_index);
 		long index;
 
 		match_assert(THIS_FILE, 856, g_world);

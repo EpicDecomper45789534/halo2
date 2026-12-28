@@ -1590,3 +1590,18 @@ _default_light_definitions = 0x002791C0 render_lights.obj size:0x4C0
 ?profile_section_render_lights@?4??render_lights@@YIXXZ@4Uprofile_section@@A = 0x002EF838 render_lights.obj size:0x5F8
 
 # render_visibility.obj
+
+# ai_communication.obj
+_communication_recipient_default_look_priorities = 0x002ADE3C ai_communication.obj size:0x10
+_communication_player_speaking_priorities = 0x002ADE4C ai_communication.obj size:0x14
+_communication_timer_tolerances = 0x002ADE60 ai_communication.obj size:0x140
+_communication_play_delays = 0x002ADFA0 ai_communication.obj size:0x14
+_communication_player_rating_low_priority = 0x002ADFC4 ai_communication.obj size:0x4
+
+# havok.obj
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# render_visibility.obj

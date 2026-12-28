@@ -1017,25 +1017,24 @@ static bool environment_dpndnt_light_begin_material(structure_cluster const *clu
 		{
 			_shader_environment const *environment = &((shader_environment const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_environment))->environment;
 			bool draw_specular = !TEST_FLAG(global_rasterizer_state.light.definition->flags, _light_no_specular_bit);
-			real_rgb_color specular_color;
-			real_rgb_color diffuse_color;
 			real diffuse_bloom;
 			real specular_bloom;
+			real_rgb_color specular_colors[2];
 
 			if (draw_specular)
 			{
-				diffuse_color = specular_color = global_rasterizer_state.light.constants.specular_color;
-				diffuse_color.red *= environment->specular.view_perpendicular_color.red * environment->specular.brightness;
-				diffuse_color.green *= environment->specular.view_perpendicular_color.green * environment->specular.brightness;
-				diffuse_color.blue *= environment->specular.view_perpendicular_color.blue * environment->specular.brightness;
-				specular_color.red *= environment->specular.view_parallel_color.red * environment->specular.brightness;
-				specular_color.green *= environment->specular.view_parallel_color.green * environment->specular.brightness;
-				specular_color.blue *= environment->specular.view_parallel_color.blue * environment->specular.brightness;
+				specular_colors[0] = specular_colors[1] = global_rasterizer_state.light.constants.specular_color;
+				specular_colors[0].red *= environment->specular.view_perpendicular_color.red * environment->specular.brightness;
+				specular_colors[0].green *= environment->specular.view_perpendicular_color.green * environment->specular.brightness;
+				specular_colors[0].blue *= environment->specular.view_perpendicular_color.blue * environment->specular.brightness;
+				specular_colors[1].red *= environment->specular.view_parallel_color.red * environment->specular.brightness;
+				specular_colors[1].green *= environment->specular.view_parallel_color.green * environment->specular.brightness;
+				specular_colors[1].blue *= environment->specular.view_parallel_color.blue * environment->specular.brightness;
 			}
 			else
 			{
-				diffuse_color = *global_real_rgb_black;
-				specular_color = *global_real_rgb_black;
+				specular_colors[0] = *global_real_rgb_black;
+				specular_colors[1] = *global_real_rgb_black;
 			}
 
 			if (environment->flags & FLAG(_shader_environment_no_bloom_bit))
@@ -1057,8 +1056,8 @@ static bool environment_dpndnt_light_begin_material(structure_cluster const *clu
 				}
 			}
 
-			IDirect3DDevice8_SetVertexData4f(global_d3d_device, 10, diffuse_color.red, diffuse_color.green, diffuse_color.blue, diffuse_bloom);
-			IDirect3DDevice8_SetVertexData4f(global_d3d_device, 11, specular_color.red, specular_color.green, specular_color.blue, specular_bloom);
+			IDirect3DDevice8_SetVertexData4f(global_d3d_device, 10, specular_colors[0].red, specular_colors[0].green, specular_colors[0].blue, diffuse_bloom);
+			IDirect3DDevice8_SetVertexData4f(global_d3d_device, 11, specular_colors[1].red, specular_colors[1].green, specular_colors[1].blue, specular_bloom);
 
 			draw = true;
 		}
@@ -1169,7 +1168,6 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 					real primary_animation = periodic_function_evaluate(illumination->primary_animation_function, (global_frame_parameters.time + illumination->primary_animation_phase) / illumination->primary_animation_period);
 					real secondary_animation = periodic_function_evaluate(illumination->secondary_animation_function, (global_frame_parameters.time + illumination->secondary_animation_phase) / illumination->secondary_animation_period);
 					rasterizer_screen_effect_bloom_parameters bloom_parameters;
-
 					real intensity;
 
 					plasma_animation = periodic_function_evaluate(illumination->plasma_animation_function, (global_frame_parameters.time + illumination->plasma_animation_phase) / illumination->plasma_animation_period);
@@ -1177,8 +1175,11 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 
 					scale_vector3d((real_vector3d const *)&illumination->primary_off_color, (1.0f - primary_animation) * intensity, (real_vector3d *)&primary_color);
 					scale_vector3d((real_vector3d const *)&illumination->secondary_off_color, (1.0f - secondary_animation) * intensity, (real_vector3d *)&secondary_color);
-					point_from_line3d((real_point3d const *)&primary_color, (real_vector3d const *)&illumination->primary_on_color, intensity * primary_animation, (real_point3d *)&primary_color);
-					point_from_line3d((real_point3d const *)&secondary_color, (real_vector3d const *)&illumination->secondary_on_color, intensity * secondary_animation, (real_point3d *)&secondary_color);
+					real primary_intensity = intensity * primary_animation;
+					real secondary_intensity = intensity * secondary_animation;
+
+					point_from_line3d((real_point3d const *)&primary_color, (real_vector3d const *)&illumination->primary_on_color, primary_intensity, (real_point3d *)&primary_color);
+					point_from_line3d((real_point3d const *)&secondary_color, (real_vector3d const *)&illumination->secondary_on_color, secondary_intensity, (real_point3d *)&secondary_color);
 					scale_vector3d((real_vector3d const *)&illumination->plasma_on_color, intensity, (real_vector3d *)&plasma_on_color);
 					scale_vector3d((real_vector3d const *)&illumination->plasma_off_color, intensity, (real_vector3d *)&plasma_off_color);
 					bloom_filter = illumination->bloom_color;
@@ -1189,7 +1190,6 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 				pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
 				pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(8, PS_COMBINERCOUNT_MUX_MSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-				pixel_shader.definition.PSConstant0[0] = real_alpha_to_pixel32(plasma_animation);
 				pixel_shader.definition.PSAlphaInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_C0 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE, PS_REGISTER_T1 | PS_INPUTMAPPING_HALFBIAS_NEGATE | PS_CHANNEL_ALPHA, PS_REGISTER_ONE);
 				pixel_shader.definition.PSAlphaOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
 				pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T1 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE, PS_REGISTER_C0 | PS_INPUTMAPPING_HALFBIAS_NEGATE | PS_CHANNEL_ALPHA, PS_REGISTER_ONE);
@@ -1216,6 +1216,7 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 				pixel_shader.definition.PSAlphaOutputs[7] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, 0);
 				pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0);
 				pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, 0);
+				pixel_shader.definition.PSConstant0[0] = real_alpha_to_pixel32(plasma_animation);
 				pixel_shader.definition.PSConstant0[3] = real_rgb_color_to_pixel32(&primary_color);
 				pixel_shader.definition.PSConstant1[3] = real_rgb_color_to_pixel32(&secondary_color);
 				pixel_shader.definition.PSConstant0[4] = real_rgb_color_to_pixel32(&plasma_on_color);

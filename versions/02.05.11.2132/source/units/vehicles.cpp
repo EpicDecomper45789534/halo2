@@ -325,7 +325,9 @@ void vehicle_update_control_direct_turn(long vehicle_index)
 	}
 	else
 	{
-		physics_variable_speed_update_seek(&vehicle->vehicle.speed, &vehicle_definition->vehicle.speed, physics_variable_speed_from_fraction(&vehicle_definition->vehicle.speed, vehicle->unit.throttle.i), 1.0f);
+		real throttle = vehicle->unit.throttle.i;
+
+		physics_variable_speed_update_seek(&vehicle->vehicle.speed, &vehicle_definition->vehicle.speed, physics_variable_speed_from_fraction(&vehicle_definition->vehicle.speed, throttle), 1.0f);
 		physics_variable_speed_update_seek(&vehicle->vehicle.slide, &vehicle_definition->vehicle.slide, physics_variable_speed_from_fraction(&vehicle_definition->vehicle.slide, vehicle->unit.throttle.j), 1.0f);
 	}
 

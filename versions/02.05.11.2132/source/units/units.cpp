@@ -425,9 +425,13 @@ bool unit_update(long unit_index)
 	unit_datum *unit = unit_get(unit_index);
 	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
 	bool update_time = false;
-	bool jetpacking = false;
-	bool toggle_integrated_light = false;
-	bool allow_integrated_lights = game_engine_allow_integrated_lights(unit_index);
+	bool toggle_integrated_light;
+	bool jetpacking;
+	bool allow_integrated_lights;
+
+	jetpacking = false;
+	toggle_integrated_light = false;
+	allow_integrated_lights = game_engine_allow_integrated_lights(unit_index);
 
 	profile_enter(profile_section_unit_update);
 
@@ -535,18 +539,28 @@ bool unit_update(long unit_index)
 					{
 						anim = gunner_unit->object.animation.get_animation();
 
-						if (anim && gunner_unit->object.animation.get_frame_index() <= animation_key_frame_index(anim))
+						if (anim)
 						{
-							enter_or_exit_blocked = true;
+							long frame_index = gunner_unit->object.animation.get_frame_index();
+
+							if (frame_index <= animation_key_frame_index(anim))
+							{
+								enter_or_exit_blocked = true;
+							}
 						}
 					}
 					else if (state_name == _string_id_exit)
 					{
 						anim = gunner_unit->object.animation.get_animation();
 
-						if (anim && gunner_unit->object.animation.get_frame_index() >= animation_key_frame_index(anim))
+						if (anim)
 						{
-							enter_or_exit_blocked = true;
+							long frame_index = gunner_unit->object.animation.get_frame_index();
+
+							if (frame_index >= animation_key_frame_index(anim))
+							{
+								enter_or_exit_blocked = true;
+							}
 						}
 					}
 
@@ -3124,11 +3138,25 @@ static bool unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 		}
 		else
 		{
-			interrupt = !TEST_FLAG(unit->object.damage_flags, _object_dead_bit) &&
-				unit->object.parent_object_index == NONE &&
-				(unit_animation_state_interruptable(unit_index, state_name) ||
-				(unit->object.animation.get_state_name() == _string_id_h_ping &&
-				unit->object.animation.get_frame_time() > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks));
+			interrupt = false;
+
+			if (!TEST_FLAG(unit->object.damage_flags, _object_dead_bit) &&
+				unit->object.parent_object_index == NONE)
+			{
+				if (unit_animation_state_interruptable(unit_index, state_name))
+				{
+					interrupt = true;
+				}
+				else if (unit->object.animation.get_state_name() == _string_id_h_ping)
+				{
+					real frame_time = unit->object.animation.get_frame_time();
+
+					if (frame_time > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks)
+					{
+						interrupt = true;
+					}
+				}
+			}
 		}
 
 		if (interrupt)

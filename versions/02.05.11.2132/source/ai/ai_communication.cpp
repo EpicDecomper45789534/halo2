@@ -1077,7 +1077,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 				if (communication_timer_tolerances[priority][rating][_communication_timer_chatter] > 0.0f)
 				{
-					short chatter_ticks = (short)(communication_timer_tolerances[priority][rating][_communication_timer_chatter] * TICKS_PER_SECOND - time_since_chatter[team_index]);
+					short chatter_ticks = (short)((communication_timer_tolerances[priority][rating][_communication_timer_chatter] * TICKS_PER_SECOND) - time_since_chatter[team_index]);
 
 					if (chatter_ticks > 0)
 					{
@@ -1089,7 +1089,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 				if (communication_timer_tolerances[priority][rating][_communication_timer_talk] > 0.0f)
 				{
-					short talk_ticks = (short)(communication_timer_tolerances[priority][rating][_communication_timer_talk] * TICKS_PER_SECOND - time_since_talk[team_index]);
+					short talk_ticks = (short)((communication_timer_tolerances[priority][rating][_communication_timer_talk] * TICKS_PER_SECOND) - time_since_talk[team_index]);
 
 					if (talk_ticks > 0)
 					{
@@ -1101,7 +1101,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 				if (communication_timer_tolerances[priority][rating][_communication_timer_shout] > 0.0f)
 				{
-					short shout_ticks = (short)(communication_timer_tolerances[priority][rating][_communication_timer_shout] * TICKS_PER_SECOND - time_since_shout[team_index]);
+					short shout_ticks = (short)((communication_timer_tolerances[priority][rating][_communication_timer_shout] * TICKS_PER_SECOND) - time_since_shout[team_index]);
 
 					if (shout_ticks > 0)
 					{
@@ -2046,7 +2046,8 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 
 						unit_get_head_position(selected_possibility->protagonist_unit_index, &protagonist_head_position);
 						unit_get_head_position(selected_possibility->target_unit_index, &target_head_position);
-						vector_from_points2d((real_point2d *)&protagonist_head_position, (real_point2d *)&target_head_position, &alignment_vector);
+						alignment_vector.i = target_head_position.x - protagonist_head_position.x;
+						alignment_vector.j = target_head_position.y - protagonist_head_position.y;
 
 						if (normalize2d(&alignment_vector) == 0.0f)
 						{
@@ -3005,7 +3006,8 @@ static short ai_communication_consider_speech(long unit_index, short communicati
 	{
 		long current_time = game_time_get();
 		short ticks_silent = (short)MAX(0, current_time - last_speech_time);
-		short tolerance_ticks = (short)(delay_ticks + communication_timer_tolerances[communication_priority][_communication_rating_normal][_communication_timer_unit] * TICKS_PER_SECOND);
+		real tolerance_seconds = communication_timer_tolerances[communication_priority][_communication_rating_normal][_communication_timer_unit];
+		short tolerance_ticks = (short)(delay_ticks + (tolerance_seconds * TICKS_PER_SECOND));
 
 		if (ticks_silent <= tolerance_ticks)
 		{

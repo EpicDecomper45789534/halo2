@@ -781,6 +781,8 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 			else if (shader_index != NONE)
 			{
 				_shader_stencilshadow const *stencilshadow= &((shader_stencilshadow const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_stencilshadow))->stencilshadow;
+				real_rgb_color specular_color;
+				real_rgb_color diffuse_color;
 				real diffuse_bloom;
 				real specular_bloom;
 
@@ -804,9 +806,6 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 						specular_bloom*= global_rasterizer_state.light.bloom;
 					}
 				}
-
-				real_rgb_color diffuse_color;
-				real_rgb_color specular_color;
 
 				if (specular_enabled)
 				{
@@ -1441,21 +1440,8 @@ void rasterizer_stencilshadow_fog_begin(void)
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
 		pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(2, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-		{
-			real_argb_color color;
-
-			color.alpha= atmospheric_density * global_window_parameters.fog.atmospheric_maximum_density;
-			color.red= global_window_parameters.fog.atmospheric_maximum_density;
-			color.green= global_window_parameters.fog.atmospheric_maximum_density;
-			color.blue= global_window_parameters.fog.atmospheric_maximum_density;
-			pixel_shader.definition.PSConstant0[0]= real_argb_color_to_pixel32(&color);
-
-			color.alpha= (1.0f - planar_density) * global_window_parameters.fog.planar_maximum_density;
-			color.red= planar_density * global_window_parameters.fog.planar_maximum_density;
-			color.green= planar_density * global_window_parameters.fog.planar_maximum_density;
-			color.blue= planar_density * global_window_parameters.fog.planar_maximum_density;
-			pixel_shader.definition.PSConstant1[0]= real_argb_color_to_pixel32(&color);
-		}
+		pixel_shader.definition.PSConstant0[0]= real_alpha_intensity_to_pixel32(atmospheric_density * global_window_parameters.fog.atmospheric_maximum_density, global_window_parameters.fog.atmospheric_maximum_density);
+		pixel_shader.definition.PSConstant1[0]= real_alpha_intensity_to_pixel32(planar_density * global_window_parameters.fog.planar_maximum_density, (1.0f - planar_density) * global_window_parameters.fog.planar_maximum_density);
 		pixel_shader.definition.PSAlphaInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_C1, PS_REGISTER_T1 | PS_CHANNEL_ALPHA, PS_REGISTER_C1 | PS_CHANNEL_ALPHA, PS_REGISTER_T1);
 		pixel_shader.definition.PSAlphaOutputs[0]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
 		pixel_shader.definition.PSRGBInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_C0 | PS_CHANNEL_ALPHA, PS_REGISTER_T0 | PS_CHANNEL_ALPHA, PS_REGISTER_C0, PS_REGISTER_T0 | PS_CHANNEL_ALPHA);
@@ -2200,8 +2186,8 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 				break;
 		}
 
-		sort_key->field_6= (word)shader_index;
 		sort_key->shader_pass_index= (word)((pass->shader_pass.index << 3) | sort_key->pad2);
+		sort_key->field_6= (word)shader_index;
 		sort_key->field_a= (word)packed.rendered_model_index;
 
 		switch (section->section_info.geometry_classification_OLD)
@@ -2221,6 +2207,10 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 		if (sort_key->pass_index == 2)
 		{
 			sort_key->field_8= (word)(packed.region_index | (packed.rendered_model_index << 4));
+		}
+		else
+		{
+			sort_key->field_8= 0xffff;
 		}
 	}
 
@@ -2370,13 +2360,11 @@ bool rasterizer_submit_geometry_section(geometry_section const *section, geometr
 		skinned_position_buffer= (D3DVertexBuffer *)rasterizer_memory_get_vertex_buffer(global_rasterizer_state.model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index)->hardware_format;
 	}
 
-	if (section_info->opaque_maximum_nodes_per_vertex == 0)
+	if (section_info->opaque_maximum_nodes_per_vertex == 0 &&
+		section_info->geometry_classification_OLD == _geometry_classification_skinned)
 	{
-		if (section_info->geometry_classification_OLD == _geometry_classification_skinned)
-		{
-			success= false;
-			return success;
-		}
+		success= false;
+		return success;
 	}
 
 	if (global_rasterizer_state.pass_index == _render_layer_transparent ||
