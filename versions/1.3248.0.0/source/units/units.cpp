@@ -119,6 +119,11 @@ enum
 	k_maximum_seats_per_unit = 64
 };
 
+enum
+{
+	k_seat_acceleration_memory_length = 6
+};
+
 /* unit_update_driver_and_gunner first looks for those who sit in a seat, then for those who are boarding one. */
 enum
 {
@@ -151,6 +156,10 @@ enum
 
 #undef TEST_FLAG
 #define TEST_FLAG(flags, bit) ((flags).test(bit))
+
+/* the difference is a real again in this file */
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
 
 /* ---------- types */
 
@@ -192,6 +201,10 @@ static void unit_take_item(long unit_index, long item_index);
 void unit_drop_item(long unit_index, long item_index, e_unit_drop_type drop_type);
 void unit_inventory_set_weapon_index(long unit_index, short inventory_index, long weapon_index, e_unit_drop_type drop_type);
 void unit_melee_sound(long unit_index, long damage_definition_index, c_global_material_type material_type, real_point3d const *position, real_vector3d const *normal);
+static void unit_align_facing_after_ping(long unit_index, real_vector2d const *alignment_vector);
+void unit_euler_axis_buildplan(real current_location, real current_velocity, real velocity_limit, real acceleration_limit, euler_axis_plan *plan);
+void unit_euler_axis_couple(euler_axis_plan *plan1, euler_axis_plan *plan2, real velocity_limit, real acceleration_limit);
+static bool unit_euler_axis_doplan(euler_axis_plan *plan, real delta_t, real current_location, real *out_location, real current_velocity, real *out_velocity);
 static void unit_flame_to_death(long unit_index);
 void unit_running_blind(long unit_index, real_vector3d *run_vector);
 void unit_update_predicted_vehicle(long unit_index);
@@ -219,6 +232,19 @@ bool weapon_prevents_gunning(long weapon_index);
 bool unit_seat_is_being_boarded(long parent_unit_index, short destination_seat_index);
 short object_get_markers_by_string_id_interpolated(long object_index, string_id name, object_marker *markers, short maximum_marker_count);
 real_point3d *object_get_center_of_mass_interpolated(long object_index, real_point3d *center_of_mass);
+
+bool unit_definition_is_flood(long unit_definition_index);
+bool unit_definition_is_brute(long unit_definition_index);
+void single_object_cause_damage(s_damage_data *damage_data, long object_index);
+bool ice_cream_flavor_is_gravity_throne(long vehicle_definition_index);
+void ice_cream_flavor_play_prophet_sound(real_point3d const *position);
+
+bool shell_flag_4(void);
+bool ice_cream_flavor_check_grunt_birthday(long unit_index);
+void unit_override_aiming_limits(real *angular_velocity_limit, real *angular_acceleration_limit);
+void ice_cream_flavor_play_sound(void);
+extern void (*g_h2a2_effect_new)(long definition_index, long object_index, long node_index, s_effect_vector const *effect_vectors, long effect_vector_count, bool *handled, string_id input_marker_name, long first_person_user_index);
+extern bool g_shell_menu_option_b;
 
 /* ---------- globals */
 
@@ -734,6 +760,156 @@ bool unit_can_use_weapon_in_seat(long unit_index, long desired_seat, long weapon
 	return can_use_weapon;
 }
 
+void unit_render_debug(long unit_index)
+{
+#ifdef TAG_BUILD
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+#else
+	unit_definition *unit_definition = NULL;
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition = unit_definition_get(unit->definition_index);
+#endif
+	long const k_string_size = 512;
+	char tempstring[k_string_size];
+
+	if (debug_objects_unit_vectors)
+	{
+		real_point3d head_position;
+		real_point3d body_position;
+
+		unit_get_camera_position(unit_index, &head_position);
+		object_get_origin(unit_index, &body_position);
+		body_position.z += 0.1f;
+
+		render_debug_vector(true, &head_position, &unit->unit.looking_vector, 1.3f * unit->object.bounding_sphere_radius, global_real_argb_blue);
+		render_debug_vector(true, &head_position, &unit->unit.aiming_vector, 1.2f * unit->object.bounding_sphere_radius, global_real_argb_red);
+		render_debug_vector(true, &body_position, &unit->unit.desired_facing_vector, 1.1f * unit->object.bounding_sphere_radius, global_real_argb_green);
+		render_debug_vector(true, &body_position, &unit->object.forward, 1.0f * unit->object.bounding_sphere_radius, global_real_argb_white);
+	}
+
+	if (debug_objects_unit_seats)
+	{
+		match_assert(THIS_FILE, 3852, unit_definition);
+
+		for (long seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
+		{
+			unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3874, unit_definition)->unit.seats, seat_index, unit_seat);
+			long const k_considered_entry_marker_count = 4;
+			object_marker entry_markers[k_considered_entry_marker_count];
+			long entry_marker_count = object_get_markers_by_string_id(unit_index, seat->entry_marker, entry_markers, k_considered_entry_marker_count);
+
+			for (long entry_marker_index = 0; entry_marker_index < entry_marker_count; entry_marker_index++)
+			{
+				object_marker *marker = &entry_markers[entry_marker_index];
+
+				render_debug_string_at_point(&marker->matrix.position, string_id_get_string_const(seat->label), global_real_argb_red);
+				render_debug_vector(true, &marker->matrix.position, &marker->matrix.forward, seat->entry_radius, global_real_argb_red);
+				render_debug_sphere(true, &marker->matrix.position, seat->entry_radius, global_real_argb_red);
+				render_debug_cone_outline(true, &marker->matrix.position, &marker->matrix.forward, seat->entry_radius, seat->entry_marker_cone_angle, global_real_argb_red);
+			}
+		}
+	}
+
+	if (debug_objects_unit_mouth_apeture)
+	{
+		real_point3d head_point;
+
+		unit_get_head_position(unit_index, &head_point);
+		render_debug_string_at_point(&head_point, csnzprintf(tempstring, k_string_size, "%.2f", unit->unit.mouth_aperture), global_real_argb_orange);
+	}
+
+	if (debug_objects_unit_firing)
+	{
+		real_point3d head_point;
+		long weapon_index = unit_get_current_primary_weapon(unit_index);
+		bool unit_firing = false;
+		bool weapon_user_busy = false;
+		bool weapon_firing = false;
+
+		unit_get_head_position(unit_index, &head_point);
+
+		unit_firing = TEST_BIT_64(unit->unit.control_flags, _unit_control_primary_weapon_primary_trigger_bit);
+		if (weapon_index != NONE)
+		{
+			weapon_datum *weapon = weapon_get(weapon_index);
+
+			weapon_firing = weapon->weapon.control_flags.test(_weapon_control_primary_trigger_bit);
+			weapon_user_busy = weapon->weapon.control_flags.test(_weapon_control_user_busy_bit);
+		}
+
+		render_debug_string_at_point(
+			&head_point,
+			csnzprintf(tempstring, k_string_size, "%s %s %s", unit_firing ? "unit-fire" : "", weapon_firing ? "weapon-fire" : "", weapon_user_busy ? "weapon-user-busy" : ""),
+			global_real_argb_blue);
+	}
+
+	if (debug_objects_unit_state)
+	{
+		unit_animation_render_debug(unit_index);
+	}
+
+	if (debug_objects_unit_lipsync_verbose)
+	{
+		lipsync_animation_render_debug(unit_index, true);
+	}
+	else if (debug_objects_unit_lipsync)
+	{
+		lipsync_animation_render_debug(unit_index, false);
+	}
+
+	if (debug_objects_unit_emotion)
+	{
+		emotion_animation_render_debug(unit_index);
+	}
+
+	if (debug_objects_unit_acceleration
+		&& (!realcmp(unit->unit.seat_acceleration.i, 0.0f) || !realcmp(unit->unit.seat_acceleration.j, 0.0f) || !realcmp(unit->unit.seat_acceleration.k, 0.0f)))
+	{
+		real_matrix4x3 origin;
+		unit_seat_acceleration acceleration_data;
+
+		if (unit_get_acceleration_origin_and_data(unit_index, &origin, &acceleration_data))
+		{
+			real_point3d head_point;
+			real x_accel_scale;
+			real y_accel_scale;
+			real z_accel_scale;
+			real top_scale;
+			real_argb_color const *color;
+
+			unit_get_head_position(unit_index, &head_point);
+
+			x_accel_scale = fabs(unit->unit.seat_acceleration.i);
+			y_accel_scale = fabs(unit->unit.seat_acceleration.j);
+			z_accel_scale = fabs(unit->unit.seat_acceleration.k);
+			top_scale = MAX(MAX(x_accel_scale, y_accel_scale), z_accel_scale);
+
+			color = global_real_argb_blue;
+			if (acceleration_data.action_limit != 0.0f && top_scale >= acceleration_data.action_limit)
+			{
+				color = global_real_argb_yellow;
+			}
+			if (acceleration_data.attachment_limit != 0.0f && top_scale >= acceleration_data.attachment_limit)
+			{
+				color = global_real_argb_red;
+			}
+
+			csnzprintf(tempstring, k_string_size, "accel= i:%.02f  j:%.02f  k:%.02f \r\nscale= %.02f\r\n",
+				unit->unit.seat_acceleration.i, unit->unit.seat_acceleration.j, unit->unit.seat_acceleration.k, top_scale);
+			render_debug_string_at_point(&head_point, tempstring, color);
+		}
+	}
+
+	if (debug_objects_unit_camera)
+	{
+		real_point3d camera_position;
+
+		unit_get_camera_position(unit_index, &camera_position);
+		render_debug_point(true, &camera_position, 0.2f, global_real_argb_cyan);
+	}
+}
+
 void unit_render_debug_indicator(long unit_index, real_argb_color const *color)
 {
 	/* the address of the color sets indicators of different colors apart */
@@ -1085,6 +1261,274 @@ long unit_get_ultimate_motion_control_unit_index(long unit_index)
 	}
 
 	return motion_control_unit_index;
+}
+
+static bool unit_euler_axis_doplan(
+	euler_axis_plan *plan,
+	real delta_t,
+	real current_location,
+	real *out_location,
+	real current_velocity,
+	real *out_velocity)
+{
+	bool stopped = plan->stopped;
+	real cur_location = current_location;
+	real cur_velocity = current_velocity;
+
+	if (!stopped)
+	{
+		real cur_t = delta_t;
+
+		if (cur_t > 0.0f && plan->accel_t > 0.0f)
+		{
+			real t = MIN(cur_t, plan->accel_t);
+			cur_location = cur_velocity * t + plan->accel_a * t * t / 2.0f + cur_location;
+			cur_velocity = plan->accel_a * t + cur_velocity;
+			cur_t -= t;
+		}
+
+		if (cur_t > 0.0f && plan->coast_t > 0.0f)
+		{
+			real t = MIN(cur_t, plan->coast_t);
+			cur_location = cur_velocity * t + cur_location;
+			cur_t -= t;
+		}
+
+		if (cur_t > 0.0f && plan->decel_t > 0.0f)
+		{
+			real t = MIN(cur_t, plan->decel_t);
+			cur_location = cur_velocity * t + plan->decel_a * t * t / 2.0f + cur_location;
+			cur_velocity = plan->decel_a * t + cur_velocity;
+			cur_t -= t;
+		}
+
+		if (cur_t > 0.0f)
+		{
+			stopped = true;
+		}
+	}
+
+	*out_location = cur_location;
+	*out_velocity = cur_velocity;
+
+	return stopped;
+}
+
+void unit_euler_aiming_update(
+	real_matrix4x3 const *orientation,
+	real_vector3d *aiming_vector,
+	real_vector3d const *desired_aiming_vector,
+	real dt,
+	real_vector3d *aiming_velocity,
+	real_rectangle2d const *aiming_bounds,
+	real angular_velocity_limit,
+	real angular_acceleration_limit)
+{
+	bool hit_target;
+	bool circular_yaw;
+	real current_velocity_magnitude;
+	real_vector3d achievable_desired_aiming_vector;
+	real_vector3d relative_aiming_vector;
+	real_vector3d relative_desired_aiming_vector;
+	real_vector3d relative_final_vector;
+	real_euler_angles2d aiming_angles;
+	real_euler_angles2d relative_angles;
+	real_euler_angles2d end_aiming_angles;
+	real_euler_angles2d desired_aiming_angles;
+	real_euler_angles2d angular_velocity;
+	real_euler_angles2d end_angular_velocity;
+	euler_axis_plan yaw_plan;
+	euler_axis_plan pitch_plan;
+
+	match_assert(THIS_FILE, 3237, angular_velocity_limit >= 0.0f);
+	match_assert(THIS_FILE, 3238, (angular_acceleration_limit > 0.0f) && (angular_acceleration_limit < 10000.0f));
+	match_assert(THIS_FILE, 3239, dt>0.0f);
+
+	if (orientation)
+	{
+		matrix4x3_inverse_transform_normal(orientation, aiming_vector, &relative_aiming_vector);
+		matrix4x3_inverse_transform_normal(orientation, desired_aiming_vector, &relative_desired_aiming_vector);
+	}
+	else
+	{
+		relative_aiming_vector = *aiming_vector;
+		relative_desired_aiming_vector = *desired_aiming_vector;
+	}
+
+	circular_yaw = aiming_bounds->x1 - aiming_bounds->x0 - 2.0f * _pi > -_real_epsilon;
+	euler_angles2d_from_vector3d(&aiming_angles, &relative_aiming_vector);
+	euler_angles2d_from_vector3d(&desired_aiming_angles, &relative_desired_aiming_vector);
+
+	{
+		bool achievable = true;
+
+		if (circular_yaw)
+		{
+			if (desired_aiming_angles.yaw < aiming_bounds->x0)
+			{
+				desired_aiming_angles.yaw += 2.0f * _pi;
+				match_assert(THIS_FILE, 3269, desired_aiming_angles.yaw <= aiming_bounds->x1);
+			}
+			else if (desired_aiming_angles.yaw > aiming_bounds->x1)
+			{
+				desired_aiming_angles.yaw -= 2.0f * _pi;
+				match_assert(THIS_FILE, 3274, desired_aiming_angles.yaw >= aiming_bounds->x0);
+			}
+		}
+		else
+		{
+			if (desired_aiming_angles.yaw < aiming_bounds->x0)
+			{
+				desired_aiming_angles.yaw = aiming_bounds->x0;
+				achievable = false;
+			}
+			else if (desired_aiming_angles.yaw > aiming_bounds->x1)
+			{
+				desired_aiming_angles.yaw = aiming_bounds->x1;
+				achievable = false;
+			}
+		}
+
+		if (desired_aiming_angles.pitch < aiming_bounds->y0)
+		{
+			desired_aiming_angles.pitch = aiming_bounds->y0;
+			achievable = false;
+		}
+		else if (desired_aiming_angles.pitch > aiming_bounds->y1)
+		{
+			desired_aiming_angles.pitch = aiming_bounds->y1;
+			achievable = false;
+		}
+
+		if (achievable)
+		{
+			achievable_desired_aiming_vector = *desired_aiming_vector;
+		}
+		else
+		{
+			vector3d_from_euler_angles2d(&achievable_desired_aiming_vector, &desired_aiming_angles);
+			if (orientation)
+			{
+				matrix4x3_transform_normal(orientation, &achievable_desired_aiming_vector, &achievable_desired_aiming_vector);
+				normalize3d(&achievable_desired_aiming_vector);
+			}
+		}
+	}
+
+	{
+		real_vector3d velocity_axis = *aiming_velocity;
+
+		current_velocity_magnitude = normalize3d(&velocity_axis);
+		if (current_velocity_magnitude != 0.0f)
+		{
+			real_vector3d rotated_aiming_vector = relative_aiming_vector;
+			real_euler_angles2d rotated_aiming_angles;
+			real rotation_angle = current_velocity_magnitude * dt;
+
+			rotate_vector_about_axis(&rotated_aiming_vector, &velocity_axis, sine(rotation_angle), cosine(rotation_angle));
+			euler_angles2d_from_vector3d(&rotated_aiming_angles, &rotated_aiming_vector);
+			angular_velocity.yaw = (rotated_aiming_angles.yaw - aiming_angles.yaw) / dt;
+			angular_velocity.pitch = (rotated_aiming_angles.pitch - aiming_angles.pitch) / dt;
+		}
+		else
+		{
+			angular_velocity.yaw = 0.0f;
+			angular_velocity.pitch = 0.0f;
+		}
+	}
+
+	relative_angles.yaw = aiming_angles.yaw - desired_aiming_angles.yaw;
+	relative_angles.pitch = aiming_angles.pitch - desired_aiming_angles.pitch;
+	if (circular_yaw)
+	{
+		if (relative_angles.yaw > _pi)
+		{
+			relative_angles.yaw -= 2.0f * _pi;
+		}
+		else if (relative_angles.yaw < -_pi)
+		{
+			relative_angles.yaw += 2.0f * _pi;
+		}
+	}
+
+	unit_euler_axis_buildplan(relative_angles.yaw, angular_velocity.yaw, angular_velocity_limit, angular_acceleration_limit, &yaw_plan);
+	unit_euler_axis_buildplan(relative_angles.pitch, angular_velocity.pitch, angular_velocity_limit, angular_acceleration_limit, &pitch_plan);
+	unit_euler_axis_couple(&yaw_plan, &pitch_plan, angular_velocity_limit, angular_acceleration_limit);
+
+	{
+		bool hit_yaw = unit_euler_axis_doplan(&yaw_plan, dt, relative_angles.yaw, &relative_angles.yaw, angular_velocity.yaw, &end_angular_velocity.yaw);
+		bool hit_pitch = unit_euler_axis_doplan(&pitch_plan, dt, relative_angles.pitch, &relative_angles.pitch, angular_velocity.pitch, &end_angular_velocity.pitch);
+
+		hit_target = hit_yaw && hit_pitch;
+	}
+
+	if (hit_target)
+	{
+		*aiming_vector = achievable_desired_aiming_vector;
+		*aiming_velocity = *global_zero_vector3d;
+	}
+	else
+	{
+		end_aiming_angles.yaw = desired_aiming_angles.yaw + relative_angles.yaw;
+		end_aiming_angles.pitch = desired_aiming_angles.pitch + relative_angles.pitch;
+
+		if (circular_yaw)
+		{
+			if (end_aiming_angles.yaw < aiming_bounds->x0)
+			{
+				end_aiming_angles.yaw += 2.0f * _pi;
+				match_assert(THIS_FILE, 3392, end_aiming_angles.yaw <= aiming_bounds->x1);
+			}
+			else if (end_aiming_angles.yaw > aiming_bounds->x1)
+			{
+				end_aiming_angles.yaw -= 2.0f * _pi;
+				match_assert(THIS_FILE, 3397, end_aiming_angles.yaw >= aiming_bounds->x0);
+			}
+		}
+		else
+		{
+			end_aiming_angles.yaw = PIN(end_aiming_angles.yaw, aiming_bounds->x0, aiming_bounds->x1);
+		}
+
+		end_aiming_angles.pitch = PIN(end_aiming_angles.pitch, aiming_bounds->y0, aiming_bounds->y1);
+
+		match_assert(THIS_FILE, 3406, (end_aiming_angles.yaw >= aiming_bounds->x0 - _real_epsilon) && (end_aiming_angles.yaw <= aiming_bounds->x1 + _real_epsilon));
+		match_assert(THIS_FILE, 3407, (end_aiming_angles.pitch >= aiming_bounds->y0 - _real_epsilon) && (end_aiming_angles.pitch <= aiming_bounds->y1 + _real_epsilon));
+
+		vector3d_from_euler_angles2d(&relative_final_vector, &end_aiming_angles);
+
+		{
+			real_euler_angles2d further_angles;
+			real_vector3d further_vector;
+			real dot;
+			real aiming_velocity_magnitude;
+
+			further_angles.yaw = (dt * end_angular_velocity.yaw) + end_aiming_angles.yaw;
+			further_angles.pitch = (dt * end_angular_velocity.pitch) + end_aiming_angles.pitch;
+			vector3d_from_euler_angles2d(&further_vector, &further_angles);
+
+			dot = dot_product3d(&relative_final_vector, &further_vector);
+			dot = PIN(dot, -1.0f, 1.0f);
+			cross_product3d(&relative_final_vector, &further_vector, aiming_velocity);
+			normalize3d(aiming_velocity);
+
+			aiming_velocity_magnitude = arccosine(dot) / dt;
+			aiming_velocity_magnitude = MIN(aiming_velocity_magnitude, angular_velocity_limit);
+			scale_vector3d(aiming_velocity, aiming_velocity_magnitude, aiming_velocity);
+		}
+
+		if (orientation)
+		{
+			matrix4x3_transform_normal(orientation, &relative_final_vector, aiming_vector);
+			normalize3d(aiming_vector);
+		}
+		else
+		{
+			*aiming_vector = relative_final_vector;
+		}
+	}
+
+	match_assert_valid_real_normal3d(THIS_FILE, 3449, aiming_vector);
 }
 
 bool unit_has_animation_to_enter_seat(long unit_index, long vehicle_index, short seat_index)
@@ -1951,6 +2395,82 @@ real unit_get_open_amount(long unit_index);
 
 /* new in 2007, the name is made up: true when one of the lines from a biped to an item is not blocked by the structure */
 
+bool unit_can_reach_item(long unit_index, long item_index)
+{
+	bool result = true;
+
+	if (TEST_BIT(_object_mask_biped, object_get_type(unit_index)) && TEST_BIT(_object_mask_item, object_get_type(item_index)))
+	{
+		unsigned long const collision_flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
+			FLAG(_collision_test_ignore_invisible_surfaces_bit) | FLAG(_collision_test_allow_early_out_bit);
+		real height;
+		real width;
+		real_point3d unit_upper_positions[3];
+		real_point3d unit_lower_positions[3];
+		real_point3d weapon_positions[3];
+		collision_result collision;
+
+		biped_get_physics_pill(unit_index, &unit_lower_positions[0], &height, &width);
+		unit_upper_positions[0] = unit_lower_positions[0];
+		unit_upper_positions[0].z += height;
+		item_get_ground_point(item_index, &weapon_positions[0]);
+
+		collision_log_begin_user(THIS_FILE, 679, _collision_user_units);
+
+		if (collision_test_line(collision_flags, &unit_upper_positions[0], &weapon_positions[0], unit_index, item_index, &collision) &&
+			collision_test_line(collision_flags, &unit_lower_positions[0], &weapon_positions[0], unit_index, item_index, &collision))
+		{
+			real_vector3d right;
+			real_vector3d unit_to_item;
+
+			vector_from_points3d(&unit_lower_positions[0], &weapon_positions[0], &unit_to_item);
+			cross_product3d(&unit_to_item, global_up3d, &right);
+
+			if (normalize3d(&right) == 0.0f)
+			{
+				right = *global_right3d;
+			}
+
+			real const unit_offset = 0.075f;
+
+			point_from_line3d(&unit_lower_positions[0], &right, unit_offset, &unit_lower_positions[1]);
+			point_from_line3d(&unit_lower_positions[0], &right, -unit_offset, &unit_lower_positions[2]);
+			point_from_line3d(&unit_upper_positions[0], &right, unit_offset, &unit_upper_positions[1]);
+			point_from_line3d(&unit_upper_positions[0], &right, -unit_offset, &unit_upper_positions[2]);
+
+			collision_result weapon_collision;
+			real const weapon_offset = 0.05f;
+			unsigned long const weapon_collision_flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
+				FLAG(_collision_test_ignore_invisible_surfaces_bit) | FLAG(_collision_test_try_to_keep_location_valid_bit);
+
+			point_from_line3d(&weapon_positions[0], &right, weapon_offset, &weapon_positions[1]);
+			point_from_line3d(&weapon_positions[0], &right, -weapon_offset, &weapon_positions[2]);
+
+			if (collision_test_line(weapon_collision_flags, &weapon_positions[0], &weapon_positions[1], unit_index, item_index, &weapon_collision))
+			{
+				weapon_positions[1] = weapon_collision.point;
+			}
+
+			if (collision_test_line(weapon_collision_flags, &weapon_positions[0], &weapon_positions[2], unit_index, item_index, &weapon_collision))
+			{
+				weapon_positions[2] = weapon_collision.point;
+			}
+
+			if (collision_test_line(collision_flags, &unit_upper_positions[1], &weapon_positions[1], unit_index, item_index, &collision) &&
+				collision_test_line(collision_flags, &unit_upper_positions[2], &weapon_positions[2], unit_index, item_index, &collision) &&
+				collision_test_line(collision_flags, &unit_lower_positions[1], &weapon_positions[1], unit_index, item_index, &collision) &&
+				collision_test_line(collision_flags, &unit_lower_positions[2], &weapon_positions[2], unit_index, item_index, &collision))
+			{
+				result = false;
+			}
+		}
+
+		collision_log_end_user(THIS_FILE, 752);
+	}
+
+	return result;
+}
+
 void unit_kill(long unit_index)
 {
 	if (unit_index != NONE)
@@ -2317,6 +2837,50 @@ bool unit_compute_function_value(long unit_index, string_id function, real *valu
 
 string_id unit_get_best_seat_entrance_animation(long unit_index, long parent_unit_index, short seat_index, real_point3d *seat_marker_pos, real_point3d *animation_start_pos);
 
+string_id unit_get_best_seat_entrance_animation(long unit_index, long parent_unit_index, short seat_index, real_point3d *seat_marker_pos, real_point3d *animation_start_pos)
+{
+	unit_datum *unit = unit_get(unit_index);
+	unit_datum *parent_unit = unit_get(parent_unit_index);
+	unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+	match_assert(THIS_FILE, 2614, parent_unit_definition);
+	unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2616, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+	string_id entrance_animation = _string_id_invalid;
+	real closest_enter_distance = k_real_max;
+	real_matrix4x3 entrance_animation_root_matrix;
+	bool use_default_weapon = !parent_seat->flags.test(_unit_seat_allows_weapons_bit);
+	object_marker seat_marker;
+	real_matrix4x3 entrance_matrix;
+
+	if (object_get_markers_by_string_id(parent_unit_index, parent_seat->marker_name, &seat_marker, 1) != 0)
+	{
+		if (seat_marker_pos != NULL)
+		{
+			*seat_marker_pos = seat_marker.matrix.position;
+		}
+
+		for (long enter_index = 0; enter_index < NUMBEROF(unit_vehicle_enter_animation_names); enter_index++)
+		{
+			if (unit_animation_build_root_matrix_by_seat_and_state(unit_index, parent_seat->label, unit_vehicle_enter_animation_names[enter_index], use_default_weapon, FLAG(_allow_weapon_change_bit), &entrance_animation_root_matrix))
+			{
+				matrix4x3_multiply(&seat_marker.matrix, &entrance_animation_root_matrix, &entrance_matrix);
+
+				real squared_entrance_distance = distance_squared3d(&unit->object.bounding_sphere_center, &entrance_matrix.position);
+				if (squared_entrance_distance < closest_enter_distance || entrance_animation == NONE)
+				{
+					closest_enter_distance = squared_entrance_distance;
+					entrance_animation = unit_vehicle_enter_animation_names[enter_index];
+					if (animation_start_pos != NULL)
+					{
+						*animation_start_pos = entrance_matrix.position;
+					}
+				}
+			}
+		}
+	}
+
+	return entrance_animation;
+}
+
 bool unit_is_sprinting(long unit_index)
 {
 	bool is_sprinting = false;
@@ -2379,6 +2943,139 @@ short unit_get_all_seats(long unit_index, unit_seat_source *seat_array, short ma
 	unit_get_all_seats_internal(unit_index, seat_array, &index, max_number_of_seats);
 
 	return index;
+}
+
+void unit_record_damage(long unit_index, real damage, short damage_category, bool died, long damage_owner_player_index, short damage_owner_team_index, long damage_owner_object_index, unsigned char damage_reporting_info)
+{
+	unit_datum *unit = unit_get(unit_index);
+	bool attacker_exists = false;
+	long timestamp = game_time_get();
+
+	for (long attacker_index = 0; attacker_index < k_maximum_unit_attackers; attacker_index++)
+	{
+		if ((damage_owner_player_index != NONE && unit->unit.attackers[attacker_index].damage_owner_player_index == damage_owner_player_index) ||
+			(damage_owner_object_index != NONE && unit->unit.attackers[attacker_index].damage_owner_object_index == damage_owner_object_index))
+		{
+			unit->unit.attackers[attacker_index].damage_inflicted = unit->unit.attackers[attacker_index].damage_inflicted + damage;
+			unit->unit.attackers[attacker_index].game_time_stamp = timestamp;
+			unit->unit.attacker_damage_reporting_infos[attacker_index] = damage_reporting_info;
+			attacker_exists = true;
+		}
+	}
+
+	if (!attacker_exists)
+	{
+		short most_important_attacker_index;
+		short best_new_attacker_index = NONE;
+
+		for (long attacker_index = 0; attacker_index < k_maximum_unit_attackers; attacker_index++)
+		{
+			if (unit->unit.attackers[attacker_index].game_time_stamp == NONE)
+			{
+				best_new_attacker_index = (short)attacker_index;
+				break;
+			}
+		}
+
+		if (NONE == best_new_attacker_index)
+		{
+			most_important_attacker_index = 0;
+
+			for (long attacker_index = 1; attacker_index < k_maximum_unit_attackers; attacker_index++)
+			{
+				if (unit->unit.attackers[attacker_index].damage_inflicted > unit->unit.attackers[most_important_attacker_index].damage_inflicted)
+				{
+					most_important_attacker_index = (short)attacker_index;
+				}
+			}
+
+			best_new_attacker_index = NONE;
+
+			for (long attacker_index = 0; attacker_index < k_maximum_unit_attackers; attacker_index++)
+			{
+				if (attacker_index != most_important_attacker_index)
+				{
+					if (best_new_attacker_index == NONE ||
+						unit->unit.attackers[attacker_index].game_time_stamp < unit->unit.attackers[best_new_attacker_index].game_time_stamp)
+					{
+						best_new_attacker_index = (short)attacker_index;
+					}
+				}
+			}
+
+			match_assert(THIS_FILE, 5520, best_new_attacker_index!=NONE);
+		}
+
+		unit->unit.attackers[best_new_attacker_index].damage_owner_object_index = damage_owner_object_index;
+		unit->unit.attackers[best_new_attacker_index].damage_owner_player_index = damage_owner_player_index;
+		unit->unit.attackers[best_new_attacker_index].damage_inflicted = damage;
+		unit->unit.attackers[best_new_attacker_index].game_time_stamp = timestamp;
+		unit->unit.attacker_damage_reporting_infos[best_new_attacker_index] = damage_reporting_info;
+	}
+
+	if (died && damage_owner_team_index != NONE && game_team_is_enemy(unit->unit.team_index, damage_owner_team_index))
+	{
+		unit_datum *enemy_unit = NULL;
+		long enemy_unit_index = NONE;
+
+		if (damage_owner_player_index != NONE)
+		{
+			player_datum const *player = player_try_and_get(damage_owner_player_index);
+
+			if (player && player->unit_index != NONE)
+			{
+				enemy_unit_index = player->unit_index;
+				enemy_unit = unit_get(player->unit_index);
+			}
+		}
+
+		if (!enemy_unit)
+		{
+			enemy_unit_index = damage_owner_object_index;
+			enemy_unit = unit_try_and_get(damage_owner_object_index);
+		}
+
+		if (enemy_unit)
+		{
+			if (damage_category == _damage_category_vehicle)
+			{
+				if (enemy_unit->unit.motion_control_unit_index != NONE)
+				{
+					enemy_unit_index = enemy_unit->unit.motion_control_unit_index;
+					enemy_unit = unit_get(enemy_unit->unit.motion_control_unit_index);
+				}
+			}
+			else
+			{
+				if (enemy_unit->unit.weapon_control_unit_index != NONE)
+				{
+					enemy_unit_index = enemy_unit->unit.weapon_control_unit_index;
+					enemy_unit = unit_get(enemy_unit->unit.weapon_control_unit_index);
+				}
+			}
+
+			if (!enemy_unit->object.damage_flags.test(_object_dead_bit))
+			{
+				long current_time = game_time_get();
+
+				if (enemy_unit->unit.killing_spree_last_time == NONE ||
+					game_ticks_to_seconds((real)(current_time - enemy_unit->unit.killing_spree_last_time)) > MAXIMUM_KILLING_SPREE_INTERVAL)
+				{
+					enemy_unit->unit.killing_spree_count = 0;
+				}
+
+				enemy_unit->unit.killing_spree_count += 1;
+				enemy_unit->unit.killing_spree_last_time = current_time;
+#ifndef TAG_BUILD
+
+				if (ai_handle_killing_spree(enemy_unit_index, enemy_unit->unit.killing_spree_count))
+				{
+					enemy_unit->unit.killing_spree_count = 0;
+				}
+#endif
+			}
+		}
+	}
 }
 
 void unit_resurrect(long unit_index)
@@ -2986,6 +3683,75 @@ short unit_weapon_next_index(long unit_index, long desired_seat, short current_i
 
 void unit_toss_item(long unit_index, long item_index, string_id drop_marker, real toss_scale);
 
+void unit_toss_item(long unit_index, long item_index, string_id drop_marker, real toss_scale)
+{
+	unit_datum *unit = unit_get(unit_index);
+	item_datum *item = item_get(item_index);
+
+	if (drop_marker == _string_id_invalid || drop_marker == _string_id_empty_string)
+	{
+		object_marker marker;
+
+		if (object_get_markers_by_string_id(unit_index, _string_id_drop, &marker, 1))
+		{
+			drop_marker = _string_id_drop;
+		}
+		else
+		{
+			drop_marker = _string_id_right_hand;
+		}
+	}
+
+	object_attach_to_marker(unit_index, drop_marker, item_index, _string_id_empty_string);
+	object_detach(item_index);
+	item_maintain_z_up(item_index);
+
+	{
+		real_vector3d unit_velocity;
+		real_vector3d item_velocity;
+		real toss_velocity = (_real_random_range(get_random_seed_address(), "item-toss-magnitude", THIS_FILE, 8744, 0.8f, 1.2f));
+
+		item->object.translational_velocity = *global_zero_vector3d;
+		item->object.angular_velocity = *global_zero_vector3d;
+
+		_random_vector_in_cone3d(get_random_seed_address(), "item-toss-vector", THIS_FILE, 8749, &unit->unit.aiming_vector, 0.0f, (_pi / 8.0f) * toss_scale, &item_velocity);
+
+		real_vector3d const *toss_direction = &item_velocity;
+
+		scale_vector3d(toss_direction, toss_scale * toss_velocity, &item_velocity);
+
+		object_get_velocities(unit_index, &unit_velocity, NULL);
+		add_vectors3d(&item_velocity, &unit_velocity, &item_velocity);
+
+		if (!unit->object.physics_flags.test(_object_was_in_local_physics_bit))
+		{
+			real_vector3d *velocity = &item_velocity;
+
+			limit3d(velocity, k_maximum_tossed_item_speed);
+		}
+
+		item->item.ignore_object_index = unit_index;
+		item_accelerate(item_index, &item_velocity, false);
+	}
+
+	{
+		real_point3d center_of_mass;
+
+		if (object_force_inside_bsp(item_index, object_get_center_of_mass(unit_index, &center_of_mass), unit_index))
+		{
+		}
+#ifndef TAG_BUILD
+		else if (simulation_query_object_is_predicted(item_index))
+		{
+		}
+#endif
+		else if (game_is_campaign())
+		{
+			object_delete(item_index);
+		}
+	}
+}
+
 void unit_melee_sound(long unit_index, long damage_definition_index, c_global_material_type material_type, real_point3d const *position, real_vector3d const *normal)
 {
 	long weapon_index = unit_get_current_primary_weapon(unit_index);
@@ -3582,6 +4348,182 @@ bool unit_update_seats(long unit_index)
 	return awake;
 }
 
+static bool unit_in_third_person_seat(long unit_index)
+{
+	bool third_person_seat = false;
+
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.parent_object_index != NONE)
+		{
+			object_datum *parent_object = object_get(unit->object.parent_object_index);
+
+			if (FLAG(parent_object->object.object_identifier.get_type()) & _object_mask_unit)
+			{
+				unit_datum *parent_unit = (unit_datum *)parent_object;
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&_assert_return(unit_definition_get(parent_unit->definition_index), "((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index))))", THIS_FILE, 774)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+				third_person_seat = seat->flags.test(_unit_seat_third_person_on_enter_bit);
+			}
+		}
+	}
+
+	return third_person_seat;
+}
+
+static bool unit_should_clip_to_aiming_bounds(long unit_index)
+{
+	bool clip = true;
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.player_index != NONE
+		&& (unit->object.parent_object_index == NONE || unit_in_third_person_seat(unit_index)))
+	{
+		clip = false;
+	}
+
+	return clip;
+}
+
+static bool unit_update_aiming(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	bool awake = false;
+
+	unit_verify_vectors(unit_index, "unit-update-aiming");
+
+	if (!unit_definition->unit.flags.test(_unit_has_no_aiming_bit) && !unit->object.damage_flags.test(_object_dead_bit))
+	{
+		real_vector3d last_aiming_vector = unit->unit.aiming_vector;
+		real_vector3d last_looking_vector = unit->unit.looking_vector;
+		real modifier = unit->unit.aiming_speed == _unit_aiming_speed_casual ? unit_definition->unit.casual_aiming_modifier : 1.0f;
+		s_unit_animation *unit_animation_datum = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1844, unit)->unit.animation_storage);
+
+		{
+			real angular_velocity_limit = modifier * unit_definition->unit.aiming_velocity_maximum;
+			real angular_acceleration_limit = modifier * unit_definition->unit.aiming_acceleration_maximum;
+			real aiming_change;
+			real horizontal_aiming_change;
+
+			unit_override_aiming_limits(&angular_velocity_limit, &angular_acceleration_limit);
+
+			if (angular_velocity_limit == 0.0f && angular_acceleration_limit == 0.0f)
+			{
+				match_assert_valid_real_normal3d(THIS_FILE, 1855, &unit->unit.desired_aiming_vector);
+				unit->unit.aiming_vector = unit->unit.desired_aiming_vector;
+				if (unit_should_clip_to_aiming_bounds(unit_index))
+				{
+					unit_clip_vector_to_aiming_screen_bounds(unit_index, &unit->unit.aiming_vector, false);
+				}
+				unit->unit.aiming_velocity = *global_zero_vector3d;
+				unit_verify_vectors(unit_index, "unit-update-aim-set");
+			}
+			else if (unit_animation_datum->flags.test(_unit_animation_aiming_with_euler_screen_bit))
+			{
+				real_matrix4x3 object_matrix;
+
+				object_matrix.scale = 1.0f;
+				object_get_orientation(unit_index, &object_matrix.forward, &object_matrix.up);
+				cross_product3d(&object_matrix.up, &object_matrix.forward, &object_matrix.left);
+				object_matrix.position = *global_origin3d;
+				unit_euler_aiming_update(&object_matrix, &unit->unit.aiming_vector, &unit->unit.desired_aiming_vector, game_tick_length(),
+					&unit->unit.aiming_velocity, &unit_animation_datum->aiming_screen_bounds, angular_velocity_limit, angular_acceleration_limit);
+				unit_verify_vectors(unit_index, "unit-update-aim-euler");
+			}
+			else
+			{
+				angular_accelerate_to_position(&unit->unit.aiming_vector, &unit->unit.desired_aiming_vector, game_tick_length(),
+					&unit->unit.aiming_velocity, angular_velocity_limit, angular_acceleration_limit);
+				unit_verify_vectors(unit_index, "unit-update-aim-3d");
+			}
+
+			if (0.0f == unit_definition->unit.aiming_velocity_maximum)
+			{
+				aiming_change = 0.0f;
+				horizontal_aiming_change = 0.0f;
+			}
+			else
+			{
+				real_vector3d from;
+				real_vector3d to;
+
+				aiming_change = angle_between_vectors3d(&unit->unit.aiming_vector, &last_aiming_vector)
+					/ (game_tick_length() * unit_definition->unit.aiming_velocity_maximum);
+				aiming_change = PIN(aiming_change, 0.0f, 1.0f);
+
+				from = last_aiming_vector;
+				to = unit->unit.aiming_vector;
+				from.k = 0.0f;
+				to.k = 0.0f;
+				normalize3d_with_default(&from, global_up3d);
+				normalize3d_with_default(&to, global_up3d);
+				horizontal_aiming_change = angle_between_vectors3d(&from, &to)
+					/ (game_tick_length() * unit_definition->unit.aiming_velocity_maximum);
+				horizontal_aiming_change = PIN(horizontal_aiming_change, 0.0f, 1.0f);
+			}
+
+			unit->unit.aiming_change = (unsigned char)(aiming_change * 255.0f);
+			unit->unit.horizontal_aiming_change = (unsigned char)(horizontal_aiming_change * 255.0f);
+			match_assert_valid_real_normal3d(THIS_FILE, 1924, &unit->unit.aiming_vector);
+		}
+
+		{
+			real angular_velocity_limit = modifier * unit_definition->unit.looking_velocity_maximum;
+			real angular_acceleration_limit = modifier * unit_definition->unit.looking_acceleration_maximum;
+
+			unit_override_aiming_limits(&angular_velocity_limit, &angular_acceleration_limit);
+
+			if (angular_velocity_limit == 0.0f && angular_acceleration_limit == 0.0f)
+			{
+				unit->unit.looking_vector = unit->unit.desired_looking_vector;
+				unit_clip_vector_to_aiming_screen_bounds(unit_index, &unit->unit.looking_vector, true);
+				unit->unit.looking_velocity = *global_zero_vector3d;
+				unit_verify_vectors(unit_index, "unit-update-look-set");
+			}
+			else if (unit_animation_datum->flags.test(_unit_animation_looking_with_euler_screen_bit))
+			{
+				real_matrix4x3 object_matrix;
+
+				object_matrix.scale = 1.0f;
+				object_get_orientation(unit_index, &object_matrix.forward, &object_matrix.up);
+				object_matrix.forward = unit->unit.aiming_vector;
+				cross_product3d(&object_matrix.up, &object_matrix.forward, &object_matrix.left);
+				cross_product3d(&object_matrix.forward, &object_matrix.left, &object_matrix.up);
+				object_matrix.position = *global_origin3d;
+				unit_euler_aiming_update(&object_matrix, &unit->unit.looking_vector, &unit->unit.desired_looking_vector, game_tick_length(),
+					&unit->unit.looking_velocity, &unit_animation_datum->looking_screen_bounds, angular_velocity_limit, angular_acceleration_limit);
+				unit_verify_vectors(unit_index, "unit-update-look-euler");
+			}
+			else
+			{
+				angular_accelerate_to_position(&unit->unit.looking_vector, &unit->unit.desired_looking_vector, game_tick_length(),
+					&unit->unit.looking_velocity, angular_velocity_limit, angular_acceleration_limit);
+				unit_verify_vectors(unit_index, "unit-update-look-3d");
+			}
+
+			match_assert_valid_real_normal3d(THIS_FILE, 1982, &unit->unit.looking_vector);
+		}
+
+		if (!realcmp(last_aiming_vector.i, unit->unit.aiming_vector.i)
+			|| !realcmp(last_aiming_vector.j, unit->unit.aiming_vector.j)
+			|| !realcmp(last_aiming_vector.k, unit->unit.aiming_vector.k)
+			|| !realcmp(last_looking_vector.i, unit->unit.looking_vector.i)
+			|| !realcmp(last_looking_vector.j, unit->unit.looking_vector.j)
+			|| !realcmp(last_looking_vector.k, unit->unit.looking_vector.k))
+		{
+			awake = true;
+			object_set_requires_motion(unit_index);
+		}
+
+		unit_verify_vectors(unit_index, "unit-update-postaiming");
+	}
+
+	return awake;
+}
+
 bool unit_update_damage(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -3940,6 +4882,167 @@ void unit_handle_region_destroyed(long unit_index, short region_index, unsigned 
 	if (unit->object.damage_flags.test(_object_dead_bit))
 	{
 	}
+}
+
+static bool unit_apply_ping(long unit_index, long ping_type, short body_part, real_vector3d const *damage_vector)
+{
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+	real ping_angle = 0.0f;
+	real_vector2d alignment_vector;
+	bool align_facing = false;
+	short damage_direction;
+	bool set_impulse = false;
+	bool result = false;
+
+	match_assert(THIS_FILE, 4729, ping_type>_unit_ping_none && ping_type<k_unit_ping_count);
+
+	if (damage_vector)
+	{
+		real_vector2d direction = *(real_vector2d const *)damage_vector;
+		real_vector2d facing = *(real_vector2d const *)&unit->object.forward;
+
+		if (normalize2d(&direction) > 0.0f && normalize2d(&facing) > 0.0f)
+		{
+			ping_angle = signed_angle_between_vectors2d(&direction, &facing);
+
+			if (!unit_definition->unit.flags.test(_unit_does_not_reorient_during_pings_bit) &&
+				unit->object.object_identifier.get_type() == _object_type_biped &&
+				unit->object.parent_object_index == NONE &&
+				unit_action_get_current_posture(unit_index) == NONE)
+			{
+				alignment_vector = direction;
+				align_facing = true;
+			}
+		}
+	}
+
+	if ((real)fabs(ping_angle) < 0.25f * _pi)
+	{
+		damage_direction = _animation_damage_direction_back;
+	}
+	/* 123.75 degrees: the program has the float below 0.6875f * _pi, so the original wrote it as a sum; which one is a guess */
+	else if ((real)fabs(ping_angle) > _pi - 0.3125f * _pi)
+	{
+		damage_direction = _animation_damage_direction_front;
+	}
+	else if (ping_angle > 0.0f)
+	{
+		damage_direction = _animation_damage_direction_left;
+	}
+	else
+	{
+		damage_direction = _animation_damage_direction_right;
+	}
+
+	if (game_is_multiplayer() && body_part == _damage_part_head && ping_type == _unit_ping_death_hard)
+	{
+		damage_direction = _animation_damage_direction_left;
+	}
+
+	if (body_part == NONE)
+	{
+		body_part = _damage_part_gut;
+	}
+
+	bool animating = unit_animation_set_ping_animation(unit_index, ping_type, damage_direction, body_part, &set_impulse, &damage_direction, &body_part);
+
+	if (animating || ping_type >= _unit_ping_death)
+	{
+		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4797, unit)->unit.animation_storage);
+
+		if (set_impulse)
+		{
+			object_start_interpolation(unit_index, k_short_interpolation_time);
+			unit_animation->flags.set(_unit_animation_postpone_weapon_ik_until_interpolation_ends_bit, true);
+		}
+
+		if (ping_type >= _unit_ping_death)
+		{
+			long primary_weapon_index = unit_get_current_primary_weapon(unit_index);
+			long secondary_weapon_index = unit_get_current_secondary_weapon(unit_index);
+
+			if (set_impulse &&
+				ping_type != _unit_ping_death_flying &&
+				(primary_weapon_index == NONE || !weapon_must_be_readied(primary_weapon_index)) &&
+				(secondary_weapon_index == NONE || !weapon_must_be_readied(secondary_weapon_index)))
+			{
+				real key_time = unit_animation_get_primary_key_time(unit_index);
+				real drop_time;
+
+				if (key_time >= 0.0f)
+				{
+					drop_time = key_time;
+				}
+				else
+				{
+					real animation_duration;
+
+					unit_animation_get_animation_time(unit_index, &animation_duration);
+					drop_time = _real_random_range(get_random_seed_address(), "weapon-drop-delay", THIS_FILE, 4828, (animation_duration / 4.0f), (3.0f * animation_duration / 4.0f));
+				}
+
+				unit->unit.weapon_drop_delay_ticks = (char)game_seconds_to_ticks_round(drop_time);
+				unit->unit.weapon_drop_delay_ticks = MAX(unit->unit.weapon_drop_delay_ticks, 1);
+			}
+			else
+			{
+				unit->unit.weapon_drop_delay_ticks = 0;
+			}
+
+			unit_animation->flags.set(_unit_animation_fallen_on_front_bit, damage_direction == _animation_damage_direction_back);
+
+			if (!animating)
+			{
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4851, unit)->object.animation_manager);
+
+				animation_manager->pause_playback(true);
+				unit_animation->flags.set(_unit_animation_ignore_translation_bit, true);
+
+				if (unit_definition->unit.flags.test(_unit_is_destroyed_after_dying_bit))
+				{
+#ifndef TAG_BUILD
+					if (simulation_query_object_is_predicted(unit_index))
+					{
+						/* the authority destroys it */
+					}
+					else
+#endif
+					{
+						object_destroy(unit_index);
+					}
+				}
+			}
+		}
+
+		if (align_facing)
+		{
+			real_vector2d adjusted_alignment_vector;
+
+			switch (damage_direction)
+			{
+			case _animation_damage_direction_back:
+				adjusted_alignment_vector = alignment_vector;
+				break;
+			case _animation_damage_direction_front:
+				set_real_vector2d(&adjusted_alignment_vector, -alignment_vector.i, -alignment_vector.j);
+				break;
+			case _animation_damage_direction_left:
+				set_real_vector2d(&adjusted_alignment_vector, -alignment_vector.j, alignment_vector.i);
+				break;
+			case _animation_damage_direction_right:
+				set_real_vector2d(&adjusted_alignment_vector, alignment_vector.j, -alignment_vector.i);
+				break;
+			default:
+				match_unreachable(THIS_FILE, 4887);
+				break;
+			}
+
+			unit_align_facing_after_ping(unit_index, &adjusted_alignment_vector);
+		}
+	}
+
+	return result;
 }
 
 void unit_handle_weapon_state_change(long unit_index, long weapon_index, long new_weapon_state)
@@ -4508,6 +5611,21 @@ bool unit_is_in_entering_state(long unit_index)
 	return result;
 }
 
+static void unit_align_facing_after_ping(long unit_index, real_vector2d const *alignment_vector)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->object.parent_object_index == NONE)
+	{
+		match_assert_valid_real_normal2d(THIS_FILE, 9818, alignment_vector);
+
+		set_real_vector3d(&unit->object.forward, alignment_vector->i, alignment_vector->j, 0.0f);
+		unit->object.up = *global_up3d;
+
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 9822, &unit->object.forward, &unit->object.up);
+	}
+}
+
 bool unit_has_weapon_with_flag(long unit_index, e_weapon_flags weapon_flag)
 {
 	unit_datum const *unit = unit_get(unit_index);
@@ -4963,6 +6081,243 @@ bool unit_seat_is_gunner(long vehicle_index, short seat_index)
 	return gunner;
 }
 
+void unit_cause_ai_melee_attack(long unit_index, short melee_type)
+{
+	if (!game_is_predicted())
+	{
+		unit_datum *unit = unit_get(unit_index);
+		unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+		long damage_definition_index;
+
+		switch (melee_type)
+		{
+		case _unit_melee_landing:
+			damage_definition_index = unit_definition->unit.landing_melee_damage.index;
+			break;
+		case _unit_melee_flurry:
+			damage_definition_index = unit_definition->unit.flurry_melee_damage.index;
+			break;
+		default:
+			damage_definition_index = unit_definition->unit.melee_damage.index;
+
+#ifndef TAG_BUILD
+			if (unit->unit.actor_index != NONE)
+			{
+				character_weapon_properties *weapon_properties = actor_weapon_properties_get(unit->unit.actor_index);
+
+				if (weapon_properties && weapon_properties->melee_damage.index != NONE)
+				{
+					damage_definition_index = weapon_properties->melee_damage.index;
+				}
+			}
+#endif
+
+			if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+			{
+				unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+				::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+				unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9195, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+				if (parent_seat->flags.test(_unit_seat_boarding_bit))
+				{
+					damage_definition_index = unit_definition->unit.boarding_melee_damage.index;
+				}
+			}
+			else
+			{
+				long current_weapon_index = unit_get_current_primary_weapon(unit_index);
+
+				if (current_weapon_index != NONE)
+				{
+					weapon_datum *weapon = weapon_get(current_weapon_index);
+					weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+					if (weapon_definition->weapon.flags.test(_weapon_non_players_use_melee_damage_bit))
+					{
+						damage_definition_index = weapon_definition->weapon.melee_attack_damage.index;
+					}
+				}
+			}
+			break;
+		}
+
+		if (damage_definition_index != NONE)
+		{
+			real_point3d melee_origin;
+			real_vector3d melee_direction = unit->object.forward;
+
+			switch (melee_type)
+			{
+			case _unit_melee_landing:
+				object_get_origin(unit_index, &melee_origin);
+				point_from_line3d(&melee_origin, global_up3d, 0.1f, &melee_origin);
+				break;
+			case _unit_melee_default:
+				{
+					object_marker marker;
+
+					if (object_get_markers_by_string_id(unit_index, _string_id_melee, &marker, 1) == 1)
+					{
+						collision_result collision;
+
+						melee_origin = marker.matrix.position;
+						melee_direction = marker.matrix.forward;
+
+						collision_log_begin_user(THIS_FILE, 9247, _collision_user_bipeds);
+
+						if (collision_test_line(_collision_test_for_melee_obstruction_flags, &unit->object.bounding_sphere_center, &melee_origin, unit_index, NONE, &collision))
+						{
+							melee_origin = unit->object.bounding_sphere_center;
+						}
+
+						collision_log_end_user(THIS_FILE, 9256);
+						break;
+					}
+					else
+					{
+						do {} while (0);
+					}
+				}
+			default:
+				melee_origin = unit->object.bounding_sphere_center;
+				break;
+			}
+
+			{
+				long primary_damage_object_index = NONE;
+				biped_datum *biped = biped_get(unit_index);
+				bool resurrected_flood = biped && biped->biped.unknown424[0] && unit_definition_is_flood(unit->definition_index);
+
+				if (resurrected_flood && biped->object.scale < 0.1f)
+				{
+					damage_definition_index = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->falling_damage, 0, s_game_globals_falling_damage)->maximum_distance_damage.index;
+				}
+
+				s_damage_data damage_data;
+
+
+				damage_data_new(&damage_data, damage_definition_index);
+				object_get_location(unit_index, &damage_data.location);
+				damage_compute_damage_owner_from_object_index(unit_index, &damage_data.damage_owner);
+				damage_data.damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_melee, _damage_reporting_modifier_none);
+				damage_data.origin = melee_origin;
+				damage_data.epicenter = unit->object.bounding_sphere_center;
+				damage_data.damage_creating_object_index = unit_index;
+				damage_data.area_of_effect_forward = melee_direction;
+
+				if (ice_cream_flavor_available((e_ice_cream_flavor)27) && unit_definition_is_brute(unit->definition_index))
+				{
+					damage_data.scale *= 2.0f;
+				}
+
+				if (ice_cream_flavor_available((e_ice_cream_flavor)33) && resurrected_flood)
+				{
+					damage_data.scale *= 2.0f;
+				}
+
+				if (resurrected_flood && biped->object.scale < 0.1f)
+				{
+					single_object_cause_damage(&damage_data, unit_index);
+				}
+				else
+				{
+					primary_damage_object_index = area_of_effect_cause_damage(&damage_data, unit_index);
+
+					if (primary_damage_object_index != NONE)
+					{
+						damage_data.global_material_type = object_get_default_material(primary_damage_object_index);
+					}
+
+					if (global_get_material(damage_data.global_material_type))
+					{
+						unit_melee_sound(unit_index, damage_definition_index, damage_data.global_material_type, &melee_origin, global_up3d);
+					}
+				}
+			}
+		}
+	}
+}
+
+/* A melee attack makes its victim drop a plasma grenade, whether it has one or not. */
+static void unit_spill_plasma_grenade(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_game_globals_grenade *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, _unit_grenade_covenant_plasma, s_game_globals_grenade);
+	object_placement_data placement_data;
+	long item_index;
+
+	object_placement_data_new(&placement_data, grenade->item.index, unit_index, NULL);
+	item_index = object_new(&placement_data);
+
+	if (item_index != NONE)
+	{
+		unit_take_item(unit_index, item_index);
+		unit_drop_item(unit_index, item_index, _unit_drop_type_default);
+	}
+
+	if (unit->unit.grenade_counts[_unit_grenade_covenant_plasma] > 0)
+	{
+		unit->unit.grenade_counts[_unit_grenade_covenant_plasma] -= 1;
+	}
+}
+
+void unit_cause_player_melee_damage(long unit_index, long damage_definition_index, s_unit_player_melee_damage_target const *damage_target)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_damage_data damage_data;
+
+	match_assert(THIS_FILE, 9702, damage_target);
+
+	damage_data_new(&damage_data, damage_definition_index);
+	damage_data.damage_reporting_info = damage_target->damage_reporting_info;
+	damage_data.damage_creating_object_index = unit_index;
+	damage_data.flags |= FLAG(_damage_area_of_effect_bit);
+	damage_data.location = unit->object.location;
+	damage_compute_damage_owner_from_object_index(unit_index, &damage_data.damage_owner);
+	unit_get_head_position(unit_index, &damage_data.origin);
+	damage_data.epicenter = unit->object.bounding_sphere_center;
+	damage_data.direction = unit->unit.aiming_vector;
+	damage_data.aoe_force_direction = unit->unit.aiming_vector;
+	damage_data.global_material_type = damage_target->global_material_type;
+	damage_data.scale = damage_target->scale;
+
+	if (ice_cream_flavor_available((e_ice_cream_flavor)29) && !players_all_are_dead() && players_any_are_dead())
+	{
+		damage_data.scale *= 2.0f;
+	}
+
+	if (damage_target->object_index != NONE)
+	{
+		object_datum *target_object = object_get(damage_target->object_index);
+
+		if (target_object->object.object_identifier.get_type() == _object_type_machine)
+		{
+			machine_try_to_open_with_damage(damage_target->object_index);
+		}
+
+		object_cause_damage_simple(&damage_data, damage_target->object_index);
+
+		if (ice_cream_flavor_available((e_ice_cream_flavor)21)
+			&& object_get_type(damage_target->object_index) == _object_type_biped
+			&& game_team_is_enemy(unit->object.owner_team_index, target_object->object.owner_team_index)
+			&& !target_object->object.damage_flags.test(_object_dead_bit))
+		{
+			unit_spill_plasma_grenade(damage_target->object_index);
+		}
+
+		if (ice_cream_flavor_available((e_ice_cream_flavor)32) && ice_cream_flavor_is_gravity_throne(target_object->definition_index))
+		{
+			ice_cream_flavor_play_prophet_sound(&damage_data.origin);
+		}
+	}
+	else if (damage_target->breakable_surface_index != NONE)
+	{
+		breakable_surface_damage(damage_target->instanced_geometry_instance_index, damage_target->breakable_surface_index, &damage_data, damage_target->surface_index);
+	}
+
+	unit_arbiter_set_active_camouflage(unit_index, false);
+}
+
 void unit_start_running_blindly(long unit_index)
 {
 #ifndef TAG_BUILD
@@ -5373,6 +6728,97 @@ bool unit_seat_is_being_boarded(long unit_index, short destination_seat_index)
 	}
 
 	return result;
+}
+
+static void unit_died(long unit_index, long death_acceleration_node_index, real_vector3d const *death_acceleration, bool created_dead, bool about_to_be_destroyed)
+{
+	c_mcc_profile_scope profile_scope(L"unit_died");
+	unit_datum *unit = unit_get(unit_index);
+	long weapon_set_index;
+
+	if (TEST_BIT(_object_mask_biped, unit->object.object_identifier.get_type()))
+	{
+		biped_died(unit_index, death_acceleration_node_index, death_acceleration, created_dead);
+	}
+
+	if (unit->unit.player_index != NONE)
+	{
+		unit->unit.flags.set(_unit_integrated_light_on_bit, false);
+		unit->unit.integrated_light_power = 0.0f;
+		unit->unit.arbiter_active_camouflage_state = _arbiter_active_camouflage_ready;
+		unit->unit.arbiter_active_camouflage_timer = 0;
+	}
+
+	object_set_garbage(unit_index, true, game_seconds_integer_to_ticks((long)k_unit_dead_garbage_time));
+
+	if (unit->unit.player_index != NONE)
+	{
+		player_died(unit->unit.player_index);
+		match_assert(THIS_FILE, 5639, unit->unit.player_index==NONE);
+	}
+
+#ifndef TAG_BUILD
+	if (unit->unit.simulation_actor_index != NONE)
+	{
+		simulation_action_actor_died(unit_index);
+		match_assert(THIS_FILE, 5646, unit->unit.simulation_actor_index==NONE);
+	}
+
+	if (unit->unit.actor_index != NONE)
+	{
+		actor_datum *actor = actor_get(unit->unit.actor_index);
+
+		unit->unit.fake_squad_index = actor->meta.squad_index;
+		actor_died(unit->unit.actor_index);
+		unit->unit.actor_index = NONE;
+	}
+#endif
+
+	unit->unit.time_of_death = game_time_get();
+	unit->unit.flags.set(_unit_actively_controlled_bit, false);
+	unit_active_camouflage_disable(unit_index, 1.0f);
+	unit->unit.control_flags = 0;
+	unit_dialogue_handle_unit_death(unit_index);
+
+	for (weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+	{
+		if (unit->unit.current_weapon_set.weapon_indices[weapon_set_index] != NONE)
+		{
+			c_weapon_control_flags clear_flags;
+
+			clear_flags.clear();
+			weapon_owner_update(unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[weapon_set_index]), clear_flags, 0.0f);
+		}
+	}
+
+	unit_stop_running_blindly(unit_index);
+
+	if (unit->object.parent_object_index != NONE)
+	{
+		if (unit->unit.parent_seat_index != NONE)
+		{
+			unit_action_submit(unit_index, _unit_action_vehicle_exit_immediate);
+		}
+		else
+		{
+			unit_detach_from_parent(unit_index);
+		}
+	}
+
+	unit_drop_all_hidden_inventory_weapons(unit_index);
+	unit_drop_current_equipment(unit_index);
+	unit_drop_grenades(unit_index);
+
+	if (unit->unit.weapon_drop_delay_ticks == 0 || about_to_be_destroyed)
+	{
+		unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
+		unit_action_submit(unit_index, _unit_action_primary_weapon_drop);
+	}
+
+	unit_action_interrupted(unit_index, _unit_action_melee_ai);
+	unit_action_interrupted(unit_index, _unit_action_melee_player);
+	unit_action_interrupted(unit_index, _unit_action_grenade);
+	unit_animation_stop_parallel_impulses(unit_index);
 }
 
 static void unit_add_initial_weapons(long unit_index)
@@ -6619,6 +8065,262 @@ void unit_inventory_set_weapon_index(long unit_index, short inventory_index, lon
 	player_control_update_host_weapon_state();
 }
 
+static void unit_correct_dual_wield_state(long unit_index)
+{
+	match_assert(THIS_FILE, 11246, unit_index != NONE);
+
+	if (unit_is_dual_wielding(unit_index))
+	{
+		long primary_weapon_index = unit_get_current_primary_weapon(unit_index);
+		long secondary_weapon_index = unit_get_current_secondary_weapon(unit_index);
+
+		match_assert(THIS_FILE, 11253, primary_weapon_index != NONE);
+		match_assert(THIS_FILE, 11254, secondary_weapon_index != NONE);
+
+		if (!weapon_can_be_dual_wielded(primary_weapon_index) || !weapon_can_be_dual_wielded(secondary_weapon_index))
+		{
+			unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
+		}
+	}
+}
+
+static bool unit_update_weapons(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(THIS_FILE, 1438, unit_definition);
+	bool awake = false;
+
+	if (!unit_definition->unit.flags.test(_unit_simple_creature_bit))
+	{
+		unit_verify_inventory(unit_index);
+
+		if (unit->unit.weapon_drop_delay_ticks > 0)
+		{
+			unit->unit.weapon_drop_delay_ticks -= 1;
+			if (unit->unit.weapon_drop_delay_ticks == 0)
+			{
+				unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
+				unit_action_submit(unit_index, _unit_action_primary_weapon_drop);
+			}
+			awake = true;
+		}
+
+		if (unit->unit.primary_fire_timer > 0)
+		{
+			unit->unit.primary_fire_timer -= 1;
+			awake = true;
+		}
+
+		if (unit->unit.secondary_fire_timer > 0)
+		{
+			unit->unit.secondary_fire_timer -= 1;
+			awake = true;
+		}
+
+		if (unit->unit.flags.test(_unit_actively_controlled_bit) && (!game_is_multiplayer() || !shell_flag_4()))
+		{
+			if (TEST_BIT_64(unit->unit.control_flags, _unit_control_lower_weapon_bit)
+				|| (TEST_BIT(FLAG(unit->object.object_identifier.get_type()), _object_type_biped) && TEST_BIT_64(unit->unit.control_flags, _unit_control_e_brake_bit)))
+			{
+				if (!unit_animation_weapon_lowered(unit_index))
+				{
+					unit_animation_lower_weapon(unit_index, 0.5f);
+					awake = true;
+				}
+			}
+			else if (!unit_animation_weapon_raised(unit_index))
+			{
+				unit_animation_raise_weapon(unit_index, 0.5f);
+				awake = true;
+			}
+		}
+	}
+
+	if (!unit_definition->unit.flags.test(_unit_has_no_aiming_bit) && !unit->object.damage_flags.test(_object_dead_bit))
+	{
+		if (unit->object.inhibited_flags.test(_object_hold_weapon_inhibited_bit))
+		{
+			unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
+			unit_action_submit(unit_index, _unit_action_primary_weapon_drop);
+		}
+		else
+		{
+			for (long weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+			{
+				long current_weapon_num = unit->unit.current_weapon_set.weapon_indices[weapon_set_index];
+				long desired_weapon_num = unit->unit.desired_weapon_set.weapon_indices[weapon_set_index];
+
+				if (current_weapon_num != NONE)
+				{
+					match_assert(THIS_FILE, 1519, current_weapon_num>=0 && current_weapon_num<k_maximum_weapons_per_unit);
+					unit->unit.weapon_last_used_at_game_time[current_weapon_num] = game_time_get();
+				}
+
+				if (desired_weapon_num != current_weapon_num)
+				{
+					if (weapon_set_index == _unit_weapon_set_primary)
+					{
+						unit_action_submit(unit_index, _unit_action_primary_weapon_switch);
+					}
+					else if (weapon_set_index == _unit_weapon_set_secondary)
+					{
+						unit_action_submit(unit_index, _unit_action_secondary_weapon_switch);
+					}
+				}
+			}
+		}
+
+		if (TEST_BIT_64(unit->unit.control_flags, _unit_control_reload_bit))
+		{
+			unit_action_submit(unit_index, _unit_action_primary_weapon_primary_reload);
+			unit_action_submit(unit_index, _unit_action_secondary_weapon_primary_reload);
+		}
+
+		if (unit->unit.desired_grenade_index != unit->unit.current_grenade_index && !unit_animation_prevents_impulse(unit_index))
+		{
+			short new_grenade_index = unit_inventory_next_grenade(unit_index, unit->unit.desired_grenade_index, 0);
+
+			if (new_grenade_index != NONE)
+			{
+				unit->unit.current_grenade_index = (char)new_grenade_index;
+			}
+		}
+
+		if ((cheat.infinite_ammo || ice_cream_flavor_available((e_ice_cream_flavor)15)) && unit->unit.player_index != NONE)
+		{
+			for (long index = 0; index < k_unit_grenade_types_count; index++)
+			{
+				if (unit->unit.grenade_counts[index] < 1)
+				{
+					unit->unit.grenade_counts[index] = MAX(unit->unit.grenade_counts[index], 1);
+
+					if (ice_cream_flavor_available((e_ice_cream_flavor)19) && index == _unit_grenade_covenant_plasma)
+					{
+						unit->unit.grenade_counts[_unit_grenade_covenant_plasma] = 0;
+					}
+
+#ifndef TAG_BUILD
+					simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_grenade_counts_bit));
+#endif
+				}
+			}
+
+			if (unit->unit.desired_grenade_index == NONE)
+			{
+				unit->unit.desired_grenade_index = 0;
+			}
+		}
+
+		{
+			short desired_zoom_level = unit_can_zoom(unit_index) ? unit->unit.desired_zoom_level : NONE;
+
+			if (unit->unit.current_zoom_level != desired_zoom_level)
+			{
+				unit->unit.current_zoom_level = (char)desired_zoom_level;
+				if (unit->unit.current_zoom_level == NONE)
+				{
+					unit->unit.integrated_night_vision_power = 0.0f;
+				}
+
+				long current_weapon_index = unit_get_current_primary_weapon(unit_index);
+				long sound_definition_index = NONE;
+				real scale = 1.0f;
+
+				if (current_weapon_index == NONE || !weapon_is_zoomable(current_weapon_index))
+				{
+					s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
+					match_assert(THIS_FILE, 1606, player_information);
+
+					sound_definition_index = unit->unit.current_zoom_level == NONE ? player_information->binoculars_zoom_out_sound.index : player_information->binoculars_zoom_in_sound.index;
+					if (unit->unit.current_zoom_level != NONE && player_information->binoculars_zoom_level_count > 1)
+					{
+						scale = (real)unit->unit.current_zoom_level / (player_information->binoculars_zoom_level_count - 1);
+					}
+				}
+				else if (current_weapon_index != NONE)
+				{
+					weapon_definition *weapon_definition = weapon_definition_get(weapon_get(current_weapon_index)->definition_index);
+
+					sound_definition_index = unit->unit.current_zoom_level == NONE ? weapon_definition->weapon.zoom_out_sound.index : weapon_definition->weapon.zoom_in_sound.index;
+					if (unit->unit.current_zoom_level != NONE && weapon_definition->weapon.zoom_level_count > 1)
+					{
+						scale = (real)unit->unit.current_zoom_level / (weapon_definition->weapon.zoom_level_count - 1);
+					}
+				}
+
+				if (sound_definition_index != NONE)
+				{
+					c_game_sound_impulse_parameters(sound_definition_index, scale).submit_unattached_object_sound(unit_index, _string_id_head);
+				}
+			}
+		}
+	}
+
+	if (!unit_definition->unit.flags.test(_unit_simple_creature_bit))
+	{
+		for (long weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+		{
+			bool primary_weapon = weapon_set_index == _unit_weapon_set_primary;
+
+			if (unit->unit.current_weapon_set.weapon_indices[weapon_set_index] != NONE)
+			{
+				long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[weapon_set_index]);
+				c_weapon_control_flags weapon_control_flags;
+				real weapon_primary_trigger = 0.0f;
+
+				weapon_control_flags.clear();
+
+				{
+					bool user_busy = unit_animation_prevents_impulse(unit_index);
+					if (unit->unit.persistent_control_timer > 0)
+					{
+						user_busy = false;
+					}
+					if (unit_action_executing(unit_index, _unit_action_grenade)
+						|| unit_action_executing(unit_index, _unit_action_melee_ai)
+						|| unit_action_executing(unit_index, _unit_action_melee_player)
+						|| unit_action_executing(unit_index, primary_weapon ? _unit_action_primary_weapon_switch : _unit_action_secondary_weapon_switch))
+					{
+						user_busy = true;
+					}
+
+					if (primary_weapon)
+					{
+						weapon_control_flags.set(_weapon_control_primary_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_primary_weapon_primary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_secondary_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_primary_weapon_secondary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_primary_predicted_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_primary_weapon_predicted_primary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_secondary_predicted_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_primary_weapon_predicted_secondary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_power_toggle_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_primary_weapon_power_toggle_bit));
+						weapon_control_flags.set(_weapon_control_empty_click_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_primary_weapon_empty_click_bit));
+					}
+					else
+					{
+						weapon_control_flags.set(_weapon_control_primary_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_secondary_weapon_primary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_secondary_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_secondary_weapon_secondary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_primary_predicted_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_secondary_weapon_predicted_primary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_secondary_predicted_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_secondary_weapon_predicted_secondary_trigger_bit));
+						weapon_control_flags.set(_weapon_control_power_toggle_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_secondary_weapon_power_toggle_bit));
+						weapon_control_flags.set(_weapon_control_empty_click_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_secondary_weapon_empty_click_bit));
+					}
+
+					weapon_control_flags.set(_weapon_control_tertiary_trigger_bit, TEST_BIT_64(unit->unit.control_flags, _unit_control_tertiary_weapon_bit));
+					weapon_control_flags.set(_weapon_control_user_busy_bit, user_busy);
+					weapon_control_flags.set(_weapon_control_zoomed_bit, unit->unit.current_zoom_level != NONE);
+				}
+
+				weapon_primary_trigger = primary_weapon ? unit->unit.primary_trigger : unit->unit.secondary_trigger;
+
+				weapon_owner_update(weapon_index, weapon_control_flags, weapon_primary_trigger);
+			}
+		}
+
+		unit_correct_dual_wield_state(unit_index);
+	}
+
+	return awake;
+}
+
 bool unit_update(long unit_index)
 {
 	bool awake = false;
@@ -6713,4 +8415,273 @@ void unit_create_reflexive_damage(long unit_index, long damage_effect_index)
 		damage_data.origin = damage_data.epicenter;
 		object_cause_damage_simple(&damage_data, unit_index);
 	}
+}
+
+void unit_damage_aftermath_apply(long unit_index, s_damage_aftermath_result_data const *result_data)
+{
+	profile_enter(L"unit_damage_aftermath");
+
+	unit_datum *unit = unit_get(unit_index);
+	s_damage_effect_definition const *damage_effect_definition = damage_effect_definition_get(result_data->damage_definition_index);
+	damage_definition const *damage_definition = &damage_effect_definition->damage;
+	real total_damage_to_unit = result_data->shield_damage + result_data->body_damage;
+	bool died = TEST_BIT(result_data->flags, _object_damage_aftermath_body_depleted_bit);
+
+	if (TEST_BIT(result_data->flags, _object_damage_aftermath_headshot_bit))
+	{
+		unit->unit.flags.set(_unit_ragdoll_bit, true);
+
+		if ((died || TEST_BIT(result_data->flags, _object_damage_aftermath_unknown11_bit)) && ice_cream_flavor_check_grunt_birthday(unit_index))
+		{
+			ice_cream_flavor_play_sound();
+
+			if (g_h2a2_effect_new && g_shell_menu_option_b)
+			{
+				if (scenario_get_game_globals()->grenades.count > _unit_grenade_covenant_plasma && !game_is_predicted() && !cache_file_suppresses_weather_callback())
+				{
+					bool handled = false;
+					s_game_globals_grenade const *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, _unit_grenade_covenant_plasma, s_game_globals_grenade);
+					match_assert(THIS_FILE, 5094, grenade);
+					item_definition const *item_definition = item_definition_get(grenade->item.index);
+					s_effect_vector effect_vector;
+
+					effect_vector.position = result_data->epicenter;
+					effect_vector.forward = result_data->direction;
+					effect_vector.name = _string_id_empty_string;
+					g_h2a2_effect_new(item_definition->item.detonation_effect.index, unit_index, 'grun', &effect_vector, 1, &handled, _string_id_empty_string, NONE);
+				}
+			}
+		}
+	}
+
+#ifdef DEBUG
+	if (debug_damage_taken && unit->unit.player_index != NONE)
+	{
+		char const *owner = "<unknown>";
+		char const *damage = "<unknown>";
+
+		if (result_data->damage_owner.damage_owner_object_index != NONE)
+		{
+			object_datum const *damaging_object = object_get(result_data->damage_owner.damage_owner_object_index);
+			object_definition const *damaging_object_definition = object_definition_get(damaging_object->definition_index);
+			match_assert(THIS_FILE, 5192, damaging_object_definition);
+
+			owner = tag_name_strip_path(tag_get_name(damaging_object_definition->object.model.index));
+		}
+
+		if (result_data->damage_definition_index != NONE)
+		{
+			damage = tag_name_strip_path(tag_get_name(result_data->damage_definition_index));
+		}
+
+		console_printf("p%d: body %.2f shld %.2f from %s %s", DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index), result_data->body_damage, result_data->shield_damage, owner, damage);
+	}
+#endif
+
+	{
+		long user_index = user_index_from_unit_index(unit_index);
+		bool any_damage_dealt = TEST_BIT(result_data->flags, _object_damage_aftermath_any_damage_dealt_bit);
+
+		if (user_index != NONE)
+		{
+			player_effect_start(user_index, result_data->damage_definition_index, &result_data->damage_owner, &result_data->direction, result_data->scale, result_data->shake_scale, any_damage_dealt);
+		}
+		else if (cheat.reflexive_damage_effects)
+		{
+			long active_user_index = players_first_active_user();
+
+			if (active_user_index != NONE)
+			{
+				player_effect_start(active_user_index, result_data->damage_definition_index, &result_data->damage_owner, &result_data->direction, result_data->scale, result_data->shake_scale, any_damage_dealt);
+			}
+		}
+	}
+
+	{
+		real total_recent_damage = unit->object.recent_body_damage + unit->object.recent_shield_damage;
+
+		if (total_recent_damage > 0.0f)
+		{
+			unit->unit.delayed_damage_category = damage_definition->category;
+			unit->unit.delayed_damage_timer = (short)game_seconds_to_ticks_round(1.5f);
+			unit->unit.delayed_damage_peak = MAX(unit->unit.delayed_damage_peak, total_recent_damage);
+			if (result_data->damage_owner.damage_owner_object_index != NONE)
+			{
+				unit->unit.delayed_damage_owner_object_index = result_data->damage_owner.damage_owner_object_index;
+			}
+		}
+	}
+
+	if (result_data->body_damage > 0.0f || result_data->shield_damage > 0.0f)
+	{
+		unit_active_camouflage_ding(unit_index, damage_definition->active_camouflage_damage, 0.0f);
+	}
+
+	if (result_data->ping_type > _unit_ping_none)
+	{
+		unit_apply_ping(unit_index, result_data->ping_type, (short)result_data->body_part, &result_data->direction);
+	}
+
+	{
+		long attacking_player_index = result_data->damage_owner.damage_owner_player_index;
+		long defending_player_index = unit->unit.player_index;
+		bool player_damaging_player;
+		bool player_being_damaged = defending_player_index != NONE;
+
+		player_damaging_player = attacking_player_index != NONE && defending_player_index != NONE;
+
+		if (player_damaging_player && result_data->body_damage + result_data->shield_damage > 0.0001f)
+		{
+			game_engine_player_damaged_player(attacking_player_index, defending_player_index, TEST_BIT(result_data->flags, _object_damage_aftermath_damaged_by_friendly_bit));
+		}
+	}
+
+	if (result_data->damage_owner.damage_owner_player_index != NONE || result_data->damage_owner.damage_owner_object_index != NONE)
+	{
+		unit_record_damage(
+			unit_index,
+			total_damage_to_unit,
+			damage_definition->category,
+			died,
+			result_data->damage_owner.damage_owner_player_index,
+			result_data->damage_owner.damage_owner_team_index,
+			result_data->damage_owner.damage_owner_object_index,
+			result_data->damage_reporting_info);
+	}
+
+	if (!TEST_BIT(result_data->flags, _object_damage_aftermath_silent_bit) &&
+		(TEST_BIT(result_data->flags, _object_damage_aftermath_body_depleted_bit) || result_data->body_damage > 0.0f || result_data->shield_damage > 0.0f))
+	{
+		unit_make_damage_sound(
+			unit_index,
+			result_data->damage_definition_index,
+			died,
+			TEST_BIT(result_data->flags, _object_damage_aftermath_killed_instantly_bit),
+			unit->object.current_body_damage,
+			unit->object.current_shield_damage);
+	}
+
+	if (result_data->body_damage > 0.0f || result_data->shield_damage > 0.0f)
+	{
+		unit_unzoom(unit_index, false);
+	}
+
+	{
+		unit_datum const *aggressor_unit = unit_try_and_get(result_data->damage_owner.damage_owner_object_index);
+
+		if (unit->unit.actor_index != NONE || (aggressor_unit && aggressor_unit->unit.actor_index != NONE))
+		{
+			short damage_category = damage_definition->category;
+			long damage_reporting_type = damage_reporting_info_get_type(result_data->damage_reporting_info);
+
+			switch (damage_reporting_type)
+			{
+			case _damage_reporting_type_banshee:
+			case _damage_reporting_type_ghost:
+			case _damage_reporting_type_mongoose:
+			case _damage_reporting_type_scorpion:
+			case _damage_reporting_type_spectre_driver:
+			case _damage_reporting_type_warthog_driver:
+			case _damage_reporting_type_wraith:
+			case _damage_reporting_type_tank:
+				if (damage_reporting_info_get_modifier(result_data->damage_reporting_info) == _damage_reporting_modifier_collision_damage)
+				{
+					damage_category = _damage_category_vehicle;
+				}
+				break;
+			}
+
+#ifndef TAG_BUILD
+			if (died)
+			{
+				ai_handle_death(unit_index, result_data->damage_owner.damage_owner_object_index, damage_category, total_damage_to_unit);
+			}
+			else if (!unit->object.damage_flags.test(_object_dead_bit))
+			{
+				ai_handle_damage(unit_index, result_data->damage_owner.damage_owner_object_index, damage_category, total_damage_to_unit, &result_data->direction, false);
+			}
+#endif
+		}
+	}
+
+	if (!game_is_predicted() &&
+		unit->unit.actor_index != NONE &&
+		TEST_BIT(result_data->flags, _object_damage_aftermath_area_of_effect_bit) &&
+		result_data->area_of_effect_distance < damage_effect_definition->ai_stun_radius)
+	{
+		match_assert(THIS_FILE, 5362, damage_effect_definition->ai_stun_radius > 0);
+
+		real ai_stun = (((damage_effect_definition->ai_stun_max - damage_effect_definition->ai_stun_min) * (damage_effect_definition->ai_stun_radius - result_data->area_of_effect_distance) / damage_effect_definition->ai_stun_radius) + damage_effect_definition->ai_stun_min);
+#ifndef TAG_BUILD
+
+		ai_handle_stun(unit_index, ai_stun, &result_data->direction);
+#endif
+	}
+
+	if (unit->unit.player_index != NONE && damage_definition->stun > 0.0f && game_is_multiplayer())
+	{
+		s_game_globals_player_information const *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
+		real stun = damage_definition->stun * result_data->scale;
+		real maximum_stun = damage_definition->maximum_stun * result_data->scale;
+
+		if (stun < 0.0f)
+		{
+			stun = 0.0f;
+		}
+
+		if (maximum_stun < 0.0f)
+		{
+			maximum_stun = 0.0f;
+		}
+
+		if (maximum_stun >= 1.0f)
+		{
+			maximum_stun = 1.0f;
+		}
+
+		if (unit->unit.movement_stun < maximum_stun)
+		{
+			unit->unit.movement_stun = unit->unit.movement_stun + stun;
+			if (unit->unit.movement_stun > maximum_stun)
+			{
+				unit->unit.movement_stun = maximum_stun;
+			}
+		}
+
+		{
+			short stun_ticks = (short)game_seconds_to_ticks_round(damage_definition->stun_time);
+			short minimum_stun_time = (short)game_seconds_to_ticks_round(player_information->minimum_stun_time);
+			short maximum_stun_time = (short)game_seconds_to_ticks_round(player_information->maximum_stun_time);
+
+			if (unit->unit.movement_stun_ticks < minimum_stun_time)
+			{
+				unit->unit.movement_stun_ticks = minimum_stun_time;
+			}
+
+			unit->unit.movement_stun_ticks += stun_ticks;
+
+			if (unit->unit.movement_stun_ticks > maximum_stun_time)
+			{
+				unit->unit.movement_stun_ticks = maximum_stun_time;
+			}
+		}
+	}
+
+	if (died)
+	{
+		if (game_is_multiplayer() && unit->unit.player_index != NONE)
+		{
+			/* the data mine recorded the death here */
+		}
+
+		if (game_is_campaign() && (unit->unit.actor_index != NONE || unit->unit.player_index != NONE))
+		{
+			/* and here */
+		}
+
+		unit_died(unit_index, result_data->node_index, &result_data->direction, false, TEST_BIT(result_data->flags, _object_damage_aftermath_object_destroyed_bit));
+	}
+
+	profile_exit();
+
 }

@@ -102,11 +102,45 @@ struct node_preprocess_data
 	c_static_flags<k_max_nodes_per_animation> const *node_mask;
 };
 
+typedef c_flags_no_init<e_object_data_flags, unsigned long, k_object_data_flags_count> c_object_flags;
+
 struct debug_output_data
 {
 	char *string;
 	long string_size;
 };
+
+/* ---------- inline functions */
+
+inline void object_flags_keep_media_bits(c_object_flags &flags)
+{
+	flags.set_unsafe(flags.get_unsafe() & (FLAG(_object_partially_under_media_bit) | FLAG(_object_wholly_under_media_bit)));
+}
+
+inline bool object_flags_under_media(c_object_flags const &flags)
+{
+	c_object_flags media_flags = flags;
+
+	object_flags_keep_media_bits(media_flags);
+
+	return media_flags.get_unsafe() != 0;
+}
+
+/* fabsf of <math.h> and the overloads of <cmath>: how they are written decides what the compiler expands */
+inline real crt_fabsf(real x)
+{
+	return (real)fabs(x);
+}
+
+inline real fabs(real x) noexcept
+{
+	return (crt_fabsf(x));
+}
+
+inline real fmod(real x, real y)
+{
+	return fmodf(x, y);
+}
 
 /* ---------- prototypes */
 
@@ -174,7 +208,6 @@ static profile_section profile_section_vehicle_find_pathfinding_location = { "ve
 static real turn_rate_scale_when_boosting = 2.5f;
 
 __declspec(noinline) float normalize3d(union real_vector3d *v);
-__declspec(noinline) bool limit3d(union real_vector3d *vector, float length);
 
 /* ---------- code */
 
@@ -778,7 +811,7 @@ bool vehicle_update(long vehicle_index)
 			}
 
 			{
-				bool const blurred = (real)fabs(vehicle->vehicle.speed) >= vehicle_definition->vehicle.blur_speed;
+				bool const blurred = fabs(vehicle->vehicle.speed) >= vehicle_definition->vehicle.blur_speed;
 				bool state_changed = false;
 
 				if (vehicle->vehicle.flags.test(_vehicle_control_e_brake_bit))
@@ -1347,11 +1380,11 @@ void update_human_tank_physics(long vehicle_index, s_havok_vehicle_physics_insta
 
 	vehicle->vehicle.left_tread += left_tread_speed * dt;
 	vehicle->vehicle.left_tread = vehicle_definition->vehicle.wheel_circumference > _valid_real_epsilon ?
-		fmodf(vehicle->vehicle.left_tread > 0.0f ? vehicle->vehicle.left_tread : vehicle->vehicle.left_tread + vehicle_definition->vehicle.wheel_circumference, vehicle_definition->vehicle.wheel_circumference) :
+		fmod(vehicle->vehicle.left_tread > 0.0f ? vehicle->vehicle.left_tread : vehicle->vehicle.left_tread + vehicle_definition->vehicle.wheel_circumference, vehicle_definition->vehicle.wheel_circumference) :
 		0.0f;
 	vehicle->vehicle.right_tread += right_tread_speed * dt;
 	vehicle->vehicle.right_tread = vehicle_definition->vehicle.wheel_circumference > _valid_real_epsilon ?
-		fmodf(vehicle->vehicle.right_tread > 0.0f ? vehicle->vehicle.right_tread : vehicle->vehicle.right_tread + vehicle_definition->vehicle.wheel_circumference, vehicle_definition->vehicle.wheel_circumference) :
+		fmod(vehicle->vehicle.right_tread > 0.0f ? vehicle->vehicle.right_tread : vehicle->vehicle.right_tread + vehicle_definition->vehicle.wheel_circumference, vehicle_definition->vehicle.wheel_circumference) :
 		0.0f;
 
 	havok_vehicle_physics_update(vehicle_index, instance, vehicle_calculate_stopping_fraction(vehicle_index), NULL, NULL);
@@ -1463,8 +1496,9 @@ void vehicle_update_engine(long vehicle_index, real input_throttle, short desire
 		else if (vehicle->vehicle.desired_gear != _vehicle_gear_none || desired_gear != vehicle->vehicle.gear)
 		{
 			long clutch_shift_ticks = game_seconds_to_ticks_ceil(0.05f);
+			long minimum_ticks = game_tick_rate_scalar();
 
-			clutch_shift_ticks = clutch_shift_ticks > game_tick_rate_scalar() ? clutch_shift_ticks : game_tick_rate_scalar();
+			clutch_shift_ticks = MAX(clutch_shift_ticks, minimum_ticks);
 			if (vehicle->vehicle.clutch_in_ticks == 0)
 			{
 				vehicle->vehicle.desired_gear = (char)desired_gear;
@@ -1881,10 +1915,10 @@ void update_human_plane_physics(long vehicle_index, s_havok_vehicle_physics_inst
 
 		real const slide_scale = vehicle_definition->vehicle.slide.maximum_forward_speed < 0.001f ?
 			0.0f :
-			vehicle->vehicle.slide / (real)fabs(vehicle_definition->vehicle.slide.maximum_forward_speed);
+			vehicle->vehicle.slide / fabs(vehicle_definition->vehicle.slide.maximum_forward_speed);
 		real const speed_scale = maximum_forward_speed < 0.001f ? 0.0f : vehicle->vehicle.speed * boost_power / maximum_forward_speed;
 		real const motion_roll = FLOOR(ABS(speed_scale) - ABS(slide_scale), 0.0f) * maximum_roll * cross_product2d(&forward2d, &velocity2d) /
-			(real)fabs(maximum_forward_speed);
+			fabs(maximum_forward_speed);
 		real const slide_roll = k_slide_to_roll_factor * slide_scale * maximum_roll;
 		real roll = ABS(slide_roll) > maximum_roll * k_slide_roll_dominance_threshold ?
 			(slide_roll < 0.0f ? MIN(slide_roll, motion_roll) : MAX(slide_roll, motion_roll)) :
@@ -1981,10 +2015,10 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 
 			{
 				real const throttle_angle = arctangent(throttle.j, throttle.i);
-				real const x = (_pi / 2.0f - (real)fabs(throttle_angle)) / (_pi / 2.0f);
-				real const x_abs = (real)fabs(x);
+				real const x = (_pi / 2.0f - fabs(throttle_angle)) / (_pi / 2.0f);
+				real const x_abs = fabs(x);
 				real const y = (1.0f - x_abs) * (throttle_angle > 0.0f ? 1.0f : -1.0f);
-				real const y_abs = (real)fabs(y);
+				real const y_abs = fabs(y);
 				bool positive_x = x > 0.0f ? true : false;
 				bool positive_y = y > 0.0f ? true : false;
 				real x_speed = positive_x ?
@@ -2029,10 +2063,10 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 				real const acceleration_angle = accelerate ?
 					arctangent(desired_velocity.j, desired_velocity.i) :
 					arctangent(-desired_acceleration.j, -desired_acceleration.i);
-				real const x = (_pi / 2.0f - (real)fabs(acceleration_angle)) / (_pi / 2.0f);
-				real const x_abs = (real)fabs(x);
+				real const x = (_pi / 2.0f - fabs(acceleration_angle)) / (_pi / 2.0f);
+				real const x_abs = fabs(x);
 				real const y = (1.0f - x_abs) * (acceleration_angle > 0.0f ? 1.0f : -1.0f);
-				real const y_abs = (real)fabs(y);
+				real const y_abs = fabs(y);
 				real const x_acceleration = accelerate ?
 					vehicle_definition->vehicle.speed.acceleration :
 					vehicle_definition->vehicle.speed.deceleration;
@@ -2043,7 +2077,7 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 				acceleration_limit = x_abs * x_acceleration + y_abs * y_acceleration;
 			}
 
-			if (vehicle->vehicle.on_ground_ticks > 0 && (real)fabs(steering) > _pi / 4.0f)
+			if (vehicle->vehicle.on_ground_ticks > 0 && fabs(steering) > _pi / 4.0f)
 			{
 				real const on_ground_acceleration_decay = 0.05f;
 				real const on_ground_acceleration_decay_max = 0.98f;
@@ -2078,12 +2112,14 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 			real omega;
 			real constant_alpha;
 
+			omega = dot_product3d(&vehicle->object.angular_velocity, &vehicle->object.up);
+
 			if (vehicle_definition->vehicle.specific_type == _vehicle_specific_type_ghost ||
 				vehicle_definition->vehicle.specific_type == _vehicle_specific_type_wraith ||
 				vehicle_definition->vehicle.specific_type == _vehicle_specific_type_spectre)
 			{
 				constant_alpha = 1.5f * _pi;
-				omega = (dot_product3d(&vehicle->object.angular_velocity, &vehicle->object.up) + vehicle->object.angular_velocity.k) * 0.5f;
+				omega = (omega + vehicle->object.angular_velocity.k) * 0.5f;
 
 				if ((theta > 0.0f) != (omega > 0.0f))
 				{
@@ -2098,11 +2134,10 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 			}
 			else
 			{
-				omega = dot_product3d(&vehicle->object.angular_velocity, &vehicle->object.up);
 				constant_alpha = _pi;
 			}
 
-			real desired_omega = (real)SGN(theta) * square_root(2.0f * constant_alpha * (real)fabs(theta));
+			real desired_omega = (real)SGN(theta) * square_root(2.0f * constant_alpha * fabs(theta));
 			if (SGN(theta) == SGN(desired_omega) && ABS(theta) < ABS(desired_omega) * 2.0f * dt)
 			{
 				desired_omega = 0.5f * theta / dt;
@@ -2147,8 +2182,8 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 					real const help_factor = 1.0f;
 					real_vector2d alpha_bonus;
 
-					alpha_bonus.i = SGN(alpha_desire.i * throttle.i) * help_factor * (real)fabs(alpha_desire.i);
-					alpha_bonus.j = SGN(alpha_desire.j * throttle.j) * help_factor * (real)fabs(alpha_desire.j);
+					alpha_bonus.i = SGN(alpha_desire.i * throttle.i) * help_factor * fabs(alpha_desire.i);
+					alpha_bonus.j = SGN(alpha_desire.j * throttle.j) * help_factor * fabs(alpha_desire.j);
 					applied_alpha.i += throttle_alpha * throttle.i * PIN(1.0f + alpha_bonus.i, 0.3f, 2.5f);
 					applied_alpha.j += throttle_alpha * throttle.j * PIN(1.0f + alpha_bonus.j, 0.3f, 2.5f);
 				}
@@ -2542,7 +2577,7 @@ void update_alien_fighter_physics(long vehicle_index, s_havok_vehicle_physics_in
 			real const k_minimum_rotation_cross_velocity = 2.0f;
 			real const maximum_turn_position_angle = DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.maximum_position);
 			real const speed_proportion = vehicle_definition->vehicle.speed.maximum_forward_speed < _valid_real_epsilon ? 0.0f : ABS(vehicle->vehicle.speed) / vehicle_definition->vehicle.speed.maximum_forward_speed;
-			real const turn_proportion = abs(maximum_turn_position_angle < _valid_real_epsilon ? 0.0f : vehicle->vehicle.turn / maximum_turn_position_angle);
+			real const turn_proportion = fabs(maximum_turn_position_angle < _valid_real_epsilon ? 0.0f : vehicle->vehicle.turn / maximum_turn_position_angle);
 			real const slide_proportion = vehicle_definition->vehicle.slide.maximum_forward_speed < _valid_real_epsilon ? 0.0f : vehicle->vehicle.slide / vehicle_definition->vehicle.slide.maximum_forward_speed;
 			real const runtime_minimum_rotation_cross_velocity = ABS(turn_proportion) * k_minimum_rotation_cross_velocity;
 			real const rotation_cross_velocity = cross_product2d((real_vector2d const *)&desired_rotation.forward, (real_vector2d const *)&translational_velocity);
@@ -2878,7 +2913,7 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 		if (vehicle->vehicle.gear != _vehicle_gear_none && vehicle->vehicle.gear != _vehicle_gear_parking)
 		{
 			match_assert(THIS_FILE, 4174, vehicle_definition);
-			magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_slide));
+			magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_slide));
 
 			real slide_magnitude = magnitude;
 			real engine_rpm = vehicle_function_safe_divide(vehicle->vehicle.engine_angular_velocity, vehicle_definition->vehicle.engine_max_angular_velocity);
@@ -2888,7 +2923,7 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 		break;
 
 	case _string_id_speed_absolute:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
 		break;
 
 	case _string_id_speed_forward:
@@ -2896,40 +2931,40 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 		break;
 
 	case _string_id_speed_backward:
-		magnitude = vehicle_function_safe_divide((real)fabs(CEILING(vehicle->vehicle.speed, 0.0f)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_reverse_speed));
+		magnitude = vehicle_function_safe_divide(fabs(CEILING(vehicle->vehicle.speed, 0.0f)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_reverse_speed));
 		break;
 
 	case _string_id_slide_absolute:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_slide));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_slide));
 		break;
 
 	case _string_id_slide_left:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_left_slide));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_left_slide));
 		break;
 
 	case _string_id_slide_right:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_right_slide));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_right_slide));
 		break;
 
 	case _string_id_speed_slide_maximum:
 	{
-		real speed = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
-		real slide = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_slide));
+		real speed = vehicle_function_safe_divide(fabs(vehicle->vehicle.speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		real slide = vehicle_function_safe_divide(fabs(vehicle->vehicle.slide), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_slide));
 
 		magnitude = MAX(speed, slide);
 		break;
 	}
 
 	case _string_id_turn_absolute:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_turn));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_turn));
 		break;
 
 	case _string_id_turn_left:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_left_turn));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_left_turn));
 		break;
 
 	case _string_id_turn_right:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_right_turn));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_right_turn));
 		break;
 
 	case _string_id_jump:
@@ -2947,7 +2982,7 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 		break;
 
 	case _string_id_velocity_water:
-		magnitude = vehicle->object.flags.test_range(_object_partially_under_media_bit, _object_wholly_under_media_bit) ?
+		magnitude = object_flags_under_media(vehicle->object.flags) ?
 			vehicle_function_safe_divide(magnitude3d(&vehicle->object.translational_velocity), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed)) : 0.0f;
 		break;
 
@@ -2957,15 +2992,15 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 		break;
 
 	case _string_id_velocity_forward:
-		magnitude = vehicle_function_safe_divide((real)fabs(dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.forward)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		magnitude = vehicle_function_safe_divide(fabs(dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.forward)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
 		break;
 
 	case _string_id_velocity_left:
-		magnitude = vehicle_function_safe_divide((real)fabs(triple_product3d(&vehicle->object.up, &vehicle->object.forward, &vehicle->object.translational_velocity)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		magnitude = vehicle_function_safe_divide(fabs(triple_product3d(&vehicle->object.up, &vehicle->object.forward, &vehicle->object.translational_velocity)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
 		break;
 
 	case _string_id_velocity_up:
-		magnitude = vehicle_function_safe_divide((real)fabs(dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.up)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		magnitude = vehicle_function_safe_divide(fabs(dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.up)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
 		break;
 
 	case _string_id_left_tread_position:
@@ -2979,11 +3014,11 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 		break;
 
 	case _string_id_left_tread_velocity:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.speed - vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.speed - vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
 		break;
 
 	case _string_id_right_tread_velocity:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.speed + vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.speed + vehicle->vehicle.turn), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
 		break;
 
 	case _string_id_front_left_tire_position:
@@ -2998,7 +3033,7 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 	case _string_id_front_right_tire_velocity:
 	case _string_id_back_left_tire_velocity:
 	case _string_id_back_right_tire_velocity:
-		magnitude = vehicle_function_safe_divide((real)fabs(vehicle->vehicle.speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+		magnitude = vehicle_function_safe_divide(fabs(vehicle->vehicle.speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
 		break;
 
 	case _string_id_wingtip_contrail:
@@ -3036,12 +3071,17 @@ bool vehicle_compute_function_value(long vehicle_index, string_id function, real
 		{
 			real_vector3d const *translational_velocity = vehicle->vehicle.flags.test(_vehicle_engine_hack_bit) ? &vehicle->vehicle.hack_translation : &vehicle->object.translational_velocity;
 			real vehicle_speed = vehicle->vehicle.flags.test(_vehicle_engine_hack_bit) ? vehicle->vehicle.hack_speed : vehicle->vehicle.speed;
-			real ground_magnitude = vehicle_function_safe_divide((real)fabs(dot_product3d(translational_velocity, &vehicle->object.forward)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
-			real airborne_magnitude = vehicle_function_safe_divide((real)fabs(vehicle_speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_forward_speed));
+			real ground_magnitude = vehicle_function_safe_divide(fabs(dot_product3d(translational_velocity, &vehicle->object.forward)), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_speed));
+			real airborne_magnitude = vehicle_function_safe_divide(fabs(vehicle_speed), vehicle_function_variable(vehicle_index, _vehicle_function_variable_maximum_forward_speed));
 			real airborne_blend = (vehicle->vehicle.airborne_ticks / 5.0f) * 0.5f + 0.5f;
 
 			airborne_blend = PIN(airborne_blend, 0.0f, 1.0f);
 			magnitude = (1.0f - airborne_blend) * ground_magnitude + airborne_blend * airborne_magnitude;
+		}
+
+		if (magnitude > 0.0f)
+		{
+			magnitude = FLOOR(magnitude, 0.000001f);
 		}
 
 		if (function == _string_id_engine_power && vehicle->unit.seat_power[_powered_seat_driver] <= 0.0f)
@@ -3413,7 +3453,7 @@ real vehicle_function_safe_divide(real numerator, real divisor)
 {
 	real result = 0.0f;
 
-	if ((real)fabs(divisor) > _valid_real_epsilon)
+	if (fabs(divisor) > _valid_real_epsilon)
 	{
 		result = numerator / divisor;
 	}
@@ -3431,70 +3471,40 @@ real vehicle_function_variable(long vehicle_index, e_vehicle_function_variable v
 	switch (variable)
 	{
 	case _vehicle_function_variable_maximum_forward_speed:
-		value = (real)fabs(vehicle_definition->vehicle.speed.maximum_forward_speed);
+		value = fabs(vehicle_definition->vehicle.speed.maximum_forward_speed);
 		break;
 
 	case _vehicle_function_variable_maximum_reverse_speed:
-		value = (real)fabs(vehicle_definition->vehicle.speed.maximum_reverse_speed);
+		value = fabs(vehicle_definition->vehicle.speed.maximum_reverse_speed);
 		break;
 
 	case _vehicle_function_variable_maximum_speed:
-	{
-		real a = (real)fabs(vehicle_definition->vehicle.speed.maximum_forward_speed);
-		real b = (real)fabs(vehicle_definition->vehicle.speed.maximum_reverse_speed);
-		if (a > b)
-		{
-			return a;
-		}
-		else
-		{
-			return b;
-		}
-	}
+		value = MAX(fabs(vehicle_definition->vehicle.speed.maximum_forward_speed), fabs(vehicle_definition->vehicle.speed.maximum_reverse_speed));
+		break;
 
 	case _vehicle_function_variable_maximum_left_slide:
-		value = (real)fabs(vehicle_definition->vehicle.slide.maximum_forward_speed);
+		value = fabs(vehicle_definition->vehicle.slide.maximum_forward_speed);
 		break;
 
 	case _vehicle_function_variable_maximum_right_slide:
-		value = (real)fabs(vehicle_definition->vehicle.slide.maximum_reverse_speed);
+		value = fabs(vehicle_definition->vehicle.slide.maximum_reverse_speed);
 		break;
 
 	case _vehicle_function_variable_maximum_slide:
-	{
-		real a = (real)fabs(vehicle_definition->vehicle.slide.maximum_forward_speed);
-		real b = (real)fabs(vehicle_definition->vehicle.slide.maximum_reverse_speed);
-		if (a > b)
-		{
-			return a;
-		}
-		else
-		{
-			return b;
-		}
-	}
+		value = MAX(fabs(vehicle_definition->vehicle.slide.maximum_forward_speed), fabs(vehicle_definition->vehicle.slide.maximum_reverse_speed));
+		break;
 
 	case _vehicle_function_variable_maximum_left_turn:
-		value = (real)fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.maximum_position));
+		value = fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.maximum_position));
 		break;
 
 	case _vehicle_function_variable_maximum_right_turn:
-		value = (real)fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.minimum_position));
+		value = fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.minimum_position));
 		break;
 
 	case _vehicle_function_variable_maximum_turn:
-	{
-		real a = (real)fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.maximum_position));
-		real b = (real)fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.minimum_position));
-		if (a > b)
-		{
-			return a;
-		}
-		else
-		{
-			return b;
-		}
-	}
+		value = MAX(fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.maximum_position)), fabs(DEGREES_TO_RADIANS(vehicle_definition->vehicle.turn.minimum_position)));
+		break;
 
 	default:
 		match_unreachable(THIS_FILE, 4415);

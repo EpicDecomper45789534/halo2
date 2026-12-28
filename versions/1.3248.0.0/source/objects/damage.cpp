@@ -4965,3 +4965,11 @@ void damage_section_damage_one_constraint(s_model_damage_info const *damage_info
 		}
 	}
 }
+
+/* The damage of an area of effect, but only to this one object. */
+void single_object_cause_damage(s_damage_data *damage_data, long object_index)
+{
+	s_damage_data local_damage_data = *damage_data;
+
+	area_of_effect_cause_damage_to_object(&local_damage_data, object_index, false);
+}
