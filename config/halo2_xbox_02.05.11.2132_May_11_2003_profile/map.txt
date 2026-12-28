@@ -1419,7 +1419,7 @@ base 00010ba0
 00058630 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_texture_extern@@YIXJJM@Z
 000587b0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_texture_stage_usage@@YIXJJ@Z
 00058c40 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_default_texture@@YIXJJJ@Z
-00058ca0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_build_pixel_shader_internal@@YIXJPAU_D3DPixelShaderDef@@_N1@Z
+00058ca0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_build_pixel_shader_internal@@YIXJ_N0PAU_D3DPixelShaderDef@@@Z
 00059b10 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_get_stream_flags@@YIKJJJ@Z
 00059c40 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_get_vertex_shader_index@@YIJJJJJJ_N@Z
 0005a3f0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_program_frontend@@YIXJJJPBUgeometry_section_info@@PBUgeometry_section@@PBUrasterizer_vertex_buffer@@PAUstructure_lightmap_section@@_N@Z

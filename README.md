@@ -23,7 +23,7 @@
 
 | Version | Program | Code matched | Functions |
 |---|---|---|--:|
-| **may11** | `halo2profile`, May 11 2003 | `███████████████████░` **99.3%** | 6,839 / 6,848 |
+| **may11** | `halo2profile`, May 11 2003 | `███████████████████░` **99.4%** | 6,841 / 6,848 |
 
 ### Complete
 
