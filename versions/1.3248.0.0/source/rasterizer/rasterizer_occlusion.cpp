@@ -630,8 +630,9 @@ void rasterizer_occlusion_iterate(
 	bool submit_visibility_tests,
 	long (*callback_func)(void const *occlusion_data, void *user_data))
 {
-	long frame_index= rasterizer_globals.frame_index;
+	/* Direct3D 11 reports no result for its queries: the tests of this one are left over from Direct3D 9, but the original still has them. */
 	HRESULT hresult= S_OK;
+	long frame_index= rasterizer_globals.frame_index;
 
 	if (g_rasterizer_occlusion_globals.enabled &&
 		g_rasterizer_occlusion_globals.frame_index_at_last_frame_begin==frame_index &&

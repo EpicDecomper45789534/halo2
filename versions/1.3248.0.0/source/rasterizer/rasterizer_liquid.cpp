@@ -327,7 +327,7 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 {
 	real one_over_sprite_count = 1.0f;
 	real_vector2d noise2d[k_maximum_sprites_per_liquid_arc];
-	long subdivisions = low_detail ? FLOOR(arc->sprite_count - 2, 0) : arc->sprite_count;
+	long subdivisions = low_detail ? MAX(0, arc->sprite_count - 2) : arc->sprite_count;
 	long sprite_count = 0;
 	long octave_count;
 
@@ -442,8 +442,11 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 									vt.i = (1.0f - t) * (1.0f - t);
 									vt.j = 2.0f * t * (1.0f - t);
 									vt.k = t * t;
-									octave_noise2d[index].i = dot_product3d(&vi, &vt);
-									octave_noise2d[index].j = dot_product3d(&vj, &vt);
+									real_vector3d const *noise_i = &vi;
+									real_vector3d const *noise_j = &vj;
+
+									octave_noise2d[index].i = dot_product3d(noise_i, &vt);
+									octave_noise2d[index].j = dot_product3d(noise_j, &vt);
 								}
 							}
 						}
@@ -495,11 +498,9 @@ static long rasterizer_liquid_arc_build_sprites(bool low_detail, long random_see
 
 			if (arc->vertical_negative_scale != 1.0f)
 			{
-				real a = (1.0f - arc->vertical_negative_scale) / 4.0f;
 				real b = (1.0f + arc->vertical_negative_scale) / 2.0f;
-				real c = (1.0f - arc->vertical_negative_scale) / 4.0f;
 
-				vertical_offset = (vertical_offset * a + b) * vertical_offset + c;
+				vertical_offset = (vertical_offset * ((1.0f - arc->vertical_negative_scale) / 4.0f) + b) * vertical_offset + (1.0f - arc->vertical_negative_scale) / 4.0f;
 			}
 
 			point_from_line3d(&marker0->position, &marker_to_marker, t, &sprites[sprite_index].position);

@@ -30,6 +30,12 @@ NEW_HUD_DASHLIGHTS.CPP
 static real const k_dashlight_pulse_duration = 0.5f;
 static real const k_dashlight_fade_duration = 0.66f;
 
+/* ---------- prototypes */
+
+static real dashlight_fade_from_state(s_new_hud_persistent_dashlight_state const *state, bool for_size);
+static real dashlight_size_scale_from_state(s_new_hud_persistent_dashlight_state const *state, bool for_spacing);
+static real dashlight_theta_from_state(s_new_hud_persistent_dashlight_state const *state);
+
 /* ---------- public code */
 
 void new_hud_update_user_dashlights(long user_index)
@@ -67,6 +73,116 @@ void new_hud_update_user_dashlights(long user_index)
 		else if (state->fade_ticks > 0)
 		{
 			state->fade_ticks--;
+		}
+	}
+}
+
+void new_hud_render_dashlights(long user_index)
+{
+	s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
+	real width = 0.0f;
+	long visible_mask = 0;
+	long count = 0;
+	long dashlight_index;
+
+	for (dashlight_index = 0; dashlight_index < k_hud_dashlight_count; dashlight_index++)
+	{
+		s_new_hud_dashlight_definition *dashlight_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_new_hud_dashlight_definition);
+		s_new_hud_persistent_dashlight_state *dashlight_state = &user_state->dashlights[dashlight_index];
+
+		match_assert(THIS_FILE, 135, dashlight_definition);
+
+		if (dashlight_definition->bitmap.index != NONE && dashlight_definition->shader.index != NONE && (dashlight_state->pulse_ticks != 0 || dashlight_state->fade_ticks != 0))
+		{
+			bitmap_group *group = bitmap_group_get(dashlight_definition->bitmap.index);
+			long bitmap_index = NONE;
+			real sprite_scale = 1.0f;
+
+			if (dashlight_definition->sequence_index >= 0 && dashlight_definition->sequence_index < group->sequences.count)
+			{
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, dashlight_definition->sequence_index, bitmap_group_sequence);
+				bitmap_index = sequence->first_bitmap_index;
+				if (sequence->sprites.count > 0)
+				{
+					bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, 0, bitmap_group_sprite);
+					sprite_scale = sprite->bounds.x1 - sprite->bounds.x0;
+				}
+			}
+			else if (dashlight_definition->sequence_index == 0 && group->sequences.count == 0 && group->bitmaps.count > 0)
+			{
+				bitmap_index = 0;
+			}
+
+			if (bitmap_index != NONE)
+			{
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+				match_assert(THIS_FILE, 167, bitmap);
+				real element_width = (real)bitmap->width * sprite_scale;
+
+				SET_BIT(visible_mask, dashlight_index, true);
+				count++;
+				width += dashlight_size_scale_from_state(dashlight_state, true) * element_width;
+			}
+		}
+	}
+
+	{
+		real_point2d position;
+		new_hud_get_anchor_position(_hud_widget_anchor_crosshair, &position, false);
+		offset_real_point2d(&position, -width * 0.5f * new_hud_screen_scale, 100.0f * new_hud_screen_scale);
+
+		for (dashlight_index = 0; dashlight_index < k_hud_dashlight_count; dashlight_index++)
+		{
+			s_new_hud_dashlight_definition *dashlight_definition = TAG_BLOCK_GET_ELEMENT(&hud_globals->dashlights, dashlight_index, s_new_hud_dashlight_definition);
+			s_new_hud_persistent_dashlight_state *dashlight_state = &user_state->dashlights[dashlight_index];
+
+			if (TEST_BIT(visible_mask, dashlight_index))
+			{
+				bitmap_group *group = bitmap_group_get(dashlight_definition->bitmap.index);
+				long bitmap_index = NONE;
+				real_rectangle2d texture_bounds;
+				set_real_rectangle2d(&texture_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
+
+				if (dashlight_definition->sequence_index >= 0 && dashlight_definition->sequence_index < match_assert_return(THIS_FILE, 200, group)->sequences.count)
+				{
+					bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, dashlight_definition->sequence_index, bitmap_group_sequence);
+					bitmap_index = sequence->first_bitmap_index;
+					if (sequence->sprites.count > 0)
+					{
+						bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, 0, bitmap_group_sprite);
+						texture_bounds = sprite->bounds;
+					}
+				}
+				else if (dashlight_definition->sequence_index == 0 && match_assert_return(THIS_FILE, 213, group)->sequences.count == 0 && group->bitmaps.count > 0)
+				{
+					bitmap_index = 0;
+				}
+
+				if (bitmap_index != NONE)
+				{
+					bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+					real scale = dashlight_size_scale_from_state(dashlight_state, false) * new_hud_screen_scale;
+					real offset_scale = dashlight_size_scale_from_state(dashlight_state, true) * new_hud_screen_scale;
+					real bitmap_width = (real)bitmap->width * (texture_bounds.x1 - texture_bounds.x0);
+					real bitmap_height = (real)bitmap->height * (texture_bounds.y1 - texture_bounds.y0);
+
+					real half_offset = (real)(offset_scale * 0.5 * bitmap_width);
+					offset_real_point2d(&position, half_offset, 0.0f);
+
+					real_point2d corner;
+					set_real_point2d(&corner, (real)(position.x - scale * 0.5 * bitmap_width), (real)(position.y - scale * 0.5 * bitmap_height));
+
+					new_hud_global_shader_data.primary_color = *default_hud_color(render.user_index);
+					new_hud_global_shader_data.secondary_color = *global_real_rgb_green;
+					new_hud_global_shader_data.offscreen_amount = 0.0f;
+					new_hud_global_shader_data.theta = dashlight_theta_from_state(dashlight_state);
+					new_hud_global_shader_data.alpha = dashlight_fade_from_state(dashlight_state, false) * new_hud_global_shader_data.user_alpha[render.user_index];
+
+					new_hud_draw_bitmap(corner, (short)bitmap_width, (short)bitmap_height, scale, 0.0f, dashlight_definition->bitmap.index, bitmap_index, &texture_bounds, dashlight_definition->shader.index);
+
+					offset_real_point2d(&position, (real)(offset_scale * 0.5 * bitmap_width), 0.0f);
+				}
+			}
 		}
 	}
 }
@@ -129,4 +245,26 @@ void new_hud_pulse_dashlight(
 		cancel_state->pulse_count = 0;
 		cancel_state->pulse_ticks = 0;
 	}
+}
+
+/* ---------- private code */
+
+static real dashlight_fade_from_state(s_new_hud_persistent_dashlight_state const *state, bool for_size)
+{
+	real fade = state->fade_ticks == 0 ? 1.0f : game_ticks_to_seconds((real)state->fade_ticks) / k_dashlight_fade_duration;
+
+	return for_size ? PIN(fade * 2.0, 0.0, 1.0) : PIN((fade - 0.5f) * 2.0, 0.0, 1.0);
+}
+
+static real dashlight_size_scale_from_state(s_new_hud_persistent_dashlight_state const *state, bool for_spacing)
+{
+	real fade = dashlight_fade_from_state(state, true);
+
+	return for_spacing ? fade * 1.0f : 1.0f;
+}
+
+static real dashlight_theta_from_state(s_new_hud_persistent_dashlight_state const *state)
+{
+	real theta = game_ticks_to_seconds((real)state->pulse_ticks) / k_dashlight_pulse_duration;
+	return theta;
 }

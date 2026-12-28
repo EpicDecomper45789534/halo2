@@ -10,6 +10,8 @@ extern "C" void *memset(void *, int, size_t);
 extern "C" void *memcpy(void *, void const *, size_t);
 #define csmemset memset
 #define csmemcpy memcpy
+#include "bitmaps/bitmap_macros.h"
+#include "bitmaps/bitmaps.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
@@ -656,6 +658,7 @@ bool precache_utf32_string_for_font(utf32 const *string, e_font_id font, real sc
 }
 
 bool is_private_use_icon(wchar_t character);
+bool font_cache_try_get_packed_pixels(e_character_data_index character_data_index, void **out_pixels);
 
 /* Hands a character of our own font to the host's; the name is ours. */
 bool host_font_add_character(wchar_t character, e_font_id font, long size, real scale, s_text_game_engine *engine);
@@ -694,6 +697,48 @@ bool precache_wchar_string_for_font(wchar_t const *string, e_font_id font, real 
 	}
 
 	return result;
+}
+
+bool host_font_add_character(wchar_t character, e_font_id font, long size, real scale, s_text_game_engine *engine)
+{
+	utf32 utf32_character;
+	void *packed_pixels;
+
+	utf32_character.raw_character = character;
+
+	s_font_character const *font_character = font_cache_character_load(font, utf32_character);
+	e_character_data_index character_data_index = font_cache_get_character_data_index(font, utf32_character);
+
+	if (font_cache_try_get_packed_pixels(character_data_index, &packed_pixels))
+	{
+		word pixels[131072];
+
+		font_unpack_character_pixels(font_character->packed_size, packed_pixels, pixels);
+
+		bitmap_data *bitmap = bitmap_2d_new(font_character->bitmap_width, font_character->bitmap_height, 0, _bitmap_format_a8r8g8b8, 0);
+
+		if (bitmap)
+		{
+			unsigned long *destination = (unsigned long *)bitmap_2d_address(bitmap, 0, 0, 0);
+			long pixel_count = bitmap_get_pixel_count(bitmap);
+			word const *source = pixels;
+
+			for (long pixel_index = 0; pixel_index < pixel_count; pixel_index++)
+			{
+				/* the host wants red in the lowest byte */
+				*destination++ = (((((short)PIXEL16_4444_ALPHA(*source) << 8) | (short)PIXEL16_4444_BLUE(*source)) << 8 | (short)PIXEL16_4444_GREEN(*source)) << 8) | (short)PIXEL16_4444_RED(*source);
+				source++;
+			}
+
+			engine->add_font_character(character, size, scale, font_get_name(font), font_character->bitmap_width, font_character->bitmap_height, font_character->bitmap_origin_y,
+				bitmap_2d_address(bitmap, 0, 0, 0), font_character->bitmap_width * sizeof(unsigned long));
+			bitmap_delete(bitmap);
+
+			return true;
+		}
+	}
+
+	return false;
 }
 
 bool precache_wchar_string_for_font(wchar_t const *string, e_font_id font)

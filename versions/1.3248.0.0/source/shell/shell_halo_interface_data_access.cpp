@@ -1,9 +1,11 @@
 #include "mcc/vista.h"
 #include <string.h>
 #include "cseries/cseries.h"
+#include "game/cheats.h"
 #include "networking/tools/network_blf.h"
 #include "saved_games/game_variant.h"
 #include "shell/halo_guid.h"
+#include "shell/shell_halo_interface_settings.h"
 #include "interface/user_interface_multiplayer_game_settings_group.h"
 
 class c_halo2_map_variant;
@@ -170,6 +172,29 @@ struct c_wrapped_byte_array
 	unsigned __int64 m_size;
 
 	byte *get_range(unsigned __int64 offset, unsigned __int64 size);
+
+	unsigned __int64 size() const
+	{
+		return m_size;
+	}
+
+	void remove_from_start(unsigned __int64 offset)
+	{
+		match_assert(WRAPPED_ARRAYS_FILE, 671, offset<=m_size);
+
+		unsigned __int64 new_size = m_size - offset;
+
+		m_elements += offset;
+		m_size = new_size;
+	}
+
+	template<typename T>
+	T *get_structure()
+	{
+		match_assert(WRAPPED_ARRAYS_FILE, 791, size()==sizeof(T));
+
+		return (T *)get_range(0, sizeof(T));
+	}
 };
 
 bool blf_parse_campaign_buffer(void *data, unsigned long size, s_blf_chunk_campaign **out_campaign, bool *out_must_byte_swap);
@@ -199,31 +224,12 @@ struct s_halo_variant_buffer
 	s_halo_variant_data data;
 };
 
-struct s_variant_value_definition
-{
-	long unknown0;
-	long value;
-	wchar_t const *name;
-	wchar_t const *description;
-};
-
-struct s_variant_setting_definition
-{
-	e_game_variant_parameter parameter;
-	wchar_t const *name;
-	wchar_t const *description;
-	long value_count;
-	s_variant_value_definition const *values;
-};
-
-struct s_variant_setting_group;
-
 struct s_variant_setting
 {
 	bool is_setting;
 	bool is_group;
-	wchar_t const *name;
-	wchar_t const *description;
+	char const *name;
+	char const *description;
 	s_variant_setting_group const *group;
 	s_variant_setting_definition const *setting;
 	byte unknown28[0x70];
@@ -231,13 +237,23 @@ struct s_variant_setting
 
 struct s_variant_value
 {
-	wchar_t const *name;
-	wchar_t const *description;
+	char const *name;
+	char const *description;
 	s_variant_value_definition const *value;
 	byte unknown18[0x78];
 };
 
-struct s_variant_limits;
+struct s_variant_limits
+{
+	/* the names of the members are ours: 0 is a score, 1 the time as king or with the ball */
+	void set_score_limit(long value);
+	void set_time_to_win(long value);
+
+	long limit_type;
+	long limit;
+	long round_time_limit;
+	unsigned __int64 skull_flags;
+};
 
 struct s_variant_equipment
 {
@@ -292,7 +308,6 @@ private:
 
 static_assert(sizeof(s_halo_variant_data) == 0x350, "s_halo_variant_data");
 static_assert(sizeof(c_halo2_game_variant) == 0x358, "c_halo2_game_variant");
-static_assert(sizeof(s_variant_value_definition) == 0x18, "s_variant_value_definition");
 static_assert(sizeof(s_variant_setting) == 0x98, "s_variant_setting");
 static_assert(sizeof(s_variant_value) == 0x90, "s_variant_value");
 
@@ -438,6 +453,131 @@ long c_halo2_game_variant::unknown17() const
 	return 0;
 }
 
+bool c_halo2_game_variant::get_limits(s_variant_limits *limits) const
+{
+	long time_limit = get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_round_time_limit);
+
+	switch (m_data.variant.game_engine_index)
+	{
+	case _game_engine_type_none:
+	case _game_engine_type_race:
+	case _game_engine_type_unused:
+		break;
+	case _game_engine_type_ctf:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_ctf_score_to_win));
+		break;
+	case _game_engine_type_slayer:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_slayer_score_to_win_round));
+		break;
+	case _game_engine_type_oddball:
+		limits->set_time_to_win(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_oddball_score_to_win_round));
+		break;
+	case _game_engine_type_king:
+		limits->set_time_to_win(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_king_score_to_win_round));
+		break;
+	case _game_engine_type_headhunter:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_headhunter_score_to_win_round));
+		break;
+	case _game_engine_type_juggernaut:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_juggernaut_score_to_win_round));
+		break;
+	case _game_engine_type_territories:
+		limits->set_time_to_win(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_territories_score_to_win_round));
+		break;
+	case _game_engine_type_assault:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_assault_score_to_win_round));
+		break;
+	case _game_engine_type_medic:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_medic_score_to_win_round));
+		break;
+	case _game_engine_type_vip:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_vip_score_to_win_round));
+		break;
+	case _game_engine_type_infection:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_infection_score_to_win_round));
+		break;
+	default:
+		match_unreachable(THIS_FILE, 349);
+		break;
+	}
+
+	if (time_limit > 0)
+	{
+		limits->round_time_limit = time_limit;
+	}
+
+	c_game_variant_ice_cream_flavor_flags flavor_flags = m_data.variant.ice_cream_flavor_flags;
+
+	if (!flavor_flags.is_clear())
+	{
+		unsigned __int64 flags = 0;
+
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_envy))
+		{
+			flags |= 1ULL << 9;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_grunt_birthday_party))
+		{
+			flags |= 1ULL << 16;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_assassin))
+		{
+			flags |= 1ULL << 11;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_thunderstorm))
+		{
+			flags |= 1ULL << 4;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_famine))
+		{
+			flags |= 1ULL << 3;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_iwhbyd))
+		{
+			flags |= 1ULL << 29;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_blind))
+		{
+			flags |= 1ULL << 6;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_ghost))
+		{
+			flags |= 1ULL << 10;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_black_eye))
+		{
+			flags |= 1ULL << 14;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_catch))
+		{
+			flags |= 1ULL << 17;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_sputnik))
+		{
+			flags |= 1ULL << 26;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_iron))
+		{
+			flags |= 1ULL << 21;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_mythic))
+		{
+			flags |= 1ULL << 30;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_angry))
+		{
+			flags |= 1ULL << 27;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_whuppopotamus))
+		{
+			flags |= 1ULL << 12;
+		}
+		limits->skull_flags = flags;
+	}
+
+	return true;
+}
+
 bool c_halo2_game_variant::copy_team_settings(c_halo2_game_variant const *inGameVariant)
 {
 	match_assert(THIS_FILE, 394, inGameVariant);
@@ -488,6 +628,53 @@ bool c_halo2_game_variant::get_setting_value(s_variant_setting const *setting, s
 	out->description = definition->description;
 	out->value = definition;
 	return true;
+}
+
+long c_halo2_game_variant::enumerate_settings(s_variant_setting const *parent, s_variant_setting *out) const
+{
+	long count = 0;
+
+	if (parent != NULL)
+	{
+		if (parent->group != NULL)
+		{
+			for (long i = 0; i < parent->group->setting_count; ++i)
+			{
+				s_variant_setting_definition const *const *definition = &parent->group->settings[i];
+				s_variant_setting *setting = &out[count++];
+
+				memset(setting, 0, sizeof(*setting));
+				setting->name = (*definition)->name;
+				setting->description = (*definition)->description;
+				setting->is_setting = true;
+				setting->is_group = false;
+				setting->group = NULL;
+				setting->setting = *definition;
+			}
+		}
+
+		return count;
+	}
+
+	s_variant_setting_group const *const *groups = variant_setting_groups_get(m_data.variant.game_engine_index);
+
+	if (groups != NULL)
+	{
+		for (long i = 0; groups[i] != NULL; ++i)
+		{
+			s_variant_setting *setting = &out[count++];
+
+			memset(setting, 0, sizeof(*setting));
+			setting->name = groups[i]->name;
+			setting->description = groups[i]->description;
+			setting->is_setting = false;
+			setting->is_group = true;
+			setting->group = groups[i];
+			setting->setting = NULL;
+		}
+	}
+
+	return count;
 }
 
 long c_halo2_game_variant::enumerate_values(s_variant_setting const *setting, s_variant_value *out) const
@@ -1340,6 +1527,83 @@ long c_blf_data_access::verify_end_of_file(s_blf_buffer_view const *buffer, long
 		return 3;
 	}
 	return blf_verify_end_of_file_chunk(buffer->data, buffer->size, buffer->byte_swap, buffer->data + offset, auth_type) ? 0 : 1;
+}
+
+static bool blf_buffer_is_valid(byte const *data, long size)
+{
+	s_blf_buffer_view view = { (byte *)data, size };
+
+	return view.data != NULL && view.size > 0;
+}
+
+long c_blf_data_access::write_end_of_file(byte *buffer, long buffer_size, long unused_param, long offset, signed char auth_type, byte const *auth_data, long auth_data_size)
+{
+	/* 1: nothing written, 3: a wrong parameter; the original keeps it in a variable that is converted at the end */
+	__int64 result = 1;
+	byte const &type = (byte const &)auth_type;
+
+	if (blf_buffer_is_valid(buffer, buffer_size) && offset >= 0 && offset < buffer_size && type <= 3 && blf_buffer_is_valid(auth_data, auth_data_size))
+	{
+		long chunk_size = blf_eof_chunk_size(auth_type);
+		c_wrapped_byte_array range = { buffer, (unsigned __int64)buffer_size };
+
+		range.remove_from_start(offset);
+		if (range.size() < chunk_size)
+		{
+			result = 3;
+		}
+		else
+		{
+			switch (auth_type)
+			{
+			case 0:
+			{
+				s_blf_chunk_end_of_file *chunk = range.get_structure<s_blf_chunk_end_of_file>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				result = 0;
+				break;
+			}
+			case 1:
+			{
+				s_blf_chunk_end_of_file_with_crc *chunk = range.get_structure<s_blf_chunk_end_of_file_with_crc>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				chunk->set_checksum(*(unsigned long const *)auth_data);
+				result = 0;
+				break;
+			}
+			case 2:
+			{
+				s_blf_chunk_end_of_file_with_sha1 *chunk = range.get_structure<s_blf_chunk_end_of_file_with_sha1>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				memcpy(chunk->signature, auth_data, 20);
+				result = 0;
+				break;
+			}
+			case 3:
+			{
+				s_blf_chunk_end_of_file_with_rsa *chunk = range.get_structure<s_blf_chunk_end_of_file_with_rsa>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				memcpy(chunk->signature, auth_data, sizeof(chunk->signature));
+				result = 0;
+				break;
+			}
+			}
+		}
+	}
+	else
+	{
+		result = 3;
+	}
+
+	return (long)result;
 }
 #pragma strict_gs_check(pop)
 

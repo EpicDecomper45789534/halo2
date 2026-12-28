@@ -19,6 +19,7 @@ union rectangle2d;
 
 /* ---------- prototypes */
 
+void new_hud_draw_host_emblem(long player_index, rectangle2d const *rect, real alpha);
 void new_hud_draw_emblem_in_rect(rectangle2d *rect, long shader_index, long bitmap_group_index, long bitmap_index, long player_index, real alpha, bool allow_host_emblem);
 bool new_hud_use_elite_hud(long user_index);
 long new_hud_get_input_index(string_id name); /* the name is ours */

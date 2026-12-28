@@ -1254,6 +1254,9 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 				}
 			}
 
+			/* a second name for the datum: the registers of the subtitle's call above depend on it */
+			s_game_sound_impulse_datum *started_impulse_sound = scripted_impulse_sound;
+
 			if (!movie_recording())
 			{
 				s_sound_override_playback_location const *override_location = sound_definition_try_and_get_override_location(
@@ -1316,12 +1319,12 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 					sound_index = game_sound_impulse_new_internal(definition_index, &impulse_parameters);
 				}
 
-				scripted_impulse_sound->sound_impulse_index = sound_index;
+				started_impulse_sound->sound_impulse_index = sound_index;
 			}
 			else
 			{
-				scripted_impulse_sound->fake_cinematic_lipsync = true;
-				scripted_impulse_sound->attached_to_object_index = source_object_index;
+				started_impulse_sound->fake_cinematic_lipsync = true;
+				started_impulse_sound->attached_to_object_index = source_object_index;
 			}
 		}
 		else if (out_play_time_seconds)

@@ -86,6 +86,11 @@ enum e_hud_role
 	_hud_role_parent_weapon
 };
 
+enum
+{
+	k_new_hud_anchor_count = 11
+};
+
 /* s_new_hud_temporary_user_state.game_mode */
 enum e_hud_game_mode
 {
@@ -135,6 +140,8 @@ struct s_new_hud_internal_globals
 
 /* ---------- prototypes */
 
+bool new_hud_host_uses_own_layout(void);
+void new_hud_build_temporary_user_state_flags(long user_index, s_new_hud_temporary_user_state *temporary_user_state);
 void new_hud_clear_all_last_known_good(void);
 void new_hud_clear_user_last_known_good(long user_index);
 static void new_hud_cinematic_fade_update(void);
@@ -183,12 +190,6 @@ s_new_hud_internal_globals *new_hud_globals = NULL;
 
 /* ---------- code */
 
-static inline s_new_hud_persistent_user_state *new_hud_get_persistent_user_state_inline(long user_index)
-{
-	match_assert(THIS_FILE, 304, user_index>=0 && user_index<k_number_of_users);
-
-	return &new_hud_globals->user_states[user_index];
-}
 
 void new_hud_initialize(void)
 {
@@ -218,7 +219,7 @@ void new_hud_initialize_for_new_map(void)
 
 	for (long user_index = 0; user_index < k_number_of_users; user_index++)
 	{
-		s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state_inline(user_index);
+		s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
 		memset(user_state->sound_handles, NONE, sizeof(user_state->sound_handles));
 		user_state->last_shield = -1.0f;
 		user_state->shield_damage_time = -1.0f;
@@ -231,7 +232,7 @@ void new_hud_initialize_for_new_map(void)
 
 	for (long text_chat_user_index = 0; text_chat_user_index < k_number_of_users; text_chat_user_index++)
 	{
-		new_hud_create_text_chat_widget(new_hud_get_persistent_user_state_inline(text_chat_user_index));
+		new_hud_create_text_chat_widget(new_hud_get_persistent_user_state(text_chat_user_index));
 	}
 }
 
@@ -239,7 +240,7 @@ void new_hud_dispose_from_old_map(void)
 {
 	for (long user_index = 0; user_index < k_number_of_users; user_index++)
 	{
-		s_new_hud_persistent_text_chat_state *text_chat = &new_hud_get_persistent_user_state_inline(user_index)->text_chat;
+		s_new_hud_persistent_text_chat_state *text_chat = &new_hud_get_persistent_user_state(user_index)->text_chat;
 		if (text_chat->widget != NULL)
 		{
 			c_text_entry_widget_in_game *widget = text_chat->widget;
@@ -269,7 +270,7 @@ void new_hud_update(void)
 	{
 		if (!TEST_FLAG(updated_users, user_index))
 		{
-			s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state_inline(user_index);
+			s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
 			long sound_flags = 0;
 			hud_play_sound(user_index, sound_flags, &hud_globals->sounds, user_state->sound_handles, &user_state->sound_flags);
 		}
@@ -285,7 +286,7 @@ void hud_get_string(string_id id, c_static_wchar_string<512> *out_string)
 	}
 }
 
-__declspec(noinline) s_new_hud_persistent_user_state *new_hud_get_persistent_user_state(long user_index)
+s_new_hud_persistent_user_state *new_hud_get_persistent_user_state(long user_index)
 {
 	match_assert(THIS_FILE, 304, user_index>=0 && user_index<k_number_of_users);
 
@@ -322,6 +323,16 @@ real get_global_hud_fade(long user_index)
 	return 1.0f;
 }
 
+void set_global_hud_quantity(long quantity)
+{
+	new_hud_globals->global_hud_quantity = quantity;
+}
+
+long get_global_hud_quantity(void)
+{
+	return new_hud_globals->global_hud_quantity;
+}
+
 void set_global_hud_emblem_player_index(long player_index)
 {
 	new_hud_globals->emblem_player_index = player_index;
@@ -330,6 +341,21 @@ void set_global_hud_emblem_player_index(long player_index)
 		player_datum *player = player_get(player_index);
 		set_global_hud_player_appearance(&player->configuration.appearance);
 	}
+}
+
+long get_global_hud_emblem_player_index(void)
+{
+	return new_hud_globals->emblem_player_index;
+}
+
+void set_global_hud_betrayer_index(long betrayer_index)
+{
+	new_hud_globals->betrayer_index = betrayer_index;
+}
+
+long get_global_hud_betrayer_index(void)
+{
+	return new_hud_globals->betrayer_index;
 }
 
 void set_global_hud_player_appearance(s_player_appearance const *new_player_appearance)
@@ -346,6 +372,11 @@ void set_global_hud_player_appearance(s_player_appearance const *new_player_appe
 
 	new_hud_get_shader_extern_info()->change_color_count = 4;
 	new_hud_globals->player_appearance = *new_player_appearance;
+}
+
+s_player_appearance const *get_global_hud_player_appearance(void)
+{
+	return &new_hud_globals->player_appearance;
 }
 
 void set_global_hud_player_rank_index(short new_rank_index)
@@ -525,209 +556,231 @@ static bool new_hud_are_huds_cached(long user_index, s_new_hud_temporary_user_st
 	return cached;
 }
 
+void new_hud_draw_huds(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
+{
+	new_hud_globals->current_temporary_user_state = temporary_user_state;
+
+	if (temporary_user_state->backpack_weapon_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->backpack_weapon_hud_index, temporary_user_state, _hud_role_backpack_weapon);
+	}
+	if (temporary_user_state->parent_weapon_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->parent_weapon_hud_index, temporary_user_state, _hud_role_parent_weapon);
+	}
+	if (temporary_user_state->primary_weapon_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->primary_weapon_hud_index, temporary_user_state, _hud_role_primary_weapon);
+	}
+	if (temporary_user_state->secondary_weapon_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->secondary_weapon_hud_index, temporary_user_state, _hud_role_secondary_weapon);
+	}
+	/* an original bug: the hud of the backpack weapon has been drawn above already */
+	if (temporary_user_state->backpack_weapon_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->backpack_weapon_hud_index, temporary_user_state, _hud_role_backpack_weapon);
+	}
+	if (temporary_user_state->game_engine_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->game_engine_hud_index, temporary_user_state, _hud_role_none);
+	}
+	if (temporary_user_state->unit_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->unit_hud_index, temporary_user_state, _hud_role_none);
+	}
+	if (temporary_user_state->seat_hud_index != NONE)
+	{
+		new_hud_draw_hud(user_index, temporary_user_state->seat_hud_index, temporary_user_state, _hud_role_none);
+	}
+}
+
 void new_hud_get_anchor_position(long anchor, real_point2d *position, bool ignore_crosshair_offset)
 {
 	new_hud_get_anchor_position_ex(anchor, 0, position, ignore_crosshair_offset);
 }
 
-/* the program that hosts the game, as far as this file needs it; the names are ours */
-
-#define HOST_SLOT(index) virtual void unknown_##index() = 0
-#define HOST_SLOTS(tens) \
-	HOST_SLOT(tens##0); HOST_SLOT(tens##1); HOST_SLOT(tens##2); HOST_SLOT(tens##3); HOST_SLOT(tens##4); \
-	HOST_SLOT(tens##5); HOST_SLOT(tens##6); HOST_SLOT(tens##7); HOST_SLOT(tens##8); HOST_SLOT(tens##9)
-
-struct s_new_hud_layout_host
+bool new_hud_get_widget_placement(long widget_index, s_new_hud_widget_placement *out_placement)
 {
-	HOST_SLOTS(0); HOST_SLOTS(1); HOST_SLOTS(2); HOST_SLOTS(3); HOST_SLOTS(4);
-	HOST_SLOTS(5); HOST_SLOTS(6); HOST_SLOTS(7); HOST_SLOTS(8);
-	HOST_SLOT(90); HOST_SLOT(91); HOST_SLOT(92); HOST_SLOT(93);
-	virtual bool uses_own_layout() = 0;
-	virtual bool get_element_anchor(long element_index, long *out_anchor) = 0;
-	virtual bool get_element_transform(long element_index, real *out_x, real *out_y, real *out_scale) = 0;
-};
+	bool valid = false;
+	s_new_hud_host *host = (s_new_hud_host *)shell_get_game_engine();
 
-#undef HOST_SLOTS
-#undef HOST_SLOT
-
-/* nothing calls it, its name is a guess */
-
-bool new_hud_host_uses_own_layout(void)
-{
-	bool result = false;
-
-	if (shell_get_game_engine() != NULL)
+	if (host != NULL)
 	{
-		s_new_hud_layout_host *host = (s_new_hud_layout_host *)shell_get_game_engine();
-
-		result = host->uses_own_layout();
+		valid = host->get_widget_anchor(widget_index, &out_placement->anchor);
+		valid &= valid && host->get_widget_transform(widget_index, &out_placement->offset.x, &out_placement->offset.y, &out_placement->scale);
 	}
 
-	return result;
+	return valid;
 }
 
-bool new_hud_get_anchor_override_ex(long element_index, s_new_hud_anchor_override *out_override)
+bool new_hud_get_anchor_placement(long anchor, s_new_hud_widget_placement *out_placement)
 {
-	bool result = false;
-	void *engine = shell_get_game_engine();
+	long const anchor_widgets[k_new_hud_anchor_count] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
 
-	if (engine != NULL)
+	return new_hud_get_widget_placement(anchor_widgets[anchor], out_placement);
+}
+
+void new_hud_get_anchor_position_ex(long anchor, long widget_index, real_point2d *position, bool ignore_crosshair_offset)
+{
+	if (widget_index == 0)
 	{
-		s_new_hud_layout_host *host = (s_new_hud_layout_host *)engine;
-
-		result = host->get_element_anchor(element_index, &out_override->anchor);
-		result &= result && host->get_element_transform(element_index, &out_override->offset.x, &out_override->offset.y, &out_override->scale);
+		long const anchor_widgets[k_new_hud_anchor_count] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
+		widget_index = anchor_widgets[anchor];
 	}
 
-	return result;
-}
+	s_new_hud_widget_placement placement;
+	bool placement_valid = new_hud_get_widget_placement(widget_index, &placement);
+	real_point3d view_point;
+	real_point3d world_point;
+	real_point2d screen_point;
+	real_point3d lock_view_point;
+	real_point2d lock_screen_point;
+	bool positioned = false;
 
-bool new_hud_get_anchor_override(long anchor, s_new_hud_anchor_override *out_override)
-{
-	long const anchor_to_element[11] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
-
-	return new_hud_get_anchor_override_ex(anchor_to_element[anchor], out_override);
-}
-
-void new_hud_get_anchor_position_ex(long anchor, long element_id, real_point2d *position, bool ignore_crosshair_offset)
-{
-	if (element_id == 0)
-	{
-		long const anchor_to_element[11] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
-		element_id = anchor_to_element[anchor];
-	}
-
-	s_new_hud_anchor_override anchor_override;
-	bool has_override = new_hud_get_anchor_override_ex(element_id, &anchor_override);
-
-	if (has_override)
+	if (placement_valid)
 	{
 		real center_x = (real)(render.camera.window_bounds.x1 - render.camera.window_bounds.x0) * 0.5f;
 		real center_y = (real)(render.camera.window_bounds.y1 - render.camera.window_bounds.y0) * 0.5f;
 
-		switch (anchor_override.anchor)
+		switch (placement.anchor)
 		{
 		case 2:
 			set_real_point2d(position, (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset, (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
-			goto apply_override;
+			positioned = true;
+			break;
 		case 3:
 			set_real_point2d(position, center_x, (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
-			goto apply_override;
+			positioned = true;
+			break;
 		case 4:
 			set_real_point2d(position, (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset, (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
-			goto apply_override;
+			positioned = true;
+			break;
 		case 5:
 			set_real_point2d(position, (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset, (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
-			goto apply_override;
+			positioned = true;
+			break;
 		case 6:
 			set_real_point2d(position, center_x, (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
-			goto apply_override;
+			positioned = true;
+			break;
 		case 7:
 			set_real_point2d(position, (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset, (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
-			goto apply_override;
+			positioned = true;
+			break;
 		case 8:
 			set_real_point2d(position, center_x, center_y);
-			goto apply_override;
+			positioned = true;
+			break;
 		default:
 			break;
 		}
 	}
 
-	switch (anchor)
+	if (!positioned)
 	{
-	case _hud_widget_anchor_health_and_shield:
-		set_real_point2d(position, (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset, (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
-		break;
-	case _hud_widget_anchor_weapon_hud:
-		set_real_point2d(position, (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset, (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
-		break;
-	case _hud_widget_anchor_motion_sensor:
-		set_real_point2d(position, (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset, (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
-		break;
-	case _hud_widget_anchor_scoreboard:
-		set_real_point2d(position, (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset, (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
-		break;
-	case _hud_widget_anchor_crosshair:
+		switch (anchor)
 		{
-			long unit_index = USER_GET_UNIT_INDEX(render.user_index);
-
-			position->x = (real)((render.camera.window_bounds.x1 + render.camera.window_bounds.x0) / 2);
-			position->y = (real)((render.camera.window_bounds.y1 + render.camera.window_bounds.y0) / 2);
-
-			if (!ignore_crosshair_offset &&
-				!mcc_camera_use_centered_crosshair(render.user_index) &&
-				unit_index != NONE &&
-				director_get_perspective(render.user_index) == _director_perspective_first_person)
+		case _hud_widget_anchor_health_and_shield:
+			set_real_point2d(position, (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset, (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
+			break;
+		case _hud_widget_anchor_weapon_hud:
+			set_real_point2d(position, (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset, (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
+			break;
+		case _hud_widget_anchor_motion_sensor:
+			set_real_point2d(position, (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset, (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
+			break;
+		case _hud_widget_anchor_scoreboard:
+			set_real_point2d(position, (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset, (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
+			break;
+		case _hud_widget_anchor_crosshair:
 			{
-				real offset = observer_get_camera(render.user_index)->magic_crosshair_offset;
-				real_point3d world_point;
-				real_point3d view_point;
-				real_point2d screen_pos;
+				long unit_index = USER_GET_UNIT_INDEX(render.user_index);
 
-				point_from_line3d(&render.camera.position, &render.camera.forward, 1.0f, &world_point);
-				point_from_line3d(&world_point, &render.camera.up, -offset, &world_point);
-				matrix4x3_transform_point(&render.projection.world_to_view, &world_point, &view_point);
-				if (render_camera_view_to_screen(&render.camera, &render.projection, NULL, &view_point, &screen_pos))
+				position->x = (real)((render.camera.window_bounds.x1 + render.camera.window_bounds.x0) / 2);
+				position->y = (real)((render.camera.window_bounds.y1 + render.camera.window_bounds.y0) / 2);
+
+				if (!ignore_crosshair_offset &&
+					!mcc_camera_use_centered_crosshair(render.user_index) &&
+					unit_index != NONE &&
+					director_get_perspective(render.user_index) == _director_perspective_first_person)
 				{
-					position->y = screen_pos.y;
+					real offset = observer_get_camera(render.user_index)->magic_crosshair_offset;
+
+					point_from_line3d(&render.camera.position, &render.camera.forward, 1.0f, &world_point);
+					point_from_line3d(&world_point, &render.camera.up, -offset, &world_point);
+					matrix4x3_transform_point(&render.projection.world_to_view, &world_point, &view_point);
+					if (render_camera_view_to_screen(&render.camera, &render.projection, NULL, &view_point, &screen_point))
+					{
+						position->y = screen_point.y;
+					}
 				}
+
+				position->x = floorf(position->x + 0.5f);
+				position->y = floorf(position->y + 0.5f);
 			}
-
-			position->x = floor(position->x + 0.5f);
-			position->y = floor(position->y + 0.5f);
-		}
-		break;
-	case _hud_widget_anchor_lock_on_target:
-		if (new_hud_globals->current_temporary_user_state->primary_weapon.locking || new_hud_globals->current_temporary_user_state->primary_weapon.locked)
-		{
-			real_point3d view_point;
-			real_point2d screen_point;
-
-			matrix4x3_transform_point(&render.projection.world_to_view, &new_hud_globals->current_temporary_user_state->primary_weapon.lock_point, &view_point);
-			normalize3d((real_vector3d *)&view_point);
-			if (render_camera_view_to_screen(&render.camera, &render.projection, NULL, &view_point, &screen_point))
+			break;
+		case _hud_widget_anchor_lock_on_target:
 			{
-				position->x = floor(screen_point.x + 0.5f);
-				position->y = floor(screen_point.y + 0.5f);
+			real x;
+			real y;
+			if (new_hud_globals->current_temporary_user_state->primary_weapon.locking || new_hud_globals->current_temporary_user_state->primary_weapon.locked)
+			{
+				matrix4x3_transform_point(&render.projection.world_to_view, &new_hud_globals->current_temporary_user_state->primary_weapon.lock_point, &lock_view_point);
+				normalize3d((real_vector3d *)&lock_view_point);
+				if (render_camera_view_to_screen(&render.camera, &render.projection, NULL, &lock_view_point, &lock_screen_point))
+				{
+					y = floorf(lock_screen_point.y + 0.5f);
+					x = floorf(lock_screen_point.x + 0.5f);
+				}
+				else
+				{
+					y = 10000.0f;
+					x = 10000.0f;
+				}
 			}
 			else
 			{
-				set_real_point2d(position, 10000.0f, 10000.0f);
+					y = 10000.0f;
+					x = 10000.0f;
 			}
+			set_real_point2d(position, x, y);
+			}
+			break;
+		case 6:
+			set_real_point2d(position, (real)floor((double)((render.camera.window_bounds.x0 + render.camera.window_bounds.x1) / 2)), (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
+			break;
+		case 7:
+			set_real_point2d(position, (real)floor((double)((render.camera.window_bounds.x0 + render.camera.window_bounds.x1) / 2)), (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
+			break;
+		case 8:
+			{
+				real y = (real)((render.camera.window_bounds.y0 + render.camera.window_bounds.y1) / 2) + 0.5f;
+				position->x = (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset;
+				position->y = floorf(y);
+			}
+			break;
+		case 9:
+			{
+				real y = (real)((render.camera.window_bounds.y0 + render.camera.window_bounds.y1) / 2) + 0.5f;
+				position->x = (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset;
+				position->y = floorf(y);
+			}
+			break;
+		default:
+			match_unreachable(THIS_FILE, 873);
+			break;
 		}
-		else
-		{
-			set_real_point2d(position, 10000.0f, 10000.0f);
-		}
-		break;
-	case 6:
-		set_real_point2d(position, (real)floor((double)((render.camera.window_bounds.x0 + render.camera.window_bounds.x1) / 2)), (real)render.camera.window_bounds.y0 + new_hud_safe_area_offset);
-		break;
-	case 7:
-		set_real_point2d(position, (real)floor((double)((render.camera.window_bounds.x0 + render.camera.window_bounds.x1) / 2)), (real)render.camera.window_bounds.y1 - new_hud_safe_area_offset);
-		break;
-	case 8:
-		set_real_point2d(position, (real)render.camera.window_bounds.x0 + new_hud_safe_area_offset, floor((real)((render.camera.window_bounds.y0 + render.camera.window_bounds.y1) / 2) + 0.5f));
-		break;
-	case 9:
-		set_real_point2d(position, (real)render.camera.window_bounds.x1 - new_hud_safe_area_offset, floor((real)((render.camera.window_bounds.y0 + render.camera.window_bounds.y1) / 2) + 0.5f));
-		break;
-	default:
-		match_unreachable(THIS_FILE, 873);
-		break;
 	}
 
-apply_override:
-	if (has_override)
+	if (placement_valid)
 	{
-		real scale = new_hud_scale * anchor_override.scale;
-		position->x += anchor_override.offset.x * scale;
-		position->y += anchor_override.offset.y * scale;
+		real hud_scale = new_hud_scale;
+		real scale = hud_scale * placement.scale;
+		position->x += placement.offset.x * scale;
+		position->y += placement.offset.y * scale;
 	}
-}
-
-void new_hud_build_temporary_user_state_flags(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
-{
 }
 
 void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
@@ -948,217 +1001,77 @@ void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_use
 			temporary_user_state->game_mode = game_is_cooperative() ? _hud_game_mode_campaign_coop : _hud_game_mode_campaign_solo;
 		}
 	}
+
+	new_hud_build_temporary_user_state_flags(user_index, temporary_user_state);
 }
 
-static void new_hud_build_temporary_weapon_state(long weapon_index, long *hud_definition_index, s_new_hud_temporary_weapon_state *temporary_weapon_state)
+bool new_hud_hud_is_cached(long user_index, long hud_definition_index, s_new_hud_temporary_user_state *temporary_user_state, long hud_role)
 {
-	object_datum *object = (object_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
-	weapon_interface_state weapon_state;
-	weapon_build_weapon_interface_state(weapon_index, &weapon_state);
+	s_new_hud_definition *definition = new_hud_definition_get(hud_definition_index);
+	match_assert(THIS_FILE, 1316, definition);
 
-	temporary_weapon_state->valid = true;
-	temporary_weapon_state->infinite_ammo = weapon_state.infinite_ammo;
-	temporary_weapon_state->heat = weapon_state.heat;
-	temporary_weapon_state->age = weapon_state.age;
-	temporary_weapon_state->barrel_spin = weapon_state.barrel_spin;
-	temporary_weapon_state->overheated = weapon_state.overheated;
-	temporary_weapon_state->rounds_loaded = weapon_state.magazines[_weapon_magazine_primary].rounds_loaded;
-	temporary_weapon_state->rounds_loaded_maximum = weapon_state.magazines[_weapon_magazine_primary].rounds_loaded_maximum;
-	temporary_weapon_state->rounds_inventory = weapon_state.magazines[_weapon_magazine_primary].rounds_inventory;
-	temporary_weapon_state->rounds_inventory_maximum = weapon_state.magazines[_weapon_magazine_primary].rounds_inventory_maximum;
-	temporary_weapon_state->reloading = weapon_state.magazines[_weapon_magazine_primary].reloading;
-	temporary_weapon_state->fired = weapon_state.fired;
-	temporary_weapon_state->weapon_index = weapon_index;
-	temporary_weapon_state->charged_plasma_pistol = weapon_state.charged_plasma_pistol;
-	temporary_weapon_state->lock_available = weapon_state.lock_available;
-	temporary_weapon_state->locking = weapon_state.locking;
-	temporary_weapon_state->locked = weapon_state.locked;
-	temporary_weapon_state->locking_theta = weapon_state.locking_theta;
-	temporary_weapon_state->lock_point = weapon_state.lock_point;
+	bool is_cached = true;
+	s_new_hud_temporary_weapon_state *weapon_state;
+	word unit_state_flags = 0;
+	word extra_flags = 0;
+	word weapon_state_flags = 0;
+	word game_engine_state_flags = 0;
 
-	*hud_definition_index = weapon_definition_get(object->definition_index)->weapon.interface_definition.new_hud_interface.index;
-}
+	new_hud_prepare_hud(user_index, hud_definition_index, temporary_user_state, hud_role, &weapon_state, &unit_state_flags, &extra_flags, &weapon_state_flags, &game_engine_state_flags);
 
-static void new_hud_study_autoaim(long unit_index, s_new_hud_temporary_user_state *temporary_user_state)
-{
-	unit_datum *unit = unit_get(unit_index);
-	s_aim_assist_targeting_result *targeting = &unit->unit.aim_assist_data;
-
-	temporary_user_state->autoaim_flags = 0;
-
-	if (targeting->object_index != NONE)
 	{
-		object_datum *target_object = object_try_and_get(targeting->object_index);
-		if (target_object != NULL)
+		long screen_effect_widget_index;
+		long screen_effect_widget_count = definition->screen_effect_widgets.count;
+		for (screen_effect_widget_index = 0; screen_effect_widget_index < screen_effect_widget_count; screen_effect_widget_index++)
 		{
-			object_definition *object_def = object_definition_get(target_object->definition_index);
-			match_assert(THIS_FILE, 2250, object_def);
-
-			if (TEST_FLAG(_object_mask_unit, target_object->object.object_identifier.get_type()))
+			s_hud_screen_effect_widget_definition *widget = TAG_BLOCK_GET_ELEMENT(&definition->screen_effect_widgets, screen_effect_widget_index, s_hud_screen_effect_widget_definition);
+			if (new_hud_should_draw_widget(user_index, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags))
 			{
-				unit_datum *target_unit = (unit_datum *)target_object;
-				if (!game_team_is_enemy(unit->unit.team_index, target_unit->unit.team_index))
+				real inputs[k_hud_widget_input_count];
+				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, NULL);
+				if (!new_hud_is_screen_effect_widget_cached(user_index, temporary_user_state, widget, inputs))
 				{
-					SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_friendly_bit, true);
-				}
-				else
-				{
-					target_object->object.damage_flags.test(_object_cannot_die_from_damage_bit);
-				}
-			}
-
-			if (object_def->object.model.index != NONE && targeting->model_target_index != NONE && targeting->primary_autoaim_level >= 1.0f)
-			{
-				s_model_definition *model = model_definition_get(object_def->object.model.index);
-				if (targeting->model_target_index < model->targets.count)
-				{
-					s_model_target *target = TAG_BLOCK_GET_ELEMENT(&model->targets, targeting->model_target_index, s_model_target);
-					if (TEST_BIT(target->lock_on_data.flags, _model_target_headshot_bit))
-					{
-						SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_headshot_bit, true);
-					}
-					if (TEST_BIT(target->lock_on_data.flags, _model_target_vulnerable_bit))
-					{
-						SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_vulnerable_bit, true);
-					}
+					is_cached = false;
 				}
 			}
 		}
 
-		if (((temporary_user_state->primary_weapon_hud_index != NONE && temporary_user_state->primary_weapon.charged_plasma_pistol) ||
-			(temporary_user_state->secondary_weapon_hud_index != NONE && temporary_user_state->secondary_weapon.charged_plasma_pistol)) &&
-			weapons_aim_assist_targeting_is_valid_for_plasma_pistol_lock(targeting) &&
-			targeting->primary_autoaim_level >= 1.0f)
+		long bitmap_widget_index;
+		long bitmap_widget_count = definition->bitmap_widgets.count;
+		for (bitmap_widget_index = 0; bitmap_widget_index < bitmap_widget_count; bitmap_widget_index++)
 		{
-			SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_plasma_bit, true);
+			s_hud_bitmap_widget_definition *widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, bitmap_widget_index, s_hud_bitmap_widget_definition);
+			if (new_hud_should_draw_widget(user_index, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags))
+			{
+				real inputs[k_hud_widget_input_count];
+				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, NULL);
+				if (!new_hud_is_bitmap_widget_cached(user_index, temporary_user_state, widget))
+				{
+					is_cached = false;
+				}
+			}
 		}
-	}
-}
 
-static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_state)
-{
-	{
-		match_assert(THIS_FILE, 2395, temp_state);
-	}
-
-	temp_state->text_chat_input_definition = NULL;
-	long widget_index;
-	long text_widget_count;
-	temp_state->text_chat_display_definition = NULL;
-
-	if (temp_state->game_engine_hud_index == NONE)
-	{
-		return;
-	}
-	s_new_hud_definition *definition = new_hud_definition_get(temp_state->game_engine_hud_index);
-
-	if (definition == NULL)
-	{
-		return;
-	}
-	text_widget_count = definition->text_widgets.count;
-	c_static_wchar_string<512> name;
-
-	for (widget_index = 0; widget_index < text_widget_count; widget_index++)
-	{
-		s_hud_text_widget_definition *text_widget = TAG_BLOCK_GET_ELEMENT(&definition->text_widgets, widget_index, s_hud_text_widget_definition);
-
-		if (widget_index == 5)
+		long text_widget_index;
+		long text_widget_count = definition->text_widgets.count;
+		for (text_widget_index = 0; text_widget_index < text_widget_count; text_widget_index++)
 		{
-			temp_state->text_chat_input_definition = text_widget;
-		}
-		else if (widget_index == 6)
-		{
-			temp_state->text_chat_display_definition = text_widget;
+			s_hud_text_widget_definition *widget = TAG_BLOCK_GET_ELEMENT(&definition->text_widgets, text_widget_index, s_hud_text_widget_definition);
+			if (new_hud_should_draw_widget(user_index, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags))
+			{
+				real inputs[k_hud_widget_input_count];
+				c_static_flags<4> infinite_flags;
+				infinite_flags.clear();
+				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, &infinite_flags);
+				if (!new_hud_is_text_widget_cached(user_index, temporary_user_state, widget, inputs, infinite_flags))
+				{
+					is_cached = false;
+				}
+			}
 		}
 	}
 
-	long bitmap_widget_count = definition->bitmap_widgets.count;
-	bool found = false;
-	s_hud_bitmap_widget_definition *bitmap_widget;
-
-	for (widget_index = 0, bitmap_widget = NULL; widget_index < bitmap_widget_count && !found; widget_index++)
-	{
-		bitmap_widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, widget_index, s_hud_bitmap_widget_definition);
-		hud_get_string(match_assert_return(THIS_FILE, 2434, bitmap_widget)->name, &name);
-		if (widget_index == 10)
-		{
-			found = true;
-		}
-	}
-
-	if (found)
-	{
-		bitmap_group *bitmap_group = bitmap_group_get(bitmap_widget->bitmap.index);
-		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2444, bitmap_group)->bitmaps, 0, bitmap_data);
-		real inputs[k_hud_widget_input_count];
-
-		new_hud_get_inputs(render.user_index, temp_state, NULL, &bitmap_widget->state, &bitmap_widget->inputs, inputs, NULL);
-		memcpy(new_hud_global_shader_data.input_values, inputs, sizeof(inputs));
-
-		s_hud_widget_effect_definition *effect = TAG_BLOCK_GET_ELEMENT(&bitmap_widget->effects, 0, s_hud_widget_effect_definition);
-		real x_scale = 1.0f;
-		real y_scale = 1.0f;
-
-		if (TEST_BIT(effect->flags, _hud_widget_effect_apply_scale_bit))
-		{
-			real horizontal_value = new_hud_get_function_value(NONE, effect->horizontal_scale.input);
-			x_scale = effect->horizontal_scale.function.map_to_output_range(effect->horizontal_scale.function.evaluate(horizontal_value, 1.0f));
-			real vertical_value = new_hud_get_function_value(NONE, effect->vertical_scale.input);
-			y_scale = effect->vertical_scale.function.map_to_output_range(effect->vertical_scale.function.evaluate(vertical_value, 1.0f));
-		}
-
-		if (new_hud_globals->user_states[0].text_chat.widget != NULL)
-		{
-			new_hud_globals->user_states[0].text_chat.widget->set_prompt_size((long)((real)bitmap->width * x_scale), (long)((real)bitmap->height * y_scale));
-		}
-	}
-
-	new_hud_globals->user_states[0].text_chat.input_definition = temp_state->text_chat_input_definition;
-	new_hud_globals->user_states[0].text_chat.display_definition = temp_state->text_chat_display_definition;
-	if (new_hud_globals->user_states[0].text_chat.widget != NULL)
-	{
-		new_hud_globals->user_states[0].text_chat.widget->set_ime_enabled(temp_state->text_chat.team_only);
-	}
-}
-
-void new_hud_draw_huds(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
-{
-	new_hud_globals->current_temporary_user_state = temporary_user_state;
-
-	if (temporary_user_state->backpack_weapon_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->backpack_weapon_hud_index, temporary_user_state, _hud_role_backpack_weapon);
-	}
-	if (temporary_user_state->parent_weapon_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->parent_weapon_hud_index, temporary_user_state, _hud_role_parent_weapon);
-	}
-	if (temporary_user_state->primary_weapon_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->primary_weapon_hud_index, temporary_user_state, _hud_role_primary_weapon);
-	}
-	if (temporary_user_state->secondary_weapon_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->secondary_weapon_hud_index, temporary_user_state, _hud_role_secondary_weapon);
-	}
-	/* an original bug: the hud of the backpack weapon has been drawn above already */
-	if (temporary_user_state->backpack_weapon_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->backpack_weapon_hud_index, temporary_user_state, _hud_role_backpack_weapon);
-	}
-	if (temporary_user_state->game_engine_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->game_engine_hud_index, temporary_user_state, _hud_role_none);
-	}
-	if (temporary_user_state->unit_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->unit_hud_index, temporary_user_state, _hud_role_none);
-	}
-	if (temporary_user_state->seat_hud_index != NONE)
-	{
-		new_hud_draw_hud(user_index, temporary_user_state->seat_hud_index, temporary_user_state, _hud_role_none);
-	}
+	return is_cached;
 }
 
 static void new_hud_prepare_hud(
@@ -1255,75 +1168,6 @@ static void new_hud_prepare_hud(
 	*out_extra_flags = extra_flags;
 	*out_weapon_flags = weapon_hud_flags;
 	*out_game_engine_flags = hud_game_engine_flags;
-}
-
-bool new_hud_hud_is_cached(long user_index, long hud_definition_index, s_new_hud_temporary_user_state *temporary_user_state, long hud_role)
-{
-	s_new_hud_definition *definition = new_hud_definition_get(hud_definition_index);
-	match_assert(THIS_FILE, 1316, definition);
-
-	bool is_cached = true;
-	s_new_hud_temporary_weapon_state *weapon_state;
-	word unit_state_flags = 0;
-	word extra_flags = 0;
-	word weapon_state_flags = 0;
-	word game_engine_state_flags = 0;
-
-	new_hud_prepare_hud(user_index, hud_definition_index, temporary_user_state, hud_role, &weapon_state, &unit_state_flags, &extra_flags, &weapon_state_flags, &game_engine_state_flags);
-
-	{
-		long screen_effect_widget_index;
-		long screen_effect_widget_count = definition->screen_effect_widgets.count;
-		for (screen_effect_widget_index = 0; screen_effect_widget_index < screen_effect_widget_count; screen_effect_widget_index++)
-		{
-			s_hud_screen_effect_widget_definition *widget = TAG_BLOCK_GET_ELEMENT(&definition->screen_effect_widgets, screen_effect_widget_index, s_hud_screen_effect_widget_definition);
-			if (new_hud_should_draw_widget(user_index, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags))
-			{
-				real inputs[k_hud_widget_input_count];
-				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, NULL);
-				if (!new_hud_is_screen_effect_widget_cached(user_index, temporary_user_state, widget, inputs))
-				{
-					is_cached = false;
-				}
-			}
-		}
-
-		long bitmap_widget_index;
-		long bitmap_widget_count = definition->bitmap_widgets.count;
-		for (bitmap_widget_index = 0; bitmap_widget_index < bitmap_widget_count; bitmap_widget_index++)
-		{
-			s_hud_bitmap_widget_definition *widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, bitmap_widget_index, s_hud_bitmap_widget_definition);
-			if (new_hud_should_draw_widget(user_index, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags))
-			{
-				real inputs[k_hud_widget_input_count];
-				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, NULL);
-				if (!new_hud_is_bitmap_widget_cached(user_index, temporary_user_state, widget))
-				{
-					is_cached = false;
-				}
-			}
-		}
-
-		long text_widget_index;
-		long text_widget_count = definition->text_widgets.count;
-		for (text_widget_index = 0; text_widget_index < text_widget_count; text_widget_index++)
-		{
-			s_hud_text_widget_definition *widget = TAG_BLOCK_GET_ELEMENT(&definition->text_widgets, text_widget_index, s_hud_text_widget_definition);
-			if (new_hud_should_draw_widget(user_index, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags))
-			{
-				real inputs[k_hud_widget_input_count];
-				c_static_flags<4> infinite_flags;
-				infinite_flags.clear();
-				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, &infinite_flags);
-				if (!new_hud_is_text_widget_cached(user_index, temporary_user_state, widget, inputs, infinite_flags))
-				{
-					is_cached = false;
-				}
-			}
-		}
-	}
-
-	return is_cached;
 }
 
 /* One of the flavors takes away a part of the hud, which part depends on its random value. The name is ours. */
@@ -1477,9 +1321,19 @@ long new_hud_get_current_user_size(long anchor)
 	return size;
 }
 
+void hud_tick_shield(long player_index, real amount)
+{
+	long user_index = player_get(player_index)->user_index;
+	if (user_index != NONE)
+	{
+		s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
+		user_state->last_shield -= amount;
+	}
+}
+
 static void new_hud_update_user(long user_index)
 {
-	s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state_inline(user_index);
+	s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
 
 	new_hud_update_user_dashlights(user_index);
 
@@ -1556,7 +1410,7 @@ static void new_hud_update_user(long user_index)
 
 static void new_hud_update_sounds(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
 {
-	s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state_inline(user_index);
+	s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
 	long sound_flags = 0;
 
 	if (TEST_FLAG(temporary_user_state->unit_damage_flags, _object_dead_bit) || temporary_user_state->body_vitality <= 0.0f)
@@ -1710,16 +1564,6 @@ void new_hud_clear_user_last_known_good(long user_index)
 	new_hud_last_known_good_user_states[user_index].secondary_weapon_hud_index = NONE;
 	new_hud_last_known_good_user_states[user_index].backpack_weapon_hud_index = NONE;
 	new_hud_last_known_good_user_states[user_index].game_engine_hud_index = NONE;
-}
-
-void hud_tick_shield(long player_index, real amount)
-{
-	long user_index = player_get(player_index)->user_index;
-	if (user_index != NONE)
-	{
-		s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
-		user_state->last_shield -= amount;
-	}
 }
 
 static bool new_hud_should_draw_widget(
@@ -1903,6 +1747,39 @@ static void new_hud_get_inputs(
 	}
 }
 
+void new_hud_build_temporary_user_state_flags(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
+{
+}
+
+static void new_hud_build_temporary_weapon_state(long weapon_index, long *hud_definition_index, s_new_hud_temporary_weapon_state *temporary_weapon_state)
+{
+	object_datum *object = (object_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
+	weapon_interface_state weapon_state;
+	weapon_build_weapon_interface_state(weapon_index, &weapon_state);
+
+	temporary_weapon_state->valid = true;
+	temporary_weapon_state->infinite_ammo = weapon_state.infinite_ammo;
+	temporary_weapon_state->heat = weapon_state.heat;
+	temporary_weapon_state->age = weapon_state.age;
+	temporary_weapon_state->barrel_spin = weapon_state.barrel_spin;
+	temporary_weapon_state->overheated = weapon_state.overheated;
+	temporary_weapon_state->rounds_loaded = weapon_state.magazines[_weapon_magazine_primary].rounds_loaded;
+	temporary_weapon_state->rounds_loaded_maximum = weapon_state.magazines[_weapon_magazine_primary].rounds_loaded_maximum;
+	temporary_weapon_state->rounds_inventory = weapon_state.magazines[_weapon_magazine_primary].rounds_inventory;
+	temporary_weapon_state->rounds_inventory_maximum = weapon_state.magazines[_weapon_magazine_primary].rounds_inventory_maximum;
+	temporary_weapon_state->reloading = weapon_state.magazines[_weapon_magazine_primary].reloading;
+	temporary_weapon_state->fired = weapon_state.fired;
+	temporary_weapon_state->weapon_index = weapon_index;
+	temporary_weapon_state->charged_plasma_pistol = weapon_state.charged_plasma_pistol;
+	temporary_weapon_state->lock_available = weapon_state.lock_available;
+	temporary_weapon_state->locking = weapon_state.locking;
+	temporary_weapon_state->locked = weapon_state.locked;
+	temporary_weapon_state->locking_theta = weapon_state.locking_theta;
+	temporary_weapon_state->lock_point = weapon_state.lock_point;
+
+	*hud_definition_index = weapon_definition_get(object->definition_index)->weapon.interface_definition.new_hud_interface.index;
+}
+
 static long new_hud_weapon_choose_dashlight_index(
 	s_new_hud_temporary_user_state *temporary_user_state,
 	long hud_definition_index,
@@ -1939,6 +1816,78 @@ static long new_hud_weapon_choose_dashlight_index(
 	return dashlight_index;
 }
 
+bool scripted_show_hud(bool show)
+{
+	new_hud_globals->show_hud = show;
+	return new_hud_globals->show_hud;
+}
+
+void scripted_hud_show_crosshair(bool show)
+{
+	new_hud_globals->show_crosshair = show;
+}
+
+void scripted_hud_show_ammo(bool show)
+{
+	new_hud_globals->show_ammo = show;
+}
+
+static void new_hud_study_autoaim(long unit_index, s_new_hud_temporary_user_state *temporary_user_state)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_aim_assist_targeting_result *targeting = &unit->unit.aim_assist_data;
+
+	temporary_user_state->autoaim_flags = 0;
+
+	if (targeting->object_index != NONE)
+	{
+		object_datum *target_object = object_try_and_get(targeting->object_index);
+		if (target_object != NULL)
+		{
+			object_definition *object_def = object_definition_get(target_object->definition_index);
+			match_assert(THIS_FILE, 2250, object_def);
+
+			if (TEST_FLAG(_object_mask_unit, target_object->object.object_identifier.get_type()))
+			{
+				unit_datum *target_unit = (unit_datum *)target_object;
+				if (!game_team_is_enemy(unit->unit.team_index, target_unit->unit.team_index))
+				{
+					SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_friendly_bit, true);
+				}
+				else
+				{
+					target_object->object.damage_flags.test(_object_cannot_die_from_damage_bit);
+				}
+			}
+
+			if (object_def->object.model.index != NONE && targeting->model_target_index != NONE && targeting->primary_autoaim_level >= 1.0f)
+			{
+				s_model_definition *model = model_definition_get(object_def->object.model.index);
+				if (targeting->model_target_index < model->targets.count)
+				{
+					s_model_target *target = TAG_BLOCK_GET_ELEMENT(&model->targets, targeting->model_target_index, s_model_target);
+					if (TEST_BIT(target->lock_on_data.flags, _model_target_headshot_bit))
+					{
+						SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_headshot_bit, true);
+					}
+					if (TEST_BIT(target->lock_on_data.flags, _model_target_vulnerable_bit))
+					{
+						SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_vulnerable_bit, true);
+					}
+				}
+			}
+		}
+
+		if (((temporary_user_state->primary_weapon_hud_index != NONE && temporary_user_state->primary_weapon.charged_plasma_pistol) ||
+			(temporary_user_state->secondary_weapon_hud_index != NONE && temporary_user_state->secondary_weapon.charged_plasma_pistol)) &&
+			weapons_aim_assist_targeting_is_valid_for_plasma_pistol_lock(targeting) &&
+			targeting->primary_autoaim_level >= 1.0f)
+		{
+			SET_FLAG(temporary_user_state->autoaim_flags, _autoaim_plasma_bit, true);
+		}
+	}
+}
+
 static real new_hud_get_cinematic_fade(void)
 {
 	return new_hud_globals->cinematic_fade;
@@ -1964,12 +1913,6 @@ static void new_hud_cinematic_fade_update(void)
 			new_hud_globals->cinematic_fade_delta = 0.0f;
 		}
 	}
-}
-
-bool scripted_show_hud(bool show)
-{
-	new_hud_globals->show_hud = show;
-	return new_hud_globals->show_hud;
 }
 
 void scripted_hud_set_fade(real alpha, real seconds)
@@ -2023,6 +1966,93 @@ static void new_hud_update_text_chat(void)
 	user_interface_get_text_chat_receiver()->update();
 }
 
+static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_state)
+{
+	{
+		match_assert(THIS_FILE, 2395, temp_state);
+	}
+
+	temp_state->text_chat_input_definition = NULL;
+	long widget_index;
+	long text_widget_count;
+	temp_state->text_chat_display_definition = NULL;
+
+	if (temp_state->game_engine_hud_index == NONE)
+	{
+		return;
+	}
+	s_new_hud_definition *definition = new_hud_definition_get(temp_state->game_engine_hud_index);
+
+	if (definition == NULL)
+	{
+		return;
+	}
+	text_widget_count = definition->text_widgets.count;
+	c_static_wchar_string<512> name;
+
+	for (widget_index = 0; widget_index < text_widget_count; widget_index++)
+	{
+		s_hud_text_widget_definition *text_widget = TAG_BLOCK_GET_ELEMENT(&definition->text_widgets, widget_index, s_hud_text_widget_definition);
+
+		if (widget_index == 5)
+		{
+			temp_state->text_chat_input_definition = text_widget;
+		}
+		else if (widget_index == 6)
+		{
+			temp_state->text_chat_display_definition = text_widget;
+		}
+	}
+
+	long bitmap_widget_count = definition->bitmap_widgets.count;
+	bool found = false;
+	s_hud_bitmap_widget_definition *bitmap_widget;
+
+	for (bitmap_widget = NULL, widget_index = 0; widget_index < bitmap_widget_count && !found; widget_index++)
+	{
+		bitmap_widget = TAG_BLOCK_GET_ELEMENT(&definition->bitmap_widgets, widget_index, s_hud_bitmap_widget_definition);
+		hud_get_string(match_assert_return(THIS_FILE, 2434, bitmap_widget)->name, &name);
+		if (widget_index == 10)
+		{
+			found = true;
+		}
+	}
+
+	if (found)
+	{
+		bitmap_group *bitmap_group = bitmap_group_get(bitmap_widget->bitmap.index);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2444, bitmap_group)->bitmaps, 0, bitmap_data);
+		real inputs[k_hud_widget_input_count];
+
+		new_hud_get_inputs(render.user_index, temp_state, NULL, &bitmap_widget->state, &bitmap_widget->inputs, inputs, NULL);
+		memcpy(new_hud_global_shader_data.input_values, inputs, sizeof(inputs));
+
+		s_hud_widget_effect_definition *effect = TAG_BLOCK_GET_ELEMENT(&bitmap_widget->effects, 0, s_hud_widget_effect_definition);
+		real x_scale = 1.0f;
+		real y_scale = 1.0f;
+
+		if (TEST_BIT(effect->flags, _hud_widget_effect_apply_scale_bit))
+		{
+			real horizontal_value = new_hud_get_function_value(NONE, effect->horizontal_scale.input);
+			x_scale = effect->horizontal_scale.function.map_to_output_range(effect->horizontal_scale.function.evaluate(horizontal_value, 1.0f));
+			real vertical_value = new_hud_get_function_value(NONE, effect->vertical_scale.input);
+			y_scale = effect->vertical_scale.function.map_to_output_range(effect->vertical_scale.function.evaluate(vertical_value, 1.0f));
+		}
+
+		if (new_hud_globals->user_states[0].text_chat.widget != NULL)
+		{
+			new_hud_globals->user_states[0].text_chat.widget->set_prompt_size((long)((real)bitmap->width * x_scale), (long)((real)bitmap->height * y_scale));
+		}
+	}
+
+	new_hud_globals->user_states[0].text_chat.input_definition = temp_state->text_chat_input_definition;
+	new_hud_globals->user_states[0].text_chat.display_definition = temp_state->text_chat_display_definition;
+	if (new_hud_globals->user_states[0].text_chat.widget != NULL)
+	{
+		new_hud_globals->user_states[0].text_chat.widget->set_ime_enabled(temp_state->text_chat.team_only);
+	}
+}
+
 static void new_hud_render_text_chat(s_new_hud_persistent_user_state *user_state, s_new_hud_temporary_user_state *temporary_user_state)
 {
 	s_new_hud_persistent_text_chat_state *text_chat = &user_state->text_chat;
@@ -2055,6 +2085,21 @@ static void new_hud_render_text_chat(s_new_hud_persistent_user_state *user_state
 	}
 }
 
+/* nothing calls it, the name is ours */
+bool new_hud_host_uses_own_layout(void)
+{
+	bool result = false;
+
+	if (shell_get_game_engine() != NULL)
+	{
+		s_new_hud_host *host = (s_new_hud_host *)shell_get_game_engine();
+
+		result = host->uses_own_layout();
+	}
+
+	return result;
+}
+
 void new_hud_text_chat_handle_event(s_event_record *event)
 {
 	c_text_entry_widget_in_game *widget = new_hud_globals->user_states[0].text_chat.widget;
@@ -2073,44 +2118,4 @@ c_text_entry_widget_in_game *new_hud_get_text_chat_widget(void)
 	}
 
 	return new_hud_globals->user_states[0].text_chat.widget;
-}
-
-long get_global_hud_emblem_player_index(void)
-{
-	return new_hud_globals->emblem_player_index;
-}
-
-s_player_appearance const *get_global_hud_player_appearance(void)
-{
-	return &new_hud_globals->player_appearance;
-}
-
-long get_global_hud_quantity(void)
-{
-	return new_hud_globals->global_hud_quantity;
-}
-
-long get_global_hud_betrayer_index(void)
-{
-	return new_hud_globals->betrayer_index;
-}
-
-void set_global_hud_betrayer_index(long betrayer_index)
-{
-	new_hud_globals->betrayer_index = betrayer_index;
-}
-
-void set_global_hud_quantity(long quantity)
-{
-	new_hud_globals->global_hud_quantity = quantity;
-}
-
-void scripted_hud_show_crosshair(bool show)
-{
-	new_hud_globals->show_crosshair = show;
-}
-
-void scripted_hud_show_ammo(bool show)
-{
-	new_hud_globals->show_ammo = show;
 }

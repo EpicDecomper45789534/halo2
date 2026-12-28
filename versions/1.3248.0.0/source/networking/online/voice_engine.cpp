@@ -27,6 +27,7 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\online\\voice_engine.cpp"
 
+#undef memcmp
 #undef memset
 
 /* MCC memory/crc.h takes size_t (map.txt: ?crc_checksum_buffer@@YAXPEAKPEBX_K@Z). */
@@ -601,6 +602,8 @@ void c_voice_engine::update_local_player_properties()
 
 	if (user_index != NONE && m_local_player_index != NONE)
 	{
+		s_player_identifier controller_user_identifier = { 0 };
+		s_player_identifier network_user_identifier = { 0 };
 		s_player_configuration user_properties = { 0 };
 		dword user_voice_settings = 0;
 		dword user_text_chat = 0;
@@ -615,6 +618,7 @@ void c_voice_engine::update_local_player_properties()
 			SET_BIT(voice_flags, _voice_player_has_voice_device_bit, get_player_has_voice_device(m_local_player_index));
 			player_voice_settings = MAKELONG(mute_mask, voice_flags);
 
+			match_assert(THIS_FILE, 813, memcmp(&controller_user_identifier, &network_user_identifier, sizeof(s_player_identifier))==0);
 			match_assert(THIS_FILE, 814, user_properties_controller_index == _controller0);
 
 			network_session_interface_set_local_user_properties(user_index, _controller0, &user_properties, player_voice_settings, 0);

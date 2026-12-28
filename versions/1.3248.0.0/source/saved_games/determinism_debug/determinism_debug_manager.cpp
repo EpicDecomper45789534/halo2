@@ -267,6 +267,22 @@ static __forceinline void determinism_debug_save_log_files(void)
 	}
 }
 
+static void determinism_debug_checksum_method(s_determinism_verification *determinism_verification)
+{
+	c_profile_section_scoped profile(L"game_state_determinism_checksum_method");
+
+	for (long consumer_index = 0; consumer_index < g_determinism_consumer_count; consumer_index++)
+	{
+		s_determinism_debug_consumer const *consumer = &determinism_debug_manager_globals.consumers[consumer_index];
+
+		if (consumer->consumer_interface)
+		{
+			determinism_verification->game_state_checksum = hash_constant_size<sizeof(consumer->checksum)>(determinism_verification->game_state_checksum, &consumer->checksum);
+			determinism_verification->consumer_checksums[consumer_index] = consumer->checksum;
+		}
+	}
+}
+
 /* ---------- public code */
 
 void determinism_debug_manager_initialize(void)
@@ -908,4 +924,153 @@ bool determinism_verification_decode(c_bitstream *bitstream, s_determinism_verif
 	}
 
 	return !bitstream->error_occurred();
+}
+
+void determinism_debug_write_checkpoint(void)
+{
+	c_profile_section_scoped profile(L"debug_manager_write_checkpoint");
+
+	if (determinism_debug_manager_globals.settings.logging)
+	{
+		long consumer_count = 0;
+		long consumer_written_count = 0;
+
+		{
+			s_determinism_log_header header = { 0 };
+
+			header.game_time = game_time_get();
+			random_seed_allow_use();
+			header.random_seed = determinism_debug_get_random_seed();
+			random_seed_disallow_use();
+			header.entry_type = _determinism_log_entry_checkpoint;
+			determinism_debug_log_data(sizeof(header), &header);
+		}
+
+		for (long consumer_index = 0; consumer_index < g_determinism_consumer_count; consumer_index++)
+		{
+			if (determinism_debug_manager_globals.consumers[consumer_index].consumer_interface)
+			{
+				consumer_count++;
+			}
+		}
+		determinism_debug_log_data(sizeof(consumer_count), &consumer_count);
+
+		for (long consumer_index = 0; consumer_index < g_determinism_consumer_count; consumer_index++)
+		{
+			s_determinism_debug_consumer *consumer = &determinism_debug_manager_globals.consumers[consumer_index];
+
+			if (consumer->consumer_interface)
+			{
+				s_determinism_log_consumer log_consumer = { 0 };
+
+				log_consumer.consumer_index = (short)consumer_index;
+				match_assert(THIS_FILE, 1164, VALID_INDEX(consumer->sample_level,k_determinism_checkpoint_sample_level_count));
+				log_consumer.sample_level = consumer->sample_level;
+				log_consumer.checksum = consumer->checksum;
+				log_consumer.item_count = (short)(consumer->sample_level == _determinism_checkpoint_sample_level_consumer_checksum ? consumer->item_count : consumer->item_change_count);
+				determinism_debug_log_data(sizeof(log_consumer), &log_consumer);
+
+				switch (consumer->sample_level)
+				{
+				case _determinism_checkpoint_sample_level_consumer_checksum:
+					break;
+				case _determinism_checkpoint_sample_level_item_checksums:
+				case _determinism_checkpoint_sample_level_item_data:
+				{
+					long change_item_count = 0;
+
+					for (long item_index = 0; item_index < consumer->item_count; item_index++)
+					{
+						if (consumer->item_changed_flags.test(item_index))
+						{
+							s_determinism_debug_item const *item = &consumer->items[item_index];
+
+							if (consumer->sample_level == _determinism_checkpoint_sample_level_item_checksums)
+							{
+								s_determinism_log_item log_item;
+
+								log_item.checksum = item->checksum;
+								log_item.index = item->index;
+								log_item.size = NONE;
+								determinism_debug_log_data(sizeof(log_item), &log_item);
+							}
+							else if (consumer->sample_level == _determinism_checkpoint_sample_level_item_data)
+							{
+								s_determinism_log_item log_item;
+
+								log_item.size = 0;
+								log_item.checksum = item->checksum;
+								log_item.index = item->index;
+								consumer->consumer_interface->get_item(item->index, consumer->base_address, determinism_debug_manager_get_item_buffer(), determinism_debug_manager_get_item_buffer_size(), &log_item.size);
+								determinism_debug_log_data(sizeof(log_item), &log_item);
+								determinism_debug_log_data(log_item.size, determinism_debug_manager_get_item_buffer());
+							}
+							change_item_count++;
+						}
+					}
+					match_assert(THIS_FILE, 1233, change_item_count == consumer->item_change_count);
+					break;
+				}
+				default:
+					match_vassert(THIS_FILE, 1237, false, "unreachable");
+					break;
+				}
+
+				consumer_written_count++;
+			}
+		}
+		match_assert(THIS_FILE, 1245, consumer_written_count == consumer_count);
+
+		if (determinism_debug_manager_globals.log_file.get_position() > k_maximum_determinism_log_file_size)
+		{
+			determinism_debug_close_log_file();
+		}
+	}
+}
+
+void determinism_debug_manager_build_verification(s_determinism_verification *determinism_verification)
+{
+	c_profile_section_scoped profile(L"generate_game_state_checksum");
+
+	match_assert(THIS_FILE, 206, determinism_verification);
+
+	memset(determinism_verification, 0, sizeof(*determinism_verification));
+	if (determinism_debug_checksum_active())
+	{
+		determinism_debug_update_cheats();
+		determinism_debug_update_for_game_state();
+		determinism_debug_write_checkpoint();
+		determinism_debug_update_havok_memory();
+
+		determinism_verification->game_state_checksum = determinism_debug_manager_globals.game_state_checksum;
+		determinism_verification->cheats_checksum = determinism_debug_manager_globals.cheats_checksum;
+
+		determinism_debug_checksum_method(determinism_verification);
+
+		determinism_debug_manager_globals.game_state_checksum = determinism_verification->game_state_checksum;
+	}
+
+	if (!determinism_debug_manager_globals.settings.world_state_changed)
+	{
+		if (determinism_debug_manager_globals.last_verification.game_state_checksum == determinism_verification->game_state_checksum)
+		{
+			determinism_verification->game_state_checksum = 0;
+			determinism_verification->unchanged_flags.set(_determinism_verification_game_state_unchanged_bit, true);
+		}
+
+		if (determinism_debug_manager_globals.last_verification.cheats_checksum == determinism_verification->cheats_checksum)
+		{
+			determinism_verification->cheats_checksum = 0;
+			determinism_verification->unchanged_flags.set(_determinism_verification_cheats_unchanged_bit, true);
+		}
+
+		for (unsigned long consumer_index = 0; consumer_index < NUMBEROF(determinism_verification->consumer_checksums); consumer_index++)
+		{
+			if (determinism_debug_manager_globals.last_verification.consumer_checksums[consumer_index] == determinism_verification->consumer_checksums[consumer_index])
+			{
+				determinism_verification->consumer_checksums[consumer_index] = 0;
+				determinism_verification->unchanged_flags.set(_determinism_verification_first_consumer_unchanged_bit + consumer_index, true);
+			}
+		}
+	}
 }

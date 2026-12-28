@@ -1254,9 +1254,9 @@ void render_hud_frame(long frame_type, long window_count, long player_window_cou
 		if (window->window_type == _render_window_type_player)
 		{
 			real_rectangle2d frustum_bounds;
-			e_controller_index controller_index = k_no_controller;
 
 			render_camera_build_viewport_frustum_bounds(&window->render_camera, &frustum_bounds);
+			e_controller_index controller_index = k_no_controller;
 			if (window->user_index != NONE)
 			{
 				long player_index = player_index_from_user_index(window->user_index);
@@ -1268,8 +1268,8 @@ void render_hud_frame(long frame_type, long window_count, long player_window_cou
 			render.camera_cluster_index = NONE;
 			render.leaf_index = NONE;
 			render.lost_camera = false;
-			render.controller_index = controller_index;
 			render.user_index = window->user_index;
+			render.controller_index = controller_index;
 			render.visible_sky_model = false;
 			render.visible_sky_index = NONE;
 			memset(&render.fog, 0, sizeof(render.fog));
@@ -1688,4 +1688,20 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 	profile_exit();
 
 	profile_exit();
+}
+
+/* Nobody calls this; the name is ours. */
+void render_debug_layers(void)
+{
+	rasterizer_transparent_geometry_end();
+	rasterizer_profile_begin(_rasterizer_profile_debug);
+	rasterizer_profile_insert_section_begin("debug", NULL);
+	render_debug_begin(true);
+	mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_error_report);
+	render_debug_structure_draw();
+	render_debug_clients();
+	render_debug_end(true);
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_debug);
+	rasterizer_transparent_geometry_begin();
 }

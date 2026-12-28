@@ -1,4 +1,5 @@
 /* ---------- headers */
+#define HALO_GUID_CLEARS_TAIL_THROUGH_POINTER
 
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "cseries/cseries.h"
@@ -121,7 +122,10 @@ struct s_campaign_level_id
 		data1 = 0;
 		data2 = 0;
 		data3 = 0;
-		csmemset(data4, 0, sizeof(data4));
+		/* through a pointer, as in s_halo_guid (shell/halo_guid.h) */
+		void *tail = data4;
+
+		csmemset(tail, 0, sizeof(data4));
 	}
 };
 static_assert(sizeof(s_campaign_level_id) == 0x10, "s_campaign_level_id");

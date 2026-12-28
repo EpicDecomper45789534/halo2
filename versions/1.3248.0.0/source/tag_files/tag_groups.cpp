@@ -290,6 +290,29 @@ char const *c_old_string_id::get_string() const
 }
 
 // These names are inferred from the reference fields and shared index conversions.
+/* two copies of the test below without its assertion; nothing calls them, the names are ours */
+bool tag_groups_unused0(tag_reference const *reference)
+{
+	bool valid = false;
+	if (reference && reference->group_tag != NONE && reference->index != NONE)
+	{
+		valid = true;
+	}
+
+	return valid;
+}
+
+bool tag_groups_unused1(tag_reference const *reference)
+{
+	bool valid = false;
+	if (reference && reference->group_tag != NONE && reference->index != NONE)
+	{
+		valid = true;
+	}
+
+	return valid;
+}
+
 bool tag_reference_is_valid(tag_reference const *reference)
 {
 	match_assert(THIS_FILE, 5742, reference);
@@ -347,7 +370,14 @@ bool tag_index_is_shared(long tag_index)
 
 bool tag_index_shared_flag(void)
 {
-	return g_cache_file_memory_globals.header ? (g_cache_file_memory_globals.header->flags[0] & (1 << 2)) != 0 : false;
+	bool result = false;
+
+	if (g_cache_file_memory_globals.header)
+	{
+		result = (g_cache_file_memory_globals.header->flags & (1 << _cache_file_shared_tags_bit)) != 0;
+	}
+
+	return result;
 }
 
 long tag_index_to_shared_index(long tag_index)

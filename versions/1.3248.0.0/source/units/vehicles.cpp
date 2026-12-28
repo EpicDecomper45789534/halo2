@@ -1803,10 +1803,11 @@ void update_human_plane_physics(long vehicle_index, s_havok_vehicle_physics_inst
 		vehicle->unit.throttle.k = 1.0f;
 	}
 
+	real const hover_fraction = vehicle->unit.throttle.k;
 	physics_variable_speed_update_seek(
 		&vehicle->vehicle.hover,
 		&vehicle_definition->vehicle.slide,
-		physics_variable_speed_from_fraction(&vehicle_definition->vehicle.speed, vehicle->unit.throttle.k),
+		physics_variable_speed_from_fraction(&vehicle_definition->vehicle.speed, hover_fraction),
 		1.0f,
 		dt);
 
@@ -1833,7 +1834,8 @@ void update_human_plane_physics(long vehicle_index, s_havok_vehicle_physics_inst
 		real const velocity_dot_forward = dot_product3d(&translational_velocity, desired_forward);
 		real const velocity_dot_up = dot_product3d(&translational_velocity, &desired_up);
 		real const velocity_dot_left = dot_product3d(&translational_velocity, &desired_left);
-		real const thrust_force_i = thrust.i * thrust_scale * instance->mass * (vehicle->vehicle.speed * boost_power - velocity_dot_forward);
+		real thrust_force_i = thrust.i * thrust_scale * instance->mass;
+		thrust_force_i *= vehicle->vehicle.speed * boost_power - velocity_dot_forward;
 		real const thrust_force_j = thrust.j * thrust_scale * instance->mass * (vehicle->vehicle.slide - velocity_dot_left);
 		real thrust_force_k = thrust.k * thrust_scale * instance->mass * (vehicle->vehicle.hover - velocity_dot_up);
 
@@ -1893,7 +1895,9 @@ void update_human_plane_physics(long vehicle_index, s_havok_vehicle_physics_inst
 	}
 
 	{
-		real const torque_scale = 15.0f * vehicle_definition->vehicle.flying_torque_scale;
+		real const k_torque_scale = 15.0f;
+		real const torque_scale = k_torque_scale * vehicle_definition->vehicle.flying_torque_scale;
+		real const k_angular_velocity_scale = 3.0f;
 		real const k_slide_roll_dominance_threshold = 0.075f;
 		real const k_slide_to_roll_factor = -0.25f;
 		real maximum_angular_velocity = 2.0f * _pi / 3.0f;
@@ -1943,7 +1947,7 @@ void update_human_plane_physics(long vehicle_index, s_havok_vehicle_physics_inst
 		matrix4x3_rotation_to_quaternion(&rotation_matrix, &rotation_quaternion);
 		quaternion_to_angle_and_vector(&rotation_quaternion, &angle, &axis);
 
-		desired_angular_velocity_magnitude = 3.0f * angle / _pi * maximum_angular_velocity;
+		desired_angular_velocity_magnitude = k_angular_velocity_scale * angle / _pi * maximum_angular_velocity;
 		desired_angular_velocity_magnitude = PIN(desired_angular_velocity_magnitude, -maximum_angular_velocity, maximum_angular_velocity);
 		desired_angular_velocity.i = desired_angular_velocity_magnitude * axis.i;
 		desired_angular_velocity.j = desired_angular_velocity_magnitude * axis.j;
@@ -2652,7 +2656,12 @@ real_vector3d *compute_acceleration(real_vector3d const *current_velocity, real_
 	real dot;
 
 	subtract_vectors3d(desired_velocity, current_velocity, acceleration);
-	scale_vector3d(acceleration, 1.0f / dt, acceleration);
+	real inverse_dt = 1.0f / dt;
+
+	/* scale_vector3d, written out: the cast decides the order of the operands where update_alien_fighter_physics expands this */
+	acceleration->i = inverse_dt * acceleration->i;
+	acceleration->j = (real)(inverse_dt * acceleration->j);
+	acceleration->k = inverse_dt * acceleration->k;
 
 	dot = dot_product3d(acceleration, desired_velocity);
 	if (dot > _real_epsilon)

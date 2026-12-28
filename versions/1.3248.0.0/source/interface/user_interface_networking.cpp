@@ -144,6 +144,11 @@ extern void (*h2a2_on_disconect)(long reason);
 extern bool (*g_shell_player_booted)(e_controller_index controller_index);
 void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id);
 void user_interface_initialize_coop_game_settings();
+s_halo_guid user_interface_get_selected_campaign_guid(void);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+s_halo_guid legacy_map_id_to_guid(long map_id);
+e_campaign_id campaign_id_from_guid(s_halo_guid const &campaign);
+extern e_map_id const k_00a_introduction_map_id; /* the name is ours */
 bool user_interface_game_settings_set_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
 void *shell_get_game_engine();
 bool shell_flag_14(void);
@@ -2449,6 +2454,79 @@ void user_interface_reset_game_settings()
 	if (user_interface_squad_is_leader())
 	{
 		user_interface_game_settings_set_game_variant(NULL, NULL);
+	}
+}
+
+/* compare_halo_guids gives other code here: the original keeps the result and tests it, which takes the result variable and the second reference */
+static inline int compare_mcc_map_ids(s_halo_guid const &map_id, s_halo_guid const &other)
+{
+	s_halo_guid const &guid = map_id;
+	int result = guid.data1 == other.data1 ? 0 : guid.data1 < other.data1 ? -1 : 1;
+
+	if (result == 0)
+	{
+		result = guid.data2 == other.data2 ? 0 : guid.data2 < other.data2 ? -1 : 1;
+	}
+	if (result == 0)
+	{
+		result = guid.data3 == other.data3 ? 0 : guid.data3 < other.data3 ? -1 : 1;
+	}
+	if (result == 0)
+	{
+		for (size_t index = 0; index < NUMBEROF(guid.data4); index++)
+		{
+			if (guid.data4[index] != other.data4[index])
+			{
+				return guid.data4[index] < other.data4[index] ? -1 : 1;
+			}
+		}
+	}
+
+	return result;
+}
+
+void user_interface_initialize_coop_game_settings()
+{
+	s_halo_guid mcc_campaign_id = user_interface_get_selected_campaign_guid();
+
+	if (static_cast<s_campaign_level_id const &>(mcc_campaign_id).is_null())
+	{
+		mcc_campaign_id = g_default_campaign_id;
+		user_interface_set_selected_campaign_id(mcc_campaign_id);
+	}
+
+	s_halo_guid mcc_map_id = user_interface_get_last_campaign_level();
+
+	if (!(mcc_map_id.data3 == 0x8888 && mcc_map_id.tail() == 0) && mcc_map_id.IsNotNull())
+	{
+		user_interface_setup_campaign_level(mcc_campaign_id, mcc_map_id);
+	}
+	else
+	{
+		e_map_id map_id = (e_map_id)legacy_map_id_from_guid(mcc_map_id);
+		e_campaign_id campaign_id = campaign_id_from_guid(mcc_campaign_id);
+
+		if (map_id < k_00a_introduction_map_id)
+		{
+			map_id = k_00a_introduction_map_id;
+		}
+
+		if (levels_get_runtime_campaign_map(campaign_id, map_id) == NULL)
+		{
+			map_id = k_00a_introduction_map_id;
+		}
+
+		s_campaign_runtime_level_definition const *level_definition = levels_get_runtime_campaign_map(campaign_id, map_id);
+
+		if (level_definition != NULL)
+		{
+			match_vassert(THIS_FILE, 359, compare_mcc_map_ids(mcc_map_id, legacy_map_id_to_guid(level_definition->map_id)) == 0, "mcc_map_id == GameEngineHelpers::LocalMapIdToHaloMapId(level_definition->map_id)");
+			user_interface_setup_campaign_level(mcc_campaign_id, mcc_map_id);
+		}
+		else
+		{
+			error(_error_silent, "failed to get last campaign level!");
+		}
 	}
 }
 

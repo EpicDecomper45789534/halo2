@@ -13,10 +13,12 @@
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/dx9/rasterizer_dx9_vertex_shaders.h"
 #include "rasterizer_dx11_set_constants.inl"
 #include "rasterizer_dx11_context.h"
+#include "rasterizer_dx11_states.h"
 #include "text/host_font.h"
 #undef memcpy
 #undef memset
@@ -43,6 +45,26 @@ enum
 	VSH_CONSTANTS__SCREENPROJ_COUNT = 5,
 	VSH_CONSTANTS__SCREENPROJ2_START_INDEX = 182,
 	VSH_CONSTANTS__SCREENPROJ2_COUNT = 6
+};
+
+struct real_rgba_constant
+{
+	real_rgba_constant(real_rgb_color const &color, real color_alpha)
+	{
+		rgb= color;
+		alpha= color_alpha;
+	}
+
+	real_rgba_constant(real red, real green, real blue, real color_alpha)
+	{
+		alpha= color_alpha;
+		rgb.red= red;
+		rgb.green= green;
+		rgb.blue= blue;
+	}
+
+	real_rgb_color rgb;
+	real alpha;
 };
 
 struct s_rasterizer_dx11_text_globals
@@ -138,6 +160,108 @@ void rasterizer_text_dispose(void)
 	{
 		rasterizer_dx11_text_globals.quad_vertices_buffer->Release();
 		rasterizer_dx11_text_globals.quad_vertices_buffer = NULL;
+	}
+}
+
+void rasterizer_text_begin(rasterizer_dynamic_screen_geometry_parameters const *parameters)
+{
+	bool success= true;
+
+	rasterizer_submit_renderstate(D3DRS_FOGENABLE, FALSE);
+
+	if (rasterizer_debug_active())
+	{
+		rasterizer_debug_end();
+		rasterizer_dx11_text_globals.restart_debug_rendering= true;
+	}
+	else
+	{
+		rasterizer_dx11_text_globals.restart_debug_rendering= false;
+	}
+
+	rasterizer_dx11_text_globals.font_texture_index= NONE;
+	rasterizer_dx11_text_globals.string_vertex_index= 0;
+
+	if (!parameters->use_shader)
+	{
+		rasterizer_shader_submit_reset();
+	}
+
+	rasterizer_dx11_text_globals.software_rasterize_valid= false;
+
+	if (rasterizer_debug_options.draw_dynamic_screen_geometry && global_window_parameters.rasterizer_target==_rasterizer_target_render_primary)
+	{
+		match_assert(THIS_FILE, 182, global_d3d_device);
+		match_assert(THIS_FILE, 186, parameters->map[0]);
+		match_assert(THIS_FILE, 189, parameters->map[1] == NULL && parameters->map[2] == NULL);
+
+		if (!parameters->use_shader)
+		{
+			rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, rasterizer_dx11_text_globals.restart_debug_rendering ?
+				D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE :
+				D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA);
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_ZENABLE, FALSE);
+			rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+			rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_CCW);
+			rasterizer_set_framebuffer_blend_function(parameters->framebuffer_blend_function);
+		}
+
+		short viewport_width= global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
+		short viewport_height= global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
+		real_vector2d geometry_offset=
+		{
+			parameters->offset ? parameters->offset->i * 2.0f / viewport_width : 0.0f,
+			parameters->offset ? -parameters->offset->j * 2.0f / viewport_height : 0.0f
+		};
+		real vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT][4]=
+		{
+			{ 2.0f / viewport_width, 0.0f, 0.0f, -1.0f - 1.0f / viewport_width + geometry_offset.i },
+			{ 0.0f, -2.0f / viewport_height, 0.0f, 1.0f + 1.0f / viewport_height + geometry_offset.j },
+			{ 0.0f, 0.0f, 0.0f, 0.5f },
+			{ 0.0f, 0.0f, 0.0f, 1.0f },
+			{ parameters->map_texture_scale[0].i, parameters->map_texture_scale[0].j, 0.0f, 1.0f }
+		};
+
+		rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__SCREENPROJ_START_INDEX, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT, true);
+
+		rasterizer_set_texture_bitmap_data(0, parameters->map[0], 0.0f);
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, parameters->map_wrapped[0] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, parameters->map_wrapped[0] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, parameters->point_sampled ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, parameters->point_sampled ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, parameters->point_sampled ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+
+		if (!parameters->use_shader)
+		{
+			rasterizer_get_context()->PSSetShader(text_pixel_shaders[_shader_text_default_text], NULL, 0);
+
+			real_rgba_constant tint_color(parameters->map_tint[0][0] ? *parameters->map_tint[0][0] : *global_real_rgb_white, parameters->map_fade[0] ? *parameters->map_fade[0] : 1.0f);
+
+			/* The compiler drops this block; its content is ours. The original mentions alpha before blue here in code that is dropped as well:
+			   that gives the order of the comparisons in the expanded setter. */
+			bool adjust_tint_color= false;
+
+			if (adjust_tint_color)
+			{
+				tint_color.alpha*= 2.0f;
+				tint_color.rgb.blue*= 2.0f;
+			}
+
+			rasterizer_set_pixel_shader_constants(0, &tint_color, 1, true);
+		}
+
+		rasterizer_submit_hardcoded_vertex_shader(_vertex_shader_screen);
+		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen);
+		rasterizer_submit_stream_and_declaration_flush();
+	}
+
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_text_begin failed");
 	}
 }
 

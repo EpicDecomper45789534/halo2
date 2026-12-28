@@ -3,9 +3,13 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "game/game.h"
+#include "game/game_options.h"
+#include "input/controllers.h"
 #include "math/real_math.h"
 #include "objects/objects.h"
 #include "scenario/scenario.h"
+#include "shell/halo_guid.h"
 #include "tag_files/tag_groups.h"
 
 /* The skulls and terminals that the collection counts. They lie in the scenario; the host of the game decides whether they
@@ -13,10 +17,17 @@
 
 /* ---------- constants */
 
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\objects\\scavenger_hunt_objects.cpp"
+
 enum
 {
 	k_maximum_scavenger_hunt_objects = 64
 };
+
+/* ---------- macros */
+
+#define scavenger_hunt_object_get(index) \
+	TAG_BLOCK_GET_ELEMENT(scavenger_hunt_objects_get_block(), index, s_scenario_scavenger_hunt_object)
 
 /* ---------- types */
 
@@ -27,6 +38,18 @@ struct s_scenario_scavenger_hunt_object
 	short pad;
 };
 static_assert(sizeof(s_scenario_scavenger_hunt_object) == 0x24);
+
+struct s_map_and_insertion_point
+{
+	s_map_and_insertion_point(long map_id, long insertion_point) :
+		map_id((short)map_id),
+		insertion_point((short)insertion_point)
+	{
+	}
+
+	short map_id;
+	short insertion_point;
+};
 
 /* Virtual functions of the host that this file does not use. */
 template<long k_slot>
@@ -46,7 +69,11 @@ class c_unused_slots<0>
 {
 };
 
-class c_game_event_listener;
+class c_game_event_listener : public c_unused_slots<127>
+{
+public:
+	virtual void scavenger_hunt_object_found(unsigned __int64 xuid, wchar_t const *game_title, char const *object_name, long map_id, long difficulty) = 0;
+};
 
 /* What the host wants to change about an object. */
 struct s_scavenger_hunt_object_override
@@ -114,6 +141,11 @@ public:
 /* ---------- prototypes */
 
 void *shell_get_game_engine(void);
+namespace GameEngineHelpers
+{
+	wchar_t const *get_game_engine_name(void);
+}
+bool online_get_controller_xuid(e_controller_index controller_index, unsigned __int64 *xuid);
 
 /* ---------- globals */
 
@@ -125,6 +157,30 @@ inline tag_block const *scavenger_hunt_objects_get_block(void)
 {
 	/* the last of the five blocks that the game of 2004 left unused */
 	return &global_scenario_get()->cluster_palettes_unused[4];
+}
+
+/* the last eight bytes as one number; the loop is only here, everywhere else it is s_halo_guid::tail */
+inline unsigned __int64 guid_get_tail(s_halo_guid const &guid)
+{
+	unsigned __int64 result = 0;
+
+	for (long index = 0; index < 8; index++)
+	{
+		result = result << 8 | guid.data4[index];
+	}
+
+	return result;
+}
+
+/* the original has the code of it inline here */
+inline bool s_halo_guid::IsBuiltInMapAndInsertionPointPair() const
+{
+	return data3 == 0x8888 && guid_get_tail(*this) == 0;
+}
+
+inline s_map_and_insertion_point map_and_insertion_point_from_guid(game_options const *options)
+{
+	return options->map_guid.IsBuiltInMapAndInsertionPointPair() ? s_map_and_insertion_point(options->map_guid.data1, options->map_guid.data2) : s_map_and_insertion_point(NONE, 0);
 }
 
 inline long scavenger_hunt_object_place(c_game_host *engine, s_scenario_scavenger_hunt_object const *scavenger_hunt_object)
@@ -199,6 +255,38 @@ inline long scavenger_hunt_object_place(c_game_host *engine, s_scenario_scavenge
 }
 
 /* ---------- code */
+
+void scavenger_hunt_objects_handle_pickup(long scavenger_hunt_object_index)
+{
+	match_assert(THIS_FILE, 140, scavenger_hunt_object_index != NONE);
+
+	if (game_is_campaign() && !game_is_playback())
+	{
+		c_game_host *engine = (c_game_host *)shell_get_game_engine();
+
+		if (engine)
+		{
+			c_game_event_listener *listener = engine->get_listener();
+			s_scenario_scavenger_hunt_object const *scavenger_hunt_object = scavenger_hunt_object_get(scavenger_hunt_object_index);
+			s_map_and_insertion_point const &pair = map_and_insertion_point_from_guid(game_options_get());
+			long map_id = pair.map_id;
+			char difficulty = (char)game_options_get()->campaign_difficulty;
+
+			if (map_id != NONE)
+			{
+				for (e_controller_index controller_index = first_controller(); controller_index != k_no_controller; controller_index = next_controller(controller_index))
+				{
+					unsigned __int64 xuid;
+
+					if (online_get_controller_xuid(controller_index, &xuid))
+					{
+						listener->scavenger_hunt_object_found(xuid, GameEngineHelpers::get_game_engine_name(), scavenger_hunt_object->name, map_id, difficulty);
+					}
+				}
+			}
+		}
+	}
+}
 
 long scavenger_hunt_objects_get_index_from_object_index(long object_index)
 {

@@ -134,7 +134,9 @@ struct s_scripted_camera_globals
 bool halo_frame_interpolator_get_object_bounding_sphere_center(long object_index, real_point3d *out_center);
 
 __forceinline real_point3d *point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result);
+__forceinline real_vector3d *cross_product3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
 
+static void scripted_camera_initialize_for_control_point(void);
 static void scripted_camera_initialize_for_constant_pan(void);
 static void scripted_camera_initialize_for_first_person_camera(void);
 __declspec(noinline) s_scripted_camera_control_point *scripted_camera_get_control_point(void);
@@ -285,7 +287,87 @@ long scripted_camera_get_first_person_camera_object(void)
 	return object_index;
 }
 
-void scripted_camera_set(short camera_point_index, short hs_tick_count, long relative_to_object_index);
+void scripted_camera_set(short camera_point_index, short hs_tick_count, long relative_to_object_index)
+{
+	scenario const *scenario = global_scenario_get();
+
+	if (camera_point_index >= 0 && camera_point_index < scenario->cutscene_camera_points.count)
+	{
+		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 454, scenario)->cutscene_camera_points, camera_point_index, scenario_cutscene_camera_point const);
+		s_scripted_camera_control_point *control_point;
+		real interpolation_seconds;
+
+		scripted_camera_initialize_for_control_point();
+		control_point = scripted_camera_get_control_point();
+		interpolation_seconds = hs_ticks_to_seconds(hs_tick_count);
+		control_point->camera_type = (e_scenario_camera_type)camera_point->type;
+		control_point->camera_point_index = camera_point_index;
+		g_camera_script_globals->point = camera_point->position;
+		vectors3d_from_euler_angles3d(&g_camera_script_globals->forward, &g_camera_script_globals->up, &camera_point->orientation);
+		control_point->game_tick_count = g_camera_script_globals->game_tick_timer = game_seconds_to_ticks_round(interpolation_seconds);
+		if (relative_to_object_index != NONE)
+		{
+			switch (control_point->camera_type)
+			{
+				case _scenario_camera_type_target_relative:
+				{
+					break;
+				}
+
+				case _scenario_camera_type_ignore_target_orientation:
+				{
+					real_matrix4x3 camera_transform;
+
+					scripted_camera_get_relative_object_space(relative_to_object_index, &camera_transform);
+					matrix4x3_transform_vector(&camera_transform, &g_camera_script_globals->forward, &g_camera_script_globals->forward);
+					matrix4x3_transform_vector(&camera_transform, &g_camera_script_globals->up, &g_camera_script_globals->up);
+					matrix4x3_transform_vector(&camera_transform, (real_vector3d const *)&g_camera_script_globals->point, (real_vector3d *)&g_camera_script_globals->point);
+					break;
+				}
+
+				case _scenario_camera_type_ignore_target_updates:
+				{
+					real_matrix4x3 camera_transform;
+
+					scripted_camera_get_relative_object_space(relative_to_object_index, &camera_transform);
+					matrix4x3_transform_point(&camera_transform, &g_camera_script_globals->point, &g_camera_script_globals->point);
+					matrix4x3_transform_vector(&camera_transform, &g_camera_script_globals->forward, &g_camera_script_globals->forward);
+					matrix4x3_transform_vector(&camera_transform, &g_camera_script_globals->up, &g_camera_script_globals->up);
+					relative_to_object_index = NONE;
+					break;
+				}
+
+				case _scenario_camera_type_dolly:
+				{
+					s_scripted_camera_dolly *dolly = &control_point->dolly;
+					real_matrix4x3 camera_transform;
+
+					scripted_camera_get_relative_object_space(relative_to_object_index, &camera_transform);
+					matrix4x3_transform_vector(&camera_transform, &g_camera_script_globals->forward, &g_camera_script_globals->forward);
+					matrix4x3_transform_vector(&camera_transform, &g_camera_script_globals->up, &g_camera_script_globals->up);
+					matrix4x3_transform_vector(&camera_transform, (real_vector3d const *)&g_camera_script_globals->point, (real_vector3d *)&g_camera_script_globals->point);
+					dolly->start_point = camera_transform.position;
+					cross_product3d(&g_camera_script_globals->forward, &g_camera_script_globals->up, &dolly->movement_vector);
+					normalize3d(&dolly->movement_vector);
+					break;
+				}
+
+				default:
+				{
+					match_unreachable(THIS_FILE, 518);
+					break;
+				}
+			}
+		}
+		g_camera_script_globals->relative_object_index = relative_to_object_index;
+		director_update(0.0f);
+		observer_update(_real_epsilon);
+	}
+	else
+	{
+		error(_error_silent, "scripted_camera_set: cutscene camera point %d does not exist", camera_point_index);
+	}
+}
 
 void scripted_camera_set_absolute(short camera_point_index, short hs_tick_count)
 {
@@ -360,7 +442,7 @@ void scripted_camera_pan(short start_camera_point_index, short end_camera_point_
 	}
 }
 
-__declspec(noinline) void scripted_camera_get_relative_object_space(long relative_object_index, real_matrix4x3 *out_object_space)
+void scripted_camera_get_relative_object_space(long relative_object_index, real_matrix4x3 *out_object_space)
 {
 	if (object_try_and_get_and_verify_type(relative_object_index, _object_mask_all))
 	{
@@ -865,4 +947,10 @@ void scripted_camera_update(void *unused_void_camera, s_camera_control const *co
 	result->field_of_view_flags = FLAG(_observer_time_valid_bit) | FLAG(_observer_time_force_bit);
 	result->field_of_view_timer = 0.0f;
 	observer_validate_camera_command(result);
+}
+
+static void scripted_camera_initialize_for_control_point(void)
+{
+	g_camera_script_globals->mode = _camera_script_mode_point;
+	g_camera_script_globals->first_update = true;
 }

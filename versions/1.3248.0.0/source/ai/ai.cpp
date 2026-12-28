@@ -2614,3 +2614,5 @@ void ai_handle_player_bsp_teleport(long player_index, short structure_bsp_index)
 		}
 	}
 }
+
+template void c_hash_table<long, long>::set_functions(hash_table_hash_function hash_function, hash_table_compare_function compare_function);

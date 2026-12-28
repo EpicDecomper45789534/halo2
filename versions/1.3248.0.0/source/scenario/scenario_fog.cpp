@@ -650,12 +650,12 @@ void fog_build_atmospheric_fog(long cluster_index, real_point3d const *camera_po
 		real scale = 1.0f / accum_patchy_fog.total_weight;
 
 		result->patchy_fog_definition_index = patchy_fog_definition_index;
-		result->patchy_color0.red = scale * accum_patchy_fog.colors[0].red;
-		result->patchy_color0.green = scale * accum_patchy_fog.colors[0].green;
-		result->patchy_color0.blue = scale * accum_patchy_fog.colors[0].blue;
-		result->patchy_color1.red = scale * accum_patchy_fog.colors[1].red;
-		result->patchy_color1.green = scale * accum_patchy_fog.colors[1].green;
-		result->patchy_color1.blue = scale * accum_patchy_fog.colors[1].blue;
+		(&result->patchy_color0.red)[0] = scale * accum_patchy_fog.colors[0].red;
+		(&result->patchy_color0.red)[1] = scale * accum_patchy_fog.colors[0].green;
+		(&result->patchy_color0.red)[2] = scale * accum_patchy_fog.colors[0].blue;
+		(&result->patchy_color1.red)[0] = scale * accum_patchy_fog.colors[1].red;
+		(&result->patchy_color1.red)[1] = scale * accum_patchy_fog.colors[1].green;
+		(&result->patchy_color1.red)[2] = scale * accum_patchy_fog.colors[1].blue;
 		result->patchy_min_density = scale * accum_patchy_fog.minimum_density;
 		result->patchy_max_density = scale * accum_patchy_fog.maximum_density;
 		result->patchy_min_distance = scale * accum_patchy_fog.minimum_distance;

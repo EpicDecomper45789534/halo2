@@ -44,28 +44,30 @@ __forceinline unsigned long hash_constant_size(unsigned long initial_value, void
 		words += 3;
 	}
 
-	switch (k_size % 12)
+	if (k_size % 12)
 	{
-		case 8:
-			b += words[1];
-			a += words[0];
-			break;
+		unsigned long const *tail = words;
 
-		case 4:
-			a += words[0];
-			break;
+		switch (k_size % 12)
+		{
+			case 8:
+				b += tail[1];
+				a += tail[0];
+				break;
 
-		case 0:
-			return c;
+			case 4:
+				a += tail[0];
+				break;
+		}
+
+		c ^= b; c -= HASH_ROTATE(b, 14);
+		a ^= c; a -= HASH_ROTATE(c, 11);
+		b ^= a; b -= HASH_ROTATE(a, 25);
+		c ^= b; c -= HASH_ROTATE(b, 16);
+		a ^= c; a -= HASH_ROTATE(c, 4);
+		b ^= a; b -= HASH_ROTATE(a, 14);
+		c ^= b; c -= HASH_ROTATE(b, 24);
 	}
-
-	c ^= b; c -= HASH_ROTATE(b, 14);
-	a ^= c; a -= HASH_ROTATE(c, 11);
-	b ^= a; b -= HASH_ROTATE(a, 25);
-	c ^= b; c -= HASH_ROTATE(b, 16);
-	a ^= c; a -= HASH_ROTATE(c, 4);
-	b ^= a; b -= HASH_ROTATE(a, 14);
-	c ^= b; c -= HASH_ROTATE(b, 24);
 
 	return c;
 }

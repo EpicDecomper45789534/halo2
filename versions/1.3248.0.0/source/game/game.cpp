@@ -265,6 +265,8 @@ void movie_stop_notify_180100bf0(void);
 char const *shell_get_data_directory(void);
 game_options *shell_get_game_options(void);
 void main_game_unknown_1800c12e0(void);
+void movie_stop_in_campaign(void);
+void s3d_game_tick(void);
 struct s_game_options_player;
 void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine, long *player_count, s_game_options_player *players);
 static void game_update_pvs(void);
@@ -1690,10 +1692,7 @@ void game_tick(void)
 		main_verify_memory();
 		havok_update();
 		main_verify_memory();
-		if (g_game_tick_callback)
-		{
-			g_game_tick_callback();
-		}
+		s3d_game_tick();
 		objects_move();
 		objects_post_update();
 		main_verify_memory();
@@ -2021,11 +2020,7 @@ static void game_loss_update(void)
 				}
 				else
 				{
-					if (g_h2a2_movie_stop && game_in_progress() && game_is_campaign() && cinematic_in_progress())
-					{
-						g_h2a2_movie_stop(true);
-						movie_stop_notify_180100bf0();
-					}
+					movie_stop_in_campaign();
 					main_revert_map();
 				}
 			}
@@ -2120,6 +2115,35 @@ e_game_time_holiday game_time_get_holiday(void)
 	}
 
 	return current_holiday;
+}
+
+/* for the new engine; except for s3d_film_inside_determinism_system the names are ours */
+
+void movie_stop_in_campaign(void)
+{
+	if (g_h2a2_movie_stop && game_in_progress() && game_is_campaign() && cinematic_in_progress())
+	{
+		g_h2a2_movie_stop(true);
+		movie_stop_notify_180100bf0();
+	}
+}
+
+bool s3d_film_inside_determinism_system(void)
+{
+	return g_game_update_phase == 0x19;
+}
+
+void s3d_game_tick(void)
+{
+	if (g_game_tick_callback)
+	{
+		g_game_tick_callback();
+	}
+}
+
+void set_game_tick_callback(void (*callback)(void))
+{
+	g_game_tick_callback = callback;
 }
 #pragma pop_macro("memcmp")
 #pragma pop_macro("memcpy")

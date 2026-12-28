@@ -63,7 +63,38 @@ c_game_engine *game_engines[k_number_of_game_engine_types] =
 	infection_engine
 };
 
+static char const *game_engine_type_names[k_number_of_game_engine_types] =
+{
+	"none",
+	"ctf",
+	"slayer",
+	"oddball",
+	"king",
+	"race",
+	"headhunter",
+	"juggernaut",
+	"territories",
+	"assault",
+	"stub",
+	"medic",
+	"vip",
+	"infection"
+};
+
 /* ---------- code */
+
+/* in game_statborg.cpp in Halo 2 Vista */
+char const *game_engine_type_get_name(long game_engine_type)
+{
+	char const *name = "unknown";
+
+	if (game_engine_type >= 0 && game_engine_type < k_number_of_game_engine_types)
+	{
+		name = game_engine_type_names[game_engine_type];
+	}
+
+	return name;
+}
 
 long game_type_to_game_engine_type(long game_type)
 {

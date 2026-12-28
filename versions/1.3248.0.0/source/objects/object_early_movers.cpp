@@ -328,6 +328,98 @@ void object_early_mover_move(long early_mover_object_index, long early_mover_arr
 	}
 }
 
+bool object_move_in_early_mover_local_space(long moving_object_index, real_vector3d *local_space_velocity, real_vector3d *unswept_velocity, bool moving_object_can_use_early_mover_localized_physics)
+{
+	match_assert(THIS_FILE, 349, g_object_early_movers_globals!=NULL);
+	match_assert(THIS_FILE, 350, g_object_early_movers_globals->map_initialized);
+	match_assert(THIS_FILE, 351, IN_RANGE(g_object_early_movers_globals->object_index_count, 0, MAXIMUM_OBJECT_EARLY_MOVERS_PER_MAP));
+	match_assert(THIS_FILE, 352, local_space_velocity!=NULL);
+	match_assert(THIS_FILE, 353, unswept_velocity!=NULL);
+
+	object_datum *moving_object = object_get(moving_object_index);
+	bool result = false;
+
+	if (moving_object->object.physics_flags.test(_object_in_local_physics_bit))
+	{
+		long early_mover_object_index = moving_object->object.local_physics_space_object_index;
+
+		for (long early_mover_array_index = 0; early_mover_array_index < g_object_early_movers_globals->object_index_count; early_mover_array_index++)
+		{
+			if (g_object_early_movers_globals->object_indexes[early_mover_array_index] == early_mover_object_index)
+			{
+				s_object_early_movers_globals::s_meta *meta = &g_object_early_movers_globals->meta[early_mover_array_index];
+
+				if (meta->valid_last_frame_transform && meta->valid_frame_transform && moving_object->object.parent_object_index == NONE)
+				{
+					object_datum *early_mover_object = object_get(early_mover_object_index);
+					object_definition *early_mover_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
+
+					if (early_mover_object->object.havok_component_index != NONE)
+					{
+						c_havok_component *early_mover_havok_component = havok_component_get(early_mover_object->object.havok_component_index);
+						long rigid_body_index = early_mover_havok_component->get_object_postion_controlling_rigid_body_index();
+
+						if (rigid_body_index != NONE)
+						{
+							real_matrix4x3 world_matrix;
+
+							object_get_world_matrix(moving_object_index, &world_matrix);
+
+							bool use_localized_physics = moving_object_can_use_early_mover_localized_physics && early_mover_object_definition->object.flags.test(_object_early_mover_localized_physics_bit);
+
+							if (!use_localized_physics)
+							{
+								real_point3d new_position;
+								real_vector3d sweep_velocity;
+
+								matrix4x3_transform_point(&meta->step_transform, &world_matrix.position, &new_position);
+								vector_from_points3d(&new_position, &world_matrix.position, &sweep_velocity);
+								scale_vector3d(&sweep_velocity, (real)game_tick_rate(), &sweep_velocity);
+
+								object_set_position(moving_object_index, &new_position, NULL, NULL, NULL);
+
+								*unswept_velocity = moving_object->object.translational_velocity;
+								add_vectors3d(&moving_object->object.translational_velocity, &sweep_velocity, &moving_object->object.translational_velocity);
+								scale_vector3d(&sweep_velocity, -1.0f, local_space_velocity);
+							}
+							else
+							{
+								real_matrix4x3 transformed_world_matrix;
+								real_vector3d last_frame_relative_position;
+								real_vector3d last_frame_early_mover_point_velocity;
+
+								matrix4x3_multiply(&meta->step_transform, &world_matrix, &transformed_world_matrix);
+
+								vector_from_points3d(&meta->last_frame_center_of_mass, &world_matrix.position, &last_frame_relative_position);
+								cross_product3d(&meta->last_frame_angular_velocity, &last_frame_relative_position, &last_frame_early_mover_point_velocity);
+								add_vectors3d(&last_frame_early_mover_point_velocity, &meta->last_frame_linear_velocity, &last_frame_early_mover_point_velocity);
+								subtract_vectors3d(&moving_object->object.translational_velocity, &last_frame_early_mover_point_velocity, &moving_object->object.translational_velocity);
+								matrix4x3_transform_vector(&meta->step_transform, &moving_object->object.translational_velocity, &moving_object->object.translational_velocity);
+
+								{
+									real_vector3d frame_relative_position;
+
+									vector_from_points3d(&meta->frame_center_of_mass, &transformed_world_matrix.position, &frame_relative_position);
+									cross_product3d(&meta->frame_angular_velocity, &frame_relative_position, local_space_velocity);
+									add_vectors3d(local_space_velocity, &meta->frame_linear_velocity, local_space_velocity);
+								}
+
+								object_set_position(moving_object_index, &transformed_world_matrix.position, &transformed_world_matrix.forward, &transformed_world_matrix.up, NULL);
+								*unswept_velocity = moving_object->object.translational_velocity;
+							}
+
+							result = true;
+						}
+					}
+				}
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+
 bool early_mover_local_space_velcotiy(long early_mover_object_index, real_vector3d *local_space_velocity, bool localized_physics_early_movers_only)
 {
 	match_assert(THIS_FILE, 500, g_object_early_movers_globals!=NULL);

@@ -66,13 +66,19 @@ enum
 	_mcc_map_id_last_multiplayer_level = 68
 };
 
-/* bits of the flags in s_blf_chunk_scenario and s_level_datum; the names are guesses */
+/* bits of the flags in s_blf_chunk_scenario; the names are guesses */
 enum
 {
-	_scenario_chunk_solo_unknown1_bit = 1,
-	_scenario_chunk_campaign_bit = 2,
-	_scenario_chunk_multiplayer_bit = 3,
-	_scenario_chunk_full_path_bit = 10
+	_scenario_chunk_unknown0_bit = 0,
+	_scenario_chunk_unknown1_bit,
+	_scenario_chunk_campaign_bit,
+	_scenario_chunk_multiplayer_bit,
+	_scenario_chunk_unknown4_bit,
+	_scenario_chunk_unknown5_bit,
+	_scenario_chunk_unknown6_bit,
+	_scenario_chunk_full_path_bit = 10,
+
+	k_scenario_chunk_insertion_count = 12
 };
 
 /* ---------- types */
@@ -134,7 +140,6 @@ struct s_campaign_level_id
 	bool operator==(s_campaign_level_id const &other) const;
 	bool matches(s_campaign_level_id const &other) const;
 	s_map_and_insertion_point to_pair_wrap(void) const;
-	s_map_and_insertion_point to_pair(void) const;
 };
 static_assert(sizeof(s_campaign_level_id) == 0x10, "s_campaign_level_id");
 
@@ -156,10 +161,45 @@ struct s_campaign_datum
 };
 static_assert(sizeof(s_campaign_datum) == 0x414, "s_campaign_datum");
 
+struct s_level_datum_flags
+{
+	union
+	{
+		struct
+		{
+			unsigned short unknown0 : 1;
+			unsigned short unknown1 : 1;
+			unsigned short campaign : 1;
+			unsigned short multiplayer : 1;
+			unsigned short unknown4 : 1;
+			unsigned short unknown5 : 1;
+			unsigned short unknown6 : 1;
+			unsigned short unknown7 : 3;
+			unsigned short full_path : 1;
+			unsigned short unused : 5;
+		};
+		unsigned short all;
+	};
+
+	bool is_campaign(void) const
+	{
+		bool result = campaign;
+
+		return result;
+	}
+
+	bool has_full_path(void) const
+	{
+		bool result = full_path;
+
+		return result;
+	}
+};
+
 struct s_level_datum
 {
 	short identifier;
-	unsigned short flags;
+	s_level_datum_flags flags;
 	s_campaign_level_id map_id;
 	wchar_t name[32];
 	char scenario_file[k_level_path_length];
@@ -260,7 +300,7 @@ struct s_blf_chunk_scenario
 	unsigned char maximum_teams[k_level_game_engine_count];
 	wchar_t name[k_level_name_length];
 	unsigned char pad170[0x200];
-	unsigned char insertions[12][8];
+	unsigned char insertions[k_scenario_chunk_insertion_count][8];
 	unsigned char pad3d0[0x911 - 0x3d0];
 };
 static_assert(sizeof(s_blf_chunk_scenario) == 0x911, "s_blf_chunk_scenario");
@@ -391,6 +431,7 @@ s_campaign_datum *add_campaign(s_blf_chunk_campaign const *campaign_chunk, char 
 s_level_datum *add_level(s_blf_chunk_scenario const *scenario_chunk, char const *path, bool is_dlc);
 bool try_and_get_level_datum(s_data_array *levels, s_campaign_level_id const *map_id, s_level_datum *out_level);
 char const *find_level_path_by_id(s_data_array *levels, s_campaign_level_id const *map_id);
+bool try_and_get_level_path(s_data_array *levels, s_campaign_level_id const *map_id, char *path, long length);
 static bool sort_level_indices(long a, long b, void const *compare_data);
 static __declspec(noinline) void sort_and_build_level_handles(s_data_array *map_handles, e_map_id *map_ids, long map_count, bool multiplayer);
 static int __cdecl sort_multiplayer_map(void const *a, void const *b);
@@ -407,6 +448,16 @@ inline s_map_and_insertion_point s_campaign_level_id::to_pair_wrap(void) const
 	return pair;
 }
 
+/* visible here although it is a function of its own: what it does to the registers matters to its callers */
+__declspec(noinline) inline bool s_campaign_level_id::is_built_in_map_id(void) const
+{
+	unsigned __int64 high = (unsigned __int64)data4[0] << 24 | (unsigned __int64)data4[1] << 16 | (unsigned __int64)data4[2] << 8 | (unsigned __int64)data4[3];
+	high <<= 32;
+	unsigned __int64 low = (unsigned __int64)data4[4] << 24 | (unsigned __int64)data4[5] << 16 | (unsigned __int64)data4[6] << 8 | (unsigned __int64)data4[7];
+
+	return data3 == 0x8888 && (high | low) == 0;
+}
+
 /* any insertion point of a built in map will do */
 inline bool s_campaign_level_id::matches(s_campaign_level_id const &other) const
 {
@@ -416,11 +467,6 @@ inline bool s_campaign_level_id::matches(s_campaign_level_id const &other) const
 static inline s_map_and_insertion_point make_map_and_insertion_point(short map_id, short insertion_point)
 {
 	return s_map_and_insertion_point(map_id, insertion_point);
-}
-
-static inline bool map_id_same(s_campaign_level_id const &a, s_campaign_level_id const &b)
-{
-	return a.data1 == b.data1;
 }
 
 static inline s_std_string guid_to_string(s_halo_guid const &guid)
@@ -662,64 +708,6 @@ void levels_load_ugc_campaign(s_campaign_level_id const *campaign_id)
 	}
 }
 
-/* the names of these and of levels_try_and_get_campaign_insertion are guesses */
-static s_campaign_datum *find_campaign_by_id(s_campaign_level_id const *campaign_id)
-{
-	c_data_iterator<s_campaign_datum> iterator;
-	iterator.begin(g_level_globals.campaigns);
-	while (iterator.next())
-	{
-		s_campaign_datum *campaign = iterator.get_datum();
-		if (campaign->campaign_id == *campaign_id)
-		{
-			return campaign;
-		}
-	}
-
-	return NULL;
-}
-
-static inline void fill_map_ids(s_campaign_level_id *map_ids, long count, s_campaign_level_id const &value)
-{
-	for (s_campaign_level_id *end = map_ids + count; map_ids != end; map_ids++)
-	{
-		*map_ids = value;
-	}
-}
-
-void levels_get_campaign_map_ids(s_campaign_level_id const *campaign_id, s_campaign_level_id *out_map_ids, long *in_out_count)
-{
-	match_assert(THIS_FILE, 441, out_map_ids!=NULL);
-	match_assert(THIS_FILE, 442, in_out_count!=NULL);
-
-	long count = 0;
-
-	if (g_level_globals.initialized && !g_level_globals.enumeration_in_progress() && campaign_id->is_valid_wrap())
-	{
-		s_campaign_datum const *campaign = find_campaign_by_id(campaign_id);
-
-		if (campaign != NULL && *in_out_count > 0)
-		{
-			long maximum_count = *in_out_count;
-
-			fill_map_ids(out_map_ids, maximum_count, s_campaign_level_id());
-
-			for (long i = 0; i < maximum_count; i++)
-			{
-				if (!campaign->mcc_map_ids[count].is_valid_wrap())
-				{
-					break;
-				}
-
-				out_map_ids[i] = campaign->mcc_map_ids[i];
-				count++;
-			}
-		}
-	}
-
-	*in_out_count = count;
-}
-
 bool levels_try_and_get_campaign_map(s_campaign_level_id const *map_id, s_level_datum *level)
 {
 	match_assert(THIS_FILE, 525, level!=NULL);
@@ -727,6 +715,7 @@ bool levels_try_and_get_campaign_map(s_campaign_level_id const *map_id, s_level_
 	return try_and_get_level_datum(g_level_globals.campaign_levels, map_id, level);
 }
 
+/* the name is a guess */
 bool levels_try_and_get_campaign_insertion(s_campaign_level_id const *map_id, s_campaign_insertion_datum *insertion)
 {
 	bool result = false;
@@ -1282,13 +1271,13 @@ s_campaign_datum *add_campaign(s_blf_chunk_campaign const *campaign_chunk, char 
 
 	if (campaign_index != NONE)
 	{
-		bool found_last_map = false;
-
 		campaign = (s_campaign_datum *)datum_get(g_level_globals.campaigns, campaign_index);
 		campaign->pad2 = 0;
+
+		bool found_last_map = false;
 		campaign->campaign_id = campaign_chunk->campaign_id;
 
-		for (long map_index = 0; map_index < NUMBEROF(campaign->mcc_map_ids); map_index++)
+		for (long map_index = 0; map_index < k_maximum_campaign_map_ids; map_index++)
 		{
 			campaign->mcc_map_ids[map_index] = s_campaign_level_id();
 
@@ -1328,21 +1317,22 @@ s_level_datum *add_level(s_blf_chunk_scenario const *scenario_chunk, char const 
 {
 	c_critical_section_scope lock(g_level_globals_lock);
 	s_level_datum *level = NULL;
+	unsigned long flags = scenario_chunk->flags;
 
-	if (TEST_FLAG(scenario_chunk->flags, _scenario_chunk_solo_unknown1_bit))
+	if (TEST_FLAG(flags, _scenario_chunk_unknown1_bit))
 	{
 		match_unreachable(THIS_FILE, 1387);
 	}
-	else if (TEST_FLAG(scenario_chunk->flags, _scenario_chunk_campaign_bit) || TEST_FLAG(scenario_chunk->flags, _scenario_chunk_multiplayer_bit))
+	else if (TEST_FLAG(flags, _scenario_chunk_campaign_bit) || TEST_FLAG(flags, _scenario_chunk_multiplayer_bit))
 	{
 		s_data_array *levels = NULL;
 		long level_index;
 
-		if (TEST_FLAG(scenario_chunk->flags, _scenario_chunk_campaign_bit))
+		if (TEST_FLAG(flags, _scenario_chunk_campaign_bit))
 		{
 			levels = g_level_globals.campaign_levels;
 		}
-		else if (TEST_FLAG(scenario_chunk->flags, _scenario_chunk_multiplayer_bit))
+		else if (TEST_FLAG(flags, _scenario_chunk_multiplayer_bit))
 		{
 			levels = g_level_globals.multiplayer_levels;
 		}
@@ -1364,39 +1354,39 @@ s_level_datum *add_level(s_blf_chunk_scenario const *scenario_chunk, char const 
 
 			if (level != NULL)
 			{
-				if (TEST_FLAG(scenario_chunk->flags, 0))
+				if (TEST_FLAG(flags, _scenario_chunk_unknown0_bit))
 				{
-					level->flags = FLAG(0);
+					level->flags.all = FLAG(_scenario_chunk_unknown0_bit);
 				}
 				else
 				{
-					level->flags = 0;
+					level->flags.all = 0;
 				}
 
-				if (TEST_FLAG(scenario_chunk->flags, _scenario_chunk_campaign_bit))
+				if (TEST_FLAG(flags, _scenario_chunk_campaign_bit))
 				{
-					level->flags |= FLAG(_scenario_chunk_campaign_bit);
+					level->flags.campaign = true;
 				}
-				else if (TEST_FLAG(scenario_chunk->flags, _scenario_chunk_multiplayer_bit))
+				else if (TEST_FLAG(flags, _scenario_chunk_multiplayer_bit))
 				{
-					level->flags |= FLAG(_scenario_chunk_multiplayer_bit);
+					level->flags.multiplayer = true;
 				}
 
-				if (TEST_FLAG(scenario_chunk->flags, 4))
+				if (TEST_FLAG(flags, _scenario_chunk_unknown4_bit))
 				{
-					level->flags |= FLAG(4);
+					level->flags.unknown4 = true;
 				}
-				else if (TEST_FLAG(scenario_chunk->flags, 5))
+				else if (TEST_FLAG(flags, _scenario_chunk_unknown5_bit))
 				{
-					level->flags |= FLAG(5);
+					level->flags.unknown5 = true;
 				}
-				else if (TEST_FLAG(scenario_chunk->flags, 6))
+				else if (TEST_FLAG(flags, _scenario_chunk_unknown6_bit))
 				{
-					level->flags |= FLAG(6);
+					level->flags.unknown6 = true;
 				}
-				else if (TEST_FLAG(scenario_chunk->flags, _scenario_chunk_full_path_bit))
+				else if (TEST_FLAG(flags, _scenario_chunk_full_path_bit))
 				{
-					level->flags |= FLAG(_scenario_chunk_full_path_bit);
+					level->flags.full_path = true;
 				}
 
 				level->map_id = scenario_chunk->map_id;
@@ -1404,12 +1394,12 @@ s_level_datum *add_level(s_blf_chunk_scenario const *scenario_chunk, char const 
 				level->map_id_unused = NONE;
 				memset(level->maximum_teams, 0, sizeof(level->maximum_teams));
 
-				for (unsigned long team_index = 0; team_index < NUMBEROF(level->maximum_teams); team_index++)
+				for (long team_index = 0; team_index < NUMBEROF(level->maximum_teams); team_index++)
 				{
-					level->maximum_teams[team_index] = scenario_chunk->maximum_teams[team_index];
+					level->maximum_teams[team_index] = MIN(scenario_chunk->maximum_teams[team_index], 255);
 				}
 
-				if (TEST_FLAG(level->flags, _scenario_chunk_campaign_bit))
+				if (level->flags.is_campaign())
 				{
 					long insertion_index = datum_new(g_level_globals.campaign_insertions);
 
@@ -1418,7 +1408,7 @@ s_level_datum *add_level(s_blf_chunk_scenario const *scenario_chunk, char const 
 						s_campaign_insertion_datum *insertion = (s_campaign_insertion_datum *)datum_get(g_level_globals.campaign_insertions, insertion_index);
 						short insertion_count = 0;
 
-						for (long i = 0; i < NUMBEROF(scenario_chunk->insertions); i++)
+						for (short i = 0; i < k_scenario_chunk_insertion_count; i++)
 						{
 							if (scenario_chunk->insertions[i][0])
 							{
@@ -1435,7 +1425,7 @@ s_level_datum *add_level(s_blf_chunk_scenario const *scenario_chunk, char const 
 				{
 					csnzprintf(level->scenario_file, sizeof(level->scenario_file), "%s\\%s", path, scenario_chunk->scenario_file);
 				}
-				else if (TEST_FLAG(level->flags, _scenario_chunk_full_path_bit))
+				else if (level->flags.has_full_path())
 				{
 					csstrnzcpy(level->scenario_file, scenario_chunk->scenario_file, sizeof(level->scenario_file));
 				}
@@ -1484,6 +1474,26 @@ char const *find_level_path_by_id(s_data_array *levels, s_campaign_level_id cons
 	return NULL;
 }
 
+bool try_and_get_level_path(s_data_array *levels, s_campaign_level_id const *map_id, char *path, long length)
+{
+	bool result = false;
+	c_data_iterator<s_level_datum> iterator;
+	iterator.begin(levels);
+	while (iterator.next())
+	{
+		s_level_datum const *level = iterator.get_datum();
+
+		if (level->map_id.matches(*map_id))
+		{
+			csstrnzcpy(path, level->scenario_file, length);
+			result = true;
+			break;
+		}
+	}
+
+	return result;
+}
+
 bool levels_try_get_campaign_id_for_map(s_campaign_level_id const *map_id, s_campaign_level_id *out_campaign_id)
 {
 	*out_campaign_id = *reinterpret_cast<s_campaign_level_id const *>(&k_empty_campaign_id);
@@ -1505,6 +1515,31 @@ bool levels_try_get_campaign_id_for_map(s_campaign_level_id const *map_id, s_cam
 	}
 
 	return out_campaign_id->is_valid_wrap();
+}
+
+bool try_and_get_level_datum(s_data_array *levels, s_campaign_level_id const *map_id, s_level_datum *out_level)
+{
+	bool result = false;
+
+	if (g_level_globals.initialized && map_id->is_valid_wrap())
+	{
+		c_critical_section_scope lock(g_level_globals_lock);
+		c_data_iterator<s_level_datum> iterator;
+		iterator.begin(levels);
+		while (iterator.next())
+		{
+			s_level_datum const *level = iterator.get_datum();
+
+			if (level->map_id.matches(*map_id))
+			{
+				*out_level = *level;
+				result = true;
+				break;
+			}
+		}
+	}
+
+	return result;
 }
 
 s_data_array *levels_get_campaign_map_handles(e_campaign_id campaign_id)
@@ -1531,50 +1566,6 @@ s_data_array *levels_get_multiplayer_map_handles(void)
 	}
 
 	return result;
-}
-
-void build_campaign_map_handles(s_data_array *map_handles, e_campaign_id campaign_id)
-{
-	s_runtime_levels_definition const *runtime_level_definitions = runtime_get_level_definitions();
-	e_map_id levels[k_maximum_campaign_levels];
-	long count = 0;
-
-	if (runtime_level_definitions != NULL)
-	{
-		for (long i = 0; i < runtime_level_definitions->campaign_levels.count; i++)
-		{
-			s_campaign_runtime_level_definition const *campaign_level = runtime_global_get_campaign_level(i);
-
-			match_assert(THIS_FILE, 1595, campaign_level);
-
-			if (campaign_level->campaign_id == campaign_id && campaign_level->map_id != _map_id_none)
-			{
-				levels[count] = campaign_level->map_id;
-				count++;
-			}
-		}
-	}
-	else
-	{
-		match_assert(THIS_FILE, 1607, campaign_id == _campaign_id_default);
-
-		s_campaign_level_id mcc_campaign_id = *reinterpret_cast<s_campaign_level_id const *>(&g_default_campaign_id);
-		s_campaign_level_id mcc_map_ids[k_maximum_campaign_map_ids];
-		long map_count = NUMBEROF(mcc_map_ids);
-
-		levels_get_campaign_map_ids(&mcc_campaign_id, mcc_map_ids, &map_count);
-
-		for (; count < map_count; count++)
-		{
-			s_campaign_level_id const &mcc_map_id = mcc_map_ids[count];
-
-			match_display_assert(THIS_FILE, 1616, mcc_map_id.is_valid_wrap() && mcc_map_id.is_built_in_map_id(), "mcc_map_id.IsNotNull() && mcc_map_id.IsBuiltInMapAndInsertionPointPair()", true);
-
-			levels[count] = (e_map_id)levels_constants_get_map_id_from_mcc_map_id(mcc_map_id.to_pair_wrap().map_id);
-		}
-	}
-
-	sort_and_build_level_handles(map_handles, levels, count, false);
 }
 
 void build_multiplayer_map_handles(s_data_array *map_handles)
@@ -1662,75 +1653,6 @@ static void sort_and_build_level_handles(s_data_array *map_handles, e_map_id *ma
 			level_handle->map_id = *reinterpret_cast<s_campaign_level_id const *>(&legacy_map_id_to_guid(map_ids[i]));
 		}
 	}
-}
-
-static char const *levels_get_built_in_multiplayer_path(s_campaign_level_id const *map_id)
-{
-	if (levels_use_hardcoded_maps())
-	{
-		long mcc_map_id = map_id->to_pair().map_id;
-
-		for (s_level_constant const &entry : k_level_constants)
-		{
-			if (mcc_map_id == entry.mcc_map_id)
-			{
-				return entry.scenario_path;
-			}
-		}
-	}
-
-	s_multiplayer_ui_level_definition const *level_data = levels_get_multiplayer_ui_level(map_id);
-
-	return level_data != NULL ? level_data->scenario_file : NULL;
-}
-
-char const *levels_get_path(s_campaign_level_id const *campaign_id, s_campaign_level_id const *map_id)
-{
-	char const *path = NULL;
-
-	if (*map_id == *reinterpret_cast<s_campaign_level_id const *>(&k_shell_special_map_id))
-	{
-		return k_main_menu_scenario_tag;
-	}
-
-	if (!map_id->is_built_in_map_id() && map_id->is_valid_wrap())
-	{
-		if (campaign_id->is_valid_wrap())
-		{
-			path = find_level_path_by_id(g_level_globals.campaign_levels, map_id);
-		}
-		else
-		{
-			path = find_level_path_by_id(g_level_globals.multiplayer_levels, map_id);
-			if (path == NULL)
-			{
-				path = find_level_path_by_id(g_level_globals.campaign_levels, map_id);
-			}
-		}
-	}
-	else if (map_id->is_built_in_map_id())
-	{
-		if (campaign_id->is_null())
-		{
-			path = levels_get_built_in_multiplayer_path(map_id);
-		}
-		else
-		{
-			e_map_id legacy_map_id = (e_map_id)legacy_map_id_from_guid(*reinterpret_cast<s_halo_guid const *>(map_id));
-			s_campaign_runtime_level_definition const *level_data = levels_get_runtime_campaign_map(campaign_id_from_guid(*reinterpret_cast<s_halo_guid const *>(campaign_id)), legacy_map_id);
-
-			if (level_data != NULL)
-			{
-				path = level_data->scenario_file;
-			}
-		}
-	}
-	else
-	{
-		match_assert(THIS_FILE, 1804, false);
-	}
-
-	return path;
 }
 
 static int __cdecl sort_multiplayer_map(void const *a, void const *b)
@@ -1865,8 +1787,6 @@ bool levels_get_campaign_id_for_scenario(char const *scenario, s_campaign_level_
 	*out_campaign_id = campaign_id;
 	return campaign_id.is_valid_wrap();
 }
-
-bool try_and_get_level_path(s_data_array *levels, s_campaign_level_id const *map_id, char *path, long length);
 
 char *levels_get_path_copy(s_campaign_level_id const *campaign_id, s_campaign_level_id const *map_id, char *path, long maximum_characters)
 {

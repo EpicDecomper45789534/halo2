@@ -379,8 +379,7 @@ void projectile_get_target_point(long projectile_index, real_point3d *target_poi
 		cosine_theta = cosine(theta);
 
 		rotate_vector_about_axis(&basis, &vector_to_target_normalized, sine_theta, cosine_theta);
-		scale_vector3d(&basis, radius, &basis);
-		add_vectors3d((real_vector3d *)&ideal_point, &basis, (real_vector3d *)target_point);
+		point_from_line3d(&ideal_point, &basis, radius, target_point);
 	}
 	else if (!projectile_definition->projectile.flags.test(_projectile_do_not_error_up_steering_bit))
 	{
@@ -625,8 +624,9 @@ void projectile_translate(long projectile_index, real_vector3d *unswept_velocity
 				* projectile_definition->projectile.runtime_oo_acceleration_distance;
 
 			t = PIN(t, 0.0f, 1.0f);
+			real thrust_speed_range = projectile_definition->projectile.final_velocity - projectile_definition->projectile.initial_velocity;
 			new_thrust_speed = projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity
-				+ t * projectile->projectile.velocity_scale * (projectile_definition->projectile.final_velocity - projectile_definition->projectile.initial_velocity);
+				+ t * projectile->projectile.velocity_scale * thrust_speed_range;
 			delta_thrust = new_thrust_speed - projectile->projectile.last_thrust_speed;
 			projectile->projectile.last_thrust_speed = new_thrust_speed;
 			projectile->projectile.thrust_odometer += time_left * new_thrust_speed;

@@ -1085,6 +1085,10 @@ void shell_interface_initialize(void)
 	}
 }
 
+void shell_interface_dispose(void)
+{
+}
+
 bool main_is_suspending(void);
 bool main_is_suspended(void);
 void main_suspend(void);
@@ -1534,8 +1538,6 @@ bool shell_sound_disabled(void)
 
 extern s_halo_guid const k_shell_special_map_id;
 
-__declspec(noinline) long shell_compare_guids(s_halo_guid const &a, s_halo_guid const &b);
-
 bool shell_get_host_map(s_halo_guid *map, short *insertion_point, wchar_t const **value, long *index)
 {
 	if (shell_host())
@@ -1546,7 +1548,7 @@ bool shell_get_host_map(s_halo_guid *map, short *insertion_point, wchar_t const 
 		long slot;
 		if (shell_host()->get_map(&id, &point, &data, &slot))
 		{
-			if (shell_compare_guids(id, k_shell_special_map_id) == 0)
+			if (id.compare(k_shell_special_map_id) == 0)
 			{
 				id = k_empty_map_id;
 			}
@@ -2241,6 +2243,17 @@ char const *shell_get_data_directory(void)
 	return g_shell_data_directory;
 }
 
+/* the same as shell_get_game_options; nothing calls it, the name is ours */
+game_options const *shell_unused0(void)
+{
+	game_options const *options = NULL;
+	if (shell_has_external_host())
+	{
+		options = &g_shell_game_options;
+	}
+	return options;
+}
+
 game_options *shell_get_game_options(void)
 {
 	game_options *options = NULL;
@@ -2466,30 +2479,6 @@ bool external_get_vehicle_field_of_view(long player_index, float *field_of_view)
 	return false;
 }
 
-__declspec(noinline) long shell_compare_guids(s_halo_guid const &a, s_halo_guid const &b)
-{
-	if (a.data1 != b.data1)
-	{
-		return (a.data1 < b.data1) ? -1 : 1;
-	}
-	if (a.data2 != b.data2)
-	{
-		return (a.data2 < b.data2) ? -1 : 1;
-	}
-	if (a.data3 != b.data3)
-	{
-		return (a.data3 < b.data3) ? -1 : 1;
-	}
-	for (long i = 0; i < 8; i++)
-	{
-		if (a.data4[i] != b.data4[i])
-		{
-			return (a.data4[i] < b.data4[i]) ? -1 : 1;
-		}
-	}
-	return 0;
-}
-
 // Team change request helper called from shell event dispatch.
 struct s_player_configuration
 {
@@ -2662,32 +2651,28 @@ struct s_shell_map_key
 	long unknown1C = -1;
 };
 
-long user_interface_squad_get_player_index_by_identifier(unsigned __int64 identifier);
+long user_interface_squad_get_player_index_from_xuid(unsigned __int64 xuid);
 
 long shell_get_launch_local_player_index(void)
 {
+	long player_index = NONE;
+
 	if (g_shell_launch_parameters.flags & FLAG(3))
 	{
-		unsigned long count = g_shell_launch_parameters.player_count;
-		if (count != 0)
+		for (long i = 0; i < g_shell_launch_parameters.player_count; ++i)
 		{
-			long target_index = g_shell_launch_parameters.player_index;
-			s_shell_launch_player const *player = g_shell_launch_parameters.players;
-			for (unsigned long i = 0; i < count; i++, player++)
+			if (g_shell_launch_parameters.players[i].index == g_shell_launch_parameters.player_index)
 			{
-				if (player->index == target_index)
+				if (g_shell_launch_parameters.players[i].identifier != 0)
 				{
-					unsigned __int64 identifier = g_shell_launch_parameters.players[i].identifier;
-					if (identifier)
-					{
-						return user_interface_squad_get_player_index_by_identifier(identifier);
-					}
-					return NONE;
+					player_index = user_interface_squad_get_player_index_from_xuid(g_shell_launch_parameters.players[i].identifier);
 				}
+				break;
 			}
 		}
 	}
-	return NONE;
+
+	return player_index;
 }
 
 // Publish current game variant (paired with shell_publish_map_variant).
@@ -2911,7 +2896,7 @@ unsigned long generate_random_seed(void);
 long legacy_map_id_from_guid(s_halo_guid const &guid);
 char const *levels_constants_get_map_name_from_mcc_map_id(long mcc_map_id);
 wchar_t *csnzprintf(wchar_t *buffer, size_t size, wchar_t const *format, ...);
-void shell_copy_scenario_path(wchar_t const *src, char *dst, long size);
+void cache_file_get_path(wchar_t const *scenario_name, wchar_t *cache_file_path, long cache_file_path_size);
 
 void levels_load_ugc_campaign(s_campaign_level_id const *level_id);
 void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
@@ -3014,14 +2999,14 @@ void shell_configure_launch(s_shell_launch_parameters const *parameters)
 			map_name = host_map_name;
 			wchar_t scenario_path[0x104];
 			csnzprintf(scenario_path, NUMBEROF(scenario_path), L"%S", host_map_name);
-			shell_copy_scenario_path(scenario_path, options->scenario_path, 0x104);
+			cache_file_get_path(scenario_path, (wchar_t *)options->scenario_path, 0x104);
 		}
 		else
 		{
 			map_name = levels_constants_get_map_name_from_mcc_map_id(legacy_map_id_from_guid(launch->map_guid));
 			wchar_t scenario_path[0x104];
 			csnzprintf(scenario_path, NUMBEROF(scenario_path), L"%S", map_name);
-			shell_copy_scenario_path(scenario_path, options->scenario_path, 0x104);
+			cache_file_get_path(scenario_path, (wchar_t *)options->scenario_path, 0x104);
 		}
 		g_shell_external_launch = false;
 	}

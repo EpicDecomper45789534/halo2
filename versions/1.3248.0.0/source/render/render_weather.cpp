@@ -20,7 +20,7 @@ void profile_exit(void);
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/dx11/rasterizer_dx11.h"
-#include "rasterizer/dx11/rasterizer_dx11_constants.inl"
+#include "rasterizer/dx11/rasterizer_dx11_set_constants.inl"
 #include "rasterizer/dx11/rasterizer_dx11_context.h"
 
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
@@ -410,12 +410,11 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 			acceleration.k /= m_masses[i];
 		}
 
-		real_vector3d *move_speed = &m_move_speeds[i];
-		move_speed->i += (acceleration.i * 30.0f) * elapsed_time;
-		move_speed->j += (acceleration.j * 30.0f) * elapsed_time;
-		move_speed->k += (acceleration.k * 30.0f) * elapsed_time;
+		m_move_speeds[i].i = m_move_speeds[i].i + acceleration.i * 30.0f * elapsed_time;
+		m_move_speeds[i].j = m_move_speeds[i].j + acceleration.j * 30.0f * elapsed_time;
+		m_move_speeds[i].k = m_move_speeds[i].k + acceleration.k * 30.0f * elapsed_time;
 
-		if (magnitude3d(move_speed) > m_window_states[window_index].maximum_speeds[i])
+		if (magnitude3d(&m_move_speeds[i]) > m_window_states[window_index].maximum_speeds[i])
 		{
 			normalize3d(&m_move_speeds[i]);
 			scale_vector3d(&m_move_speeds[i], m_window_states[window_index].maximum_speeds[i], &m_move_speeds[i]);
@@ -504,7 +503,7 @@ bool c_animated_background_plate::begin_render(void *data)
 	struct
 	{
 		real_vector4d tint_colors[k_background_plate_count];
-		real_vector4d opacities[k_background_plate_count]; /* in l */
+		real_vector4d opacities[k_background_plate_count]; /* in j */
 	} info;
 
 	for (long i = 0; i < k_background_plate_count; i++)
@@ -519,7 +518,7 @@ bool c_animated_background_plate::begin_render(void *data)
 		info.opacities[i].l = 0.0f;
 	}
 
-	g_pixel_shader_constants.set(0, &info, sizeof(info) / sizeof(real_vector4d));
+	rasterizer_set_pixel_shader_constants(0, &info, sizeof(info) / sizeof(real_vector4d), true);
 	rasterizer_set_target(_rasterizer_target_render_primary, 0, false);
 	rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_background_plates], NULL, 0);
 

@@ -14,9 +14,10 @@
 #include "math/color_math.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
+#include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_widgets.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
-#include "rasterizer_dx11_context.h"
+#include "rasterizer_dx11_set_constants.inl"
 
 #define global_d3d_device (*rasterizer_get_device_address())
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_widgets.cpp"
@@ -64,6 +65,13 @@ struct s_widget_vertex
 
 enum
 {
+	VSH_CONSTANTS__INVERSE_XFORM_START_INDEX = 174,
+	VSH_CONSTANTS__INVERSE_XFORM_COUNT = 3
+};
+
+enum
+{
+	D3DBLEND_ONE = 2,
 	D3DTADDRESS_BORDER = 4,
 	D3DCMP_LESS = 2,
 	D3DCMP_EQUAL = 3,
@@ -111,6 +119,134 @@ __declspec(noinline) void rasterizer_widget_set_texture_stage(
 	rasterizer_submit_sampler_state(stage, D3DSAMP_MAXANISOTROPY, 1);
 	rasterizer_submit_sampler_state(stage, D3DSAMP_MIPMAPLODBIAS, 0);
 	rasterizer_submit_sampler_state(stage, D3DSAMP_MAXMIPLEVEL, 0);
+}
+
+void rasterizer_widget_begin(
+	long type,
+	long blend_mode,
+	word flags)
+{
+	match_assert(THIS_FILE, 143, global_d3d_device);
+
+	if (type == _rasterizer_widget_type_occlusion_test && rasterizer_debug_options.lens_flares_occlusion_debug)
+	{
+		SET_FLAG(flags, _rasterizer_widget_zbuffer_write_bit, true);
+		SET_FLAG(flags, _rasterizer_widget_no_color_write_bit, false);
+	}
+
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, TEST_FLAG(flags, _rasterizer_widget_two_sided_bit) ? D3DCULL_NONE : D3DCULL_CCW);
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, TEST_FLAG(flags, _rasterizer_widget_no_color_write_bit) ? 0 : D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, TEST_FLAG(flags, _rasterizer_widget_zbuffer_bit) ? D3DZB_TRUE : D3DZB_FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, TEST_FLAG(flags, _rasterizer_widget_zbuffer_write_bit));
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+	rasterizer_widget_set_tint_factor(1.0f);
+	rasterizer_widget_set_color(global_real_argb_white);
+	rasterizer_submit_stipple(1.0f);
+
+	switch (type)
+	{
+	case _rasterizer_widget_type_sprite:
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_lens_flare);
+		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_unlit);
+		rasterizer_submit_stream_and_declaration_flush();
+		break;
+	case _rasterizer_widget_type_world_space:
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_effect);
+		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_unlit);
+		{
+			real_vector4d vsh_constants__inverse[VSH_CONSTANTS__INVERSE_XFORM_COUNT]=
+			{
+				{ 1.0f, 0.0f, 0.0f, 0.0f },
+				{ 0.0f, 1.0f, 0.0f, 0.0f },
+				{ 0.0f, 0.0f, 1.0f, 0.0f }
+			};
+
+			rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__INVERSE_XFORM_START_INDEX, vsh_constants__inverse, VSH_CONSTANTS__INVERSE_XFORM_COUNT, true);
+		}
+		rasterizer_submit_stream_and_declaration_flush();
+		break;
+	case _rasterizer_widget_type_occlusion_test:
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_lens_flare);
+		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_unlit);
+		rasterizer_submit_stream_and_declaration_flush();
+		break;
+	default:
+		match_unreachable(THIS_FILE, 203);
+	}
+
+	switch (blend_mode)
+	{
+	case _rasterizer_widget_blend_mode_opaque:
+	case _rasterizer_widget_blend_mode_alpha_test:
+	case _rasterizer_widget_blend_mode_alpha_blend:
+	case _rasterizer_widget_blend_mode_additive:
+	case _rasterizer_widget_blend_mode_additive_two_textures:
+		if (blend_mode == _rasterizer_widget_blend_mode_opaque ||
+			blend_mode == _rasterizer_widget_blend_mode_alpha_test)
+		{
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+		}
+		else if (blend_mode == _rasterizer_widget_blend_mode_alpha_blend)
+		{
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+			rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		}
+		else
+		{
+			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ONE);
+			rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		}
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+
+		if (blend_mode == _rasterizer_widget_blend_mode_alpha_test ||
+			blend_mode == _rasterizer_widget_blend_mode_additive_two_textures)
+		{
+			real scale[4];
+
+			scale[0]= 1.0f;
+			scale[1]= 1.0f;
+			scale[2]= 1.0f;
+			scale[3]= 1.0f;
+
+			if (TEST_FLAG(flags, _rasterizer_widget_color_scale_by_four_bit))
+			{
+				scale[0]= scale[1]= scale[2]= 4.0f;
+			}
+			else if (TEST_FLAG(flags, _rasterizer_widget_color_scale_by_two_bit))
+			{
+				scale[0]= scale[1]= scale[2]= 2.0f;
+			}
+
+			if (TEST_FLAG(flags, _rasterizer_widget_alpha_scale_by_four_bit))
+			{
+				scale[3]= 4.0f;
+			}
+			else if (TEST_FLAG(flags, _rasterizer_widget_alpha_scale_by_two_bit))
+			{
+				scale[3]= 2.0f;
+			}
+
+			rasterizer_set_pixel_shader_constants(0, scale, 1, true);
+			ID3D11DeviceContext *context= rasterizer_get_context();
+			context->PSSetShader(widget_pixel_shaders[_widget_shader_multiply], NULL, 0);
+		}
+		else if (blend_mode == _rasterizer_widget_blend_mode_opaque)
+		{
+			rasterizer_get_context()->PSSetShader(widget_pixel_shaders[_widget_shader_opaque_flatshaded], NULL, 0);
+		}
+		else
+		{
+			rasterizer_get_context()->PSSetShader(widget_pixel_shaders[_widget_shader_additive_simple], NULL, 0);
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 279);
+	}
 }
 
 bool rasterizer_widget_set_texture_direct(
