@@ -6,6 +6,7 @@
 
 #include "cseries/cseries.h"
 #include "main/levels_blf.h"
+#include "memory/static_arrays.h"
 #include "networking/network_event.h"
 #include "tag_files/files.h"
 
@@ -79,6 +80,48 @@ bool blf_parse_scenario_buffer(void *buffer, unsigned long buffer_size, s_blf_ch
 	return levels_parse_mapinfo_file(buffer, buffer_size, out_scenario, out_must_byte_swap);
 }
 
+bool levels_read_campaign_file(s_file_reference *file, void *buffer, long buffer_size, s_blf_chunk_campaign **out_campaign, bool *out_must_byte_swap)
+{
+	bool success = false;
+	unsigned long file_size;
+	unsigned long error_code;
+	char file_name[256]; /* nothing reads it; the frame of the original shows an unused array, too */
+
+	file_name[0] = 0;
+	*out_campaign = NULL;
+	*out_must_byte_swap = false;
+
+	if (file_open(file, FLAG(_permission_read_bit), &error_code))
+	{
+		if (file_get_size(file, &file_size))
+		{
+			if (file_size <= buffer_size)
+			{
+				if (file_read(file, file_size, false, buffer))
+				{
+					success = levels_parse_campaign_file(buffer, file_size, out_campaign, out_must_byte_swap);
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("levels: failed to read campaign info file"));
+				}
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("levels: failed to get file size of campaign info file"));
+		}
+
+		file_close(file);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("levels: failed to open campaign info file"));
+	}
+
+	return success;
+}
+
 bool levels_parse_campaign_file(void *buffer, unsigned long buffer_size, s_blf_chunk_campaign **out_campaign, bool *out_must_byte_swap)
 {
 	bool success = false;
@@ -129,6 +172,48 @@ bool levels_parse_campaign_file(void *buffer, unsigned long buffer_size, s_blf_c
 	else
 	{
 		NETWORK_EVENT(_network_event_level_warning, ("levels: unexpected buffer size for campaign info"));
+	}
+
+	return success;
+}
+
+bool levels_read_mapinfo_file(s_file_reference *file, void *buffer, long buffer_size, s_blf_chunk_scenario **out_scenario, bool *out_must_byte_swap)
+{
+	bool success = false;
+	unsigned long file_size;
+	unsigned long error_code;
+	char file_name[256]; /* nothing reads it; the frame of the original shows an unused array, too */
+
+	file_name[0] = 0;
+	*out_scenario = NULL;
+	*out_must_byte_swap = false;
+
+	if (file_open(file, FLAG(_permission_read_bit), &error_code))
+	{
+		if (file_get_size(file, &file_size))
+		{
+			if (file_size <= buffer_size)
+			{
+				if (file_read(file, file_size, false, buffer))
+				{
+					success = levels_parse_mapinfo_file(buffer, file_size, out_scenario, out_must_byte_swap);
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("levels: failed to read level info file"));
+				}
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("levels: failed to get file size for level info file"));
+		}
+
+		file_close(file);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("levels: failed to open level info file"));
 	}
 
 	return success;
