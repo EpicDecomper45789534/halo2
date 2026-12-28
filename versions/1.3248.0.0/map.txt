@@ -2515,6 +2515,35 @@
 # 1811fb4a0 ?rasterizer_get_is_pal by the order of the names between rasterizer_get_frame_bounds and rasterizer_get_is_widescreen
 # 1811fb580 ?rasterizer_get_vblank_index by rasterizer_globals.vblank_index
 # 1811fb590 ?rasterizer_get_vblank_rate by main_time_get_native_tick_rate at 180ccb350 and main_time_get_vblank_rate at 180ccb470
+# 1811fcad0 ?set_depth_enable by g_render_states
+# 1811fcae0 ?get_depth_enable by g_render_states
+# 1811fcaf0 ?set_fill_mode by g_render_states
+# 1811fcb00 ?get_fill_mode by g_render_states
+# 1811fcb10 ?set_depth_write_mask by g_render_states
+# 1811fcb20 ?get_depth_write_mask by g_render_states
+# 1811fcb30 ?set_unsupported by g_render_states
+# 1811fcb40 ?get_unsupported by g_render_states
+# 1811fcb50 ?set_blend by g_render_states
+# 1811fcb60 ?get_blend by g_render_states
+# 1811fcb70 ?set_cull_mode by g_render_states
+# 1811fcb80 ?get_cull_mode by g_render_states
+# 1811fcb90 ?set_comparison by g_render_states
+# 1811fcba0 ?get_comparison by g_render_states
+# 1811fcbb0 ?set_boolean by g_render_states
+# 1811fcbc0 ?get_boolean by g_render_states
+# 1811fcbd0 ?set_stencil_operation by g_render_states
+# 1811fcbe0 ?get_stencil_operation by g_render_states
+# 1811fcbf0 ?set_stencil_reference by g_render_states
+# 1811fcc00 ?get_stencil_reference by g_render_states
+# 1811fcc10 ?set_stencil_read_mask by g_render_states
+# 1811fcc20 ?get_stencil_read_mask by g_render_states
+# 1811fcc30 ?set_write_mask by g_render_states
+# 1811fcc40 ?get_write_mask by g_render_states
+# 1811fcc50 ?set_blend_operation by g_render_states
+# 1811fcc60 ?get_blend_operation by g_render_states
+# 1811fcc70 ?set_real by g_render_states
+# 1811fcc80 ?get_real by g_render_states
+# 1811fce50 ?rasterizer_submit_all_sampler_states by the sampler count of g_shader_submit_globals
 # 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
 # 181200ec0 ?rasterizer_interface_draw by render_frame_pregame at 180f23750
 # 1812011e0 ?rasterizer_screen_box_end by game_engine_render_ui and game_engine_rasterize_in_game_score
@@ -23362,19 +23391,52 @@
 1811fc6c0   12 main/main_render.cpp ?main_render_start_blocking_frame@@YAXXZ
 1811fc6d0  425 main/main_render.cpp ?main_render_update_windows@@YAJXZ
 1811fc880  590 main/main_render.cpp ?main_render_window_update@@YAXPEAUrender_window@@JJJJJPEBUs_observer_result@@@Z
+1811fcad0   10 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_depth_enable@@YAXKPEAX@Z
+1811fcae0    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_depth_enable@@YAXPEBXPEAK@Z
+1811fcaf0    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_fill_mode@@YAXKPEAX@Z
+1811fcb00    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_fill_mode@@YAXPEBXPEAK@Z
+1811fcb10    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_depth_write_mask@@YAXKPEAX@Z
+1811fcb20    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_depth_write_mask@@YAXPEBXPEAK@Z
+1811fcb30    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_unsupported@@YAXKPEAX@Z
+1811fcb40    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_unsupported@@YAXPEBXPEAK@Z
+1811fcb50    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_blend@@YAXKPEAX@Z
+1811fcb60    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_blend@@YAXPEBXPEAK@Z
+1811fcb70    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_cull_mode@@YAXKPEAX@Z
+1811fcb80    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_cull_mode@@YAXPEBXPEAK@Z
+1811fcb90    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_comparison@@YAXKPEAX@Z
+1811fcba0    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_comparison@@YAXPEBXPEAK@Z
+1811fcbb0    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_boolean@@YAXKPEAX@Z
+1811fcbc0    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_boolean@@YAXPEBXPEAK@Z
+1811fcbd0    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_stencil_operation@@YAXKPEAX@Z
+1811fcbe0    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_stencil_operation@@YAXPEBXPEAK@Z
+1811fcbf0    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_stencil_reference@@YAXKPEAX@Z
+1811fcc00    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_stencil_reference@@YAXPEBXPEAK@Z
+1811fcc10    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_stencil_read_mask@@YAXKPEAX@Z
+1811fcc20    6 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_stencil_read_mask@@YAXPEBXPEAK@Z
+1811fcc30    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_write_mask@@YAXKPEAX@Z
+1811fcc40    6 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_write_mask@@YAXPEBXPEAK@Z
+1811fcc50    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_blend_operation@@YAXKPEAX@Z
+1811fcc60    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_blend_operation@@YAXPEBXPEAK@Z
+1811fcc70    3 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_real@@YAXKPEAX@Z
+1811fcc80    5 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_real@@YAXPEBXPEAK@Z
+1811fcc90  120 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_blend_factor@@YAXKPEAX@Z
+1811fcd10  102 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_blend_factor@@YAXPEBXPEAK@Z
+1811fcd80   72 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?set_depth_bias@@YAXKPEAX@Z
+1811fcdd0   79 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?get_depth_bias@@YAXPEBXPEAK@Z
 1811fce20   13 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_get_renderstate@@YAKK@Z
-1811fce30    - f ?rasterizer_get_sampler_state@@YAKKK@Z
-1811fce60    - f ?rasterizer_submit_pending_states@@YAXXZ
+1811fce30   23 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_get_sampler_state@@YAKKK@Z
+1811fce50   11 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_submit_all_sampler_states@@YAXXZ
+1811fce60  882 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_submit_pending_states@@YAXXZ
 1811fd1e0   20 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_shader_submit_refresh@@YAXXZ
-1811fd200    - f ?rasterizer_shader_constants_dispose@@YAXXZ
+1811fd200  203 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_shader_constants_dispose@@YAXXZ
 1811fd200    - f ?rasterizer_dispose_helper_1811fd200@@YAXXZ
-1811fd2d0    - f ?rasterizer_shader_submit_initialize@@YAXXZ
-1811fd2f0    - f ?rasterizer_shader_submit_cache_states@@YAX_N@Z
+1811fd2d0   30 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_shader_submit_initialize@@YAXXZ
+1811fd2f0 1198 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_shader_submit_cache_states@@YAX_N@Z
 1811fd7a0  174 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_submit_renderstate@@YAXKK@Z
-1811fd850    - f ?rasterizer_submit_sampler_state@@YAXKKK@Z
+1811fd850  700 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_submit_sampler_state@@YAXKKK@Z
 1811fdb10  520 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_set_sampler_state@@YAXKW4D3DSAMPLERSTATETYPE@@K@Z
 1811fdd20  235 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_submit_stipple@@YAXM@Z
-1811fde10    - f ?rasterizer_set_reverse_z@@YAX_N@Z
+1811fde10    7 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_set_reverse_z@@YAX_N@Z
 1811fde20    8 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_uses_reverse_z@@YA_NXZ
 1811fde50  970 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_allocate@@YA_NJJJ_NPEAJJ@Z
 1811fe220  199 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_deallocate@@YAXJ@Z
@@ -43721,10 +43783,19 @@
 18190c8cc    - d __real@3d20a0a1
 18190c8d0    - d __real@3d40c0c1
 18190c8d4    - d __real@3e008081
+18190c8e0    - d ??_C@_0EF@HMFKEDMD@global_d3d?9?$DOCreateBlendState?$CI?$CGg@
+18190c930    - d ??_C@_0EM@MOFHPFMJ@global_d3d?9?$DOCreateDepthStencilS@
+18190c980    - d ??_C@_0EK@JCECLICA@global_d3d?9?$DOCreateRasterizerSta@
+18190c9d0    - d ??_C@_0DE@GMJEJOPE@global_d3d?9?$DOCreateSamplerState?$CI@
 18190ca10    - d ??_C@_0FJ@NMEMGJML@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190ca70    - d ??_C@_0CL@CAGNLMAA@stipple_value?$DO?$DN0?40f?5?$CG?$CG?5stipple_@
 18190caa0    - d ??_C@_0BA@KIJHOGME@stipple_pattern@
 18190cab0    - d ?k_filter_shifts@@3QBJB
+18190cac0    - d ??_C@_0FO@INKGBDIE@sampler_stage?5?$DO?$DN?50?5?$CG?$CG?5sampler_s@
+18190cb20    - d ??_C@_0FA@JONPPAEP@state?5?$DO?50?5?$CG?$CG?5state?5?$DM?5NUMBEROF?$CIg@
+18190cb70    - d __xmm@00000000000000000000000000000001
+18190cb80    - d __xmm@00000001000000020000000100000001
+18190cb90    - d __xmm@00000002000000000000000000000000
 18190cf50    - d ??_C@_0FD@HJMABOPD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190cfb0    - d ??_C@_0EE@KJPCFDHI@global_d3d?9?$DOCreateTexture2D?$CI?$CGte@
 18190d000    - d ??_C@_0GE@FPCFMMJI@global_d3d?9?$DOCreateShaderResourc@
@@ -45249,6 +45320,7 @@
 181d01010    - d ?g_shell_exit_reason@@3JA
 181d01018    - d ?g_shell_game_complete@@3P6AXPEAUs_shell_host@@@ZEA
 181d01021    - d ?g_shell_s3d_level_load_finished@@3_NA
+181d01022    - d ?g_shell_use_anisotropic_filtering@@3_NA
 181d01023    - d ?g_is_allow_vsync@@3_NA
 181d01025    - d ?g_shell_pending_host_action_181d01025@@3_NA
 181d01028    - d ?g_shell_launch_unknown_50@@3PEBXEB
@@ -46084,8 +46156,8 @@
 18387e2bc    - d ?$TSS0@?1??sound_opus_release_decoder@@YAXJ@Z@4HA
 18387e2d0    - d ?g_determinism_log_globals@@3Us_determinism_log_globals@@A
 18387f7ec    - d ?g_determinism_random_use_history@@3Us_random_use_history@@A
-1838805f0    - d ?g_determinism_compare_files@@3PAVc_async_buffer_set@@A
 1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
+1838805f0    - d ?g_determinism_compare_files@@3PAVc_async_buffer_set@@A
 1838805f0    - d ?g_determinism_compare_file_1@@3Vc_async_buffer_set@@A
 183880698    - d ?g_determinism_compare_file_2@@3Vc_async_buffer_set@@A
 183880740    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUobject_header_datum@@EB
@@ -50613,9 +50685,9 @@
 183e1dc50    - d ?pregame_window@@3Urender_window@@A
 183e1dd70    - d ?player_windows@@3PAUrender_window@@A
 183e1e310    - d ?g_main_render_block_watch@@3Vc_stop_watch@@A
+183e1e330    - d ?g_shader_submit_globals@@3Us_shader_submit_globals@@A
 183e1e334    - d ?g_sampler_count@@3KA
 183e1e510    - d ?g_sampler_descriptions@@3PAUD3D11_SAMPLER_DESC@@A
-183e1e6b8    - d ?g_shader_submit_globals@@3Us_shader_submit_globals@@A
 183e1ec50    - d ?rasterizer_targets_memory@@3PEAEEA
 183e1ec58    - d ?rasterizer_targets_memory_size@@3JA
 183e1ec60    - d ?rasterizer_targets@@3PAUs_rasterizer_target@@A
