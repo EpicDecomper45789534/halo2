@@ -1406,7 +1406,7 @@ base 00010ba0
 00058100 f ref blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_submit_texture_stage_state@@YIXKKK@Z
 000581a0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_get_submit_state@@YIPAUs_shader_submit_state@@XZ
 000581b0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?reset@s_shader_submit_state@@QAEXXZ
-000581c0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_insert_profile_marker@@YGXPBDPBTreal_argb_color@@@Z
+000581c0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?insert_profile_marker@s_shader_submit_state@@QBEXPBDPBTreal_argb_color@@@Z
 000581d0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_vs_Vn_constant@@YGXJPBTreal_vector4d@@@Z
 000581d0 f ref library:- ?set_vs_Vn_constant@s_shader_submit_state@@QBEXJPBTreal_vector4d@@@Z
 00058200 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?set_vs_Cn_constants@s_shader_submit_state@@QBEXJPBDPB_NPBTreal_vector4d@@@Z

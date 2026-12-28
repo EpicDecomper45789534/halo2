@@ -109,6 +109,7 @@ struct s_shader_submit_state
 	bool state_set[k_state_count];
 
 	void reset(void);
+	void insert_profile_marker(char const *text, real_argb_color const *color) const;
 	void set_texture(long texture_stage_index, long bitmap_group_index, long bitmap_index, long texture_extern, unsigned long flags) const;
 	void set_ps_constant(long stage_index, long register_index, unsigned long value) const;
 	void set_vs_Cn_constants(long count, char const *register_indices, bool const *dirty, real_vector4d const *values) const;
@@ -275,7 +276,7 @@ void s_shader_submit_state::reset(void)
 	this->implementation_index = NONE;
 }
 
-void __stdcall rasterizer_shader_insert_profile_marker(char const *text, real_argb_color const *color)
+void s_shader_submit_state::insert_profile_marker(char const *text, real_argb_color const *color) const
 {
 	rasterizer_profile_insert_marker(text, color);
 }
