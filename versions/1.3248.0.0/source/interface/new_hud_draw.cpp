@@ -66,18 +66,6 @@ struct s_new_hud_quad_vertex
 	unsigned long color;
 };
 
-/* the program that hosts the game, as far as this file needs it; the names are ours */
-struct s_new_hud_host
-{
-	struct s_vtable
-	{
-		void *unknown0[0x198 / sizeof(void *)];
-		bool (*get_option)(s_new_hud_host *host, long option, bool *out_value, long unknown);
-		void *unknown1A0[(0x240 - 0x1A0) / sizeof(void *)];
-		void (*draw_emblem)(s_new_hud_host *host, __int64 player_identifier, long player_index, real x0, real x1, real y0, real y1, real alpha);
-	} *vtable;
-};
-
 /* ---------- prototypes */
 
 static void new_hud_get_text_widget_text_and_font(
@@ -96,7 +84,6 @@ void new_hud_apply_widget_effect(
 	real_point2d *offset,
 	real_vector2d *scale,
 	real *theta);
-void new_hud_draw_host_emblem(long player_index, rectangle2d const *rect, real alpha);
 void *shell_get_game_engine(void);
 void rasterizer_submit_pending_states(void);
 void rasterizer_shader_submit_invalidate(void);
@@ -315,9 +302,7 @@ void new_hud_draw_host_emblem(long player_index, rectangle2d const *rect, real a
 
 	s_new_hud_host *host = (s_new_hud_host *)shell_get_game_engine();
 
-	host->vtable->draw_emblem(
-		host,
-		player_identifier,
+	host->draw_emblem(player_identifier,
 		player_index,
 		(real)(rect->x0 - render.camera.viewport_bounds.x0) / width,
 		(real)(rect->x1 - render.camera.viewport_bounds.x0) / width,
@@ -522,7 +507,7 @@ static inline void new_hud_adjust_score_position(string_id widget_name, real_poi
 	s_new_hud_host *host = (s_new_hud_host *)shell_get_game_engine();
 	bool option_enabled = false;
 
-	if (host != NULL && host->vtable->get_option(host, 6, &option_enabled, 0) && option_enabled)
+	if (host != NULL && host->get_option(6, &option_enabled, 0) && option_enabled)
 	{
 		if (widget_name == k_player_score_string_id || widget_name == k_other_player_score_string_id)
 		{
@@ -549,11 +534,11 @@ void new_hud_draw_text_widget(
 		if (precache_wchar_string(text))
 		{
 			real widget_scale = new_hud_scale;
-			s_new_hud_anchor_override anchor_override;
+			s_new_hud_widget_placement placement;
 
-			if (new_hud_get_anchor_override(definition->anchor, &anchor_override))
+			if (new_hud_get_anchor_placement(definition->anchor, &placement))
 			{
-				widget_scale *= anchor_override.scale;
+				widget_scale *= placement.scale;
 			}
 
 			rasterizer_shader_signal_new_light();
@@ -634,7 +619,7 @@ void new_hud_draw_bitmap_widget(
 			real_point2d offset = { 0.0f, 0.0f };
 			real_vector2d effect_scale = { 1.0f, 1.0f };
 			real_point2d position;
-			s_new_hud_anchor_override anchor_override;
+			s_new_hud_widget_placement placement;
 			real scale;
 
 			memcpy(new_hud_global_shader_data.input_values, input_values, sizeof(real) * k_hud_widget_input_count);
@@ -656,9 +641,9 @@ void new_hud_draw_bitmap_widget(
 				scale = new_hud_scale;
 			}
 
-			if (new_hud_get_anchor_override(definition->anchor, &anchor_override))
+			if (new_hud_get_anchor_placement(definition->anchor, &placement))
 			{
-				scale *= anchor_override.scale;
+				scale *= placement.scale;
 			}
 
 			word special_hud_type = definition->special_hud_type;

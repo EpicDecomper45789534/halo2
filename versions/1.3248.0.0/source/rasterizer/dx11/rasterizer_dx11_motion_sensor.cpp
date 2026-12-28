@@ -52,15 +52,6 @@ struct s_motion_sensor_vertex
 	pixel32 color;
 };
 
-/* where the program around the game wants a part of the hud; the names are guesses */
-struct s_new_hud_widget_placement
-{
-	real unknown0;
-	real scale;
-	real unknown8;
-	real unknownC;
-};
-
 /* ---------- prototypes */
 
 void rasterizer_shader_submit_reset(void);
@@ -74,7 +65,6 @@ bool rasterizer_submit_viewport(D3D11_VIEWPORT const *viewport);
 bool rasterizer_submit_primitive_up(unsigned long type, unsigned long primitive_count, void const *vertex_data, UINT vertex_stride, ID3D11Buffer *vertex_buffer);
 bool rasterizer_submit_primitive_up(unsigned long type, unsigned long primitive_count, void const *vertex_data, UINT vertex_stride, ID3D11Buffer *vertex_buffer, UINT &offset);
 bool rasterizer_is_d3d_context_deferred(void);
-bool new_hud_get_widget_placement(long widget, s_new_hud_widget_placement *placement);
 
 /* ---------- globals */
 
