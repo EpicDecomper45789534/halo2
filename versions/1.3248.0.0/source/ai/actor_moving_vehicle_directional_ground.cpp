@@ -255,7 +255,7 @@ bool test_turn(
 			right_point.z = position->z;
 		}
 
-		subtract_vectors3d((real_vector3d *)&middle_point, (real_vector3d *)&last_middle_point, &cur_facing);
+		vector_from_points3d(&last_middle_point, &middle_point, &cur_facing);
 		middle_arc_distance = normalize3d(&cur_facing);
 
 		if (!left_collision)
@@ -407,7 +407,8 @@ bool test_turn(
 					{
 						rotate_vector2d((real_vector2d *)left_vector, sine(-turn->angle), cosine(-turn->angle), &endpoint);
 					}
-					point_from_line2d(&center, &endpoint, turning_radius, (real_point2d *)&endpoint);
+					scale_vector2d(&endpoint, turning_radius, &endpoint);
+					point_from_line2d(&center, &endpoint, 1.0f, (real_point2d *)&endpoint);
 					distance = distance2d(&disc->center, (real_point2d *)&endpoint);
 					overlap = disc->radius + vehicle_radius - distance;
 					if (overlap > 0.0f)

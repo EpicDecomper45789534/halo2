@@ -2482,8 +2482,8 @@ void actor_situation_combat_status_update(long actor_index)
 
 			if (actor->state.combat_status > _actor_combat_status_active)
 			{
-				actor->state.combat_status = _actor_combat_status_active;
 				actor->state.combat_status_timer = 0;
+				actor->state.combat_status = _actor_combat_status_active;
 			}
 
 			if (actor->meta.squad_index != NONE)
@@ -2506,10 +2506,13 @@ void actor_situation_combat_status_update(long actor_index)
 				{
 					short style_status = global_style_status_mapping[style->status_decay_option];
 
-					if (actor->state.combat_status >= style_status && new_combat_status < style_status)
+					if (actor->state.combat_status >= style_status)
 					{
-						new_combat_status = style_status;
-						floor_applied = true;
+						if (new_combat_status < style_status)
+						{
+							new_combat_status = style_status;
+							floor_applied = true;
+						}
 					}
 				}
 			}
@@ -2781,7 +2784,7 @@ void actor_situation_update(long actor_index)
 
 							if (normalize3d(&player_relative_velocity) > 0.0f)
 							{
-								real rel_dot = player_relative_velocity.j * player_to_vehicle_vector.j + player_relative_velocity.i * player_to_vehicle_vector.i + player_relative_velocity.k * player_to_vehicle_vector.k;
+								real rel_dot = dot_product3d(&player_relative_velocity, &player_to_vehicle_vector);
 
 								if (rel_dot > approach_dot)
 								{
@@ -3412,7 +3415,7 @@ short actor_perception_aiming_vector_test_blockage(real_point3d const *source_po
 
 			if (occlusion > _actor_aiming_clear)
 			{
-				real friend_horizontal_dist_sq = friend_perpendicular_vector.j * friend_perpendicular_vector.j + friend_perpendicular_vector.i * friend_perpendicular_vector.i;
+				real friend_horizontal_dist_sq = magnitude_squared2d((real_vector2d *)&friend_perpendicular_vector);
 
 				if (friend_horizontal_dist_sq < 0.36f)
 				{

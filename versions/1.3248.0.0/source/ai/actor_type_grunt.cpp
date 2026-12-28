@@ -64,23 +64,6 @@ Joint_primitive_behavior scared_by_leader_behavior(
 
 /* ---------- public code */
 
-/* The same as normalize2d(), except that the squares are added in the order that behavior_scared_by_leader_next needs. */
-static __forceinline real normalize2d_yx(real_vector2d *v)
-{
-	real magnitude = square_root(v->j * v->j + v->i * v->i);
-
-	if (!realcmp(magnitude, 0.0f))
-	{
-		scale_vector2d(v, 1.0f / magnitude, v);
-	}
-	else
-	{
-		magnitude = 0.0f;
-	}
-
-	return magnitude;
-}
-
 short behavior_scared_by_leader_get_desire(long actor_index)
 {
 	short desire = _desire_none;
@@ -145,7 +128,7 @@ short behavior_scared_by_leader_next(long actor_index, behavior_state *data, beh
 			(real_point2d const *)&actor->input.position.body_position,
 			(real_point2d const *)&other_actor->input.position.body_position,
 			&leader_to_grunt);
-		normalize2d_yx(&leader_to_grunt);
+		normalize2d(&leader_to_grunt);
 
 		if (dot_product2d(&leader_to_grunt, (real_vector2d const *)&actor->input.facing_vector) > 0.8
 			&& actor_impulse_submit(actor_index, _string_id_berserk, &leader_to_grunt))

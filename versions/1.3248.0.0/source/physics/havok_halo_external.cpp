@@ -368,7 +368,7 @@ bool should_biped_use_projected_velocity_test(hkRigidBody *rigid_body, hkContact
 
 static inline real velocity_length(real_vector3d const &velocity)
 {
-	return sqrtf(velocity.i * velocity.i + velocity.j * velocity.j + velocity.k * velocity.k);
+	return sqrtf(velocity.n[0] * velocity.n[0] + velocity.n[1] * velocity.n[1] + velocity.n[2] * velocity.n[2]);
 }
 
 bool __cdecl halo_update_rigid_body_clip_velocity(hkContactPointAddedEvent *event, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b, real velocity_threshold, real velocity_reduction, real maximum_velocity)
@@ -386,10 +386,7 @@ bool __cdecl halo_update_rigid_body_clip_velocity(hkContactPointAddedEvent *even
 	object_datum *object_b = havok_component_b ? object_get(havok_component_b->get_object_index()) : NULL;
 	bool result = false;
 	real_vector3d const &velocity = *reinterpret_cast<real_vector3d const *>(rigid_body_a->motion->linear_velocity);
-	real const i_squared = velocity.i * velocity.i;
-	real const j_squared = velocity.j * velocity.j;
-	real const k_squared = velocity.k * velocity.k;
-	real speed = sqrtf(i_squared + j_squared + k_squared);
+	real speed = velocity_length(velocity);
 
 	enum { k_motion_fixed = 7 };
 	if (rigid_body_b->motion->get_motion_type() != k_motion_fixed)

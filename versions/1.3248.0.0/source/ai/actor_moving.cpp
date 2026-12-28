@@ -1060,7 +1060,7 @@ bool actor_move_to_cover_point(
 				object_get_origin(actor->meta.unit_index, &origin);
 				object_get_orientation(actor->meta.unit_index, &forward, NULL);
 				if (distance_squared3d(&origin, &world_marker) < (0.1f * 0.1f)
-					&& cover_marker_alignment.i * forward.i + cover_marker_alignment.j * forward.j + cover_marker_alignment.k * forward.k > 0.99f)
+					&& dot_product3d(&forward, &cover_marker_alignment) > 0.99f)
 				{
 					destination_point = actor->input.pathfinding_point;
 				}
@@ -2369,9 +2369,7 @@ void actor_move_calculate_ground_movement(
 				{
 					maximum_throttle = MIN(maximum_throttle, movement_properties->throttle_scale);
 				}
-				throttle.i *= maximum_throttle;
-				throttle.j *= maximum_throttle;
-				throttle.k *= maximum_throttle;
+				scale_vector3d(&throttle, maximum_throttle, &throttle);
 				actor->control.exact_movement = false;
 				*movement_thwarted = false;
 			}
