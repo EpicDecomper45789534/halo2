@@ -1,5 +1,6 @@
 # VA (hex), size (decimal), source file, symbol. A dash marks an external function (f) or data (d).
 # Evidence for repeated code and selected virtual methods (zero-based slots):
+# 1800090e0 ?__Eg_shell_launch_parameters by g_shell_launch_parameters, whose constructor it calls
 # 1800897e0 ?__Efire_controls by the alphabetical order of input_abstraction.cpp between game_sound.cpp and font_cache.cpp, which has six masks of controls
 # 180089800 ?__Eheld_controls by the alphabetical order of input_abstraction.cpp between game_sound.cpp and font_cache.cpp, which has six masks of controls
 # 180089820 ?__Epick_up_primary_controls by the alphabetical order of input_abstraction.cpp between game_sound.cpp and font_cache.cpp, which has six masks of controls
@@ -110,6 +111,7 @@
 # 1800c55f0 ?shell_tool_type by console_open_init at 180c7a0c0
 # 1800c5b30 ?shell_sound_disabled by sound_initialize at 180d350a0
 # 1800c6420 ?is_dedicated_server by stream_initialize at 1810922d0 and texture_cache_preload at 1811e5c30
+# 1800ca5b0 ?0s_shell_player_sub_settings by s_shell_player_settings (1800ca670), which calls it
 # 1800cce80 ?teams_enabled by vtable 181647b30 slot 14 (inferred class, no RTTI)
 # 1800cce90 ?values_equal by vtable 181647b30 slot 22 (inferred class, no RTTI)
 # 1800ccea0 ?unknown6 by vtable 181647f38 slot 6 (inferred class, no RTTI)
@@ -2493,6 +2495,10 @@
 180008f90  101 interface/screens/screen_postgame_statistics.cpp ??__Eg_dedicated_server_postgame_statistics@@YAXXZ
 180009000   54 interface/screens/screen_postgame_statistics.cpp ??__Eg_postgame_players@@YAXXZ
 180009040   54 interface/screens/screen_postgame_statistics.cpp ??__Eg_postgame_teams@@YAXXZ
+180009080   32 main/main_game.cpp ??__Emain_game_globals@@YAXXZ
+1800090a0   54 shell/shell.cpp ??__Eg_shell_player_settings@@YAXXZ
+1800090e0   12 shell/shell.cpp ??__Eg_shell_launch_parameters@@YAXXZ
+1800090f0  116 shell/shell.cpp ??__Eg_shell_game_options@@YAXXZ
 180088290  138 ai/behavior.cpp ??__Ecoordinated_ambush_behavior@@YAXXZ
 180088320  187 ai/behavior.cpp ??__Eemerge_behavior@@YAXXZ
 1800883e0  152 ai/behavior.cpp ??__Eformation_behavior@@YAXXZ
@@ -2903,6 +2909,7 @@
 1800c2390   54 main/main_game.cpp ?main_game_change_get_pending_map_name@@YA_NPEADJ@Z
 1800c23d0   56 main/main_game.cpp ?main_game_change_get_pending_or_current_map_name@@YAPEB_WXZ
 1800c2410  136 main/main_game.cpp ??0s_mcc_game_options@@QEAA@XZ
+1800c2410    - f ??0game_options@@QEAA@XZ
 1800c24a0    4 main/main_game.cpp ??0s_game_options_player@@QEAA@XZ
 1800c24a0    - f ??0game_player_options@@QEAA@XZ
 1800c24b0   95 main/main_game.cpp ??1s_std_string@@QEAA@XZ
@@ -3044,6 +3051,8 @@
 1800ca3d0  117 shell/shell.cpp ?host_set_controller_vibration@@YA_NKGGGG@Z
 1800ca3d0    - f ?host_set_controller_vibration@@YAXKGGGG@Z
 1800ca5a0   11 shell/shell.cpp ??0s_shell_player_entry_stub@@QEAA@XZ
+1800ca5b0  185 shell/shell.cpp ??0s_shell_player_sub_settings@@QEAA@XZ
+1800ca670  124 shell/shell.cpp ??0s_shell_player_settings@@QEAA@XZ
 1800ca6f0   12 shell/shell.cpp ??0s_shell_player_triplet@@QEAA@XZ
 1800ca700   31 shell/shell.cpp ??0s_shell_map_key@@QEAA@XZ
 1800ca720    - f ?shell_compare_guids@@YAJAEBUs_halo_guid@@0@Z
@@ -4272,8 +4281,8 @@
 180c00810    - f ?actor_moving_nondirectional_flying_vector_avoidance@@YA_NJJPEATreal_vector3d@@0PEAM1_N@Z
 180c01430  359 ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp ?debug_nondirectional_flying_vector_avoidance@@YAXJ@Z
 180c015a0   24 units/unit_action_system.cpp ??1c_unit_action_profile_scope@@QEAA@XZ
-180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
 180c015a0    - f ??1c_profile_section_scoped@@QEAA@XZ
+180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
 180c015c0 1160 ai/ai_dialogue.cpp ?ai_dialogue_debug_triggers@@YAXXZ
 180c01a50   12 ai/ai_dialogue.cpp ?ai_dialogue_dispose_from_old_map@@YAXXZ
 180c01a60  638 ai/ai_dialogue.cpp ?ai_dialogue_event@@YA_NFJJJFPEAUai_information_data@@@Z
@@ -44641,7 +44650,7 @@
 181d01025    - d ?g_shell_pending_host_action_181d01025@@3_NA
 181d01028    - d ?g_shell_launch_unknown_50@@3PEBXEB
 181d01030    - d ?g_shell_game_options@@3Ugame_options@@A
-181d02800    - d ?g_shell_player_settings@@3PAUs_shell_player_settings@@A
+181d02830    - d ?g_shell_player_settings@@3PAUs_shell_player_settings@@A
 181d05360    - d ?g_shell_launch_parameters@@3Us_shell_launch_parameters@@A
 181d31270    - d ?g_shell_external_save_data@@3Us_external_save_data@@A
 181d31270    - d ?g_shell_map_pair_src@@3Us_shell_map_pair@@A
@@ -45057,8 +45066,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
@@ -45470,9 +45479,9 @@
 18387e2bc    - d ?$TSS0@?1??sound_opus_release_decoder@@YAXJ@Z@4HA
 18387e2d0    - d ?g_determinism_log_globals@@3Us_determinism_log_globals@@A
 18387f7ec    - d ?g_determinism_random_use_history@@3Us_random_use_history@@A
-1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
 1838805f0    - d ?g_determinism_compare_files@@3PAVc_async_buffer_set@@A
 1838805f0    - d ?g_determinism_compare_file_1@@3Vc_async_buffer_set@@A
+1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
 183880698    - d ?g_determinism_compare_file_2@@3Vc_async_buffer_set@@A
 183880740    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUobject_header_datum@@EB
 183880748    - d ?item_2@?1??compare_items@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUobject_header_datum@@EB

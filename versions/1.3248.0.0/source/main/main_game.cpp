@@ -168,6 +168,8 @@ struct s_mcc_game_options
 
 static_assert(sizeof(s_mcc_game_options) == 0x1800, "s_mcc_game_options size");
 
+s_main_game_globals main_game_globals;
+
 // The MCC launch and pending state embedded in main_game_globals.
 struct s_main_game_launch_state
 {

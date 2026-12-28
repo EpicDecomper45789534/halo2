@@ -660,6 +660,8 @@ struct s_shell_launch_parameters
 	byte unknown2F8[0x2BF20 - 0x2F8];
 	char const *film_path;
 	byte unknown2BF28[8];
+
+	s_shell_launch_parameters();
 };
 
 static_assert(sizeof(s_shell_launch_parameters) == 0x2BF30, "s_shell_launch_parameters");
@@ -1329,7 +1331,7 @@ private:
 	long m_event_category_index;
 };
 
-extern s_shell_launch_parameters g_shell_launch_parameters;
+s_shell_launch_parameters g_shell_launch_parameters;
 extern long g_shell_restart_reason;
 
 s_shell_launch_parameters const *shell_get_launch_parameters(void)
@@ -2020,7 +2022,58 @@ long shell_get_title_version(void)
 }
 
 static char const *g_shell_data_directory = "";
-extern __declspec(align(16)) game_options g_shell_game_options;
+struct s_mcc_game_variant_sub
+{
+	s_mcc_game_variant_sub();
+	byte data[0x408];
+};
+
+/* the game variant of the MCC in front of its options */
+struct s_mcc_game_variant_header_data
+{
+	byte data[0x220];
+
+	s_mcc_game_variant_header_data() :
+		data{}
+	{
+	}
+};
+
+struct s_game_options_player
+{
+	byte data[0xD4];
+
+	s_game_options_player();
+};
+
+struct game_options
+{
+	long game_mode;
+	byte unknown004[0x14];
+	unsigned long random_seed;
+	byte unknown01C[0x64];
+	s_halo_guid campaign_guid;
+	s_halo_guid map_guid;
+	long scenario_type;
+	long map_id;
+	char scenario_path[0x104];
+	byte unknown1AC[0x2B5 - 0x1AC];
+	bool flag_2b5;
+	bool flag_2b6;
+	bool flag_2b7;
+	byte unknown2B8[6];
+	short difficulty;
+	byte unknown2C0[0x138];
+	s_mcc_game_variant_header_data game_variant_header;
+	s_mcc_game_variant_sub game_variant;
+	byte unknownA20[0x9C];
+	s_game_options_player players[16];
+	byte unknown17FC[4];
+};
+
+static_assert(sizeof(game_options) == 0x1800, "game_options");
+
+__declspec(align(16)) game_options g_shell_game_options;
 extern bool g_sound_remastered_audio_enabled;
 extern bool g_shell_s3d_level_load_finished;
 
@@ -2121,18 +2174,76 @@ wchar_t const *shell_get_audio_device_id(void)
 	return NULL;
 }
 
+struct s_shell_player_entry_stub
+{
+	long values[2];
+
+	s_shell_player_entry_stub() throw();
+};
+
+struct s_shell_player_sub_settings
+{
+	long values[27];
+	s_shell_player_entry_stub entries[32];
+
+	s_shell_player_sub_settings() throw();
+};
+
+struct s_shell_player_triplet
+{
+	long values[3];
+
+	s_shell_player_triplet() throw();
+};
+
 struct s_shell_player_settings
 {
-	byte unknown000[0x44];
+	byte unknown000[0x14];
 	long camera_fov;
 	long vehicle_fov;
 	byte crosshair_centered;
-	byte unknown04D[0xACC - 0x4D];
+	byte unknown01D[0x23];
+	s_shell_player_sub_settings sub_settings[1]; /* the calls of its constructor are those of an array */
+	byte unknown1AC[0xA78 - 0x1AC];
+	s_shell_player_triplet triplets[5];
+	long unknownAB4;
+	float unknownAB8;
+	float unknownABC;
+	float unknownAC0;
+	byte unknownAC4[8];
+
+	s_shell_player_settings() throw();
 };
 
 static_assert(sizeof(s_shell_player_settings) == 0xACC, "s_shell_player_settings");
 
-extern s_shell_player_settings g_shell_player_settings[4];
+s_shell_player_settings::s_shell_player_settings() throw() :
+	unknownAB4(0),
+	unknownAB8(1.0f),
+	unknownABC(0.5f),
+	unknownAC0(0.25f)
+{
+}
+
+s_shell_player_sub_settings::s_shell_player_sub_settings() throw() :
+	values{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
+{
+}
+
+s_shell_player_entry_stub::s_shell_player_entry_stub() throw()
+{
+	values[0] = -1;
+	values[1] = -1;
+}
+
+s_shell_player_triplet::s_shell_player_triplet() throw()
+{
+	values[0] = 0;
+	values[1] = 0;
+	values[2] = 0;
+}
+
+s_shell_player_settings g_shell_player_settings[4];
 
 bool player_control_unit_in_seat(long player_index);
 long players_user_active_count(void);
@@ -2394,67 +2505,6 @@ void shell_update_external_launch(void)
 	}
 }
 
-struct s_shell_player_entry_stub
-{
-	long values[2];
-	s_shell_player_entry_stub();
-};
-
-struct s_shell_player_sub_settings
-{
-	long values[27];
-	s_shell_player_entry_stub entries[32];
-	s_shell_player_sub_settings();
-};
-
-struct s_shell_player_triplet
-{
-	long values[3];
-	s_shell_player_triplet();
-};
-
-struct s_shell_player_settings_full
-{
-	byte header[0x40];
-	s_shell_player_sub_settings sub;
-	byte middle[0xA78 - 0x40 - sizeof(s_shell_player_sub_settings)];
-	s_shell_player_triplet triplets[5];
-	long unknown_ab4;
-	float unknown_ab8;
-	float unknown_abc;
-	float unknown_ac0;
-	byte tail[0xACC - 0xAC4];
-	s_shell_player_settings_full();
-};
-
-static_assert(sizeof(s_shell_player_settings_full) == 0xACC, "s_shell_player_settings_full");
-
-s_shell_player_settings_full::s_shell_player_settings_full()
-	: unknown_ab4(0)
-	, unknown_ab8(1.0f)
-	, unknown_abc(0.5f)
-	, unknown_ac0(0.25f)
-{
-}
-
-s_shell_player_sub_settings::s_shell_player_sub_settings()
-	: values{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
-{
-}
-
-s_shell_player_entry_stub::s_shell_player_entry_stub()
-{
-	values[0] = -1;
-	values[1] = -1;
-}
-
-s_shell_player_triplet::s_shell_player_triplet()
-{
-	values[0] = 0;
-	values[1] = 0;
-	values[2] = 0;
-}
-
 struct s_shell_map_key
 {
 	byte unknown00[0x10];
@@ -2682,25 +2732,6 @@ void external_launch_find_server(void)
 }
 
 // Launch configuration and session preparation helpers.
-struct __declspec(align(16)) s_shell_game_options_layout
-{
-	long game_mode;
-	byte unknown004[0x14];
-	unsigned long random_seed;
-	byte unknown01C[0x64];
-	s_halo_guid campaign_guid;
-	s_halo_guid map_guid;
-	long scenario_type;
-	long map_id;
-	char scenario_path[0x104];
-	byte unknown1AC[0x2B5 - 0x1AC];
-	bool flag_2b5;
-	bool flag_2b6;
-	bool flag_2b7;
-	byte unknown2B8[6];
-	short difficulty;
-};
-
 struct s_shell_launch_header
 {
 	byte flags;
@@ -2740,12 +2771,6 @@ struct s_campaign_level_id
 	byte data[16];
 };
 struct s_mcc_game_variant;
-struct s_mcc_game_variant_sub
-{
-	s_mcc_game_variant_sub();
-	byte data[0x408];
-};
-
 void game_options_new(game_options *options);
 void shell_unknown_18061b3d0(void);
 long levels_constants_get_map_id_from_mcc_map_id(long mcc_map_id);
@@ -2797,7 +2822,7 @@ void shell_configure_launch(s_shell_launch_parameters const *parameters)
 	shell_unknown_18061b3d0();
 	shell_apply_skulls(&g_shell_launch_parameters);
 
-	s_shell_game_options_layout *options = (s_shell_game_options_layout *)&g_shell_game_options;
+	game_options *options = &g_shell_game_options;
 	game_options_new(&g_shell_game_options);
 	bool is_coop_or_mp = !(g_shell_launch_parameters.flags & FLAG(3));
 	options->flag_2b5 = is_coop_or_mp;
