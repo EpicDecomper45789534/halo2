@@ -2651,32 +2651,28 @@ struct s_shell_map_key
 	long unknown1C = -1;
 };
 
-long user_interface_squad_get_player_index_by_identifier(unsigned __int64 identifier);
+long user_interface_squad_get_player_index_from_xuid(unsigned __int64 xuid);
 
 long shell_get_launch_local_player_index(void)
 {
+	long player_index = NONE;
+
 	if (g_shell_launch_parameters.flags & FLAG(3))
 	{
-		unsigned long count = g_shell_launch_parameters.player_count;
-		if (count != 0)
+		for (long i = 0; i < g_shell_launch_parameters.player_count; ++i)
 		{
-			long target_index = g_shell_launch_parameters.player_index;
-			s_shell_launch_player const *player = g_shell_launch_parameters.players;
-			for (unsigned long i = 0; i < count; i++, player++)
+			if (g_shell_launch_parameters.players[i].index == g_shell_launch_parameters.player_index)
 			{
-				if (player->index == target_index)
+				if (g_shell_launch_parameters.players[i].identifier != 0)
 				{
-					unsigned __int64 identifier = g_shell_launch_parameters.players[i].identifier;
-					if (identifier)
-					{
-						return user_interface_squad_get_player_index_by_identifier(identifier);
-					}
-					return NONE;
+					player_index = user_interface_squad_get_player_index_from_xuid(g_shell_launch_parameters.players[i].identifier);
 				}
+				break;
 			}
 		}
 	}
-	return NONE;
+
+	return player_index;
 }
 
 // Publish current game variant (paired with shell_publish_map_variant).
