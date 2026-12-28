@@ -31,6 +31,12 @@ bool rasterizer_allocate_volume_texture(long width, long height, long depth, lon
 bool rasterizer_allocate_cube_texture(long width, long mipmap_count, long usage, long format, void **out_hardware_format);
 extern long rasterizer_current_bitmap_offset;
 
+extern "C"
+{
+	__declspec(dllimport) BOOL WINAPI UnmapViewOfFile(void const *address);
+	__declspec(dllimport) BOOL WINAPI SetEvent(HANDLE event);
+}
+
 /* ---------- inline code */
 
 inline unsigned long align_down(unsigned long value, long alignment_bits)
@@ -46,7 +52,25 @@ inline long align_up(short value, long alignment_bits)
 	return value & (NONE << alignment_bits);
 }
 
+/* ---------- globals */
+
+/* Memory that was once shared with another program. Only the end of it is left; the names are ours. */
+static HANDLE shared_memory_request_event;
+static void *shared_memory;
+static HANDLE shared_memory_mapping;
+static HANDLE shared_memory_finished_event;
+
 /* ---------- code */
+
+void rasterizer_bitmap_shared_memory_dispose(void)
+{
+	UnmapViewOfFile(shared_memory);
+	CloseHandle(shared_memory_mapping);
+	SetEvent(shared_memory_request_event);
+	WaitForSingleObject(shared_memory_finished_event, INFINITE);
+	shared_memory_mapping = NULL;
+	shared_memory = NULL;
+}
 
 /* What this and the next two would do with the pixels of a bitmap that brings its size along is only there for another platform. The names are ours. */
 void rasterizer_bitmap_allocate_native_pixels(bitmap_data *bitmap, long size)

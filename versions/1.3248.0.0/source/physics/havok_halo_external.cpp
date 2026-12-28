@@ -129,8 +129,6 @@ public:
 class hkClassRegistry : public hkCountedObject
 {
 public:
-	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_base_class)
-
 	virtual void registerClass(hkClass const *klass, char const *name) = 0;
 	virtual hkClass const *getClassFromName(char const *name) const = 0;
 	virtual char const *getNameFromClass(hkClass const *klass) const = 0;
@@ -140,6 +138,8 @@ public:
 class hkDefaultClassRegistry : public hkClassRegistry
 {
 public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_base_class)
+
 	hkDefaultClassRegistry();
 	virtual ~hkDefaultClassRegistry();
 

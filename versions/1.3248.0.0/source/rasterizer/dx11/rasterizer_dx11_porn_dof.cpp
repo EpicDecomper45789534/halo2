@@ -518,6 +518,40 @@ void rasterizer_draw_target_sized_quad(
 	rasterizer_submit_primitive_up(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(vertices[0]), rasterizer_fullscreen_quad_get_vertex_buffer());
 }
 
+void rasterizer_draw_quad(
+	real_rectangle2d const *bounds,
+	real z,
+	unsigned long color)
+{
+	s_depth_of_field_vertex vertices[4];
+
+	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_unlit);
+	rasterizer_submit_stream_and_declaration_flush();
+
+	vertices[0].color= vertices[1].color= vertices[2].color= vertices[3].color= color;
+	vertices[0].texcoord.x= 0.0f;
+	vertices[0].texcoord.y= 0.0f;
+	vertices[0].position.x= bounds->x0;
+	vertices[0].position.y= bounds->y0;
+	vertices[0].position.z= z;
+	vertices[1].texcoord.x= 0.0f;
+	vertices[1].texcoord.y= 1.0f;
+	vertices[1].position.x= bounds->x0;
+	vertices[1].position.y= bounds->y1;
+	vertices[1].position.z= z;
+	vertices[3].texcoord.x= 1.0f;
+	vertices[3].texcoord.y= 1.0f;
+	vertices[3].position.x= bounds->x1;
+	vertices[3].position.y= bounds->y1;
+	vertices[3].position.z= z;
+	vertices[2].texcoord.x= 1.0f;
+	vertices[2].texcoord.y= 0.0f;
+	vertices[2].position.x= bounds->x1;
+	vertices[2].position.y= bounds->y0;
+	vertices[2].position.z= z;
+	rasterizer_submit_primitive_up(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(vertices[0]), rasterizer_fullscreen_quad_get_vertex_buffer());
+}
+
 void rasterizer_bloom(
 	real blur_amount,
 	real threshold,

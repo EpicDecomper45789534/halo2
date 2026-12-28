@@ -423,12 +423,27 @@ struct hkWorldRayCastInput_layout
 	hkBool m_enableShapeCollectionFilter;
 };
 
+enum
+{
+	k_havok_memory_class_collector = 0x1a
+};
+
 class hkCdPointCollector
 {
 public:
 	hkCdPointCollector() : m_earlyOutDistance(k_real_max) {}
 	virtual ~hkCdPointCollector() {}
 	virtual void addCdPoint(hkCdPoint_layout const &point) = 0;
+
+	static void *operator new(size_t size)
+	{
+		return g_visibility_query_memory->chunkAllocate((long)size, k_havok_memory_class_collector);
+	}
+
+	static void operator delete(void *collector)
+	{
+		g_visibility_query_memory->chunkFree(collector, (long)sizeof(hkCdPointCollector), k_havok_memory_class_collector);
+	}
 
 	real m_earlyOutDistance;
 };
@@ -880,6 +895,11 @@ void __cdecl havok_calculate_mass_scales(hkRigidBody const *rigid_body_a, hkRigi
 real havok_compute_runtime_mass_from_definition_mass(real definition_mass)
 {
 	return PIN(definition_mass * k_havok_internal_mass_scale, k_havok_internal_mass_scale * k_havok_minimum_rigid_body_mass, k_havok_internal_mass_scale * k_havok_maximum_rigid_body_mass);
+}
+
+real havok_compute_definition_mass_from_runtime_mass(real runtime_mass)
+{
+	return runtime_mass / k_havok_internal_mass_scale;
 }
 
 long havok_object_compute_rigid_body_index_of_node(long object_index, long node_index)

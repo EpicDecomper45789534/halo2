@@ -637,6 +637,7 @@
 # 180ddd2b0 ?_GhkPhantomCallbackShape by slot 0 of the virtual table of the class
 # 180ddd350 ?_GhkSphereRepShape by slot 0 of the virtual table of the class
 # 180ddd3f0 ?_GhkSphereShape by slot 0 of the virtual table of the class
+# 180ddd7a0 ?getNumCollisionSpheres by slot 15 of the virtual table of hkConvexShape: 1, 2 and 3 for the sphere, the capsule and the triangle
 # 180ddd7b0 ?get_constraint_type by build_constraints at 180d896f1 and object_find_constraint_connected_regions at 1811ca702
 # 180ddd7c0 ?get_constraint_type_index by build_constraints at 180d896e5 and object_find_constraint_connected_regions at 1811ca6f5
 # 180ddd7d0 ?get_physics_model_constraint_reference by the order of the names between get_constraint_type_index and get_tag_block
@@ -966,6 +967,10 @@
 # 180e72470 ?_GhkIslandActivationListener by vtable of hkIslandActivationListener slot 0
 # 180e724a0 ?_GhkIslandAgentCleanupListener by vtable 181855448 slot 0
 # 180e73e70 ?0hkRootCdPoint by calculate_closest_points_between_havok_components (constructor loop of the hits)
+# 180e73ec0 ?1c_collector by the table of hkRayHitCollector that it sets and the order of the destructors
+# 180e73ed0 ?1c_point_collector by the table of hkCdPointCollector that it sets and the order of the destructors
+# 180e73f40 ?1hkCdPointCollector by the table of hkCdPointCollector that it sets and the order of the destructors
+# 180e73f50 ?1hkRayHitCollector by the table of hkRayHitCollector that it sets and the order of the destructors
 # 180e7a520 ?1hkShapeCollection by constructor cleanup of c_collision_geometry_shape 1815fbd90
 # 180e7b3f0 ?castRay by vtable of c_null_shape (RTTI) slot 8
 # 180e7b400 ?castRay by vtable of c_null_shape (RTTI) slot 10
@@ -987,6 +992,7 @@
 # 180e824c0 ?_GhkWorldPairwiseBackstepFilter by slot 0 of the virtual table of hkWorldPairwiseBackstepFilter
 # 180e835c0 ?contactPointRemovedCallback by vtable 181857ff0 slot 1 installed by 180e83c10
 # 180e83760 ?contactProcessCallback by vtable 181857ff0 slot 2 installed by 180e83c10
+# 180e83770 ?contactProcessCallback by slot 2 of the virtual table of hkCollisionListener and the order of the names
 # 180e83780 ?deactivate_deactivated_entity_queue by havok_update call at 180d5d37a
 # 180e83b30 ?get_world_pairwise_backstep_filter by havok_initialize_havok_world call at 180d5a637
 # 180e83c90 ?is_deactivated_entity_queue_empty by havok_update calls at 180d5d2a1, 180d5d407 and 180d5d467
@@ -10255,6 +10261,7 @@
 180ddd500  159 physics/physics_model_definitions.cpp ??_GhkTriangleShape@@UEAAPEAXI@Z
 180ddd5a0  212 physics/physics_model_definitions.cpp ?assert_valid@s_shape_reference@@QEAAXXZ
 180ddd680  282 physics/physics_model_definitions.cpp ?get@c_physics_model_constraint_bodies_iterator@@QEAAPEAUs_physics_model_constraint_bodies@@XZ
+180ddd7a0    6 physics/physics_model_definitions.cpp ?getNumCollisionSpheres@hkConvexShape@@UEBAHXZ
 180ddd7b0    5 physics/physics_model_definitions.cpp ?get_constraint_type@c_physics_model_constraint_bodies_iterator@@QEBA?AW4e_physics_model_constraint_type@@XZ
 180ddd7c0    5 physics/physics_model_definitions.cpp ?get_constraint_type_index@c_physics_model_constraint_bodies_iterator@@QEBAJXZ
 180ddd7d0    5 physics/physics_model_definitions.cpp ?get_physics_model_constraint_reference@c_physics_model_constraint_bodies_iterator@@QEBAPEBUs_physics_model_constraint_reference@@XZ
@@ -13039,6 +13046,7 @@
 180e71460  119 physics/havok_halo_external.cpp ??1hkDefaultClassRegistry@@UEAA@XZ
 180e714e0  183 physics/havok_halo_external.cpp ??1hkObjectPacket@@UEAA@XZ
 180e715a0   54 physics/havok_halo_external.cpp ??1hkPacket@@UEAA@XZ
+180e715e0   95 physics/havok_halo_external.cpp ??_GhkClassRegistry@@UEAAPEAXI@Z
 180e71640  188 physics/havok_halo_external.cpp ??_GhkDefaultClassRegistry@@UEAAPEAXI@Z
 180e71700  266 physics/havok_halo_external.cpp ??_GhkObjectPacket@@UEAAPEAXI@Z
 180e71810  137 physics/havok_halo_external.cpp ??_GhkPacket@@UEAAPEAXI@Z
@@ -13086,9 +13094,16 @@
 180e739c0 1194 physics/havok_utilities.cpp ??0c_runtime_node_to_physics_model_rigid_body_index_mapping@@QEAA@J_N@Z
 180e73e70    4 physics/havok_utilities.cpp ??0hkRootCdPoint@@QEAA@XZ
 180e73e80   62 physics/havok_utilities.cpp ??1?$hkArray@UhkRootCdPoint@@@@QEAA@XZ
+180e73ec0   11 physics/havok_utilities.cpp ??1c_collector@?1??havok_ray_cast_in_aabb_phantom@@YA_NPEAVhkAabbPhantom@@PEAUs_havok_ray_test@@J@Z@UEAA@XZ
+180e73ed0   11 physics/havok_utilities.cpp ??1c_point_collector@?6??havok_calculate_features_in_simple_shape_phantom@@YAXJMPEAUs_havok_sphere_test@@J@Z@UEAA@XZ
 180e73ee0   86 physics/havok_utilities.cpp ??1hkAllCdPointCollector@@UEAA@XZ
+180e73f40   11 physics/havok_utilities.cpp ??1hkCdPointCollector@@UEAA@XZ
+180e73f50   11 physics/havok_utilities.cpp ??1hkRayHitCollector@@UEAA@XZ
 180e73f60    3 physics/havok_utilities.cpp ??3hkQuaternion@@SAXPEAX0@Z
 180e73f70   43 physics/havok_utilities.cpp ??_Gc_collector@?1??havok_ray_cast_in_aabb_phantom@@YA_NPEAVhkAabbPhantom@@PEAUs_havok_ray_test@@J@Z@UEAAPEAXI@Z
+180e73fa0   94 physics/havok_utilities.cpp ??_Gc_point_collector@?6??havok_calculate_features_in_simple_shape_phantom@@YAXJMPEAUs_havok_sphere_test@@J@Z@UEAAPEAXI@Z
+180e74000  168 physics/havok_utilities.cpp ??_GhkAllCdPointCollector@@UEAAPEAXI@Z
+180e740b0   94 physics/havok_utilities.cpp ??_GhkCdPointCollector@@UEAAPEAXI@Z
 180e74110   43 physics/havok_utilities.cpp ??_GhkRayHitCollector@@UEAAPEAXI@Z
 180e74140 1193 physics/havok_utilities.cpp ?addCdPoint@c_point_collector@?6??havok_calculate_features_in_simple_shape_phantom@@YAXJMPEAUs_havok_sphere_test@@J@Z@UEAAXAEBUhkCdPoint_layout@@@Z
 180e745f0  324 physics/havok_utilities.cpp ?addRayHit@c_collector@?1??havok_ray_cast_in_aabb_phantom@@YA_NPEAVhkAabbPhantom@@PEAUs_havok_ray_test@@J@Z@UEAAXAEBUhkCdBody_layout@@AEBUhkShapeRayCastOutput_layout@@@Z
@@ -13104,7 +13119,7 @@
 180e76a40  458 physics/havok_utilities.cpp ?calculate_model_region_and_permutation_from_physics_model_region_and_permutation@@YAXJJJJPEAJ0@Z
 180e76c10  227 physics/havok_utilities.cpp ?havok_calculate_features_in_simple_shape_phantom@@YAXJMPEAUs_havok_sphere_test@@J@Z
 180e76d00  452 physics/havok_utilities.cpp ?havok_calculate_mass_scales@@YAXPEBVhkRigidBody@@0PEAM1@Z
-180e76ed0    - f ?havok_compute_definition_mass_from_runtime_mass@@YAMM@Z
+180e76ed0    3 physics/havok_utilities.cpp ?havok_compute_definition_mass_from_runtime_mass@@YAMM@Z
 180e76ee0   29 physics/havok_utilities.cpp ?havok_compute_runtime_mass_from_definition_mass@@YAMM@Z
 180e76f00    9 physics/havok_utilities.cpp ?havok_masses_get_maximum_scale@@YAMXZ
 180e76f10   63 physics/havok_utilities.cpp ?havok_masses_out_of_range@@YA_NMM@Z
@@ -13261,6 +13276,7 @@
 180e835c0    3 physics/havok_listeners.cpp ?contactPointRemovedCallback@c_world_entity_listener@@UEAAXAEAUhkContactPointRemovedEvent@@@Z
 180e835d0  387 physics/havok_listeners.cpp ?contactProcessCallback@c_entity_listener@@UEAAXAEAUhkContactProcessEvent@@@Z
 180e83760    3 physics/havok_listeners.cpp ?contactProcessCallback@c_world_entity_listener@@UEAAXAEAUhkContactProcessEvent@@@Z
+180e83770    3 physics/havok_listeners.cpp ?contactProcessCallback@hkCollisionListener@@UEAAXAEAUhkContactProcessEvent@@@Z
 180e83780    5 physics/havok_listeners.cpp ?deactivate_deactivated_entity_queue@c_entity_listener@@QEAAXXZ
 180e83790  297 physics/havok_listeners.cpp ?dequeue_deactivated_entity@c_entity_listener@@QEAAPEAVhkEntity@@XZ
 180e838c0  112 physics/havok_listeners.cpp ?dispose_from_old_map@c_entity_listener@@SAXXZ
@@ -24703,7 +24719,7 @@
 18121a650  612 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_depth_of_field@@YAXMMM@Z
 18121a8c0  897 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?depth_of_field_begin_callback@@YA_NPEAX@Z
 18121ac50  341 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_draw_target_sized_quad@@YAXKKK@Z
-18121adb0    - f ?rasterizer_draw_quad@@YAXPEBTreal_rectangle2d@@MK@Z
+18121adb0  270 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_draw_quad@@YAXPEBTreal_rectangle2d@@MK@Z
 18121aec0   75 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_porn_dof_dispose@@YAXXZ
 18121af10  174 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_porn_dof_initialize@@YAXXZ
 18121afc0   89 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_shadow_blur@@YAXXZ
@@ -24932,6 +24948,7 @@
 18123b850  361 bitmaps/targa_file.cpp ?targa_import_raw@@YAPEAKPEBDPEAJ1@Z
 18123b9c0   74 rasterizer/dx11/rasterizer_dx11_bitmaps.cpp ?rasterizer_bitmap_get_native_pixels@@YAPEAXPEBUbitmap_data@@@Z
 18123ba10    3 rasterizer/dx11/rasterizer_dx11_bitmaps.cpp ?rasterizer_bitmap_write_native_pixels@@YAJPEAUbitmap_data@@PEAXJPEAJ@Z
+18123ba20   82 rasterizer/dx11/rasterizer_dx11_bitmaps.cpp ?rasterizer_bitmap_shared_memory_dispose@@YAXXZ
 18123ba80 1113 rasterizer/dx11/rasterizer_dx11_bitmaps.cpp ?rasterizer_bitmap_2d_changed@@YAXPEAUbitmap_data@@@Z
 18123bee0  665 rasterizer/dx11/rasterizer_dx11_bitmaps.cpp ?rasterizer_bitmap_2d_changed_rect@@YAXPEAUbitmap_data@@PEBTrectangle2d@@_N@Z
 18123c180 1087 rasterizer/dx11/rasterizer_dx11_bitmaps.cpp ?rasterizer_bitmap_3d_changed@@YAXPEAUbitmap_data@@@Z
@@ -26426,6 +26443,7 @@
 181632238    - d __imp_WideCharToMultiByte
 181632240    - d __imp_MultiByteToWideChar
 181632248    - d __imp_GetTickCount64
+181632290    - d __imp_UnmapViewOfFile
 181632298    - d __imp_RtlCaptureStackBackTrace
 1816322a0    - d __imp_GetFullPathNameW
 1816322a8    - d __imp_GetCurrentDirectoryW
@@ -52711,6 +52729,10 @@
 183f31340    - d ?positive_table@?1??bitmap_sharpen@@YAXPEAUbitmap_data@@M@Z@4PAFA
 183f31540    - d ?negative_table@?1??bitmap_sharpen@@YAXPEAUbitmap_data@@M@Z@4PAFA
 183f31740    - d ?tiff_errorbuf@@3PADA
+183f31958    - d ?shared_memory_request_event@@3PEAXEA
+183f31960    - d ?shared_memory@@3PEAXEA
+183f31968    - d ?shared_memory_mapping@@3PEAXEA
+183f31970    - d ?shared_memory_finished_event@@3PEAXEA
 183f31990    - d ?stipple_patterns@@3PAY0CA@KA
 183f32210    - d ?g_cached_vertex_shaders@@3PAPEAVc_vertex_shader_classification@@A
 183f36090    - d ?g_cached_vertex_shader_count@@3JA
