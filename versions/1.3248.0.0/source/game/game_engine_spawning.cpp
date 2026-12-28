@@ -570,7 +570,7 @@ void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone, real *
 
 		if (scenario->spawn_data.count > 0)
 		{
-			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&scenario->spawn_data, 0, s_scenario_spawn_data);
+			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 360, scenario)->spawn_data, 0, s_scenario_spawn_data);
 
 			if (spawn_data->dynamic_spawn_lower_height == 0.0f)
 			{
@@ -606,7 +606,7 @@ void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone, real *
 
 		if (scenario->spawn_data.count > 0)
 		{
-			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&scenario->spawn_data, 0, s_scenario_spawn_data);
+			s_scenario_spawn_data *spawn_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 392, scenario)->spawn_data, 0, s_scenario_spawn_data);
 
 			if (spawn_data->dynamic_spawn_upper_height == 0.0f)
 			{
