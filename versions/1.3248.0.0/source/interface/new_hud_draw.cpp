@@ -1108,6 +1108,8 @@ bool new_hud_is_bitmap_widget_cached(
 	return result;
 }
 
+/* The assertions on bitmap_group inside TAG_BLOCK_GET_ELEMENT leave no code, since the pointer was
+   already checked, but without them the registers differ. Their line numbers are estimates. */
 static void new_hud_get_bitmap_widget_bitmap_data(
 	long user_index,
 	s_new_hud_temporary_user_state *state,
@@ -1125,7 +1127,7 @@ static void new_hud_get_bitmap_widget_bitmap_data(
 
 		if (definition->fullscreen_sequence_index >= 0 && definition->fullscreen_sequence_index < match_assert_return(THIS_FILE, 672, bitmap_group)->sequences.count)
 		{
-			bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&bitmap_group->sequences, definition->fullscreen_sequence_index, bitmap_group_sequence);
+			bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 674, bitmap_group)->sequences, definition->fullscreen_sequence_index, bitmap_group_sequence);
 
 			if (match_assert_return(THIS_FILE, 675, sequence)->sprites.count > 0)
 			{
@@ -1137,7 +1139,7 @@ static void new_hud_get_bitmap_widget_bitmap_data(
 				}
 
 				bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, sprite_index, bitmap_group_sprite);
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sprite->bitmap_index, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 687, bitmap_group)->bitmaps, sprite->bitmap_index, bitmap_data);
 
 				*out_width = match_assert_return(THIS_FILE, 689, bitmap)->width;
 				*out_height = bitmap->height;
@@ -1153,7 +1155,7 @@ static void new_hud_get_bitmap_widget_bitmap_data(
 					bitmap_offset = 1;
 				}
 
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sequence->first_bitmap_index + bitmap_offset, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 705, bitmap_group)->bitmaps, sequence->first_bitmap_index + bitmap_offset, bitmap_data);
 
 				*out_width = match_assert_return(THIS_FILE, 707, bitmap)->width;
 				*out_height = bitmap->height;
@@ -1163,7 +1165,7 @@ static void new_hud_get_bitmap_widget_bitmap_data(
 		}
 		else if (definition->fullscreen_sequence_index == 0 && match_assert_return(THIS_FILE, 715, bitmap_group)->sequences.count == 0 && bitmap_group->bitmaps.count > 0)
 		{
-			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, 0, bitmap_data);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 717, bitmap_group)->bitmaps, 0, bitmap_data);
 
 			*out_width = match_assert_return(THIS_FILE, 719, bitmap)->width;
 			*out_height = bitmap->height;
