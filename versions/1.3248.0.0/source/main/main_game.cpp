@@ -657,17 +657,17 @@ static inline void *tag_block_get_data_inline(tag_block const *block)
 static inline unsigned __int64 map_id_get_tail(s_halo_guid const &map_id)
 {
 	unsigned __int64 high = 0;
-	high = (high << 8) | map_id.data4[0];
-	high = (high << 8) | map_id.data4[1];
-	high = (high << 8) | map_id.data4[2];
-	high = (high << 8) | map_id.data4[3];
-	high = high << 32;
+	for (long i = 0; i < 4; i++)
+	{
+		high = (high << 8) | map_id.data4[i];
+	}
+	high <<= 32;
 
 	unsigned __int64 low = 0;
-	low = (low << 8) | map_id.data4[4];
-	low = (low << 8) | map_id.data4[5];
-	low = (low << 8) | map_id.data4[6];
-	low = (low << 8) | map_id.data4[7];
+	for (long i = 4; i < 8; i++)
+	{
+		low = (low << 8) | map_id.data4[i];
+	}
 
 	return low | high;
 }
