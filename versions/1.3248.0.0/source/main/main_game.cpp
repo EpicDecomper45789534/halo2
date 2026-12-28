@@ -656,6 +656,8 @@ static inline void *tag_block_get_data_inline(tag_block const *block)
 /* the last eight bytes of an identifier, joined in two halves */
 static inline unsigned __int64 map_id_get_tail(s_halo_guid const &map_id)
 {
+	/* data4[4] is taken out of its whole word, as from a bit field: only that gives the original's load; how it was written is not known */
+	unsigned long const second_word = reinterpret_cast<unsigned long const *>(map_id.data4)[1];
 	unsigned __int64 high = 0;
 	for (long i = 0; i < 4; i++)
 	{
@@ -663,11 +665,10 @@ static inline unsigned __int64 map_id_get_tail(s_halo_guid const &map_id)
 	}
 	high <<= 32;
 
-	unsigned __int64 low = 0;
-	for (long i = 4; i < 8; i++)
-	{
-		low = (low << 8) | map_id.data4[i];
-	}
+	unsigned __int64 low = (byte)((second_word << 24) >> 24);
+	low = (low << 8) | map_id.data4[5];
+	low = (low << 8) | map_id.data4[6];
+	low = (low << 8) | map_id.data4[7];
 
 	return low | high;
 }
