@@ -906,6 +906,7 @@ bool c_particle_system_lite::render()
 
 	bool success = true;
 	short type = m_type;
+	real_vector3d camera_forward;
 
 	if (geometry_cache_block_load(&m_block_info))
 	{
@@ -922,6 +923,11 @@ bool c_particle_system_lite::render()
 			rasterizer_submit_renderstate(D3DRS_POINTSCALE_A, FtoDW(0.0f));
 			rasterizer_submit_renderstate(D3DRS_POINTSCALE_B, FtoDW(0.0f));
 			rasterizer_submit_renderstate(D3DRS_POINTSCALE_C, FtoDW(1.0f));
+		}
+		else
+		{
+			/* from the Vista rain triangles; the streaks below no longer read it */
+			camera_forward = global_window_parameters.camera.forward;
 		}
 
 		real_matrix3x3 facing;
@@ -999,48 +1005,42 @@ bool c_particle_system_lite::render()
 					/* a square that faces the camera */
 					vertices[used_vertices].color = particle->color;
 					vertices[used_vertices].w = 1.0f;
-					vertices[used_vertices].texture_coordinates.x = 0.0f;
-					vertices[used_vertices].texture_coordinates.y = 0.0f;
+					set_real_point2d(&vertices[used_vertices].texture_coordinates, 0.0f, 0.0f);
 					point_from_line3d(&particle->position, &facing.left, -radius, &vertices[used_vertices].position);
 					point_from_line3d(&vertices[used_vertices].position, &facing.up, radius, &vertices[used_vertices].position);
 					used_vertices++;
 
 					vertices[used_vertices].color = particle->color;
 					vertices[used_vertices].w = 1.0f;
-					vertices[used_vertices].texture_coordinates.x = 1.0f;
-					vertices[used_vertices].texture_coordinates.y = 0.0f;
+					set_real_point2d(&vertices[used_vertices].texture_coordinates, 1.0f, 0.0f);
 					point_from_line3d(&particle->position, &facing.left, radius, &vertices[used_vertices].position);
 					point_from_line3d(&vertices[used_vertices].position, &facing.up, radius, &vertices[used_vertices].position);
 					used_vertices++;
 
 					vertices[used_vertices].color = particle->color;
 					vertices[used_vertices].w = 1.0f;
-					vertices[used_vertices].texture_coordinates.x = 0.0f;
-					vertices[used_vertices].texture_coordinates.y = 1.0f;
+					set_real_point2d(&vertices[used_vertices].texture_coordinates, 0.0f, 1.0f);
 					point_from_line3d(&particle->position, &facing.left, -radius, &vertices[used_vertices].position);
 					point_from_line3d(&vertices[used_vertices].position, &facing.up, -radius, &vertices[used_vertices].position);
 					used_vertices++;
 
 					vertices[used_vertices].color = particle->color;
 					vertices[used_vertices].w = 1.0f;
-					vertices[used_vertices].texture_coordinates.x = 1.0f;
-					vertices[used_vertices].texture_coordinates.y = 0.0f;
+					set_real_point2d(&vertices[used_vertices].texture_coordinates, 1.0f, 0.0f);
 					point_from_line3d(&particle->position, &facing.left, radius, &vertices[used_vertices].position);
 					point_from_line3d(&vertices[used_vertices].position, &facing.up, radius, &vertices[used_vertices].position);
 					used_vertices++;
 
 					vertices[used_vertices].color = particle->color;
 					vertices[used_vertices].w = 1.0f;
-					vertices[used_vertices].texture_coordinates.x = 1.0f;
-					vertices[used_vertices].texture_coordinates.y = 1.0f;
+					set_real_point2d(&vertices[used_vertices].texture_coordinates, 1.0f, 1.0f);
 					point_from_line3d(&particle->position, &facing.left, radius, &vertices[used_vertices].position);
 					point_from_line3d(&vertices[used_vertices].position, &facing.up, -radius, &vertices[used_vertices].position);
 					used_vertices++;
 
 					vertices[used_vertices].color = particle->color;
 					vertices[used_vertices].w = 1.0f;
-					vertices[used_vertices].texture_coordinates.x = 0.0f;
-					vertices[used_vertices].texture_coordinates.y = 1.0f;
+					set_real_point2d(&vertices[used_vertices].texture_coordinates, 0.0f, 1.0f);
 					point_from_line3d(&particle->position, &facing.left, -radius, &vertices[used_vertices].position);
 					point_from_line3d(&vertices[used_vertices].position, &facing.up, -radius, &vertices[used_vertices].position);
 					used_vertices++;
