@@ -1301,9 +1301,9 @@ inline real_vector3d *subtract_vectors3d(real_vector3d const *a, real_vector3d c
 
 inline real_vector3d *multiply_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result)
 {
-	result->n[0] = a->n[0] * b->n[0];
-	result->n[1] = a->n[1] * b->n[1];
-	result->n[2] = a->n[2] * b->n[2];
+	result->i = a->i * b->i;
+	result->j = a->j * b->j;
+	result->k = a->k * b->k;
 	return result;
 }
 

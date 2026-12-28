@@ -663,3 +663,73 @@ void character_physics_update_input_datum_initialize_ground(s_character_physics_
 		physics_input->acceleration_maximum = k_real_max;
 	}
 }
+
+void character_physics_update_input_datum_initialize_flying(long object_index, s_character_physics_update_input_datum *physics_input, c_character_physics_component *characer_physics_component, real bank, real crouch)
+{
+	match_assert(THIS_FILE, 723, physics_input->mode==characer_physics_component->get_mode());
+	match_assert(THIS_FILE, 724, physics_input->mode==c_character_physics_component::_mode_flying && physics_input->sub_initialized==false);
+
+	physics_input->flying.bank = bank;
+	physics_input->sub_initialized = true;
+
+	s_character_physics_definition const *physics_definition = physics_input->character_physics_definition;
+	real deceleration_amount = 1.0f - MIN(1.0f, magnitude3d(&physics_input->throttle));
+	real velocity_modifier = 1.0f;
+
+	if (physics_definition->flying.flying_crouch_velocity_modifier > 0.0f)
+	{
+		if (crouch == 1.0f)
+		{
+			velocity_modifier = physics_definition->flying.flying_crouch_velocity_modifier;
+		}
+		else if (crouch > 0.0f)
+		{
+			velocity_modifier = 1.0f + (physics_definition->flying.flying_crouch_velocity_modifier - 1.0f) * crouch;
+		}
+	}
+	velocity_modifier *= physics_input->boost_power;
+
+	real_vector3d max_speed;
+	max_speed.i = velocity_modifier * physics_input->movement_scale * physics_definition->flying.flying_velocity;
+	max_speed.j = velocity_modifier * physics_input->movement_scale * physics_definition->flying.flying_sidestep_velocity;
+	max_speed.k = velocity_modifier * physics_input->movement_scale * physics_definition->flying.flying_sidestep_velocity;
+	physics_input->acceleration_maximum = velocity_modifier * physics_input->movement_scale * ((1.0f - deceleration_amount) * physics_definition->flying.flying_acceleration + deceleration_amount * physics_definition->flying.flying_deceleration);
+	physics_input->airborne_acceleration_maximum = physics_input->acceleration_maximum;
+	physics_input->desired_movement_speed.i = physics_input->throttle.i * max_speed.i;
+	physics_input->desired_movement_speed.j = physics_input->throttle.j * max_speed.j;
+	physics_input->desired_movement_speed.k = physics_input->throttle.k * max_speed.k;
+
+	if (enable_animation_influenced_flight)
+	{
+		real_vector3d animation_velocity;
+		real animation_yaw_rate;
+
+		physics_input->animation_manager->read_state_motion_data(object_index, &animation_velocity, &animation_yaw_rate);
+		scale_vector3d(&animation_velocity, physics_input->movement_scale, &animation_velocity);
+
+		real_vector3d normalized_animation_velocity = animation_velocity;
+		approximate_normalize3d(&normalized_animation_velocity);
+		real velocity_dot = dot_product3d(&normalized_animation_velocity, &physics_input->desired_movement_speed);
+		point_from_line3d((real_point3d *)&physics_input->desired_movement_speed, &normalized_animation_velocity, -velocity_dot, (real_point3d *)&physics_input->desired_movement_speed);
+		add_vectors3d(&physics_input->desired_movement_speed, &animation_velocity, &physics_input->desired_movement_speed);
+	}
+
+	if (enable_flight_noise)
+	{
+		long noise_bits = game_time_get() * physics_input->havok_component_index;
+		real_vector3d noise_offset;
+
+		noise_offset.i = TEST_BIT(noise_bits, 0) ? 1.0f : 0.0f;
+		noise_offset.j = TEST_BIT(noise_bits, 1) ? 1.0f : 0.0f;
+		noise_offset.k = TEST_BIT(noise_bits, 2) ? 1.0f : 0.0f;
+		noise_offset.i *= TEST_BIT(noise_bits, 3) ? 1.0f : -1.0f;
+		noise_offset.j *= TEST_BIT(noise_bits, 4) ? 1.0f : -1.0f;
+		noise_offset.k *= TEST_BIT(noise_bits, 5) ? 1.0f : -1.0f;
+		noise_offset.i *= TEST_BIT(noise_bits, 6) ? 1.0f : 0.5f;
+		noise_offset.j *= TEST_BIT(noise_bits, 7) ? 1.0f : 0.5f;
+		noise_offset.k *= TEST_BIT(noise_bits, 8) ? 1.0f : 0.5f;
+		scale_vector3d(&noise_offset, 0.2f, &noise_offset);
+		multiply_vectors3d(&noise_offset, &max_speed, &noise_offset);
+		add_vectors3d(&physics_input->desired_movement_speed, &noise_offset, &physics_input->desired_movement_speed);
+	}
+}
