@@ -1831,6 +1831,80 @@ bool pill_intersects_rectangle3d(real_point3d const *base, real_vector3d const *
 	return false;
 }
 
+bool pill_intersects_triangle3d(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2)
+{
+	bool outside = false;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d e2;
+	real_vector3d v;
+	real_vector3d n;
+	real t;
+	real pinned_t;
+	real_point3d p;
+	real vn;
+
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p1, p2, &e1);
+	vector_from_points3d(base, p0, &v);
+	cross_product3d(&e0, &e1, &n);
+
+	t = dot_product3d(&v, &n) / dot_product3d(height, &n);
+	pinned_t = PIN(t, 0.0f, 1.0f);
+	point_from_line3d(base, height, pinned_t, &p);
+
+	vector_from_points3d(p0, &p, &v);
+
+	if (triple_product3d(&e0, &v, &n) < 0.0f)
+	{
+		if (vector_intersects_pill3d(p0, &e0, base, height, width))
+		{
+			return true;
+		}
+
+		outside = true;
+	}
+
+	vector_from_points3d(p1, &p, &v);
+
+	if (triple_product3d(&e1, &v, &n) < 0.0f)
+	{
+		if (vector_intersects_pill3d(p1, &e1, base, height, width))
+		{
+			return true;
+		}
+
+		outside = true;
+	}
+
+	vector_from_points3d(p2, p0, &e2);
+	vector_from_points3d(p2, &p, &v);
+
+	if (triple_product3d(&e2, &v, &n) < 0.0f)
+	{
+		if (vector_intersects_pill3d(p2, &e2, base, height, width))
+		{
+			return true;
+		}
+
+		outside = true;
+	}
+
+	if (outside)
+	{
+		return false;
+	}
+
+	if (t > 0.0f && t < 1.0f)
+	{
+		return true;
+	}
+
+	vn = dot_product3d(&v, &n);
+
+	return vn * vn <= width * width * magnitude_squared3d(&n);
+}
+
 bool point_from_lines2d(real_point2d const *p0, real_vector2d const *v0, real_point2d const *p1, real_vector2d const *v1, real *s, real *t)
 {
 	real s_numerator = (p0->y - p1->y) * v1->i - (p0->x - p1->x) * v1->j;

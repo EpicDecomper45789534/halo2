@@ -1,4 +1,5 @@
 #define CSERIES_ASSERT_ACTION_LOOP
+#define REAL_MATH_COORDINATES_BY_INDEX
 /* ---------- headers */
 
 #include "cseries/cseries.h"
