@@ -86,6 +86,7 @@ void profile_exit(void);
 
 /* ---------- prototypes */
 
+bool actor_moving_handle_object_hint(long actor_index, short hint_type, bool allow_jump, real_vector3d *desired_facing_vector, short *desired_facing_direction, real_vector3d *desired_throttle);
 void path_step_update(long actor_index);
 bool actor_test_destination_internal(long actor_index, real destination_tolerance);
 void actor_movement_update_posing(long actor_index);
@@ -1839,6 +1840,880 @@ bool actor_moving_jump(
 	}
 
 	return success;
+}
+
+void actor_move_calculate_ground_movement(
+	long actor_index,
+	real_vector3d const *desired_movement_vector,
+	real_vector3d *desired_facing_vector,
+	short *desired_facing_direction,
+	real_vector3d *desired_throttle,
+	bool *movement_thwarted,
+	bool *at_destination,
+	short iteration_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+	real maximum_throttle = 1.0f;
+	real minimum_facing_dot = 0.8660254f;
+	short facing_direction = NONE;
+	short override_facing = actor->orders.move.override_movement_facing;
+	bool last_step = false;
+	bool movement_handled = false;
+	path_step *step = NULL;
+	real_vector3d facing_vector;
+	real_vector3d throttle;
+	real_vector3d movement_vector;
+	real_vector3d horizontal_facing_vector;
+	real distance;
+	real movement_tolerance;
+
+	profile_enter(L"ai_moving_ground");
+	match_vassert(THIS_FILE, 2112, (unit_get(actor->meta.unit_index))->object.object_identifier.get_type() == _object_type_biped, "Attempting to run biped moving code on a non-biped.");
+	match_assert(THIS_FILE, 2113, actor->input.vehicle_driver_type == _actor_vehicle_driver_none);
+	match_assert(THIS_FILE, 2114, actor->meta.unit_index != NONE);
+
+	facing_direction = actor->control.moving_facing_direction;
+	facing_vector = actor->input.facing_vector;
+	throttle = *global_zero_vector3d;
+	movement_vector = *desired_movement_vector;
+	movement_vector.k = 0.0f;
+	distance = normalize3d(&movement_vector);
+	if (distance == 0.0f)
+	{
+		movement_vector = actor->input.facing_vector;
+	}
+
+	horizontal_facing_vector = actor->input.facing_vector;
+	horizontal_facing_vector.k = 0.0f;
+	if (normalize3d(&horizontal_facing_vector) == 0.0f)
+	{
+		horizontal_facing_vector = *global_forward3d;
+	}
+
+	if (movement_properties != NULL)
+	{
+		movement_tolerance = MAX(movement_properties->destination_radius, 0.05f);
+	}
+	else
+	{
+		movement_tolerance = 0.2f;
+	}
+
+	if (actor_path_executing(actor_index))
+	{
+		step = &actor->control.path.path.steps[actor->control.path.path.step_index];
+		last_step = (actor->control.path.path.step_index == actor->control.path.path.step_count - 1);
+		if (step->type != _hint_type_climb)
+		{
+			*at_destination = (distance < movement_tolerance);
+		}
+	}
+	else
+	{
+		*at_destination = false;
+	}
+
+	if (actor->state.berserk && !actor->state.played_berserk_animation && !unit_is_busy(actor->meta.unit_index) && !actor->input.in_midair && !actor->state.flying)
+	{
+		if (unit_action_get_current_posture(actor->meta.unit_index) == _unit_posture_none)
+		{
+			if (unit_action_submit(actor->meta.unit_index, _unit_action_berserk))
+			{
+				unit_scream(actor->meta.unit_index, _vocalization_roar_berserk, NONE, NULL);
+			}
+			actor->state.played_berserk_animation = true;
+		}
+	}
+
+	if (!*at_destination && movement_properties != NULL && !unit_is_busy(actor->meta.unit_index) && actor_path_executing(actor_index))
+	{
+		bool transition_handled = false;
+		c_enum<e_unit_posture, short, _unit_posture_none, k_unit_posture_count> posture = unit_action_get_current_posture(actor->meta.unit_index);
+		if (posture == _unit_posture_wall_lean || posture == _unit_posture_wall_lean_open)
+		{
+			unit_action_submit(actor->meta.unit_index, _unit_action_posture_exit);
+			transition_handled = true;
+		}
+
+		if (!transition_handled)
+		{
+			if ((actor->control.path.destination_orders.destination_type == _destination_perch ||
+				actor->control.path.destination_orders.destination_type == _destination_airborne_firing_position ||
+				actor->control.path.destination_orders.destination_type == _destination_raw_airborne_location) &&
+				!actor->state.flying && TEST_BIT(movement_properties->flags, _character_movement_has_flying_mode_bit))
+			{
+				if (posture == _unit_posture_perch)
+				{
+					unit_action_submit(actor->meta.unit_index, _unit_action_flight_posture_exit);
+				}
+				else if (!actor->input.in_midair)
+				{
+					unit_action_submit(actor->meta.unit_index, _unit_action_takeoff);
+				}
+				actor->control.moving = false;
+				transition_handled = true;
+			}
+		}
+
+		if (!transition_handled)
+		{
+			if (step->type == _hint_type_climb)
+			{
+				long hint_index = step->hint_index;
+				if (hint_index != NONE && !actor->input.in_midair)
+				{
+					if (posture == _unit_posture_perch)
+					{
+						real_point3d origin;
+						real_vector3d forward;
+						unit_action_request request;
+
+						object_get_origin(actor->meta.unit_index, &origin);
+						object_get_orientation(actor->meta.unit_index, &forward, NULL);
+						request.type = _unit_action_climb_attach;
+						request.climb_attach.position = origin;
+						request.climb_attach.alignment = *(real_vector2d const *)&forward;
+						request.climb_attach.immediate = true;
+						unit_action_submit(actor->meta.unit_index, &request);
+					}
+					else if (posture == _unit_posture_none)
+					{
+						pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2247, global_pathfinding_data_get())->hints, hint_index, pathfinding_hint_data);
+						if (hint->climb.mode == _climb_hint_mode_out)
+						{
+							*at_destination = true;
+						}
+						else
+						{
+							pathfinding_data *pf_data = global_pathfinding_data_get();
+							pathfinding_hint_data *climb_hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2257, pf_data)->hints, step->hint_index, pathfinding_hint_data);
+							real_point3d *climb_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2258, pf_data)->sector_vertices, climb_hint->climb.point_index, real_point3d);
+							real_vector3d *climb_normal = (real_vector3d *)TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2259, pf_data)->sector_vertices, climb_hint->climb.normal_index, real_point3d);
+							unit_action_request request;
+
+							request.type = _unit_action_climb_attach;
+							request.climb_attach.position = *climb_point;
+							request.climb_attach.alignment = *(real_vector2d const *)climb_normal;
+							request.climb_attach.immediate = false;
+							unit_action_submit(actor->meta.unit_index, &request);
+						}
+					}
+					else
+					{
+						unit_action_submit(actor->meta.unit_index, _unit_action_posture_exit);
+					}
+				}
+				actor->control.moving = false;
+			}
+			else if (step->type == NONE && posture == _unit_posture_perch)
+			{
+				character_general_properties *general_properties = character_definition_general_properties_get(actor->meta.character_definition_index);
+				if (TEST_BIT(movement_properties->flags, _character_movement_has_flying_mode_bit) || (general_properties != NULL && TEST_BIT(general_properties->flags, _character_general_flying_bit)))
+				{
+					unit_action_submit(actor->meta.unit_index, _unit_action_flight_posture_exit);
+				}
+				else
+				{
+					unit_action_submit(actor->meta.unit_index, _unit_action_posture_exit);
+				}
+			}
+		}
+	}
+
+	{
+		long desired_movement_type = actor_get_movement_type(actor_index);
+		if (desired_movement_type == _string_id_flee && actor->input.root_vehicle_index == NONE)
+		{
+			string_id mode_name;
+			string_id state_name;
+			if (unit_animation_get_seat_and_state(actor->meta.unit_index, &mode_name, &state_name) && mode_name != _string_id_flee)
+			{
+				bool successful = unit_animation_test_weapon(actor->meta.unit_index, _string_id_flee, _string_id_current, _string_id_current);
+				if (!successful)
+				{
+					long weapon_index = unit_get_current_primary_weapon(actor->meta.unit_index);
+					if (weapon_index != NONE)
+					{
+						character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+						if (retreat_properties != NULL && retreat_properties->backup_weapon_reference.index != NONE)
+						{
+							object_datum *weapon = (object_datum *)object_get_and_verify_type(weapon_index, _object_mask_weapon);
+							if (weapon->definition_index != retreat_properties->backup_weapon_reference.index)
+							{
+								object_placement_data placement_data;
+								long new_weapon_index;
+								object_placement_data_new(&placement_data, retreat_properties->backup_weapon_reference.index, actor->meta.unit_index, NULL);
+								new_weapon_index = object_new(&placement_data);
+								if (new_weapon_index != NONE)
+								{
+									successful = unit_add_weapon_to_inventory(actor->meta.unit_index, new_weapon_index, _unit_add_weapon_swap_for_primary_weapon);
+								}
+							}
+						}
+					}
+					if (!successful)
+					{
+						desired_movement_type = _string_id_combat;
+					}
+				}
+			}
+		}
+		if (desired_movement_type != NONE)
+		{
+			actor->output.movement_type = desired_movement_type;
+		}
+	}
+
+	if (actor->input.passenger)
+	{
+		actor->control.moving = false;
+		actor->control.moving_facing_direction = _actor_facing_forward;
+		actor->control.free_facing_vector = (actor->meta.type == _actor_mounted_weapon || actor->input.gunning_unit_index != NONE);
+	}
+	else if (actor_move_animation_busy(actor_index))
+	{
+		actor->control.moving = false;
+		actor->control.free_facing_vector = false;
+	}
+	else if (actor->control.pending_impulse != 0)
+	{
+		bool should_submit = true;
+		bool should_cancel = false;
+
+		actor->control.free_facing_vector = true;
+		actor->control.moving = false;
+		actor->control.suppress_shooting_ticks = (short)game_seconds_to_ticks_round(2.0f);
+
+		if (actor->control.pending_impulse_turn)
+		{
+			if (actor->control.glance_timer > 0 && actor->control.glance_priority >= _glance_priority_aim)
+			{
+				real_vector3d glance_vector;
+				if (actor_look_decode_direction(actor_index, &actor->control.glance_direction, false, &glance_vector, NULL, NULL))
+				{
+					glance_vector.k = 0.0f;
+					if (normalize3d(&glance_vector) > 0.0f)
+					{
+						should_submit = dot_product3d(&actor->input.facing_vector, &glance_vector) > 0.98f;
+					}
+					else
+					{
+						should_cancel = true;
+					}
+				}
+				else
+				{
+					should_cancel = true;
+				}
+			}
+			else
+			{
+				should_cancel = true;
+			}
+		}
+
+		if (should_cancel)
+		{
+			actor->control.pending_impulse = 0;
+			actor->control.pending_impulse_turn = false;
+		}
+		else if (should_submit)
+		{
+			actor_impulse_submit(actor_index, actor->control.pending_impulse, NULL);
+			actor->control.pending_impulse = 0;
+			actor->control.pending_impulse_turn = false;
+		}
+		else if (actor->control.pending_impulse_turn)
+		{
+			actor->orders.move.move_face_exactly = true;
+		}
+	}
+	else if (unit_action_get_current_posture(actor->meta.unit_index) != _unit_posture_none)
+	{
+		actor->control.moving = false;
+		actor->control.free_facing_vector = false;
+	}
+	else if (actor->output.movement_type == _string_id_asleep)
+	{
+		actor->control.moving = false;
+		actor->control.free_facing_vector = false;
+	}
+	else if (actor->input.in_midair && !actor->state.flying)
+	{
+		actor->control.moving = false;
+		actor->control.free_facing_vector = true;
+	}
+	else if (actor->emotions.moving_into_player_line_of_fire_timer > 0)
+	{
+		actor->control.moving = false;
+	}
+	else if (actor->output.movement_type != _string_id_combat || (movement_properties != NULL && TEST_BIT(movement_properties->flags, _character_movement_disallow_sidestep_bit)))
+	{
+		actor->control.moving_forced_by_aiming = false;
+	}
+
+	if (actor->emotions.crouch_timer > 0)
+	{
+		actor->orders.move.stationary_crouch = true;
+		actor->orders.move.moving_crouch = true;
+	}
+
+	if (actor->orders.move.move_face_exactly)
+	{
+		actor->control.face_exactly = true;
+	}
+
+	if (actor->control.moving && !actor->control.movement_complete)
+	{
+		if (actor->orders.move.zig_zag && distance > 0.8f)
+		{
+			character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+			if (retreat_properties != NULL && retreat_properties->zig_zag_period > 0.0f && retreat_properties->zig_zag_angle > 0.0f)
+			{
+				actor_find_pathfinding_location(actor_index);
+				if (actor->input.pathfinding_sector_index != NONE)
+				{
+					real angle = retreat_properties->zig_zag_angle;
+					real_vector3d perturbed_vector = movement_vector;
+					short zig_zag_period = (short)game_seconds_to_ticks_round(retreat_properties->zig_zag_period);
+					short ratio;
+					real_vector3d local_direction;
+					path_collision_result collision_result;
+
+					if (distance < 1.6f)
+					{
+						angle *= (distance - 0.8f) / 0.8f;
+					}
+					ratio = (short)((actor->control.zig_zag_ticks * 2) / zig_zag_period);
+					if (ratio == 1)
+					{
+						angle = -angle;
+					}
+					else if (ratio > 1)
+					{
+						actor->control.zig_zag_ticks = 0;
+					}
+
+					rotate_vector_about_axis(&perturbed_vector, global_up3d, sine(angle), cosine(angle));
+					ai_reference_frame_inverse_transform_vector(actor->input.pathfinding_point.reference_frame, &perturbed_vector, &local_direction);
+					pathfinding_test_ray2d(global_pathfinding_data_get(), &actor->input.pathfinding_point.point, actor->input.pathfinding_sector_index, NONE, &local_direction, 0.5f, &collision_result);
+					if (collision_result.collision)
+					{
+						actor->control.zig_zag_ticks = 0;
+					}
+					else
+					{
+						movement_vector = perturbed_vector;
+						actor->control.zig_zag_ticks++;
+						minimum_facing_dot = -0.2f;
+					}
+				}
+				else
+				{
+					actor->control.zig_zag_ticks = 0;
+				}
+			}
+			else
+			{
+				actor->control.zig_zag_ticks = 0;
+			}
+		}
+		else
+		{
+			actor->control.zig_zag_ticks = 0;
+		}
+
+		if (override_facing >= _actor_facing_forward && override_facing <= _actor_facing_right)
+		{
+			facing_direction = override_facing;
+			switch (facing_direction)
+			{
+			case _actor_facing_forward:
+				set_real_vector3d(&facing_vector, movement_vector.i, movement_vector.j, movement_vector.k);
+				break;
+			case _actor_facing_backward:
+				set_real_vector3d(&facing_vector, -movement_vector.i, -movement_vector.j, movement_vector.k);
+				break;
+			case _actor_facing_left:
+				set_real_vector3d(&facing_vector, -movement_vector.j, movement_vector.i, movement_vector.k);
+				break;
+			case _actor_facing_right:
+				set_real_vector3d(&facing_vector, movement_vector.j, -movement_vector.i, movement_vector.k);
+				break;
+			default:
+				match_unreachable(THIS_FILE, 2579);
+				break;
+			}
+		}
+		else
+		{
+			if (distance > 0.8f)
+			{
+				minimum_facing_dot = MIN(minimum_facing_dot, 0.0f);
+			}
+			if (actor->control.moving_forced_by_aiming)
+			{
+				biped_move_calculate_controlled_by_aiming(desired_movement_vector, &actor->control.moving_forced_aim_direction, &actor->input.facing_vector, actor->control.moving_facing_direction, false, &facing_vector, &facing_direction);
+			}
+			else
+			{
+				facing_vector = movement_vector;
+				facing_direction = _actor_facing_forward;
+			}
+		}
+
+		match_assert_valid_real_normal3d(THIS_FILE, 2605, &facing_vector);
+		{
+			real facing_projection = dot_product3d(&facing_vector, &actor->input.facing_vector);
+			bool begin_movement = false;
+			if (actor->control.exact_movement)
+			{
+				minimum_facing_dot = MAX(minimum_facing_dot, 0.99f);
+			}
+			begin_movement = facing_projection > minimum_facing_dot;
+
+			if (begin_movement && object_pathfinding_immediate(actor->meta.unit_index))
+			{
+				actor_find_pathfinding_location(actor_index);
+				if (actor->input.pathfinding_sector_index != NONE)
+				{
+					real_vector3d current_movement_vector;
+					switch (facing_direction)
+					{
+					case _actor_facing_forward:
+						set_real_vector3d(&current_movement_vector, actor->input.facing_vector.i, actor->input.facing_vector.j, actor->input.facing_vector.k);
+						break;
+					case _actor_facing_backward:
+						set_real_vector3d(&current_movement_vector, -actor->input.facing_vector.i, -actor->input.facing_vector.j, actor->input.facing_vector.k);
+						break;
+					case _actor_facing_left:
+						set_real_vector3d(&current_movement_vector, actor->input.facing_vector.j, -actor->input.facing_vector.i, actor->input.facing_vector.k);
+						break;
+					case _actor_facing_right:
+						set_real_vector3d(&current_movement_vector, -actor->input.facing_vector.j, actor->input.facing_vector.i, actor->input.facing_vector.k);
+						break;
+					default:
+						match_vassert(THIS_FILE, 2638, false, "AI ERROR: can't have free throttle vector for ground-based actors");
+						break;
+					}
+
+					if (normalize2d((real_vector2d *)&current_movement_vector) > 0.0f)
+					{
+						real_vector3d local_perturbed_vector;
+						path_collision_result result;
+						ai_reference_frame_inverse_transform_vector(actor->input.pathfinding_point.reference_frame, &current_movement_vector, &local_perturbed_vector);
+						current_movement_vector.k = 0.0f;
+						if (pathfinding_test_ray2d(global_pathfinding_data_get(), &actor->input.pathfinding_point.point, actor->input.pathfinding_sector_index, NONE, &local_perturbed_vector, 0.4f, &result))
+						{
+							minimum_facing_dot = MAX(minimum_facing_dot, 0.95f);
+							begin_movement = facing_projection > minimum_facing_dot;
+						}
+						if (result.step_collision && result.step_t < movement_properties->pathfinding_radius * 1.5f && result.step_t > 0.0f)
+						{
+							actor->orders.move.jump = true;
+							actor->orders.move.jump_targeted = false;
+							actor->orders.move.jump_targeted = true;
+							actor->orders.move.jump_alignment_vector = *(real_vector2d const *)&current_movement_vector;
+							actor->orders.move.jump_target_horizontal_vel = 0.75f;
+							actor->orders.move.jump_target_vertical_vel = 0.75f;
+						}
+					}
+				}
+			}
+
+			{
+				real current_stopping;
+				real maximum_stopping;
+				actor_get_stopping_distances(actor_index, &current_stopping, &maximum_stopping);
+				if (!actor->control.path.destination_orders.keep_moving && distance < current_stopping)
+				{
+					if (maximum_stopping + 0.05f < distance && current_stopping > maximum_stopping)
+					{
+						real stopping_throttle = (distance - maximum_stopping) / (current_stopping - maximum_stopping);
+						maximum_throttle = MIN(maximum_throttle, stopping_throttle);
+					}
+					else
+					{
+						maximum_throttle = 0.0f;
+					}
+					match_assert(THIS_FILE, 2712, (maximum_throttle >= 0.0f) && (maximum_throttle <= 1.0f));
+				}
+			}
+
+			if (begin_movement)
+			{
+				switch (facing_direction)
+				{
+				case _actor_facing_forward:
+					throttle.i = 1.0f;
+					break;
+				case _actor_facing_backward:
+					throttle.i = -1.0f;
+					break;
+				case _actor_facing_left:
+					throttle.j = -1.0f;
+					break;
+				case _actor_facing_right:
+					throttle.j = 1.0f;
+					break;
+				default:
+					match_halt(THIS_FILE, 2725);
+				}
+
+				if (actor->orders.move.walk)
+				{
+					maximum_throttle = 0.5f;
+				}
+				if (movement_properties != NULL && movement_properties->throttle_scale > 0.0f)
+				{
+					maximum_throttle = MIN(maximum_throttle, movement_properties->throttle_scale);
+				}
+				throttle.i *= maximum_throttle;
+				throttle.j *= maximum_throttle;
+				throttle.k *= maximum_throttle;
+				actor->control.exact_movement = false;
+				*movement_thwarted = false;
+			}
+			else
+			{
+				actor->control.exact_movement = true;
+				actor->control.face_exactly = true;
+				*movement_thwarted = true;
+			}
+		}
+	}
+	else
+	{
+		actor->control.exact_movement = false;
+	}
+
+	*desired_facing_direction = facing_direction;
+	*desired_facing_vector = facing_vector;
+	*desired_throttle = throttle;
+
+	movement_handled = handle_jump_perch_attach(actor_index, desired_facing_vector, desired_facing_direction);
+
+	if (actor_path_executing(actor_index) && !unit_is_busy(actor->meta.unit_index) && !movement_handled && step->type != NONE)
+	{
+		pathfinding_data *pf_data = global_pathfinding_data_get();
+		pathfinding_hint_data *hint = NULL;
+		movement_handled = true;
+
+		if (step->hint_index != NONE && pf_data != NULL)
+		{
+			hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, step->hint_index, pathfinding_hint_data);
+		}
+
+		switch (step->type)
+		{
+		case _hint_type_jump:
+		case _hint_type_wall_jump:
+			{
+				bool jumped = false;
+				actor_find_pathfinding_location(actor_index);
+				*desired_facing_vector = movement_vector;
+				*desired_facing_direction = _actor_facing_forward;
+				*desired_throttle = *global_zero_vector3d;
+				actor->control.face_exactly = true;
+				actor->control.free_facing_vector = false;
+				if (actor->input.pathfinding_sector_index == step->sector_index)
+				{
+					*at_destination = true;
+				}
+				else
+				{
+					bool try_to_jump = false;
+					if (actor->control.moving)
+					{
+						try_to_jump = (dot_product2d((real_vector2d *)&actor->input.facing_vector, (real_vector2d *)&movement_vector) > 0.95);
+					}
+					else if (unit_action_get_current_posture(actor->meta.unit_index) == _unit_posture_perch)
+					{
+						try_to_jump = true;
+					}
+
+					if (try_to_jump && hint != NULL && hint->type == _hint_type_jump && TEST_BIT(hint->jump.control_flags, _jump_control_magic_lift_bit))
+					{
+						try_to_jump = false;
+					}
+
+					if (try_to_jump)
+					{
+						bool forced_jump = false;
+						real_point3d target_point;
+						real_point3d jump_target;
+
+						ai_point_get_position(&step->point, &target_point);
+						jump_target = target_point;
+						forced_jump = hint != NULL && hint->jump.reference_frame0 != hint->jump.reference_frame1;
+
+						if (step->type == _hint_type_wall_jump)
+						{
+							if (ai_hint_find_pill_entry_point(actor_index, _string_id_perch_wall_center, _string_id_enter, _string_id_combat, _string_id_airborne, &target_point, global_forward3d, &jump_target, NULL, NULL, NULL))
+							{
+								jump_target.x = target_point.x;
+								jump_target.y = target_point.y;
+							}
+							else
+							{
+								jump_target = target_point;
+							}
+						}
+
+						jumped = actor_moving_jump(actor_index, hint != NULL ? &hint->jump.flags : NULL, &jump_target, !forced_jump);
+						if (jumped)
+						{
+							*desired_throttle = *global_forward3d;
+						}
+						else if (forced_jump)
+						{
+							*desired_throttle = *global_zero_vector3d;
+							actor->control.moving = false;
+						}
+						else
+						{
+							actor->orders.move.jump = true;
+							actor->orders.move.jump_targeted = true;
+							actor->orders.move.jump_alignment_vector = *(real_vector2d const *)&movement_vector;
+							actor->orders.move.jump_target_horizontal_vel = 1.5f;
+							actor->orders.move.jump_target_vertical_vel = 1.5f;
+							jumped = true;
+						}
+					}
+					else
+					{
+						actor->control.moving = false;
+					}
+				}
+
+				if (jumped && step->type == _hint_type_wall_jump && !actor->input.in_midair)
+				{
+					sector *jump_sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2900, pf_data)->sectors, step->sector_index, sector);
+					collision_result collision;
+					real_point3d step_position;
+					real_vector3d sector_normal;
+
+					ai_point_get_position(&step->point, &step_position);
+					get_sector_normal(jump_sector, &sector_normal);
+					if (sector_index_from_point(pf_data, &step_position, &sector_normal, NULL, collision) != NONE)
+					{
+						real_vector3d local_normal;
+						if (!ai_reference_frame_inverse_transform_vector(step->point.reference_frame, &collision.plane.n, &local_normal))
+						{
+							local_normal = collision.plane.n;
+						}
+						actor->control.perch_attach_time = game_time_get() + game_seconds_integer_to_ticks(4);
+						actor->control.perch_attach_point = step->point;
+						actor->control.perch_attach_normal = local_normal;
+					}
+				}
+			}
+			break;
+		case _hint_type_hoist:
+			if (actor->control.moving)
+			{
+				actor_find_pathfinding_location(actor_index);
+				*desired_facing_vector = movement_vector;
+				*desired_facing_direction = _actor_facing_forward;
+				*desired_throttle = *global_zero_vector3d;
+				actor->control.face_exactly = true;
+				actor->control.free_facing_vector = false;
+				*at_destination = false;
+				match_assert(THIS_FILE, 2936, hint != NULL);
+
+				if (dot_product2d((real_vector2d *)&actor->input.facing_vector, (real_vector2d *)&movement_vector) > 0.95)
+				{
+					special_movement movement;
+					real_point3d *hoist_point;
+					actor_special_movement_new(actor_index, &movement);
+					hoist_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2942, pf_data)->sector_vertices, hint->hoist.point_index1, real_point3d);
+					if (ai_hint_hoist_range_valid(&actor->input.position.body_position, hoist_point, &movement))
+					{
+						unit_action_request request;
+
+						request.type = _unit_action_hoist;
+						request.hoist.point = *hoist_point;
+						scale_vector3d(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2950, pf_data)->sector_vertices, hint->hoist.normal_index, real_vector3d), -1.0f, &request.hoist.alignment);
+						if (unit_action_submit(actor->meta.unit_index, &request))
+						{
+							*at_destination = true;
+						}
+					}
+					else if (actor_moving_jump(actor_index, NULL, hoist_point, true))
+					{
+						*at_destination = true;
+					}
+				}
+				else
+				{
+					actor->control.moving = false;
+				}
+			}
+			break;
+		}
+	}
+
+	if (movement_properties != NULL && actor->control.path.path.ignorable_object_index != NONE)
+	{
+		path_result *path = &actor->control.path.path;
+
+		if ((movement_properties->movement_hint_flags & (FLAG(_movement_hint_vault_step_bit) | FLAG(_movement_hint_vault_crouch_bit) | FLAG(_movement_hint_hoist_crouch_bit) | FLAG(_movement_hint_hoist_stand_bit))) &&
+			path->ignorable_object_index != NONE && !unit_is_busy(actor->meta.unit_index) && actor->control.moving)
+		{
+			if (path->ignorable_object_type == _obstacle_vaultable_bit)
+			{
+				movement_handled = actor_moving_handle_object_hint(actor_index, _hint_type_vault, true, desired_facing_vector, desired_facing_direction, desired_throttle);
+			}
+			else if (path->ignorable_object_type == _obstacle_hoistable_bit)
+			{
+				movement_handled = actor_moving_handle_object_hint(actor_index, _hint_type_hoist, false, desired_facing_vector, desired_facing_direction, desired_throttle);
+			}
+		}
+
+		if (!movement_handled && path->ignorable_object_type == _obstacle_leapable_bit && !unit_is_busy(actor->meta.unit_index) && actor->control.moving)
+		{
+			object_datum const *object = (object_datum const *)object_get_and_verify_type(path->ignorable_object_index, _object_mask_all);
+			real radius;
+			real distance;
+			real_vector3d actor_to_object;
+
+			vector_from_points3d(&actor->input.position.body_position, &object->object.bounding_sphere_center, &actor_to_object);
+			radius = 2.0f * movement_properties->pathfinding_radius + object->object.bounding_sphere_radius;
+			distance = normalize3d(&actor_to_object);
+			if (distance > 0.0f && distance < radius)
+			{
+				real forward_distance = dot_product3d(&actor_to_object, &movement_vector) * distance;
+				if (forward_distance > 0.0f)
+				{
+					if (dot_product3d(&actor->input.facing_vector, &movement_vector) > 0.99f)
+					{
+						short jump_height = _jump_height_step_bit;
+						object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+						char flags;
+						real_point3d target_point;
+
+						if (object_definition->object.ai_properties.count > 0)
+						{
+							object_ai_properties *ai_properties = TAG_BLOCK_GET_ELEMENT(&object_definition->object.ai_properties, 0, object_ai_properties);
+							if (ai_properties->leap_jump_speed > 0)
+							{
+								short object_height = MIN(ai_properties->leap_jump_speed, _character_jump_tower) - 1;
+								if (object_height > jump_height)
+								{
+									jump_height = object_height;
+								}
+							}
+						}
+						flags = (char)FLAG(jump_height);
+						point_from_line3d(&actor->input.position.body_position, &movement_vector, 2.0f * forward_distance, &target_point);
+						if (actor_moving_jump(actor_index, &flags, &target_point, true))
+						{
+							ignored_obstacle_register(actor_index, actor->control.path.path.ignorable_object_index, _hint_type_jump);
+							actor->control.path.path.ignorable_object_index = NONE;
+							actor->control.path.path.ignorable_object_type = NONE;
+						}
+					}
+					else
+					{
+						*desired_facing_vector = movement_vector;
+						*desired_facing_direction = _actor_facing_forward;
+						*desired_throttle = *global_zero_vector3d;
+						actor->control.face_exactly = true;
+						actor->control.free_facing_vector = false;
+						actor->control.moving = false;
+					}
+					movement_handled = true;
+				}
+			}
+		}
+
+		if (!movement_handled && (movement_properties->movement_hint_flags & (FLAG(_movement_hint_mount_step_bit) | FLAG(_movement_hint_mount_crouch_bit) | FLAG(_movement_hint_mount_stand_bit))) && path->ignorable_object_type == _obstacle_mountable_bit && !unit_is_busy(actor->meta.unit_index) && actor->control.moving)
+		{
+			object_marker mount_marker;
+			real_point3d mount_point;
+			if (ai_hint_find_mount_marker(actor_index, path->ignorable_object_index, movement_properties->pathfinding_radius, &mount_marker, &mount_point))
+			{
+				real_vector3d actor_to_mount_point;
+				real distance;
+				vector_from_points3d(&actor->input.position.body_position, &mount_point, &actor_to_mount_point);
+				distance = magnitude3d(&actor_to_mount_point);
+				if (distance > 0.0f)
+				{
+					object_datum const *object = (object_datum const *)object_get_and_verify_type(path->ignorable_object_index, _object_mask_all);
+					real radius = 2.0f * movement_properties->pathfinding_radius + object->object.bounding_sphere_radius;
+					if (distance < radius && actor_moving_jump(actor_index, NULL, &mount_point, true))
+					{
+						ignored_obstacle_register(actor_index, actor->control.path.path.ignorable_object_index, _hint_type_mount);
+						actor->control.path.path.ignorable_object_index = NONE;
+						actor->control.path.path.ignorable_object_type = NONE;
+						movement_handled = true;
+					}
+				}
+			}
+		}
+	}
+
+	if (actor->control.moving && last_step && actor->control.path.path.ignorable_object_index == NONE && !actor->orders.move.jump &&
+		movement_properties != NULL && TEST_BIT(movement_properties->flags, _character_movement_path_segment_hop_bit) && actor->state.combat_status >= _actor_combat_status_active && distance > 2.0f)
+	{
+		if (game_time_get() - actor->control.last_hop_time > game_seconds_integer_to_ticks(3))
+		{
+			real_point3d target_point;
+			point_from_line3d(&actor->input.position.body_position, desired_movement_vector, 1.0f, &target_point);
+			actor_moving_jump(actor_index, NULL, &target_point, false);
+			actor->control.last_hop_time = game_time_get();
+		}
+	}
+
+	if (actor->input.in_midair || actor->input.root_vehicle_index != NONE)
+	{
+		actor->control.jumping_targeted = false;
+	}
+	else if (actor->orders.move.jump && !actor_move_animation_busy(actor_index))
+	{
+		bool leap = false;
+		if (actor->orders.move.jump_leap)
+		{
+			unit_action_request request;
+
+			csmemset(&request, 0, sizeof(request));
+			request.type = _unit_action_leap;
+			request.leap.align_facing = true;
+			if (actor->orders.move.jump_targeted)
+			{
+				request.leap.alignment_vector = actor->orders.move.jump_alignment_vector;
+			}
+			else
+			{
+				request.leap.alignment_vector = *(real_vector2d const *)&actor->input.facing_vector;
+				if (normalize2d(&request.leap.alignment_vector) == 0.0f)
+				{
+					request.leap.alignment_vector = *global_forward2d;
+				}
+			}
+			leap = unit_action_submit(actor->meta.unit_index, &request);
+		}
+
+		if (leap)
+		{
+			actor_say(_dialogue_leap, actor_index, NONE, NONE, NULL);
+		}
+		else
+		{
+			actor_unit_control_jump(actor_index);
+		}
+
+		if (actor->orders.move.jump_targeted)
+		{
+			actor->control.jumping_targeted = true;
+			actor->control.jump_alignment_vector = actor->orders.move.jump_alignment_vector;
+			actor->control.jump_target_horizontal_vel = actor->orders.move.jump_target_horizontal_vel;
+			actor->control.jump_target_vertical_vel = actor->orders.move.jump_target_vertical_vel;
+		}
+	}
+
+	profile_exit();
 }
 
 bool actor_moving_handle_object_hint(

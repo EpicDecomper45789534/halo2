@@ -1011,7 +1011,7 @@ static void rate_turn(
 	{
 		rating *= 0.8f;
 	}
-	rating = rating / (fabs(turn->angle) / 5.0f + 1.0f);
+	rating = rating / ((real)fabs((double)turn->angle) / 5.0f + 1.0f);
 	if (desired_alignment != NULL)
 	{
 		rating = (dot_product2d(&turn->expected_facing, desired_alignment) + 3.0f) / 4.0f * rating;
