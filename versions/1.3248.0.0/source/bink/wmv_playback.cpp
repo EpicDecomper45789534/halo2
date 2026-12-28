@@ -77,13 +77,13 @@ void wmv_playback_reset(void)
 {
 	if (wmv_globals.initialized)
 	{
-		bink_playback_stop();
+		wmv_playback_stop();
 	}
 
 	wmv_globals.initialized = false;
 }
 
-void bink_playback_prepare_for_game_state_load(long game_state_flags)
+void wmv_playback_prepare_for_game_state_load(long game_state_flags)
 {
 	wmv_playback_terminate();
 }
@@ -93,12 +93,12 @@ bool bink_playback_active(void)
 	return wmv_globals.player != NULL;
 }
 
-bool bink_playback_ui_rendering_inhibited(void)
+bool wmv_playback_ui_rendering_inhibited(void)
 {
 	return false;
 }
 
-void bink_playback_update(void)
+void wmv_playback_update(void)
 {
 	wmv_playback_update_internal();
 }
@@ -119,12 +119,12 @@ static void wmv_playback_update_internal(void)
 
 		if (stop_playback || wmv_globals.movie_finished)
 		{
-			bink_playback_stop();
+			wmv_playback_stop();
 		}
 	}
 }
 
-void bink_playback_render(void)
+void wmv_playback_render(void)
 {
 }
 
@@ -135,11 +135,11 @@ void bink_notify_load_masking_complete(void)
 	wmv_globals.map_load_complete = true;
 }
 
-void bink_playback_start(char const *full_pathname, unsigned long flags)
+void wmv_playback_start(char const *full_pathname, unsigned long flags)
 {
 }
 
-bool bink_playback_in_progress(void)
+bool wmv_playback_in_progress(void)
 {
 	return wmv_globals.player != NULL;
 }
@@ -151,7 +151,7 @@ bool bink_playback_done(void)
 }
 
 /* nothing measures the time that is left, a movie that plays has got one tick */
-long bink_playback_time_left_hs_ticks(void)
+long wmv_playback_time_left_hs_ticks(void)
 {
 	return wmv_globals.player != NULL;
 }
@@ -207,7 +207,7 @@ static void wmv_playback_terminate(void)
 	}
 }
 
-void bink_playback_stop(void)
+void wmv_playback_stop(void)
 {
 	if (wmv_globals.initialized)
 	{
@@ -228,13 +228,13 @@ void bink_playback_stop(void)
 	}
 }
 
-void bink_playback_stop_due_to_input_device_change(void)
+void wmv_playback_stop_due_to_input_device_change(void)
 {
 	if (wmv_globals.initialized &&
 		!TEST_FLAG(wmv_globals.playback_flags, _bink_playback_mask_loading_times_bit) &&
 		!TEST_FLAG(wmv_globals.playback_flags, _bink_playback_outro_bit))
 	{
-		bink_playback_stop();
+		wmv_playback_stop();
 	}
 }
 
@@ -287,7 +287,7 @@ void play_credits_movie(void)
 		match_vassert(THIS_FILE, 291, rasterizer_globals.display_mode != _rasterizer_display_mode_fullscreen,
 			"rasterizer_globals.display_parameters.window_mode != _rasterizer_window_mode_real_fullscreen");
 
-		bink_playback_start(fullpath, FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit) | FLAG(_bink_playback_outro_bit));
+		wmv_playback_start(fullpath, FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit) | FLAG(_bink_playback_outro_bit));
 		wmv_globals.restore_display_settings = display_settings_changed;
 		wmv_globals.restore_display_mode = true;
 	}
@@ -299,7 +299,7 @@ void play_bink_movie(char const *name)
 
 	if (attract_mode_get_movie_path(name, &fullpath))
 	{
-		bink_playback_start(fullpath, FLAG(_bink_playback_button_click_stops_movie_bit) | FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit));
+		wmv_playback_start(fullpath, FLAG(_bink_playback_button_click_stops_movie_bit) | FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit));
 	}
 }
 
@@ -365,4 +365,9 @@ static bool wmv_query_buttons_and_keys(void)
 	}
 
 	return button_down;
+}
+
+/* Nothing calls it: the name is ours. */
+void wmv_playback_unused1(void)
+{
 }

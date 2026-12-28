@@ -585,7 +585,7 @@ void main_loop_body(void)
 				g_async_profile_begin("user_interface_update");
 			}
 			user_interface_update(shell_seconds_elapsed);
-			bink_playback_update();
+			wmv_playback_update();
 			if (g_async_profile_end != NULL)
 			{
 				g_async_profile_end();

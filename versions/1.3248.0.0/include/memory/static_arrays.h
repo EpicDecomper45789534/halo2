@@ -462,10 +462,7 @@ public:
 	}
 #pragma pop_macro("memset")
 
-	void set_all()
-	{
-		csmemset(m_flags, -1, sizeof(m_flags));
-	}
+	void set_all();
 
 #pragma push_macro("memset")
 #undef memset
@@ -642,6 +639,15 @@ unsigned long *c_static_flags<t_type_maximum_count>::get_writable_bits_direct()
 {
 	return m_flags;
 }
+
+#pragma push_macro("memset")
+#undef memset
+template<long t_type_maximum_count>
+void c_static_flags<t_type_maximum_count>::set_all()
+{
+	memset(m_flags, -1, sizeof(m_flags));
+}
+#pragma pop_macro("memset")
 
 template<long t_type_maximum_count>
 long c_static_flags<t_type_maximum_count>::count_bits_set() const

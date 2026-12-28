@@ -60,7 +60,7 @@ void portal_activation_initialize(void)
 
 void portal_activation_initialize_for_new_structure_bsp(void)
 {
-	memset(g_active_portal_bitvector, 0xFF, k_active_portal_bitvector_size);
+	g_active_portal_bitvector->set_all();
 	portal_activation_setup_portals();
 }
 

@@ -92,7 +92,7 @@ void game_end_credits_start()
 	c_static_string<256> movie_path;
 	if (attract_mode_get_built_in_movie_path(_bink_outro_movie, &movie_path))
 	{
-		bink_playback_start(
+		wmv_playback_start(
 			movie_path,
 			FLAG(_bink_playback_button_click_stops_movie_bit) | FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit) | FLAG(_bink_playback_return_to_main_menu_when_finished_bit));
 	}

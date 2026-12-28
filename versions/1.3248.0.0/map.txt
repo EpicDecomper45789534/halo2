@@ -568,6 +568,7 @@
 # 180d951c0 ?get_position by impacts_merge and havok_collision_damage_update_havok_component_collision_damage
 # 180d97860 ?havok_components_dispose by havok_dispose_from_old_structure_bsp at 180d593a0
 # 180d97960 ?havok_components_initialize by havok_initialize_for_new_structure_bsp at 180d59fd0
+# 180da1040 ?cinematic_movie_disable_before_load by its place in the table before_load_procs
 # 180da1920 ?hs_interpolator_is_active by call at 180e660fc in hs_interpolator_is_active_evaluate
 # 180da1960 ?hs_interpolator_is_finished by call at 180e6617c in hs_interpolator_is_finished_evaluate
 # 180da2230 ?scenario_interpolators_dispose by scenario_interpolators system table 18179c220 slot 18179c230
@@ -604,8 +605,10 @@
 # 180dbc0a0 ?1c_havok_memory by its place between the constructor and the destructor of hkMemory, and in front of the deleting ones
 # 180dbc0b0 ?1hkMemory by the cleanup code of the constructors of hkMemory classes, which calls it
 # 180dbcc40 ?getStatSynopsis by slot 7 of the virtual table of c_havok_memory
+# 180dbe110 ?havok_memory_zero_count by its counter, that of the function in front of it
 # 180dbe130 ?printStatistics by slot 6 of the virtual table of c_havok_memory
 # 180dbe400 ?collision_log_dispose by collision_log system table 18179b140 dispose slot
+# 180dc1e20 ?1hkCapsuleShape by physics_model_fixup
 # 180dc3b80 ?get_localized_physics_object_in_use_index by biped_physics_are_localized and Vista call graph
 # 180dc3b90 ?get_localized_physics_object_index by notify_entity_entered_phantom_material and player_control_get_controller_input
 # 180dc4050 ?is_immune_to_collision_damage by halo_update_rigid_body_clip_velocity and havok_collision_damage_can_apply_to_object
@@ -651,9 +654,10 @@
 # 180de4920 ?async_unused_begin by the alphabetical order of the functions of its object
 # 180de4e50 ?async_unused_end by the alphabetical order of the functions of its object
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
-# 180de8580 ?bink_playback_start by its place between bink_playback_done and bink_playback_stop and its callers
-# 180de8700 ?bink_playback_time_left_hs_ticks by the alphabetical order of the functions of its object
-# 180de8710 ?bink_playback_ui_rendering_inhibited by the alphabetical order of the functions of its object
+# 180de8580 ?wmv_playback_start by its place between bink_playback_done and bink_playback_stop and its callers
+# 180de8700 ?wmv_playback_time_left_hs_ticks by the alphabetical order of the functions of its object
+# 180de8710 ?wmv_playback_ui_rendering_inhibited by the alphabetical order of the functions of its object
+# 180de8890 ?wmv_playback_unused1 by its place behind the last function of wmv_playback.cpp; the name is ours
 # 180de8c70 ?rumble_dispose by vibration system table 18179bcd0 slot 18179bce0
 # 180de9370 ??_Gc_main_menu by vtable 1817d5b10 slot 0
 # 180de9490 ?debug_menu_dispose by debug_menu system table 18179bfa0 slot 18179bfb0
@@ -669,6 +673,8 @@
 # 180de9e00 ?notify_selection_closed by vtable 18185ef48 slot 10
 # 180de9e10 ?notify_selection_exited by vtable 18185ef48 slot 11
 # 180de9fb0 ?debug_key_play_animation by Play Animation entry at 181ccf4a0, callback at 181ccf4b0
+# 180deb640 ?$IID_PPV_ARGS_Helper by the alphabetical order of the functions of its object: in front of pc_file_system_get_path, which uses it
+# 180debec0 ?secure_signature_unused0 by its place behind the last function of secure_signature.cpp; the name is ours
 # 180debf00 ?is_achieved by achievement_manager::handle_event at 180c7ea60 and achievement_base flag at offset 9
 # 180debf20 ?is_possible by initialize_for_level at 180dec270
 # 180dec230 ?set_possible by vtable 1817d6658 slot 2
@@ -682,8 +688,19 @@
 # 180decf90 ?$get_achievement by order: the instantiations stand in the order of the classes, like the constructors and update functions of this object
 # 180decfe0 ?$get_achievement by order: the instantiations stand in the order of the classes, like the constructors and update functions of this object
 # 180dee650 ?handle_event by vtable 1817d6bc0 slot 1
+# 180deeb00 ?levels_platform_dispose by its place in front of levels_platform_skip_dvd_enumeration; the name is ours
+# 180deeb10 ?levels_enumeration_blocked by its caller levels_begin_dvd_enumeration
 # 180deeb20 ?bink_playback_dispose by bink_playback system table 18179b0f0 slot 18179b100
+# 180deeb30 ?bink_playback_in_progress by the alphabetical order of the functions of its object
 # 180deeb40 ?bink_playback_initialize by bink_playback system table 18179b0f0 slot 18179b0f8
+# 180deeb50 ?bink_playback_prepare_for_game_state_load by the alphabetical order of the functions of its object: the five empty ones between bink_playback_initialize and the long and the bool behind them are those of the interface
+# 180deeb60 ?bink_playback_render by the alphabetical order of the functions of its object: the five empty ones between bink_playback_initialize and the long and the bool behind them are those of the interface
+# 180deeb70 ?bink_playback_start by the alphabetical order of the functions of its object: the five empty ones between bink_playback_initialize and the long and the bool behind them are those of the interface
+# 180deeb80 ?bink_playback_stop by the alphabetical order of the functions of its object: the five empty ones between bink_playback_initialize and the long and the bool behind them are those of the interface
+# 180deeb90 ?bink_playback_stop_due_to_input_device_change by the alphabetical order of the functions of its object: the five empty ones between bink_playback_initialize and the long and the bool behind them are those of the interface
+# 180deeba0 ?bink_playback_time_left_hs_ticks by the alphabetical order of the functions of its object
+# 180deebb0 ?bink_playback_ui_rendering_inhibited by the alphabetical order of the functions of its object
+# 180deebc0 ?bink_playback_update by the alphabetical order of the functions of its object
 # 180deee50 ?global_gravity_scale_get by the order of the names; the name is a guess
 # 180deefc0 ?global_standard_gravity_get by its value 4.1712594 and the order of the names
 # 180def0b0 ?physics_constants_dispose_from_old_map by physics_constants system table 18179b5a0 dispose_from_old_map slot
@@ -700,10 +717,14 @@
 # 180df0bf0 ?portal_activation_dispose_from_old_structure_bsp by portal_activation callback table at 18179c1d0, old BSP disposal slot 18179c200 after 180df0c80
 # 180df0c70 ?portal_activation_initialize_for_new_map by portal_activation system table 18179c1d0 slot 18179c1e8
 # 180df23f0 ?contrails_dispose_from_old_structure_bsp by contrails system table 18179ba00 slot 18179ba30
+# 180df29f0 ?create by the alphabetical order of the functions of its object
 # 180df2a00 ?dispose@c_beam by c_beam system table 18179b9b0 slot 18179b9c0
 # 180df2a10 ?dispose_from_old_map@c_beam by c_beam system table 18179b9b0 slot 18179b9d0
+# 180df2a20 ?get by the alphabetical order of the functions of its object
 # 180df2a30 ?initialize@c_beam by c_beam system table 18179b9b0 slot 18179b9b8
 # 180df2a40 ?initialize_for_new_map@c_beam by c_beam system table 18179b9b0 slot 18179b9c8
+# 180df2a50 ?render by the alphabetical order of the functions of its object
+# 180df2a60 ?render_immediate by the alphabetical order of the functions of its object
 # 180df2a80 ?game_sound_player_effects_dispose by game_sound_player_effects system table 18179bc80 dispose slot
 # 180df2a90 ?game_sound_player_effects_dispose_from_old_map by game_sound_player_effects system table 18179bc80 dispose_from_old_map slot
 # 180df2aa0 ?game_sound_player_effects_handle_tag_reload by Vista reload wrapper around game_sound_player_effects_restore at 180df2bf0
@@ -714,6 +735,8 @@
 # 180df3d00 ?game_grief_dispose by game_grief system table 18179b230 slot 18179b240
 # 180df3da0 ?game_grief_initialize by game_grief system table 18179b230 slot 18179b238
 # 180df48c0 ?scenario_kill_trigger_volumes_initialize_for_new_map by scenario_kill_trigger_volumes system table 18179b730 slot 18179b748
+# 180df7580 ?$clear_rest_of_array by the alphabetical order of the functions of its object
+# 180df75a0 ?$clear_rest_of_array by the alphabetical order of the functions of its object
 # 180df87e0 ?finish_consistency_check by neighbours and Vista call graph
 # 180df8c10 ?get_current_bit_position by neighbours and Vista call graph
 # 180dffcf0 ? by its place between character_get_metagame_bucket and object_get_metagame_bucket; the name is ours
@@ -6022,9 +6045,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -9330,7 +9353,7 @@
 180d80ff0   49 effects/effects.cpp ?user_is_first_person@@YA_NJ@Z
 180d81030  827 effects/effects.cpp ?verify_creation_data@@YAXPEBUs_effect_creation_data@@@Z
 180d81370  329 effects/effects.cpp ?verify_effect@@YAXPEAUeffect_datum@@@Z
-180d814c0    - f ??1?$hkInplaceArray@I$0CAA@@@QEAA@XZ
+180d814c0   66 render/render_section_visibility.cpp ??1?$hkInplaceArray@I$0CAA@@@QEAA@XZ
 180d81510    - f ?breakable_surface_damage@@YAXJJPEBUs_damage_data@@J@Z
 180d81a20    - f ?breakable_surface_damage_area_of_effect@@YAXPEBUs_damage_data@@@Z
 180d81d40    - f ?breakable_surface_effect@@YAXJJPEBUs_damage_data@@J@Z
@@ -9557,6 +9580,7 @@
 180d9fc00    - f ?update_phantoms@c_havok_component@@QEAAXM@Z
 180da0d60  209 physics/havok_component.cpp ?update_rigid_body_conveyor_belt_state@c_havok_component@@QEAAXJ@Z
 180da0e40  506 physics/havok_component.cpp ?update_rigid_body_pre_simulation_state@c_havok_component@@AEAAXJ@Z
+180da1040    8 saved_games/game_state_procs.cpp ?cinematic_movie_disable_before_load@@YAXJ@Z
 180da1050   95 saved_games/game_state_procs.cpp ?game_state_call_after_load_procs@@YAXJ@Z
 180da10b0   66 saved_games/game_state_procs.cpp ?game_state_call_after_save_procs@@YAXJ@Z
 180da1100   82 saved_games/game_state_procs.cpp ?game_state_call_before_load_procs@@YAXJ@Z
@@ -9859,6 +9883,8 @@
 180dbdd90  388 physics/havok_memory.cpp ?havok_memory_update_initialize@@YAXXZ
 180dbdf20  190 physics/havok_memory.cpp ?havok_overflow_memory_is_active@@YA_NXZ
 180dbdfe0  263 physics/havok_memory.cpp ?havok_set_active_memory_allocator@@YAXW4e_memory_allocator_type@@@Z
+180dbe0f0   26 physics/havok_memory.cpp ?havok_memory_update_maximum_count@@YAXXZ
+180dbe110   11 physics/havok_memory.cpp ?havok_memory_zero_count@@YAXXZ
 180dbe120   12 physics/havok_memory.cpp ?is_havok_update_memory_initialized@@YA_NXZ
 180dbe130    3 physics/havok_memory.cpp ?printStatistics@c_havok_memory@@UEAAXPEAVhkOstream@@@Z
 180dbe140   30 physics/collision_usage.cpp ?collision_log_begin_frame@@YAXXZ
@@ -10088,8 +10114,8 @@
 180dcfe10 1141 text/draw_string.cpp ?build_one_line_of_text_to_draw@@YA?AUs_line_results@@PEBTreal_point2d@@PEBTreal_rectangle2d@@MJPEAUs_parse_string_state@@@Z
 180dd02d0  154 text/draw_string.cpp ?draw_string@@YAXP6AXPEAUs_parse_string_state@@W4e_font_id@@Uutf32@@KKMMMMMMMP6A_NPEAUdynamic_screen_vertex@@PEAX@Z4@ZPEBTrectangle2d@@PEATpoint2d@@7FPEBD@Z
 180dd0370  127 text/draw_string.cpp ?color_reduce_overbright@@YAXPEATreal_argb_color@@@Z
-180dd03f0    - f ?draw_string_dispose@@YAXXZ
-180dd0400    - f ?draw_string_dispose_from_old_map@@YAXXZ
+180dd03f0    3 text/draw_string.cpp ?draw_string_dispose@@YAXXZ
+180dd0400    3 text/draw_string.cpp ?draw_string_dispose_from_old_map@@YAXXZ
 180dd0410  100 text/draw_string.cpp ?draw_string_get_color@@YAXPEATreal_argb_color@@@Z
 180dd0480   16 text/draw_string.cpp ?draw_string_get_hud_scale@@YAMM@Z
 180dd0490   11 text/draw_string.cpp ?draw_string_get_line_height@@YAFXZ
@@ -10312,6 +10338,7 @@
 180de1a40    - f ?crc_checksum_buffer@@YAXPEAKPEBXJ@Z
 180de1aa0  263 memory/crc.cpp ?crc_checksum_buffer_adler32@@YAXPEAKPEBXJ@Z
 180de1bb0    7 memory/crc.cpp ?crc_new@@YAXPEAK@Z
+180de1bc0  180 memory/hash.cpp ?checksum_3_words@@YAKKKKK@Z
 180de1c80  596 memory/hash.cpp ?checksum_buffer@@YAKKPEBXJ@Z
 180de1ee0   14 cseries/directories.cpp ??0c_report_directory@@QEAA@XZ
 180de1ef0   80 cseries/directories.cpp ??0c_host_directory@@QEAA@PEBD0@Z
@@ -10420,19 +10447,20 @@
 180de83c0   12 bink/wmv_playback.cpp ?bink_playback_active@@YA_NXZ
 180de83d0   77 bink/wmv_playback.cpp ?wmv_playback_reset@@YAXXZ
 180de8420  165 bink/wmv_playback.cpp ?wmv_playback_skipped@@YAXXZ
-180de84d0   12 bink/wmv_playback.cpp ?bink_playback_in_progress@@YA_NXZ
+180de84d0   12 bink/wmv_playback.cpp ?wmv_playback_in_progress@@YA_NXZ
 180de84e0   98 bink/wmv_playback.cpp ?wmv_playback_initialize@@YAXXZ
-180de8550    5 bink/wmv_playback.cpp ?bink_playback_prepare_for_game_state_load@@YAXJ@Z
-180de8560    3 bink/wmv_playback.cpp ?bink_playback_render@@YAXXZ
+180de8550    5 bink/wmv_playback.cpp ?wmv_playback_prepare_for_game_state_load@@YAXJ@Z
+180de8560    3 bink/wmv_playback.cpp ?wmv_playback_render@@YAXXZ
 180de8570   12 bink/wmv_playback.cpp ?bink_playback_done@@YA_NXZ
-180de8580    3 bink/wmv_playback.cpp ?bink_playback_start@@YAXPEBDK@Z
-180de8590   74 bink/wmv_playback.cpp ?bink_playback_stop@@YAXXZ
-180de85e0   32 bink/wmv_playback.cpp ?bink_playback_stop_due_to_input_device_change@@YAXXZ
+180de8580    3 bink/wmv_playback.cpp ?wmv_playback_start@@YAXPEBDK@Z
+180de8590   74 bink/wmv_playback.cpp ?wmv_playback_stop@@YAXXZ
+180de85e0   32 bink/wmv_playback.cpp ?wmv_playback_stop_due_to_input_device_change@@YAXXZ
 180de8600  254 bink/wmv_playback.cpp ?wmv_playback_terminate@@YAXXZ
-180de8700   13 bink/wmv_playback.cpp ?bink_playback_time_left_hs_ticks@@YAJXZ
-180de8710    3 bink/wmv_playback.cpp ?bink_playback_ui_rendering_inhibited@@YA_NXZ
-180de8720  282 bink/wmv_playback.cpp ?bink_playback_update@@YAXXZ
+180de8700   13 bink/wmv_playback.cpp ?wmv_playback_time_left_hs_ticks@@YAJXZ
+180de8710    3 bink/wmv_playback.cpp ?wmv_playback_ui_rendering_inhibited@@YA_NXZ
+180de8720  282 bink/wmv_playback.cpp ?wmv_playback_update@@YAXXZ
 180de8840   69 bink/wmv_playback.cpp ?wmv_playback_unused@@YAXXZ
+180de8890    3 bink/wmv_playback.cpp ?wmv_playback_unused1@@YAXXZ
 180de88a0  726 game/player_vibration.cpp ?rumble_calculate@@YA?AUrumble_data@@PEAUplayer_rumble_datum@@@Z
 180de8b80  232 game/player_vibration.cpp ?rumble_clear_all_now@@YAXXZ
 180de8c70    3 game/player_vibration.cpp ?rumble_dispose@@YAXXZ
@@ -10512,11 +10540,13 @@
 180deb250  492 dialogs/edit_text.cpp ?edit_text_insert_string@@YAXPEAUedit_text@@PEBD@Z
 180deb440  294 dialogs/edit_text.cpp ?edit_text_new@@YAXPEAUedit_text@@@Z
 180deb570  204 dialogs/edit_text.cpp ?edit_text_selection_reset@@YAXPEAUedit_text@@@Z
+180deb640    4 filesys/pc_file_system.cpp ??$IID_PPV_ARGS_Helper@UIKnownFolderManager@@@@YAPEAPEAXPEAPEAUIKnownFolderManager@@@Z
 180deb650 1492 filesys/pc_file_system.cpp ?pc_file_system_get_path@@YA_NW4e_file_type@@PEB_WPEA_W_N@Z
 180debc30  382 filesys/pc_file_system.cpp ?pc_file_system_get_root@@YA_NW4e_file_type@@PEA_W@Z
 180debdb0   97 memory/secure_signature.cpp ?secure_signature_process_begin@@YA_NJ@Z
 180debe20   30 memory/secure_signature.cpp ?secure_signature_process_end@@YA_NPEAUs_secure_signature@@@Z
 180debe40  114 memory/secure_signature.cpp ?secure_signature_process_update@@YA_N_KPEAE@Z
+180debec0    3 memory/secure_signature.cpp ?secure_signature_unused0@@YA_NXZ
 180debed0   24 achievements/achievement_base.cpp ??0achievement_base@@QEAA@XZ
 180debef0    9 achievements/achievement_base.cpp ?initialize_for_level@achievement_base@@UEAAXPEBUgame_options@@_N@Z
 180debf00    5 achievements/achievement_base.cpp ?is_achieved@achievement_base@@QEBA_NXZ
@@ -10618,10 +10648,20 @@
 180deea20   57 achievements/achievement_sound_related.cpp ?handle_event@achievement_sound_on_level@@UEAAXPEBUs_achievement_event@@@Z
 180deea60   45 achievements/achievement_sound_related.cpp ?game_sound_notify_impulse_achievement@@YAXJ@Z
 180deea90   97 achievements/achievement_flying_heretic.cpp ?handle_event@achievement_flying_heretic@@UEAAXPEBUs_achievement_event@@@Z
+180deeb00    3 main/levels_platform.cpp ?levels_platform_dispose@@YAXXZ
+180deeb10    3 main/levels_platform.cpp ?levels_platform_skip_dvd_enumeration@@YA_NXZ
 180deeb10    - f ?levels_enumeration_blocked@@YA_NXZ
-180deeb10    - f ?levels_platform_skip_dvd_enumeration@@YA_NXZ
 180deeb20    3 bink/bink_playback.cpp ?bink_playback_dispose@@YAXXZ
+180deeb30    3 bink/bink_playback.cpp ?bink_playback_in_progress@@YA_NXZ
 180deeb40    3 bink/bink_playback.cpp ?bink_playback_initialize@@YAXXZ
+180deeb50    3 bink/bink_playback.cpp ?bink_playback_prepare_for_game_state_load@@YAXJ@Z
+180deeb60    3 bink/bink_playback.cpp ?bink_playback_render@@YAXXZ
+180deeb70    3 bink/bink_playback.cpp ?bink_playback_start@@YAXPEBDK@Z
+180deeb80    3 bink/bink_playback.cpp ?bink_playback_stop@@YAXXZ
+180deeb90    3 bink/bink_playback.cpp ?bink_playback_stop_due_to_input_device_change@@YAXXZ
+180deeba0    3 bink/bink_playback.cpp ?bink_playback_time_left_hs_ticks@@YAJXZ
+180deebb0    3 bink/bink_playback.cpp ?bink_playback_ui_rendering_inhibited@@YA_NXZ
+180deebc0    3 bink/bink_playback.cpp ?bink_playback_update@@YAXXZ
 180deebd0  196 physics/physics_constants.cpp ?character_ground_adhesion_forces_disabled@@YA_NXZ
 180deeca0  190 physics/physics_constants.cpp ?disable_character_ground_adhesion_forces@@YAXM@Z
 180deed60  106 physics/physics_constants.cpp ?global_air_density_get@@YAMXZ
@@ -10659,6 +10699,7 @@
 180df0cd0  245 visibility/visibility_portal_activation.cpp ?portal_activation_portal_is_active@@YA_NJ@Z
 180df0dd0  367 visibility/visibility_portal_activation.cpp ?portal_activation_set_portal_active@@YAXJ_N@Z
 180df0f40  704 visibility/visibility_portal_activation.cpp ?portal_activation_setup_portals@@YAXXZ
+180df1200   64 visibility/visibility_portal_activation.cpp ?set_all@?$c_static_flags@$0CAA@@@QEAAXXZ
 180df1240 1593 effects/contrails.cpp ?contrail_add_points@@YAXJF_N@Z
 180df1880  212 effects/contrails.cpp ?contrail_compute_new_point_count@@YAFJM@Z
 180df1960   32 effects/contrails.cpp ?contrail_delete@@YAXJ@Z
@@ -10676,10 +10717,14 @@
 180df2510  177 effects/contrails.cpp ?contrails_initialize_for_new_structure_bsp@@YAXXZ
 180df25d0  120 effects/contrails.cpp ?contrails_reset@@YAXXZ
 180df2650  915 effects/contrails.cpp ?contrails_update@@YAXM@Z
+180df29f0    3 effects/beam.cpp ?create@c_beam@@SAXJPEBTreal_point3d@@0@Z
 180df2a00    3 effects/beam.cpp ?dispose@c_beam@@SAXXZ
 180df2a10    3 effects/beam.cpp ?dispose_from_old_map@c_beam@@SAXXZ
+180df2a20   14 effects/beam.cpp ?get@c_beam@@CAPEAV1@J@Z
 180df2a30    3 effects/beam.cpp ?initialize@c_beam@@SAXXZ
 180df2a40    3 effects/beam.cpp ?initialize_for_new_map@c_beam@@SAXXZ
+180df2a50    3 effects/beam.cpp ?render@c_beam@@SAXXZ
+180df2a60    3 effects/beam.cpp ?render_immediate@c_beam@@CAXJJ@Z
 180df2a70    3 effects/beam.cpp ?update@c_beam@@SAXM@Z
 180df2a80    3 sound/game_sound_player_effects.cpp ?game_sound_player_effects_dispose@@YAXXZ
 180df2a90    3 sound/game_sound_player_effects.cpp ?game_sound_player_effects_dispose_from_old_map@@YAXXZ
@@ -10739,6 +10784,9 @@
 180df7520   18 structures/structures.cpp ?structures_dispose_from_old_map@@YAXXZ
 180df7540   18 structures/structures.cpp ?structures_initialize@@YAXXZ
 180df7560   18 structures/structures.cpp ?structures_initialize_for_new_map@@YAXXZ
+180df7580   21 memory/bitstream.cpp ??$clear_rest_of_array@D@@YAXPEADJJ@Z
+180df75a0   21 memory/bitstream.cpp ??$clear_rest_of_array@E@@YAXPEAEJJ@Z
+180df75c0   25 memory/bitstream.cpp ??$clear_rest_of_array@_W@@YAXPEA_WJJ@Z
 180df75e0  359 memory/bitstream.cpp ?angle_to_axes_internal@c_bitstream@@SAXPEBTreal_vector3d@@MPEAT2@@Z
 180df7750  211 memory/bitstream.cpp ?append@c_bitstream@@QEAAXPEBV1@@Z
 180df7830  467 memory/bitstream.cpp ?append_structure_descriptions@c_bitstream@@AEAAXPEBV1@@Z
@@ -14986,8 +15034,8 @@
 180f3f0e0    7 render/render_debug_structure.cpp ?render_debug_structure_non_occluded_fog_planes@@YAX_N@Z
 180f3f0f0  189 render/render_debug_structure.cpp ?render_debug_structure_opacity@@YAXMMMM@Z
 180f3f1b0  102 render/render_debug_structure.cpp ?render_debug_structure_text_opacity@@YAXMMMM@Z
-180f3f220    - f ??1?$hkInplaceArray@I$0EAA@@@QEAA@XZ
-180f3f270    - f ??1?$hkInplaceArray@I$0IAA@@@QEAA@XZ
+180f3f220   66 render/render_section_visibility.cpp ??1?$hkInplaceArray@I$0EAA@@@QEAA@XZ
+180f3f270   66 render/render_section_visibility.cpp ??1?$hkInplaceArray@I$0IAA@@@QEAA@XZ
 180f3f2c0 1477 render/render_section_visibility.cpp ?convert_part_keys_to_subparts@@YAXJ_NAEAV?$hkArray@I@@1@Z
 180f3f890 1448 render/render_section_visibility.cpp ?convert_subpart_keys_to_subparts@@YAXJ_NAEAV?$hkArray@I@@1@Z
 180f3fe40  915 render/render_section_visibility.cpp ?render_section_visibility_compute@@YAXXZ
@@ -47711,8 +47759,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
@@ -48064,6 +48112,8 @@
 18364f81b    - d ?warned@?9??scenario_get_atmospheric_fog@@YAPEBUs_scenario_atmospheric_fog_palette_entry@@J@Z@4_NA
 18364f81c    - d ?warned@?9??scenario_get_planar_fog@@YAPEBUs_scenario_planar_fog_palette_entry@@J@Z@4_NA
 18364f820    - d ?g_havok_memory_always_system@@3_NA
+18364f824    - d ?g_havok_memory_count@@3JA
+18364f828    - d ?g_havok_memory_maximum_count@@3JA
 18364f830    - d ?global_collision_log_switch_pending@@3_NA
 18364f831    - d ?global_collision_log_switch_pending_value@@3_NA
 18364f832    - d ?collision_log_render_enable@@3_NA
@@ -48159,6 +48209,7 @@
 183874610    - d ?g_active_portal_bitvector@@3PEAV?$c_static_flags@$0CAA@@@EA
 183874618    - d ?contrail_data@@3PEAUs_data_array@@EA
 183874620    - d ?contrail_point_data@@3PEAUs_data_array@@EA
+183874628    - d ?g_beam_array@c_beam@@0PEAUs_data_array@@EA
 183874630    - d ?g_game_sound_player_effects_globals@@3PEAUs_game_sound_player_effects_globals@@EA
 183874638    - d ?debug_point_physics@@3_NA
 18387463c    - d ?global_air_mass_over_radius_cubed@@3MA

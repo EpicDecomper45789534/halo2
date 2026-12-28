@@ -49,7 +49,7 @@ struct s_text_game_engine
 	virtual ID3D11ShaderResourceView *get_font_texture(long index) = 0;
 	virtual bool has_font_character(wchar_t character, long size, real scale, char const *name) = 0;
 	virtual long get_kerning_pair_offset(wchar_t previous, wchar_t character, long size, real scale, char const *name) = 0;
-	TEXT_ENGINE_SLOT(66);
+	virtual void add_font_character(wchar_t character, long size, real scale, char const *name, long bitmap_width, long bitmap_height, long bitmap_origin_y, void const *pixels, long row_bytes) = 0;
 	virtual void get_font_metrics(long size, real scale, char const *name, short *ascending, short *descending) = 0;
 #undef TEXT_ENGINE_SLOTS
 #undef TEXT_ENGINE_SLOT

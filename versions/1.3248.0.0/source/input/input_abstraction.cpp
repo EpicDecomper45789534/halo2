@@ -437,7 +437,7 @@ void input_abstraction_update_device_changes(unsigned long device_change_flags)
 			(system_milliseconds() - input_abstraction_globals.device_enumeration_startup_timer >= INPUT_DEVICE_ENUMERATION_TIME_MILLISECONDS ||
 			(time_of_first_device_insertion && system_milliseconds() - time_of_first_device_insertion >= INPUT_DEVICE_ENUMERATION_TIME_MILLISECONDS)))
 		{
-			bink_playback_stop_due_to_input_device_change();
+			wmv_playback_stop_due_to_input_device_change();
 		}
 
 		if (device_change_flags & DEVICES_REMOVED)

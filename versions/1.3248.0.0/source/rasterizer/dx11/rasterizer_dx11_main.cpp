@@ -1402,7 +1402,7 @@ void rasterizer_dispose(void)
 	rasterizer_globals.initialized= false;
 }
 
-bool bink_playback_in_progress(void);
+bool wmv_playback_in_progress(void);
 void rasterizer_synchronize_textures(void);
 void rasterizer_particles_frame_end(void);
 bool rasterizer_loading_screen_active(void);
@@ -1414,7 +1414,7 @@ extern bool g_is_allow_vsync;
 
 void rasterizer_present(bitmap_data *bitmap, bool force)
 {
-	if (bink_playback_in_progress())
+	if (wmv_playback_in_progress())
 	{
 		return;
 	}
@@ -1458,7 +1458,7 @@ bool shell_has_external_host(void);
 
 void rasterizer_apply_pending_settings(void)
 {
-	if (!bink_playback_in_progress())
+	if (!wmv_playback_in_progress())
 	{
 		if (g_rasterizer_begin_frame)
 		{
