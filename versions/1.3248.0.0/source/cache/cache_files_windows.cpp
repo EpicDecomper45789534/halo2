@@ -177,7 +177,7 @@ struct s_cache_file_globals
 	}
 
 	__declspec(noinline) s_cache_geometry *get_geometry(e_shared_resource_database_type type);
-	s_file_handle *get_file(e_shared_resource_database_type type);
+	__declspec(noinline) s_file_handle *get_file(e_shared_resource_database_type type);
 };
 
 static_assert(sizeof(s_cache_map) == 0x388);
@@ -192,6 +192,10 @@ static unsigned long const k_file_flag_overlapped = 0x40000000U;
 extern "C" __declspec(dllimport) HANDLE WINAPI CreateFileW(wchar_t const *path, DWORD desired_access, DWORD share_mode, void *security_attributes, DWORD creation_disposition, DWORD flags_and_attributes, HANDLE template_file);
 
 long cache_file_read_ex(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, bool blocking);
+
+long async_nb_read_position(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
+long async_comp_read_position(s_file_handle file, s_cache_file_compression_info const *compression_info, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done);
+bool shared_resource_database_is_external(e_shared_resource_database_type type);
 
 struct s_map_file_hash_data
 {
@@ -298,6 +302,72 @@ bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_hea
 
 	*out_header = &cache_file_globals.opened_map.header;
 	return true;
+}
+
+bool cache_file_open_scenario(char const *scenario_name, void *out_header)
+{
+	s_cache_map *map = &cache_file_globals.opened_map;
+	*(s_cache_file_header **)out_header = NULL;
+	bool opened = false;
+	unsigned long bytes_read = 0;
+	HANDLE file = cache_file_scenario_verify_get_file_handle(scenario_name);
+
+	if (file != INVALID_HANDLE_VALUE)
+	{
+		s_cache_file_header *header = &map->header;
+		if (!read_file_overlapped_blocking(file, header, sizeof(s_cache_file_header), &bytes_read, 0) || bytes_read != sizeof(s_cache_file_header))
+		{
+			error(_error_delayed, "### WARNING failed to read header for scenario '%s'", scenario_name);
+		}
+		else
+		{
+			map->cache_file_handle.handle = file;
+			if (!header->initialize_compression())
+			{
+				error(_error_delayed, "### WARNING failed to init compression info for scenario '%s'", scenario_name);
+			}
+			else if (!header->read_compression(map->cache_file_handle))
+			{
+				error(_error_delayed, "### WARNING failed to read compression info for scenario '%s'", scenario_name);
+			}
+			else
+			{
+				s_cache_geometry *geometry = &cache_file_globals.open_map_geometry;
+				if (!geometry->allocate(header->geometry_data_size))
+				{
+					error(_error_delayed, "### WARNING failed to allocate %d bytes for '%s' geometry cache; perf will suck", header->geometry_data_size, scenario_name);
+				}
+
+				bool success = false;
+				if (header->geometry_data_offset != NONE && header->geometry_data_size)
+				{
+					long length = header->geometry_data_size;
+					length = length < geometry->size ? length : geometry->size;
+					success = cache_file_blocking_read(NONE, header->geometry_data_offset, length, geometry->data);
+					if (!success)
+					{
+						geometry->size = 0;
+					}
+				}
+
+				if (!success)
+				{
+					error(_error_delayed, "### WARNING geometry load pronto failed for scenario '%s', perf will suck", scenario_name);
+				}
+
+				*(s_cache_file_header **)out_header = header;
+				opened = true;
+			}
+		}
+	}
+
+	if (!opened)
+	{
+		cache_file_scenario_verify_close_file_handle(file);
+		cache_file_globals.opened_map.close();
+	}
+
+	return opened;
 }
 
 long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
@@ -853,6 +923,62 @@ s_cache_file_compression_info const *cache_file_get_compression_info(s_file_hand
 		info = &header->compression_info;
 	}
 	return info;
+}
+
+long cache_file_read_ex(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, bool blocking)
+{
+	match_assert(THIS_FILE, 624, file_handle);
+
+	s_file_handle handle = *file_handle;
+	long task_id = NONE;
+
+	match_vassert(THIS_FILE, 630, 0 == (offset & CACHE_FILE_PAGE_SIZE_MASK), "offset must be positive multiple of CACHE_FILE_PAGE_SIZE when reading from the cache");
+	match_vassert(THIS_FILE, 631, 0 == (size & CACHE_FILE_PAGE_SIZE_MASK), "size must be positive multiple of CACHE_FILE_PAGE_SIZE when reading from the cache");
+
+	s_cache_file_compression_info const *compression_info = NULL;
+	e_shared_resource_database_type database_type = cache_file_resolve_shared_type(offset, tag_index);
+	bool is_compressed_read = offset != 0 && !shared_resource_database_is_external(database_type);
+
+	if (database_type != _shared_resource_database_type_none)
+	{
+		handle = *cache_file_globals.get_file(database_type);
+	}
+
+	offset = cache_file_offset_make_not_shared(offset, tag_index);
+
+	if (is_compressed_read)
+	{
+		compression_info = cache_file_get_compression_info(&handle);
+		if (!compression_info)
+		{
+			is_compressed_read = false;
+		}
+	}
+
+	if (!blocking)
+	{
+		if (is_compressed_read)
+		{
+			task_id = async_comp_read_position(handle, compression_info, buffer, size, offset, category, priority, bytes_read, completion_flag_reference);
+		}
+		else if (database_type == _shared_resource_database_type_bitmap)
+		{
+			task_id = async_nb_read_position(handle, buffer, size, offset, category, priority, bytes_read, completion_flag_reference);
+		}
+		else
+		{
+			task_id = async_read_position(handle, buffer, size, offset, category, priority, bytes_read, completion_flag_reference);
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 682, !is_compressed_read || !"No compression support - should be broken");
+		async_read_position_blocking(handle, buffer, size, offset, category, priority, bytes_read, completion_flag_reference);
+
+		match_assert(THIS_FILE, 689, *completion_flag_reference);
+	}
+
+	return task_id;
 }
 
 #endif // TAG_BUILD

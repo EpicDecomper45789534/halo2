@@ -10,11 +10,16 @@ class c_wrapped_array
 public:
 	c_wrapped_array() = default;
 
-	c_wrapped_array(t_type *elements, long element_count) :
-		m_element_count(element_count),
-		m_elements(elements)
+	c_wrapped_array(t_type *elements, long element_count)
+	{
+		set_elements(elements, element_count);
+	}
+
+	void set_elements(t_type *elements, long element_count)
 	{
 		match_assert(WRAPPED_ARRAYS_H, 231, element_count>=0);
+		m_elements = elements;
+		m_element_count = element_count;
 	}
 
 	bool valid_index(long index) const
