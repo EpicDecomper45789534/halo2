@@ -24,12 +24,6 @@ bool game_options_valid(void);
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\saved_games\\content_item.cpp"
 
-enum
-{
-	/* the film of a multiplayer game, new in MCC */
-	k_saved_film_saved_game_file_type = 13
-};
-
 /* ---------- code */
 
 /* nothing shows the names of these three */
@@ -343,7 +337,7 @@ long saved_game_file_type_from_halo3(long file_type)
 		result = _saved_game_file_type_game_variant_assault;
 		break;
 	case _saved_game_file_type_halo3_film:
-		result = k_saved_film_saved_game_file_type;
+		result = _saved_game_file_type_saved_film;
 		break;
 	case _saved_game_file_type_halo3_infection:
 		result = _saved_game_file_type_game_variant_race;
@@ -386,7 +380,7 @@ long saved_game_file_type_to_halo3(long file_type)
 	case _saved_game_file_type_game_variant_territories:
 		result = _saved_game_file_type_halo3_territories;
 		break;
-	case k_saved_film_saved_game_file_type:
+	case _saved_game_file_type_saved_film:
 		result = _saved_game_file_type_halo3_film;
 		break;
 	case _saved_game_file_type_game_variant_race:

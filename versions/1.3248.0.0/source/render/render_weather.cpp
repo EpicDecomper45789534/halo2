@@ -410,12 +410,11 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 			acceleration.k /= m_masses[i];
 		}
 
-		real_vector3d *move_speed = &m_move_speeds[i];
-		move_speed->i += (acceleration.i * 30.0f) * elapsed_time;
-		move_speed->j += (acceleration.j * 30.0f) * elapsed_time;
-		move_speed->k += (acceleration.k * 30.0f) * elapsed_time;
+		m_move_speeds[i].i = m_move_speeds[i].i + acceleration.i * 30.0f * elapsed_time;
+		m_move_speeds[i].j = m_move_speeds[i].j + acceleration.j * 30.0f * elapsed_time;
+		m_move_speeds[i].k = m_move_speeds[i].k + acceleration.k * 30.0f * elapsed_time;
 
-		if (magnitude3d(move_speed) > m_window_states[window_index].maximum_speeds[i])
+		if (magnitude3d(&m_move_speeds[i]) > m_window_states[window_index].maximum_speeds[i])
 		{
 			normalize3d(&m_move_speeds[i]);
 			scale_vector3d(&m_move_speeds[i], m_window_states[window_index].maximum_speeds[i], &m_move_speeds[i]);
