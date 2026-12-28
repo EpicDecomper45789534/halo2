@@ -384,6 +384,13 @@ void game_time_update(real world_dt, real *elapsed_game_dt, long *elapsed_game_t
 	game_time_globals->last_elapsed_ticks = (real)game_ticks_elapsed;
 }
 
+/* the name is a guess */
+
+real game_time_get_leftover_ticks(void)
+{
+	return game_time_globals->leftover_ticks;
+}
+
 real game_time_get_interpolation_delta(void)
 {
 	return PIN(game_time_globals->leftover_ticks, 0.0, 1.0);
@@ -536,6 +543,20 @@ __declspec(noinline) long game_tick_rate_scalar(void)
 long game_ticks_to_scaled_ticks(long ticks)
 {
 	return ticks * game_tick_rate_scalar();
+}
+
+/* the names of the next two are guesses */
+
+real game_seconds_round_up_to_ticks(real seconds)
+{
+	return ceilf(seconds / (1.0f / 30.0f)) * (1.0f / 30.0f);
+}
+
+long game_seconds_to_native_ticks_round(real seconds)
+{
+	real ticks = seconds * 30.0f;
+
+	return ticks >= 0.0f ? (long)(ticks + 0.5f) : (long)(ticks - 0.5f);
 }
 
 /* nothing calls it, the name is ours */

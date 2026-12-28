@@ -2202,6 +2202,22 @@ void player_positions_initialize(void)
 {
 }
 
+/* the name is a guess */
+
+void players_input_reset(void)
+{
+}
+
+/* so is this: simulation.cpp calls it */
+
+void players_notify_simulation_going_active(void)
+{
+}
+
+void player_positions_detach_from_map(void)
+{
+}
+
 void player_positions_dispose(void)
 {
 }
@@ -4684,6 +4700,18 @@ long user_index_from_player_index(long player_index)
 	}
 
 	return player->user_index;
+}
+
+/* nothing calls the next two, their names are guesses */
+
+bool player_has_custom_traits(long player_index)
+{
+	return false;
+}
+
+bool player_has_respawn_permission(long player_index)
+{
+	return true;
 }
 
 bool player_has_infinite_ammo(long player_index)

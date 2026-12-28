@@ -728,6 +728,54 @@ bool c_text_entry_widget_for_pregame_lobby::handle_event(s_event_record *event)
 	}
 }
 
+long c_text_entry_widget::find_command_end(long start_index)
+{
+	wchar_t const *string = get_text()->get_string();
+	long length = wcslen(string);
+	long last_index = length - 1;
+	long index = wcschr(string + start_index, L'/') - string;
+
+	if (index < 0)
+	{
+		return NONE;
+	}
+
+	while (index != NONE && index < last_index && string[index + 1] == L'#')
+	{
+		long end_index = index + 1;
+
+		while (string[end_index] == L'#')
+		{
+			end_index++;
+		}
+
+		if (string[end_index] == L'\0')
+		{
+			if ((length - index) % 2 == 0)
+			{
+				return NONE;
+			}
+
+			return last_index;
+		}
+
+		if ((end_index - index) % 2 != 0)
+		{
+			index = end_index - 1;
+			break;
+		}
+
+		index = wcschr(string + end_index, L'/') - string;
+
+		if (index <= 0)
+		{
+			index = NONE;
+		}
+	}
+
+	return index;
+}
+
 bool c_text_entry_widget_in_game::handle_event(s_event_record *event)
 {
 	bool handled = false;

@@ -61,6 +61,8 @@
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_text.cpp"
+#undef BUILD_STRING
+#define BUILD_STRING "untracked version"
 
 enum
 {
@@ -149,6 +151,7 @@ bool user_interface_squad_is_hosted_by_server();
 wchar_t get_gamepad_button_character(long button);
 s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, char unused, char button_index, string_id const *mouse_string_ids);
 static long wchar_hex_digit(wchar_t character);
+s_input_button_mapping get_control_button_prompt(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index);
 
 void parse_gametype_string(e_utf32 character, c_static_wchar_string<512> *text);
 void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *text);
@@ -1428,6 +1431,11 @@ void parse_matchmaking_game_countdown_string(e_utf32 character, c_static_wchar_s
 	match_vassert(THIS_FILE, 1331, false, "0 && \"code removal in progress\"");
 }
 
+void parse_new_content_available(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	text->clear();
+}
+
 void parse_map_load_percent(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	real progress = 0.0f;
@@ -1450,6 +1458,11 @@ void parse_name_of_player_who_last_delayed_countdown(e_utf32 character, c_static
 			text->set(player_configuration->name);
 		}
 	}
+}
+
+void parse_build_number_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	text->print(L"%hs %hs", " ", BUILD_STRING);
 }
 
 void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<512> *text)
@@ -1891,6 +1904,11 @@ void parse_hud_betrayer_string(e_utf32 character, c_static_wchar_string<512> *te
 	}
 }
 
+void parse_hud_scoreboard_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	new_hud_get_scoreboard_string(character, text);
+}
+
 void parse_game_engine_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long const k_storage_size = 20;
@@ -2029,6 +2047,68 @@ void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<512> *
 		break;
 	}
 	text->print(L"%d", blocks);
+}
+
+void parse_controller_stick_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	long player_index = player_index_from_user_index(render.user_index);
+
+	bool parsed = false;
+
+	if (player_index != NONE)
+	{
+		player_datum *player = DATUM_GET(player_data, player_index, player_datum);
+		if (player->controller_index != k_no_controller)
+		{
+			gamepad_input_preferences input_preferences;
+			input_abstraction_get_controller_preferences(player->controller_index, &input_preferences);
+			if (character == _unicode_private_use_stick_move)
+			{
+				s_input_button_mapping mapping;
+				mapping = input_abstraction_get_button_mapping(_extended_button_move_forward, NONE, NULL);
+				if (mapping.device == _input_device_mouse)
+				{
+					user_interface_global_string_get(_string_id_prompt_mouse, text);
+					g_replacements[replacement_count++] = mapping;
+					parsed = true;
+				}
+				else
+				{
+					mapping = get_control_button_prompt(&input_preferences, _extended_button_move_forward, text, 0, NONE);
+					g_replacements[replacement_count++] = mapping;
+					parsed = true;
+				}
+			}
+			else if (character == _unicode_private_use_stick_look)
+			{
+				s_input_button_mapping mapping;
+				gamepad_input_preferences first_controller_preferences;
+				input_abstraction_get_controller_preferences(_controller0, &first_controller_preferences);
+				mapping = input_abstraction_get_button_mapping(
+					first_controller_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_pitch_forward : _extended_button_mouse_pitch_forward,
+					NONE,
+					NULL);
+				if (!(mapping.device != _input_device_mouse))
+				{
+					user_interface_global_string_get(_string_id_prompt_mouse, text);
+					g_replacements[replacement_count++] = mapping;
+					parsed = true;
+				}
+				else
+				{
+					mapping = get_control_button_prompt(&input_preferences, _extended_button_gamepad_pitch_forward, text, 0, NONE);
+					g_replacements[replacement_count++] = mapping;
+					parsed = true;
+				}
+			}
+		}
+	}
+
+	if (!parsed)
+	{
+		wchar_t stick_string[4] = { 0 };
+		text->set(stick_string);
+	}
 }
 
 void parse_controller_verb_string(e_utf32 character, c_static_wchar_string<512> *text)
@@ -2475,7 +2555,25 @@ static void parse_weapon_set_string(e_utf32 character, c_static_wchar_string<512
 	user_interface_global_string_get(_string_id_normal, text);
 }
 
-static void parse_minute(e_utf32 character, c_static_wchar_string<512> *text)
+static void parse_day(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	unsigned short day = user_interface_get_day();
+	text->print(L"%d", day);
+}
+
+void parse_month(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	unsigned short month = user_interface_get_month();
+	text->print(L"%d", month);
+}
+
+void parse_year(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	unsigned short year = user_interface_get_year();
+	text->print(L"%d", year);
+}
+
+void parse_minute(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	unsigned short minute = user_interface_get_minute();
 	text->print(L"%02d", minute);

@@ -98,6 +98,7 @@ struct s_terminal_globals
 
 static bool terminal_update_input(real dt);
 static void terminal_update_output(real dt);
+void edit_text_insert_string(edit_text *edit, char const *string);
 static void terminal_remove_line(long line_index);
 static long terminal_new_line(void);
 
@@ -192,6 +193,16 @@ void terminal_gets_end(terminal_gets_state *state)
 	if (state == terminal_globals.input_state)
 	{
 		terminal_globals.input_state = NULL;
+	}
+}
+
+/* the name is a guess */
+
+void terminal_gets_insert_string(terminal_gets_state *state, char const *string)
+{
+	if (state == terminal_globals.input_state)
+	{
+		edit_text_insert_string(&terminal_globals.input_state->edit, string);
 	}
 }
 

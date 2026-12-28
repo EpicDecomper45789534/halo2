@@ -1848,6 +1848,13 @@ char const *user_interface_get_error_string(e_ui_error error_code)
 	return result;
 }
 
+/* the name is a guess */
+
+bool user_interface_modal_dialogs_allowed(void)
+{
+	return true;
+}
+
 unsigned long user_interface_milliseconds_at_last_event()
 {
 	return g_user_interface_globals.milliseconds_at_last_event;

@@ -1001,7 +1001,7 @@ struct s_object_header_datum
 bool game_globals_unknown_180c84f60(void);
 bool game_engine_is_special_variant(void);
 void game_campaign_results_stat_increment_pair(long player_index, long other_player_index);
-void game_campaign_results_unknown_180c88f40(long player_index, long object_index, byte flag, bool is_ally);
+void game_campaign_results_stat_record_kill(long player_index, long object_index, byte flag, bool is_ally);
 s_campaign_metagame_bucket const *object_get_metagame_bucket(long object_index);
 long object_get_ultimate_parent(long object_index);
 bool unit_is_in_vehicle(long unit_index);
@@ -1157,7 +1157,7 @@ bool game_incidents_should_suppress_kill(long player_index, long object_index, b
 	}
 	if (game_team_is_ally(player->configuration.team_index, unit->unit.team_index))
 	{
-		game_campaign_results_unknown_180c88f40(player_index, object_index, damage_flag, true);
+		game_campaign_results_stat_record_kill(player_index, object_index, damage_flag, true);
 		return true;
 	}
 	s_object_header_datum *header = (s_object_header_datum *)datum_get(object_header_data, object_index);
@@ -1473,7 +1473,7 @@ bool game_incidents_report_damage_kill_internal(long player_index, long victim_o
 	{
 		return false;
 	}
-	game_campaign_results_unknown_180c88f40(player_index, victim_object_index, damage_info, false);
+	game_campaign_results_stat_record_kill(player_index, victim_object_index, damage_info, false);
 	unsigned __int64 xuid;
 	if (!online_get_controller_xuid(player->controller_index, &xuid))
 	{

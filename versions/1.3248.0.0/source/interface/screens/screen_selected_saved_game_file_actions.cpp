@@ -272,6 +272,20 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	}
 }
 
+void c_saved_game_file_actions_list::edit_playlist(e_controller_index controller_index)
+{
+}
+
+void c_saved_game_file_actions_list::rename_playlist(e_controller_index controller_index)
+{
+	console_printf("do something intelligent here");
+}
+
+void c_saved_game_file_actions_list::delete_playlist(e_controller_index controller_index)
+{
+	console_printf("do something intelligent here");
+}
+
 void c_saved_game_file_actions_list::delete_variant(e_controller_index controller_index)
 {
 	long edit_variant_index = user_interface_get_edit_variant_index();

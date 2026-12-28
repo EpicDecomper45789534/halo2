@@ -323,6 +323,7 @@
 # 180c83c60 ?game_is_cooperative by Vista game_is_cooperative and the separate game_is_language_neutral wrapper
 # 180c83e40 ?game_is_language_neutral by Vista game_is_language_neutral wrapper of game_is_cooperative and direct references
 # 180c85320 ?game_playback_get by game_is_playback reading the same options field and game_playback_get in Vista
+# 180c8d3d0 ?game_results_get_final_player_skill_level by neighbours: between game_results_get_final_player_score and game_results_get_final_player_standing
 # 180c917d0 ?game_results_render by game_engine_render at 180ca3560
 # 180c98450 ?game_engine_dispose by game_engine system table 18179b4b0 slot 18179b4c0
 # 180c98880 ?game_engine_end_game_external by its place between game_engine_end_game and game_engine_end_round_internal and the call of game_engine_end_game
@@ -335,13 +336,18 @@
 # 180cac730 ?get_datum by game_engine_player_is_out at 180c9fa70 and game_engine_is_team_active at 180c9d080
 # 180cac740 ?get_datum by game_engine_player_is_nearby at 180c9f920 and get_hill_color at 180e1df50
 # 180cb28c0 ?player_appearance_initialize by game_results_get_final_player_appearance at 180c8d0c0 and 0c_hud_widget at 180fb9740
+# 180cb5220 ?player_has_custom_traits by the order of the names in the object: between player_has_bottomless_clip and player_has_infinite_ammo, name guessed
+# 180cb5270 ?player_has_respawn_permission by the order of the names in the object: between player_has_infinite_ammo and player_health_pack_screen_effect, name guessed
 # 180cb53a0 ?player_identifier_is_guest by game_results_finalize at 180c8c3d0 and matchmaking at 1810d7800, Vista player_identifier_is_guest returns false
+# 180cb5bc0 ?player_positions_detach_from_map by the order of the names in the object: between player_over_shield_screen_effect and player_positions_dispose
 # 180cb5bd0 ?player_positions_dispose by player_positions system table 18179c0e0 slot 18179c0f0
 # 180cb5be0 ?player_positions_dispose_from_old_map by player_positions system table 18179c0e0 slot 18179c100
 # 180cb5bf0 ?player_positions_dispose_from_old_structure_bsp by player_positions system table 18179c0e0 slot 18179c110
 # 180cb5c00 ?player_positions_initialize by player_positions system table 18179c0e0 slot 18179c0e8
 # 180cb5c10 ?player_positions_initialize_for_new_map by player_positions system table 18179c0e0 slot 18179c0f8
+# 180cbbd00 ?players_input_reset by the order of the names in the object: between players_initialize_for_saved_game and players_join_in_progress_allowed, name guessed
 # 180cbbd10 ?players_join_in_progress_allowed by c_simulation_world::update_authority_active, which calls it before the event of going active
+# 180cbf5b0 ?players_notify_simulation_going_active by its caller simulation_notify_going_active
 # 180cc1130 ?created by position between compare_files_by_total_size and debug_alloc_failed in debug memory code
 # 180cc3bf0 ?nonheap_hash_function by debug_memory_manager_initialize
 # 180cc3e90 ?upload_heap_dump_complete by the alphabetical order of the functions of its object
@@ -375,6 +381,8 @@
 # 180ce3ff0 ?input_get_gamepad_type by update at 180fdee30
 # 180ce4400 ?input_get_memory_units_last_change_time by position between get_key_name and get_mouse_state, provisional name
 # 180ce4440 ?input_get_raw_data_string by render_debug_clients at 180f15430
+# 180ce4e80 ?input_on_resume by its caller main_unknown_bb_end and the order of the object, name guessed
+# 180ce6160 ?input_vertical_blank_interrupt by the order of the names in the object: between input_choose_current_device and virtual_code_to_key_code
 # 180ce9340 ?event_valid by netdebug_initialize
 # 180ce93b0 ?event_wait_timeout by netdebug_process_next_task
 # 180ce9480 ?mutex_valid by errors_initialize and async_initialize
@@ -432,6 +440,8 @@
 # 180d3bb20 ?observer_dispose_from_old_map by game systems table at 18179b930
 # 180d3bb30 ?observer_dispose_from_old_structure_bsp by game systems table at 18179b940
 # 180d41400 ?valid_real_vector3d by observer_valid_camera_command at 180d40e40
+# 180d41870 ?hs_enumerate_ai_command_list_names by the order of the names in the object: between hs_enumerate_ai_names and hs_enumerate_ai_command_script_names
+# 180d437d0 ?hs_reset_time by the order of the names in the object: between hs_recompile and hs_scenario_postprocess
 # 180d44780 ?hs_data_to_void by hs_runtime_initialize at 180d47e20
 # 180d4a290 ?cinematic_dispose by cinematic system table 18179be60 slot 18179be70
 # 180d4a2a0 ?cinematic_dispose_from_old_map by cinematic system table 18179be60 slot 18179be80
@@ -493,6 +503,7 @@
 # 180d5ed90 ?what by std::exception virtual table slot 1
 # 180d5f420 ?game_time_get_last_elapsed_ticks by player_control_modify_desired_angles, between the functions of game_time.cpp
 # 180d5f850 ?game_time_dispose by game systems table at 18179b330
+# 180d709f0 ?halo_frame_interpolator_update_camera by the order of the names in the object: between halo_frame_interpolator_update_begin and halo_frame_interpolator_update_delta, name guessed
 # 180d7fce0 ?effects_handle_tag_changes by the alphabetical order of the functions of its object
 # 180d84370 ?breakable_surfaces_dispose by breakable_surfaces system table 18179b870 dispose slot
 # 180d84380 ?breakable_surfaces_dispose_from_old_map by breakable_surfaces system table 18179b870 dispose_from_old_map slot
@@ -869,6 +880,7 @@
 # 180e5e500 ??0?$c_static_flags by game_sound_calculate_obstruction at 180e5ec20
 # 180e6d160 ??0s_hs_unit_seat_mapping by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x104
 # 180e70eb0 ?hs_unit_seat_mappings_match by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x381
+# 180e70ee0 ?set_reference by the order of the names in the object: between hs_verify_source_offset and skip_whitespace, name guessed
 # 180e71240 ?cycles_per_second by order of names in stop_watch.cpp before 180e71280
 # 180e71250 ?cycles_per_second by order of names in stop_watch.cpp before 180e71280
 # 180e71260 ?cycles_per_second by order of names in stop_watch.cpp before 180e71280
@@ -1054,6 +1066,7 @@
 # 180f55c30 ?user_interface_controller_get_user_history by handle_signin_state and handle_event
 # 180f55ca0 ?user_interface_get_selected_campaign_guid by parse_mapname_string at 180f937d0
 # 180f55cb0 ?user_interface_get_selected_campaign_map_guid by parse_mapname_string at 180f937d0
+# 180f57470 ?user_interface_modal_dialogs_allowed by the order of the names in the object: between user_interface_milliseconds_at_last_event and user_interface_monitor_target_online_player_clan_search_task, name guessed
 # 180f57e40 ?user_interface_render_end by render_frame_pregame at 180f23750
 # 180f58080 ?user_interface_set_selected_campaign_id by user_interface_reset_game_settings at 180f5efc0 and c_single_player_level_list constructor at 180fa9bd0
 # 180f58090 ?user_interface_set_selected_campaign_map_id by user_interface_reset_game_settings at 180f5efc0 and single_player_level_selected at 180faa430
@@ -1174,6 +1187,7 @@
 # 180f7c150 ??0c_player_widget by caller 180fb8210
 # 180f7c250 ??0c_player_widget_representation by format_item at 180fbe4f0
 # 180f7c260 ??_Gc_player_widget by vtable 1818798a8 slot 0
+# 180f82ff0 ?first_person_weapons_dispose by its caller interface_dispose
 # 180f84280 ?$connect connect<c_screen_multiplayer_pregame_lobby> by its place directly before the constructor 180f842b0
 # 180f842a0 ??0?$c_static_wchar_string by load at 180fb7ac0
 # 180f84600 ~c_slot2<c_screen_multiplayer_pregame_lobby> by owner 180f842b0 unwind 181c1c658 state 8 cleanup 1815fd870
@@ -1188,10 +1202,12 @@
 # 180f85630 ?get_text by vtable 18187db70 slot 19
 # 180f87600 ?receive by vtable 18187dc38 slot 0
 # 180f879c0 start_game by lobby button handler 180f84980, user_interface_start_game retained as a shell alias
+# 180f88e40 ?update_background by the order of the names in the object: between update and update_buttons, name guessed
 # 180f8c770 ?handle_event by vtable 18187eaf8 slot 12
 # 180f8cd30 ?h2a2_hud_set_state_text by caller 180102120
 # 180f8e880 ?hud_get_icon_string by order of names between hud_dropped_weapon and hud_get_item_string
 # 180f8e890 ?hud_get_item_string by order of names between hud_get_icon_string and hud_globals_get
+# 180f92e20 ?user_interface_single_player_level_load_render_magic_in_progress by the order of the names in the object: between user_interface_setup_and_launch_campaign_game and user_interface_splitscreen_title_safe_calculate_render_offsets
 # 180f95d30 ??_Gc_user_interface_text by vtable 1818813e0 slot 0
 # 180f96f20 ?strip_private_use_characters by neighbours: the functions of this file stand in alphabetical order, this one between set_tab_stops and user_interface_parse_normal_string
 # 180f977d0 ?user_interface_text_make_safe by neighbours: the functions of this file stand in alphabetical order, this one between user_interface_text_compute_bounds and wchar_hex_digit
@@ -1272,8 +1288,16 @@
 # 180fb0c10 ??_Gc_screen_player_profile_edit by vtable 181885e38 slot 0
 # 180fb0c60 ??_Gc_screen_variant_editing_options by vtable 181885c80 slot 0
 # 180fb0d30 ??_Gc_virtual_keyboard_button by vtable 181885a70 slot 0
+# 180fb1900 ?done_context_dot_command by the order of the names in the object: between done and done_context_edit_player_profile_name
+# 180fb1a10 ?done_context_edit_playlist_name by the order of the names in the object: between done_context_edit_player_profile_name and done_context_edit_variant_name
+# 180fb1a20 ?done_context_edit_saved_film_name by the order of the names in the object: between done_context_edit_player_profile_name and done_context_edit_variant_name
+# 180fb2050 ?done_context_new_playlist_name by the order of the names in the object: between done_context_new_player_profile_name_from_start_screen and done_context_new_variant_name
+# 180fb2060 ?done_context_new_saved_film_name by the order of the names in the object: between done_context_new_player_profile_name_from_start_screen and done_context_new_variant_name
+# 180fb3a40 ?message_verification_update by the order of the names in the object: between load and move_insertion_point
+# 180fb43b0 ?string_verification_finished by the order of the names in the object: between shift_selected and symbols_selected, name guessed
 # 180fb55c0 ?set_destinations by handle_event at 180fa3e60 plus text entry callers at 180fa4680 and 180fa4d10
 # 180fb55d0 ?can_send by Vista sender can_send returns true, sole such stub between set_destinations at 180fb55c0 and receiver constructor at 180fb55e0
+# 180fb5a50 ?unused by the last function without a place in user_interface_text_chat_receiver.cpp
 # 180fb6350 ??_Gc_button_widget by vtable 181886778 slot 0
 # 180fb6670 ?can_receive_mouse_focus by vtable 181886778 slot 18
 # 180fb7340 ??_Gc_screen_squad_join_progress_dialog by vtable 181886940 slot 0
@@ -1487,8 +1511,11 @@
 # 180fcc2b0 ??1c_saved_game_file_actions_list by caller 180fcc320
 # 180fcc320 ??_Gc_saved_game_file_actions_list by vtable 18188cdf8 slot 0
 # 180fcc360 ??_Gc_screen_saved_game_file_actions by vtable 18188ced0 slot 0
+# 180fcc4b0 ?delete_playlist by the order of the names in the object: between delete_player_profile_ok and delete_variant
+# 180fcc660 ?edit_playlist by the order of the names in the object: between edit_player_profile and edit_variant
 # 180fcc7f0 ?get_list_item_array_count by vtable 18188cdf8 slot 23
 # 180fcd0f0 ?receive by vtable 18188cde8 slot 0
+# 180fcd200 ?rename_playlist by the order of the names in the object: between rename_player_profile and rename_variant
 # 180fcd6b0 ~c_slot2<c_custom_game_profile_list> by owner 180fcd390 unwind 181c24df8 state 2 cleanup 1815ff9c0
 # 180fcd6c0 ??1c_custom_game_profile_list by caller 180fcd730
 # 180fcd730 ??_Gc_custom_game_profile_list by vtable 18188d6c8 slot 0
@@ -3213,8 +3240,8 @@
 180100bf0    - f ?movie_stop_notify_180100bf0@@YAXXZ
 1801124c0    - f ?shell_notify_map_initialized@@YAXXZ
 18011fa30    - f fprintf
-180121840    - f ?to_string@s_halo_guid@@QEBA?AUs_std_string@@XZ
 180121840    - f ?to_string@s_mcc_guid_str@@QEBA?AUs_std_string@@XZ
+180121840    - f ?to_string@s_halo_guid@@QEBA?AUs_std_string@@XZ
 180121910    - f ??0s_mcc_game_variant_sub@@QEAA@XZ
 180121910    - f ??0s_main_game_launch_data@@QEAA@XZ
 180121930    - f ??0s_mcc_fileshare_metadata@@QEAA@XZ
@@ -5887,18 +5914,21 @@
 180c881e0 1050 game/game_results.cpp ?fixup_player_machine_references@c_game_results@@QEAAXXZ
 180c88600  115 game/game_results.cpp ?game_results_record_distance_driven@@YAXJM@Z
 180c88680  115 game/game_results.cpp ?game_results_record_distance_walked@@YAXJM@Z
+180c88700  472 game/game_results.cpp ?game_campaign_results_stat_synchronize_all_counts@@YAXXZ
+180c888e0   54 game/game_results.cpp ?game_campaign_results_stat_synchronize_player_count@@YAXJ@Z
 180c88920   73 game/game_results.cpp ?game_campaign_results_stat_reset_if_invalid@@YAXXZ
 180c88970   32 game/game_results.cpp ?game_campaign_results_stat_dispose_from_old_map@@YAXXZ
-180c88990    - f ?game_campaign_postgame_update@@YAXXZ
+180c88990 1016 game/game_results.cpp ?game_campaign_postgame_update@@YAXXZ
 180c88d90  142 game/game_results.cpp ?game_campaign_results_stat_initialize_for_new_map@@YAXXZ
 180c88e20  148 game/game_results.cpp ?game_campaign_results_stat_increment_player_count@@YAXJ@Z
 180c88ec0  125 game/game_results.cpp ?game_campaign_results_stat_increment_pair@@YAXJJ@Z
+180c88f40  309 game/game_results.cpp ?game_campaign_results_stat_record_kill@@YAXJJE_N@Z
 180c88f40    - f ?game_campaign_results_unknown_180c88f40@@YAXJJE_N@Z
 180c89080  157 game/game_results.cpp ?game_results_apply_incremental_statistics_update@@YAXPEBUs_integer_statistic_update@@JPEAUs_integer_statistic@@J@Z
 180c89120 7492 game/game_results.cpp ?game_results_apply_incremental_update@@YAXPEAUs_game_results_incremental@@PEBUs_game_results_incremental_update@@@Z
 180c8ae70  296 game/game_results.cpp ?game_results_calculate_incremental_statistics_update@@YA_NPEBUs_integer_statistic@@0JPEAUs_integer_statistic_update@@J@Z
 180c8afa0 3074 game/game_results.cpp ?game_results_calculate_incremental_update@@YAXPEBUs_game_results_incremental@@0PEAUs_game_results_incremental_update@@@Z
-180c8bbb0    - f ?postgame_results_finalize_slayer_medal@@YAXPEAUs_postgame_game_results@@@Z
+180c8bbb0  615 game/game_results.cpp ?postgame_results_finalize_slayer_medal@@YAXPEAUs_postgame_game_results@@@Z
 180c8be20  188 game/game_results.cpp ?game_results_clear@@YAXXZ
 180c8bee0  462 game/game_results.cpp ?game_results_damage_statistic_increment@@YAXJW4e_game_results_damage_statistic@@W4e_game_results_tracked_damage_type@@J@Z
 180c8c0b0  167 game/game_results.cpp ?game_results_dispose@@YAXXZ
@@ -5912,6 +5942,7 @@
 180c8d1f0  146 game/game_results.cpp ?game_results_get_final_player_identifier@@YAPEAUs_player_identifier@@J@Z
 180c8d290  151 game/game_results.cpp ?game_results_get_final_player_name@@YAPEA_WJ@Z
 180c8d330  145 game/game_results.cpp ?game_results_get_final_player_score@@YAJJ@Z
+180c8d3d0    6 game/game_results.cpp ?game_results_get_final_player_skill_level@@YAJJ@Z
 180c8d3e0  576 game/game_results.cpp ?game_results_get_final_player_standing@@YAJJ@Z
 180c8d620  206 game/game_results.cpp ?game_results_get_final_player_team_index@@YAJJ@Z
 180c8d6f0  537 game/game_results.cpp ?game_results_get_final_player_vs_player_statistic@@YAJJJW4e_game_results_player_vs_player_statistic@@@Z
@@ -5983,6 +6014,7 @@
 180c948c0  115 game/game_engine.cpp ??A?$c_static_array@Us_player_state_data@@$03@@QEAAAEAUs_player_state_data@@J@Z
 180c94940  115 game/game_engine.cpp ??A?$c_static_array@Us_player_waypoint_data@@$0BA@@@QEAAAEAUs_player_waypoint_data@@J@Z
 180c949c0  115 game/game_engine_territories.cpp ??A?$c_static_array@Us_territories_player_data@@$0BA@@@QEAAAEAUs_territories_player_data@@J@Z
+180c94a40    - f ?game_engine_award_medal@@YAXJW4e_game_results_medal@@@Z
 180c94a50 3578 game/game_engine.cpp ?build_in_game_score_data@@YAXJPEAUs_score_data@@M@Z
 180c95850 2228 game/game_engine.cpp ?build_player_row@@YAXPEBTpoint2d@@MJPEB_W1JJJ_N22PEBTreal_rgb_color@@2PEAUs_player_row@s_score_data@@PEAU4@@Z
 180c96110 1150 game/game_engine.cpp ?build_team_row@@YAXPEBTpoint2d@@MPEB_WJJJPEBTreal_rgb_color@@_NPEAUs_team_row@s_score_data@@PEAU4@@Z
@@ -6349,7 +6381,9 @@
 180cb5160   55 game/players.cpp ?player_handle_weapon_added@@YAXJF@Z
 180cb51a0   55 game/players.cpp ?player_handle_weapon_put_away@@YAXJF@Z
 180cb51e0   49 game/players.cpp ?player_has_bottomless_clip@@YA_NJ@Z
+180cb5220    3 game/players.cpp ?player_has_custom_traits@@YA_NJ@Z
 180cb5230   49 game/players.cpp ?player_has_infinite_ammo@@YA_NJ@Z
+180cb5270    3 game/players.cpp ?player_has_respawn_permission@@YA_NJ@Z
 180cb5280  115 game/players.cpp ?player_health_pack_screen_effect@@YAXJ@Z
 180cb5300  153 game/players.cpp ?player_identifier_get_string@@YAPEBDPEBUs_player_identifier@@@Z
 180cb53a0    3 game/players.cpp ?player_identifier_is_guest@@YA_NPEBUs_player_identifier@@@Z
@@ -6369,6 +6403,7 @@
 180cb5940  348 game/players.cpp ?player_new@@YAJJPEBUgame_player_options@@@Z
 180cb5aa0   92 game/players.cpp ?player_notify_vehicle_ejection_finished@@YAXJ@Z
 180cb5b00  192 game/players.cpp ?player_over_shield_screen_effect@@YAXJ@Z
+180cb5bc0    3 game/players.cpp ?player_positions_detach_from_map@@YAXXZ
 180cb5bd0    3 game/players.cpp ?player_positions_dispose@@YAXXZ
 180cb5be0    3 game/players.cpp ?player_positions_dispose_from_old_map@@YAXXZ
 180cb5bf0    3 game/players.cpp ?player_positions_dispose_from_old_structure_bsp@@YAXXZ
@@ -6424,6 +6459,7 @@
 180cbbb40  268 game/players.cpp ?players_initialize_for_new_map@@YAXXZ
 180cbbc50    3 game/players.cpp ?players_initialize_for_new_structure_bsp@@YAXXZ
 180cbbc60  151 game/players.cpp ?players_initialize_for_saved_game@@YAXJ@Z
+180cbbd00    3 game/players.cpp ?players_input_reset@@YAXXZ
 180cbbd10    3 game/players.cpp ?players_join_in_progress_allowed@@YA_NXZ
 180cbbd20   69 game/players.cpp ?players_next_active_user@@YAJJ@Z
 180cbbd70 3805 game/players.cpp ?players_remap_local_machine@@YAXPEBUs_machine_identifier@@PEBUs_game_options_player@@@Z
@@ -6433,7 +6469,7 @@
 180cbdb10  300 game/players.cpp ?players_store_persistent_weapon@@YAXJPEAUs_persistent_campaign_weapon@@@Z
 180cbdc40 3425 game/players.cpp ?players_update_after_game@@YAXPEBUsimulation_update@@@Z
 180cbe9b0 3057 game/players.cpp ?players_update_before_game@@YAXPEBUsimulation_update@@@Z
-180cbf5b0    - f ?players_notify_simulation_going_active@@YAXXZ
+180cbf5b0    3 game/players.cpp ?players_notify_simulation_going_active@@YAXXZ
 180cbf5c0   12 game/players.cpp ?players_user_active_count@@YAJXZ
 180cbf5d0  125 game/players.cpp ?players_user_is_active@@YA_NJ@Z
 180cbf650  215 game/players.cpp ?players_validate_configuration@@YAXXZ
@@ -7020,6 +7056,7 @@
 180ce4d10   82 input/input_windows.cpp ?input_update_devices@@YAXXZ
 180ce4d70  120 input/input_windows.cpp ?input_mouse_button_ticks_down@@YAEF@Z
 180ce4df0  136 input/input_windows.cpp ?input_mouse_button_msec_down@@YAGF@Z
+180ce4e80    3 input/input_windows.cpp ?input_on_resume@@YAXXZ
 180ce4e80    - f ?main_unknown_180ce4e80@@YAXXZ
 180ce4e90  130 input/input_windows.cpp ?input_peek_key@@YA_NPEAUkey_stroke@@@Z
 180ce4f20    5 input/input_windows.cpp ?input_unacquire_mouse@@YAXXZ
@@ -7036,6 +7073,7 @@
 180ce5cc0  576 input/input_windows.cpp ?input_update_rumblers@@YAXXZ
 180ce5f00  477 input/input_windows.cpp ?input_set_mouse_cooperative_level@@YA_N_N@Z
 180ce60e0  118 input/input_windows.cpp ?input_choose_current_device@@YAXXZ
+180ce6160    3 input/input_windows.cpp ?input_vertical_blank_interrupt@@YAXXZ
 180ce6170   36 input/input_windows.cpp ?virtual_code_to_key_code@@YAFE@Z
 180ce61a0  271 input/input_windows.cpp ?key_code_to_virtual_code@@YAEF@Z
 180ce62b0   20 input/input_windows.cpp ?input_show_cursor@@YAX_N@Z
@@ -7308,7 +7346,9 @@
 180cf7080   42 game/game_incidents.cpp ?game_is_mcc_map_42@@YA_NXZ
 180cf70b0  708 game/game_incidents.cpp ?player_award_achievement@@YA_NJJ@Z
 180cf7380  106 game/game_incidents.cpp ?cinematic_set_unknown_display_option@@YAX_N@Z
+180cf76e0    - f ?game_incidents_notify_05@@YA_NJJEJ@Z
 180cf79b0  283 game/game_incidents.cpp ?game_incidents_notify_assists@@YA_NJ@Z
+180cf7d30    - f ?game_incidents_notify_kills@@YA_NJJE@Z
 180cf7fc0  300 game/game_incidents.cpp ?main_game_unknown_180cf7fc0@@YAXXZ
 180cf80f0   66 game/game_incidents.cpp ?game_state_notify_checkpoint_revert@@YAXXZ
 180cf80f0    - f ?game_state_unknown_180cf80f0@@YAXXZ
@@ -7316,6 +7356,7 @@
 180cf8190  119 game/game_incidents.cpp ?h2a2_sub_180cf8190@@YAXXZ
 180cf8210  153 game/game_incidents.cpp ?h2a2_sub_180cf8210@@YAX_N@Z
 180cf82b0  268 game/game_incidents.cpp ?game_incidents_notify_35@@YA_NJ@Z
+180cf83c0    - f ?game_incidents_notify_43@@YA_NJJJE@Z
 180cf8750  315 game/game_incidents.cpp ?game_incidents_notify_44@@YA_NJ@Z
 180cf8890  246 game/game_incidents.cpp ?game_incidents_report_damage_kill@@YA_NJJJEJ@Z
 180cf8990    - f ?game_incidents_report_damage_kill_internal@@YA_NJJEJ_N@Z
@@ -8046,6 +8087,7 @@
 180d41640   45 hs/hs.cpp ?hs_enumerate_script_names@@YAXXZ
 180d41670  185 hs/hs.cpp ?hs_enumerate_variable_names@@YAXXZ
 180d41730  315 hs/hs.cpp ?hs_enumerate_ai_names@@YAXXZ
+180d41870    3 hs/hs.cpp ?hs_enumerate_ai_command_list_names@@YAXXZ
 180d41880  275 hs/hs.cpp ?hs_enumerate_ai_command_script_names@@YAXXZ
 180d419a0  209 hs/hs.cpp ?hs_enumerate_ai_behavior_names@@YAXXZ
 180d41a80   45 hs/hs.cpp ?hs_enumerate_starting_profile_names@@YAXXZ
@@ -8082,6 +8124,7 @@
 180d43420  465 hs/hs.cpp ?hs_node_gc@@YAXXZ
 180d43600  443 hs/hs.cpp ?hs_rebuild_and_compile@@YAXPEADJ@Z
 180d437c0    8 hs/hs.cpp ?hs_recompile@@YAXXZ
+180d437d0    5 hs/hs.cpp ?hs_reset_time@@YAXJ@Z
 180d437e0    - f ?hs_scenario_postprocess@@YA_N_N@Z
 180d43a10   42 hs/hs.cpp ?hs_seconds_to_ticks@@YAJM@Z
 180d43a40   20 hs/hs.cpp ?hs_ticks_to_game_ticks@@YAJJ@Z
@@ -8457,7 +8500,9 @@
 180d5edb0  113 game/game_time.cpp ?game_time_set_rally_point@@YAXXZ
 180d5edb0    - f ?main_unknown_180d5edb0@@YAXXZ
 180d5ee30  168 game/game_time.cpp ?game_seconds_integer_to_ticks@@YAJJ@Z
+180d5eee0   30 game/game_time.cpp ?game_seconds_round_up_to_ticks@@YAMM@Z
 180d5ef00   68 game/game_time.cpp ?game_seconds_to_scaled_ticks@@YAJM@Z
+180d5ef50   42 game/game_time.cpp ?game_seconds_to_native_ticks_round@@YAJM@Z
 180d5ef80   55 game/game_time.cpp ?game_seconds_to_ticks_ceil@@YAJM@Z
 180d5efc0  184 game/game_time.cpp ?game_seconds_to_ticks_real@@YAMM@Z
 180d5f080  226 game/game_time.cpp ?game_seconds_to_ticks_round@@YAJM@Z
@@ -8474,6 +8519,7 @@
 180d5f850    3 game/game_time.cpp ?game_time_dispose@@YAXXZ
 180d5f860   28 game/game_time.cpp ?game_time_dispose_from_old_map@@YAXXZ
 180d5f880  107 game/game_time.cpp ?game_time_get@@YAJXZ
+180d5f8f0   13 game/game_time.cpp ?game_time_get_leftover_ticks@@YAMXZ
 180d5f900  106 game/game_time.cpp ?game_time_get_paused@@YA_NXZ
 180d5f970   34 game/game_time.cpp ?game_time_get_safe_in_seconds@@YAMXZ
 180d5f9a0  176 game/game_time.cpp ?game_time_get_speed@@YAMXZ
@@ -8648,6 +8694,7 @@
 180d705d0  363 main/halo_frame_interpolator.cpp ?halo_frame_interpolator_store_first_person_weapon_nodes@@YAXJJJPEBUreal_matrix4x3@@J@Z
 180d70740  520 main/halo_frame_interpolator.cpp ?halo_frame_interpolator_store_object_data@@YAXJPEBUreal_matrix4x3@@JPEBTreal_point3d@@PEBTreal_vector3d@@211@Z
 180d70950  154 main/halo_frame_interpolator.cpp ?halo_frame_interpolator_update_begin@@YAXXZ
+180d709f0    3 main/halo_frame_interpolator.cpp ?halo_frame_interpolator_update_camera@@YAXXZ
 180d70a00   22 main/halo_frame_interpolator.cpp ?halo_frame_interpolator_update_delta@@YAXXZ
 180d70a20  494 main/halo_frame_interpolator.cpp ?halo_frame_interpolator_update_end@@YAXXZ
 180d70c10  155 main/halo_frame_interpolator.cpp ?clear_frame_data@@YAXPEAUs_frame_data@@@Z
@@ -9844,10 +9891,10 @@
 180de8d70  160 game/player_vibration.cpp ?rumble_get@@YAPEAUplayer_rumble_datum@@J@Z
 180de8e10   36 game/player_vibration.cpp ?rumble_initialize@@YAXXZ
 180de8e40  190 game/player_vibration.cpp ?rumble_initialize_for_new_map@@YAXXZ
-180de8f00    - f ?rumble_player_clear@@YAXJ@Z
+180de8f00  155 game/player_vibration.cpp ?rumble_player_clear@@YAXJ@Z
 180de8fa0   23 game/player_vibration.cpp ?rumble_player_clear_scripted_effect@@YAXXZ
 180de8fc0   56 game/player_vibration.cpp ?rumble_player_continuous@@YAXJMM@Z
-180de9000    - f ?rumble_player_impulse@@YAXJJJM@Z
+180de9000  313 game/player_vibration.cpp ?rumble_player_impulse@@YAXJJJM@Z
 180de9140   16 game/player_vibration.cpp ?rumble_player_set_scripted_scale@@YAXM@Z
 180de9150   24 game/player_vibration.cpp ?rumble_player_set_scripted_values@@YAXMM@Z
 180de9170  497 game/player_vibration.cpp ?rumble_update@@YAXM@Z
@@ -10238,7 +10285,7 @@
 180e01460  449 game/game_statborg.cpp ?apply_statborg_update@c_game_statborg@@QEAA_NKJPEBX@Z
 180e01630   16 game/game_statborg.cpp ?build_statborg_baseline@c_game_statborg@@QEAAXJPEAX@Z
 180e01640  659 game/game_statborg.cpp ?build_statborg_update@c_game_statborg@@QEAAXPEAKJPEAX@Z
-180e018e0    - f ?game_campaign_record_kill@@YAXJJJFE@Z
+180e018e0  354 game/game_statborg.cpp ?game_campaign_record_kill@@YAXJJJFE@Z
 180e01a50  156 game/game_statborg.cpp ?clear_player_stats@c_game_statborg@@QEAAXJ@Z
 180e01af0  102 game/game_statborg.cpp ?get_player_comeback_kill@c_game_statborg@@QEAA_NJ@Z
 180e01b60  347 game/game_statborg.cpp ?get_player_full_score@c_game_statborg@@QEAAFJ@Z
@@ -12392,6 +12439,7 @@
 180e70bf0  696 hs/hs_compile.cpp ?hs_tokenize_nonprimitive@@YAXPEAUhs_tokenizer@@J@Z
 180e70eb0   10 hs/hs_compile.cpp ?hs_unit_seat_mappings_match@@YA_NAEBUs_hs_unit_seat_mapping@@0@Z
 180e70ec0   32 hs/hs_compile.cpp ?hs_verify_source_offset@@YA_NJ@Z
+180e70ee0    3 hs/hs_compile.cpp ?set_reference@@YAXPEAJJ@Z
 180e70ef0  418 hs/hs_compile.cpp ?skip_whitespace@@YAXPEAPEAD@Z
 180e710a0  107 hs/hs_compile.cpp ?string_list_find@@YAFPEBDFQEAPEBD@Z
 180e71110  294 hs/hs_compile.cpp ?tag_data_get_address@@YAPEAXPEBUtag_data@@@Z
@@ -12441,10 +12489,13 @@
 180e72e60    8 physics/havok_memory_cleanup.cpp ?havok_simulation_island_cleanup_resources_dispose_from_old_structure_bsp@@YAXXZ
 180e72e70  813 physics/havok_memory_cleanup.cpp ?islandActivatedCallback@hkIslandAgentCleanupListener@@UEAAXPEAVhkSimulationIsland@@@Z
 180e731a0  246 physics/havok_memory_cleanup.cpp ?islandDeactivatedCallback@hkIslandAgentCleanupListener@@UEAAXPEAVhkSimulationIsland@@@Z
+180e732a0   26 game/materials.cpp ??0c_global_material_type@@QEAA@PEBUs_game_globals@@W4string_id@@@Z
+180e732c0   51 game/materials.cpp ??0c_global_material_type@@QEAA@W4string_id@@@Z
 180e73300  231 game/materials.cpp ?get_material@c_global_material_type@@QEAAPEAUs_global_material_definition@@PEBUs_game_globals@@@Z
 180e733f0   32 game/materials.cpp ?global_get_material@@YAPEAUs_global_material_definition@@Vc_global_material_type@@@Z
 180e73410   27 game/materials.cpp ?global_get_material_internal@@YAPEAUs_global_material_definition@@PEBUs_game_globals@@Vc_global_material_type@@@Z
 180e73430   51 game/materials.cpp ?global_material_name_resolve@@YA?AVc_global_material_type@@W4string_id@@@Z
+180e73470   26 game/materials.cpp ?global_material_name_resolve_internal@@YA?AVc_global_material_type@@PEBUs_game_globals@@W4string_id@@@Z
 180e73490   58 game/materials.cpp ?global_name_get_material@@YAPEAUs_global_material_definition@@W4string_id@@@Z
 180e734d0  329 game/materials.cpp ?object_get_default_material@@YA?AVc_global_material_type@@J@Z
 180e73620  175 game/materials.cpp ?resolve_material_name@c_global_material_type@@AEAAFPEBUs_game_globals@@W4string_id@@@Z
@@ -13308,6 +13359,7 @@
 180ebc780  111 hs/hs_library_external.cpp ?hs_players@@YAJXZ
 180ebc7f0  303 hs/hs_library_external.cpp ?hs_position_predict@@YAXMMM@Z
 180ebc920   15 hs/hs_library_external.cpp ?hs_print@@YAXPEBD@Z
+180ebc930    7 hs/hs_library_external.cpp ?hs_projectile_set_damage_effect_override@@YAXJ@Z
 180ebc940   39 hs/hs_library_external.cpp ?hs_shader_predict@@YAXJ@Z
 180ebc970  147 hs/hs_library_external.cpp ?hs_teleport_players_not_in_trigger_volume@@YAXFF@Z
 180ebca10  203 hs/hs_library_external.cpp ?hs_trigger_volume_test_objects@@YA_NFJ_N@Z
@@ -14543,6 +14595,7 @@
 180f57440   12 interface/user_interface.cpp ?user_interface_main_menu_music_fade_out_progress@@YAMXZ
 180f57450    7 interface/user_interface.cpp ?user_interface_milliseconds@@YAKXZ
 180f57460    7 interface/user_interface.cpp ?user_interface_milliseconds_at_last_event@@YAKXZ
+180f57470    3 interface/user_interface.cpp ?user_interface_modal_dialogs_allowed@@YA_NXZ
 180f57480  856 interface/user_interface.cpp ?user_interface_online_processes_update@@YAXXZ
 180f577e0  224 interface/user_interface.cpp ?user_interface_prepare_for_tag_reload@@YAXXZ
 180f578c0  221 interface/user_interface.cpp ?user_interface_process_one_event@@YA_NPEAUs_event_record@@@Z
@@ -14585,6 +14638,7 @@
 180f58b30    9 interface/screens/screen_error_dialog.cpp ??1?$c_slot2@Vc_error_dialog_ok_cancel_list@@PEAUs_event_record@@J@@QEAA@XZ
 180f58b40   46 interface/screens/screen_press_start_introduction.cpp ??1c_button_widget@@UEAA@XZ
 180f58b70  101 interface/screens/screen_error_dialog.cpp ??1c_error_dialog_ok_cancel_list@@UEAA@XZ
+180f58be0    5 interface/screens/screen_error_dialog.cpp ??1c_screen_error_dialog@@UEAA@XZ
 180f58bf0   52 interface/screens/screen_error_dialog.cpp ??_Gc_error_dialog_ok_cancel_list@@UEAAPEAXI@Z
 180f58c30   52 interface/screens/screen_error_dialog.cpp ??_Gc_screen_error_dialog@@UEAAPEAXI@Z
 180f58c70  114 interface/screens/screen_error_dialog.cpp ??_Gc_screen_error_dialog_ok@@UEAAPEAXI@Z
@@ -14662,6 +14716,7 @@
 180f5c020   13 interface/user_interface_networking.cpp ?user_interface_available_squads_initialize@@YA_N_NPEBUs_network_search_criteria@@@Z
 180f5c030    5 interface/user_interface_networking.cpp ?user_interface_available_squads_is_search_complete@@YA_NXZ
 180f5c040   74 interface/user_interface_networking.cpp ?user_interface_available_squads_iterate@@YAJJ@Z
+180f5c090    5 interface/user_interface_networking.cpp ?user_interface_available_squads_set_active@@YAX_N@Z
 180f5c0a0    3 interface/user_interface_networking.cpp ?user_interface_squad_can_communicate_with_player@@YA_NJ@Z
 180f5c0b0  407 interface/user_interface_networking.cpp ?user_interface_squad_get_map_download_status@@YA?AW4e_squad_map_download_status@@XZ
 180f5c250   29 interface/user_interface_networking.cpp ?user_interface_create_new_squad@@YA_N_N0@Z
@@ -14674,7 +14729,7 @@
 180f5c350    5 interface/user_interface_networking.cpp ?user_interface_squad_get_server_name@@YAPEB_WXZ
 180f5c360  660 interface/user_interface_networking.cpp ?user_interface_game_settings_restore_preferred_map_and_game@@YA_NXZ
 180f5c600   54 interface/user_interface_networking.cpp ?user_interface_game_settings_set_campaign_difficulty@@YA_NF@Z
-180f5c640    - f ?user_interface_game_settings_set_default_map@@YA_NXZ
+180f5c640  221 interface/user_interface_networking.cpp ?user_interface_game_settings_set_default_map@@YA_NXZ
 180f5c720  274 interface/user_interface_networking.cpp ?user_interface_game_settings_set_default_game_variant@@YA_NXZ
 180f5c840  193 interface/user_interface_networking.cpp ?user_interface_game_settings_set_game_variant@@YA_NPEBUs_game_variant@@PEBUs_mcc_game_variant@@@Z
 180f5c910  237 interface/user_interface_networking.cpp ?user_interface_game_settings_set_map@@YA_NAEBUs_halo_guid@@0@Z
@@ -14692,6 +14747,7 @@
 180f5d3f0  242 interface/user_interface_networking.cpp ?user_interface_squad_is_player_downloading_map@@YA_NJ@Z
 180f5d4f0   19 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_coop@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d510   21 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_custom@@YA_NW4e_active_multiplayer_mode@@@Z
+180f5d530    7 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_matchmaking@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d540    7 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_splitscreen@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d550   10 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_system_link@@YA_NW4e_active_multiplayer_mode@@@Z
 180f5d560   10 interface/user_interface_networking.cpp ?user_interface_is_this_active_mode_xbox_live@@YA_NW4e_active_multiplayer_mode@@@Z
@@ -14723,7 +14779,7 @@
 180f5e630  207 interface/user_interface_networking.cpp ?user_interface_network_player_is_in_squad@@YA_NPEBUs_player_identifier@@@Z
 180f5e700  259 interface/user_interface_networking.cpp ?user_interface_network_update_live_service_qos@@YAXPEBUs_transport_qos_result@@W4e_online_nat_type@@@Z
 180f5e810   23 interface/user_interface_networking.cpp ?user_interface_networking_dispose@@YAXXZ
-180f5e830    - f ?user_interface_networking_initialize@@YAXXZ
+180f5e830   10 interface/user_interface_networking.cpp ?user_interface_networking_initialize@@YAXXZ
 180f5e840   94 interface/user_interface_networking.cpp ?user_interface_networking_player_in_current_session@@YA_NPEBUs_player_identifier@@@Z
 180f5e8a0  174 interface/user_interface_networking.cpp ?user_interface_networking_set_xbox_booted_from_session@@YAX_N@Z
 180f5e950    7 interface/user_interface_networking.cpp ?user_interface_networking_set_xbox_voluntarily_left_session@@YAX_N@Z
@@ -14740,6 +14796,7 @@
 180f5f5f0    5 interface/user_interface_networking.cpp ?user_interface_networking_get_network_adapter_name@@YAXJPEA_W_K@Z
 180f5f600    5 interface/user_interface_networking.cpp ?user_interface_networking_enumerate_network_adapters@@YAXXZ
 180f5f610    5 interface/user_interface_networking.cpp ?user_interface_networking_select_network_adapter@@YAXJ@Z
+180f5f620  108 interface/user_interface_networking.cpp ?user_interface_setup_campaign_level@@YAXAEBUs_halo_guid@@0@Z
 180f5f690  388 interface/user_interface_networking.cpp ?user_interface_simulation_describe_status@@YAXPEAW4string_id@@PEAM@Z
 180f5f820  178 interface/user_interface_networking.cpp ?user_interface_squad_are_player_stats_available@@YA_NJ@Z
 180f5f8e0  232 interface/user_interface_networking.cpp ?user_interface_squad_boot_player@@YA_NJ@Z
@@ -14763,6 +14820,7 @@
 180f600a0  267 interface/user_interface_networking.cpp ?user_interface_squad_get_player_data@@YAPEBUs_player_configuration@@J@Z
 180f601b0   62 interface/user_interface_networking.cpp ?user_interface_squad_get_player_index@@YAJPEBUs_player_identifier@@@Z
 180f602c0    5 interface/user_interface_networking.cpp ?user_interface_squad_get_server_xuid@@YA_NPEA_K@Z
+180f602d0    5 interface/user_interface_networking.cpp ?user_interface_squad_get_start_mode@@YA?AW4e_network_game_start_mode@@XZ
 180f602e0  101 interface/user_interface_networking.cpp ?user_interface_squad_in_or_after_countdown@@YA_NXZ
 180f60350  156 interface/user_interface_networking.cpp ?user_interface_squad_is_booting_allowed@@YA_NXZ
 180f603f0    5 interface/user_interface_networking.cpp ?user_interface_squad_is_clan_based@@YA_NPEAUs_clan_identifier@@@Z
@@ -14771,6 +14829,7 @@
 180f60490  148 interface/user_interface_networking.cpp ?user_interface_squad_is_joining_allowed@@YA_NXZ
 180f60530    5 interface/user_interface_networking.cpp ?user_interface_squad_is_leader@@YA_NXZ
 180f60540  277 interface/user_interface_networking.cpp ?user_interface_squad_is_local_player@@YA_NJ@Z
+180f60660    5 interface/user_interface_networking.cpp ?user_interface_squad_is_offline@@YA_NXZ
 180f60670  276 interface/user_interface_networking.cpp ?user_interface_squad_is_player_leader@@YA_NJ@Z
 180f60790  178 interface/user_interface_networking.cpp ?user_interface_squad_is_player_valid@@YA_NJ@Z
 180f60850    5 interface/user_interface_networking.cpp ?user_interface_squad_is_dedicated@@YA_NXZ
@@ -14841,6 +14900,7 @@
 180f63c20   57 interface/user_interface_widget.cpp ?update@c_user_interface_widget@@UEAAXXZ
 180f63c60  286 interface/user_interface_widget.cpp ?update_player_widgets@c_user_interface_widget@@QEAAXPEBVc_player_widget_representation@@J@Z
 180f63d80  324 interface/user_interface_widget.cpp ?widget_has_other_interface_overlayed@c_user_interface_widget@@QEAA_NXZ
+180f63ed0    - f ??$text_sprintf_s@$0BO@@@YAHAEAY0BO@DQEBDZZ
 180f63f30   59 interface/user_interface_text_block.cpp ??0c_text_widget@@QEAA@F@Z
 180f63f70   84 interface/user_interface_text_block.cpp ??0c_text_widget@@QEAA@W4e_controller_index@@@Z
 180f63fd0    5 interface/user_interface_widget_button.cpp ??1c_small_user_interface_text@@UEAA@XZ
@@ -14848,9 +14908,10 @@
 180f64020   52 interface/user_interface_text_block.cpp ??_Gc_text_widget@@UEAAPEAXI@Z
 180f64060   89 interface/user_interface_bitmap_block.cpp ?append_string@c_small_user_interface_text@@UEAAXPEB_W@Z
 180f640c0   36 interface/user_interface_text_block.cpp ?append_string@c_text_widget@@QEAAXPEB_W@Z
-180f640f0    - f ?append_string_from_long@c_text_widget@@QEAAXJ@Z
+180f640f0  194 interface/user_interface_text_block.cpp ?append_string_from_long@c_text_widget@@QEAAXJ@Z
 180f641c0  133 interface/user_interface_text_block.cpp ?append_string_from_string_id@c_text_widget@@QEAAXW4string_id@@@Z
 180f64250  121 interface/user_interface_text_block.cpp ?compute_text_bounds@c_text_widget@@QEAAXPEBTrectangle2d@@PEAT2@@Z
+180f642d0  132 interface/user_interface_text_block.cpp ?long_to_string@c_text_widget@@QEAAXPEA_W_KJ@Z
 180f64360    8 interface/user_interface_text_block.cpp ?disable_escape_characters@c_text_widget@@QEAAXXZ
 180f64370    7 interface/user_interface_text_block.cpp ?get_intro_animation_delay_milliseconds@c_text_widget@@UEAAJXZ
 180f64380    5 interface/user_interface_bitmap_block.cpp ?get_string@c_small_user_interface_text@@UEAAPEB_WXZ
@@ -14859,6 +14920,7 @@
 180f64660   26 interface/user_interface_text_block.cpp ?set_font@c_text_widget@@QEAAXW4e_font_id@@@Z
 180f64680   64 interface/user_interface_bitmap_block.cpp ?set_string@c_small_user_interface_text@@UEAAXPEB_W@Z
 180f646c0  112 interface/user_interface_text_block.cpp ?set_string@c_text_widget@@QEAAXPEB_W@Z
+180f64730  194 interface/user_interface_text_block.cpp ?set_string_from_long@c_text_widget@@QEAAXJ@Z
 180f64800  119 interface/user_interface_text_block.cpp ?set_string_from_string_id@c_text_widget@@QEAAXW4string_id@@@Z
 180f64880  152 interface/user_interface_text_block.cpp ?set_string_from_string_id_if_precached@c_text_widget@@QEAAXW4string_id@@@Z
 180f64920  208 interface/user_interface_text_block.cpp ?set_string_from_tag_local_string_list@c_text_widget@@QEAAXJJ@Z
@@ -15274,6 +15336,7 @@
 180f78340  281 interface/screens/screen_network_squad_browser.cpp ?post_initialize@c_screen_network_squad_browser@@UEAAXXZ
 180f78460   11 interface/screens/screen_network_squad_browser.cpp ?receive@?$c_slot2@Vc_network_squad_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180f78470  473 interface/screens/screen_network_squad_browser.cpp ?build_search_criteria@@YA?AUs_network_search_criteria@@PEBUs_player_profile_search@@@Z
+180f78650    7 interface/screens/screen_network_squad_browser.cpp ?set_active@c_network_squad_list@@QEAAX_N@Z
 180f78660   52 interface/screens/screen_network_squad_browser.cpp ?clear_sort_field@c_network_squad_list@@QEAAXJ@Z
 180f786a0  133 interface/screens/screen_network_squad_browser.cpp ?set_primary_sort_field@c_network_squad_list@@QEAAXPEBUs_squad_sort_field@@@Z
 180f78730  225 interface/screens/screen_network_squad_browser.cpp ?update_sort_arrows@c_screen_network_squad_browser@@AEAAXJ@Z
@@ -15426,7 +15489,7 @@
 180f81e80 3512 interface/first_person_weapons.cpp ?first_person_weapon_update@@YAXJ@Z
 180f82c40  877 interface/first_person_weapons.cpp ?first_person_weapon_update_status_lines@@YAXJ@Z
 180f82fb0   50 interface/first_person_weapons.cpp ?first_person_weapon_validate_weapon_index@@YA_NJJ@Z
-180f82ff0    - f ?first_person_weapons_dispose@@YAXXZ
+180f82ff0    3 interface/first_person_weapons.cpp ?first_person_weapons_dispose@@YAXXZ
 180f83000   44 interface/first_person_weapons.cpp ?first_person_weapons_dispose_from_old_map@@YAXXZ
 180f83030  247 interface/first_person_weapons.cpp ?first_person_weapons_handle_deleted_object@@YAXJ@Z
 180f83130  217 interface/first_person_weapons.cpp ?first_person_weapons_initialize@@YAXXZ
@@ -15460,6 +15523,7 @@
 180f84c80  168 interface/screens/screen_multiplayer_pregame_lobby.cpp ?handle_text_chat_mouse_event@c_screen_multiplayer_pregame_lobby@@QEAA_NPEAUs_event_record@@@Z
 180f84d30  304 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_map_download_status@c_screen_multiplayer_pregame_lobby@@QEAAXXZ
 180f84e60  340 interface/screens/screen_multiplayer_pregame_lobby.cpp ?show_map_download_dialog@c_screen_multiplayer_pregame_lobby@@QEAAXXZ
+180f84fc0   23 interface/screens/screen_multiplayer_pregame_lobby.cpp ?clear_custom_map_validation@@YAXXZ
 180f84fe0   46 interface/screens/screen_multiplayer_pregame_lobby.cpp ?clear_game_variant_validation@@YAXXZ
 180f85010   18 interface/screens/screen_multiplayer_pregame_lobby.cpp ?map_download_confirmed@@YA_NW4e_controller_index@@@Z
 180f85030   21 interface/screens/screen_multiplayer_pregame_lobby.cpp ?map_download_overwrite_confirmed@@YA_NW4e_controller_index@@@Z
@@ -15484,6 +15548,7 @@
 180f87280  189 interface/screens/screen_multiplayer_pregame_lobby.cpp ?load@c_screen_multiplayer_pregame_lobby@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f87340   12 interface/screens/screen_multiplayer_pregame_lobby.cpp ?load_current_session_details@@YAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f87350  191 interface/screens/screen_multiplayer_pregame_lobby.cpp ?load_for_xbox_live@c_screen_multiplayer_pregame_lobby@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180f87410   74 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_custom_map_validation@@YA_NXZ
 180f87460   16 interface/screens/screen_multiplayer_pregame_lobby.cpp ?map_download_error_confirmed@@YA_NW4e_controller_index@@@Z
 180f87470  208 interface/screens/screen_multiplayer_pregame_lobby.cpp ?monitor_countdown_timer_status@c_screen_multiplayer_pregame_lobby@@QEAAX_N@Z
 180f87540   98 interface/screens/screen_multiplayer_pregame_lobby.cpp ?map_download_dialog_closed@c_screen_multiplayer_pregame_lobby@@SAXXZ
@@ -15505,6 +15570,7 @@
 180f879c0    - f ?user_interface_start_game@@YAXJ@Z
 180f87a20  297 interface/screens/screen_multiplayer_pregame_lobby.cpp ?toggle_change_teams_mode_for_controller@c_screen_multiplayer_pregame_lobby@@QEAAXW4e_controller_index@@_N@Z
 180f87b50   72 interface/screens/screen_multiplayer_pregame_lobby.cpp ?text_entry_finished@c_screen_multiplayer_pregame_lobby@@QEAAXXZ
+180f88e40    3 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_background@@YAXXZ
 180f88e50  754 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_buttons@c_screen_multiplayer_pregame_lobby@@QEAAXXZ
 180f89150  239 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_coop_data_fields@c_screen_multiplayer_pregame_lobby@@QEAAXW4e_active_multiplayer_mode@@PEBUs_game_variant@@QEAJ2J_N@Z
 180f89240 1552 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_game_player_listing@c_screen_multiplayer_pregame_lobby@@QEAAXW4e_active_multiplayer_mode@@PEBUs_game_variant@@QEAJ2J_N@Z
@@ -15731,6 +15797,7 @@
 180f90f20   12 interface/terminal.cpp ?terminal_gets_active@@YA_NXZ
 180f90f30  159 interface/terminal.cpp ?terminal_gets_begin@@YA_NPEAUterminal_gets_state@@@Z
 180f90fd0   24 interface/terminal.cpp ?terminal_gets_end@@YAXPEAUterminal_gets_state@@@Z
+180f90ff0   25 interface/terminal.cpp ?terminal_gets_insert_string@@YAXPEAUterminal_gets_state@@PEBD@Z
 180f91010  121 interface/terminal.cpp ?terminal_initialize@@YAXXZ
 180f91090    7 interface/terminal.cpp ?terminal_output_to_console@@YAX_N@Z
 180f910a0  473 interface/terminal.cpp ?terminal_printf@@YAXPEBTreal_argb_color@@PEBDZZ
@@ -15744,6 +15811,7 @@
 180f91800  397 interface/user_interface_utilities.cpp ?draw_bitmap_internal@@YAXPEAUbitmap_data@@PEATreal_rectangle2d@@QEATreal_point2d@@KJ@Z
 180f91990 1298 interface/user_interface_utilities.cpp ?draw_bitmap_with_animated_uvs@@YAXPEAUbitmap_data@@PEATreal_rectangle2d@@1KPEATreal_point2d@@J@Z
 180f91eb0  318 interface/user_interface_utilities.cpp ?frame_rectangle2d@@YAXPEBTrectangle2d@@MPEBTreal_argb_color@@0@Z
+180f91ff0  332 interface/user_interface_utilities.cpp ?user_interface_get_key_string@@YA_NW4string_id@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f92140  575 interface/user_interface_utilities.cpp ?user_interface_build_local_machine_and_players@@YAXPEAUs_machine_identifier@@PEAJPEAUs_game_options_player@@@Z
 180f92380   68 interface/user_interface_utilities.cpp ?user_interface_error_display_allowed@@YA_NXZ
 180f923d0   95 interface/user_interface_utilities.cpp ?user_interface_get_cursor_position@@YAXPEATpoint2d@@@Z
@@ -15758,6 +15826,7 @@
 180f92ac0   14 interface/user_interface_utilities.cpp ?user_interface_precache_numeric_characters@@YA_NW4e_font_id@@@Z
 180f92ad0   14 interface/user_interface_utilities.cpp ?user_interface_precache_uppercase_alphabet_characters@@YA_NW4e_font_id@@@Z
 180f92ae0  825 interface/user_interface_utilities.cpp ?user_interface_setup_and_launch_campaign_game@@YAXXZ
+180f92e20    3 interface/user_interface_utilities.cpp ?user_interface_single_player_level_load_render_magic_in_progress@@YA_NXZ
 180f92e30  437 interface/user_interface_utilities.cpp ?user_interface_splitscreen_title_safe_calculate_render_offsets@@YAXPEBTrectangle2d@@PEAF1@Z
 180f92ff0  104 interface/user_interface_utilities.cpp ?user_interface_test_confirmation@@YAXF@Z
 180f93060  109 interface/user_interface_utilities.cpp ?user_interface_test_error_ok@@YAXF@Z
@@ -15777,12 +15846,14 @@
 180f93b00  118 interface/user_interface_text.cpp ?parse_player_gamertag_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93b80  102 interface/user_interface_text.cpp ?parse_multiplayer_game_countdown_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93bf0   59 interface/user_interface_text.cpp ?parse_name_of_player_who_last_delayed_countdown@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f93c30   29 interface/user_interface_text.cpp ?parse_build_number_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93c50   95 interface/user_interface_text.cpp ?parse_squad_leader_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93cb0  332 interface/user_interface_text.cpp ?parse_live_service_qos_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93e00  260 interface/user_interface_text.cpp ?parse_active_multiplayer_protocol_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93f10   37 interface/user_interface_text.cpp ?parse_live_ui_driver_gamertag@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93f40   47 interface/user_interface_text.cpp ?parse_hud_quantity_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93f70  102 interface/user_interface_text.cpp ?parse_hud_betrayer_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f93fe0    5 interface/user_interface_text.cpp ?parse_hud_scoreboard_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93ff0  100 interface/user_interface_text.cpp ?parse_game_engine_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f94060   63 interface/user_interface_text.cpp ?parse_target_online_player_gamertag@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f940a0  172 interface/user_interface_text.cpp ?parse_network_game_player_count@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
@@ -15792,11 +15863,16 @@
 180f943c0   97 interface/user_interface_text.cpp ?parse_storage_blocks_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f94430 1234 interface/user_interface_text.cpp ?parse_controller_button_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f94910  623 interface/user_interface_text.cpp ?parse_controller_verb_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f94b80 1060 interface/user_interface_text.cpp ?parse_controller_stick_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f94fb0   35 interface/user_interface_text.cpp ?parse_target_player_clan_name@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f94fe0   71 interface/user_interface_text.cpp ?parse_hour@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95030   38 interface/user_interface_text.cpp ?parse_minute@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f95060   38 interface/user_interface_text.cpp ?parse_day@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f95090   38 interface/user_interface_text.cpp ?parse_month@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f950c0   38 interface/user_interface_text.cpp ?parse_year@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f950f0  186 interface/user_interface_text.cpp ?parse_animating_thumbstick@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f951b0   69 interface/user_interface_text.cpp ?parse_matchmaking_game_countdown_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f95200    6 interface/user_interface_text.cpp ?parse_new_content_available@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95210   79 interface/user_interface_text.cpp ?parse_map_load_percent@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95260  681 interface/user_interface_text.cpp ?parse_training_grouping_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95510  845 interface/user_interface_text.cpp ?parse_nested_grouping_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
@@ -15967,6 +16043,7 @@
 180fa37f0    - f ?complete_player_name@c_text_entry_widget@@QEAA_NJ@Z
 180fa3a60   51 interface/user_interface_widget_text_entry.cpp ?clear@c_text_entry_widget@@QEAAXXZ
 180fa3aa0    3 interface/user_interface_widget_text_entry.cpp ?draw_text@c_text_entry_widget_in_game@@UEAAXPEBUs_hud_text_widget_definition@@PEB_WPEBTrectangle2d@@_N@Z
+180fa3ab0  254 interface/user_interface_widget_text_entry.cpp ?find_command_end@c_text_entry_widget@@QEAAJJ@Z
 180fa3bb0  248 interface/user_interface_widget_text_entry.cpp ?find_player_at_beginning@c_text_entry_widget@@QEAAJPEB_W@Z
 180fa3cb0  276 interface/user_interface_widget_text_entry.cpp ?find_named_players@c_text_entry_widget@@QEAA_NPEB_WPEAJ@Z
 180fa3dd0  110 interface/user_interface_widget_text_entry.cpp ?get_team_player_mask@c_text_entry_widget@@QEAAJD@Z
@@ -16225,6 +16302,7 @@
 180faf790  171 interface/screens/screen_multiplayer_start_menu.cpp ?change_teams@c_screen_multiplayer_pause_game@@QEAAXAEBQEAUs_event_record@@@Z
 180faf840   89 interface/screens/screen_multiplayer_start_menu.cpp ?confirm_end_game_button_callback@@YA_NW4e_controller_index@@@Z
 180faf8a0   93 interface/screens/screen_multiplayer_start_menu.cpp ?confirm_leave_game_button_callback@@YA_NW4e_controller_index@@@Z
+180faf900   10 interface/screens/screen_multiplayer_start_menu.cpp ?continue_game@c_screen_multiplayer_pause_game@@QEAAXXZ
 180faf910  165 interface/screens/screen_multiplayer_start_menu.cpp ?end_game@c_screen_multiplayer_pause_game@@QEAAXAEBQEAUs_event_record@@@Z
 180faf9c0  186 interface/screens/screen_multiplayer_start_menu.cpp ?format_item@c_multiplayer_pause_game_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fafa80    8 interface/screens/screen_multiplayer_start_menu.cpp ?get_list_item_array@c_multiplayer_pause_game_list@@UEAAPEAVc_list_item_widget@@XZ
@@ -16269,13 +16347,18 @@
 180fb1330   51 interface/screens/virtual_keyboard.cpp ?caps_selected@c_screen_virtual_keyboard@@QEAAXXZ
 180fb1370   80 interface/screens/virtual_keyboard.cpp ?clear_selected_text@c_screen_virtual_keyboard@@IEAAXXZ
 180fb13c0 1340 interface/screens/virtual_keyboard.cpp ?done@c_screen_virtual_keyboard@@QEAAXXZ
+180fb1900    3 interface/screens/virtual_keyboard.cpp ?done_context_dot_command@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb1910  246 interface/screens/virtual_keyboard.cpp ?done_context_edit_player_profile_name@c_screen_virtual_keyboard@@QEAA_NXZ
+180fb1a10    3 interface/screens/virtual_keyboard.cpp ?done_context_edit_playlist_name@c_screen_virtual_keyboard@@QEAA_NXZ
+180fb1a20    3 interface/screens/virtual_keyboard.cpp ?done_context_edit_saved_film_name@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb1a30  188 interface/screens/virtual_keyboard.cpp ?done_context_edit_variant_name@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb1af0   25 interface/screens/virtual_keyboard.cpp ?done_context_name_network_squad@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb1b10  365 interface/screens/virtual_keyboard.cpp ?done_context_new_player_profile_name@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb1c80  311 interface/screens/virtual_keyboard.cpp ?done_context_new_player_profile_name_from_controller_sign_in@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb1dc0  314 interface/screens/virtual_keyboard.cpp ?done_context_new_player_profile_name_from_solo_campaign_start@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb1f00  333 interface/screens/virtual_keyboard.cpp ?done_context_new_player_profile_name_from_start_screen@c_screen_virtual_keyboard@@QEAA_NXZ
+180fb2050    3 interface/screens/virtual_keyboard.cpp ?done_context_new_playlist_name@c_screen_virtual_keyboard@@QEAA_NXZ
+180fb2060    3 interface/screens/virtual_keyboard.cpp ?done_context_new_saved_film_name@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb2070  281 interface/screens/virtual_keyboard.cpp ?done_context_new_variant_name@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb2190   52 interface/screens/virtual_keyboard.cpp ?done_context_search_description@c_screen_virtual_keyboard@@QEAA_NXZ
 180fb21d0   10 interface/screens/virtual_keyboard.cpp ?done_context_text_chat_message@c_screen_virtual_keyboard@@QEAA_NXZ
@@ -16293,6 +16376,7 @@
 180fb36b0  253 interface/screens/virtual_keyboard.cpp ?load@c_screen_player_profile_edit@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fb37b0  240 interface/screens/virtual_keyboard.cpp ?load@c_screen_variant_editing_options@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fb38a0  409 interface/screens/virtual_keyboard.cpp ?load@c_screen_virtual_keyboard@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fb3a40    3 interface/screens/virtual_keyboard.cpp ?message_verification_update@c_screen_virtual_keyboard@@SAXPEAVc_screen_xbox_live_task_progress_dialog@@@Z
 180fb3a50   69 interface/screens/virtual_keyboard.cpp ?move_insertion_point@c_screen_virtual_keyboard@@QEAAXH@Z
 180fb3aa0  237 interface/screens/virtual_keyboard.cpp ?precache_button_set@c_screen_virtual_keyboard@@IEAAXPEBW4string_id@@J@Z
 180fb3b90  748 interface/screens/virtual_keyboard.cpp ?render@c_screen_virtual_keyboard@@UEAAXPEBTrectangle2d@@@Z
@@ -16302,6 +16386,7 @@
 180fb40e0  506 interface/screens/virtual_keyboard.cpp ?set_text_buffer@c_screen_virtual_keyboard@@QEAAXPEA_WF@Z
 180fb42e0  133 interface/screens/virtual_keyboard.cpp ?set_variant_saved_game_file_type@c_screen_virtual_keyboard@@QEAAXW4e_saved_game_file_type@@@Z
 180fb4370   51 interface/screens/virtual_keyboard.cpp ?shift_selected@c_screen_virtual_keyboard@@QEAAXXZ
+180fb43b0    3 interface/screens/virtual_keyboard.cpp ?string_verification_finished@@YAXXZ
 180fb43c0   51 interface/screens/virtual_keyboard.cpp ?symbols_selected@c_screen_virtual_keyboard@@QEAAXXZ
 180fb4400    5 interface/screens/virtual_keyboard.cpp ?update@c_screen_virtual_keyboard@@UEAAXXZ
 180fb4410   55 interface/screens/virtual_keyboard.cpp ?update_text_buffer@c_screen_virtual_keyboard@@IEAAXXZ
@@ -16330,6 +16415,7 @@
 180fb55e0  221 interface/user_interface_text_chat_receiver.cpp ??0c_user_interface_text_chat_receiver@@QEAA@XZ
 180fb56c0  788 interface/user_interface_text_chat_receiver.cpp ?add_message@c_user_interface_text_chat_receiver@@QEAAXPEBUs_network_text_chat_message@@@Z
 180fb59e0  106 interface/user_interface_text_chat_receiver.cpp ?clear@c_user_interface_text_chat_receiver@@QEAAXXZ
+180fb5a50    3 interface/user_interface_text_chat_receiver.cpp ?unused@c_user_interface_text_chat_receiver@@QEAAXJJJ@Z
 180fb5a60    8 interface/user_interface_text_chat_receiver.cpp ?set_changed@c_user_interface_text_chat_receiver@@QEAAXXZ
 180fb5a70   17 interface/user_interface_text_chat_receiver.cpp ?get_and_clear_notification@c_user_interface_text_chat_receiver@@QEAA?AW4string_id@@XZ
 180fb5a90   91 interface/user_interface_text_chat_receiver.cpp ?update_text_widget@c_user_interface_text_chat_receiver@@QEAAPEB_WPEAVc_text_widget@@@Z
@@ -16859,8 +16945,10 @@
 180fcc3b0   16 interface/screens/screen_selected_saved_game_file_actions.cpp ?delete_edit_variant_confirmation_callback@c_screen_variant_editing_options@@SA_NW4e_controller_index@@@Z
 180fcc3c0  207 interface/screens/screen_selected_saved_game_file_actions.cpp ?delete_player_profile@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcc490   21 interface/screens/screen_selected_saved_game_file_actions.cpp ?delete_player_profile_ok@@YA_NW4e_controller_index@@@Z
+180fcc4b0   12 interface/screens/screen_selected_saved_game_file_actions.cpp ?delete_playlist@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcc4c0  189 interface/screens/screen_selected_saved_game_file_actions.cpp ?delete_variant@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcc580  220 interface/screens/screen_selected_saved_game_file_actions.cpp ?edit_player_profile@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
+180fcc660    3 interface/screens/screen_selected_saved_game_file_actions.cpp ?edit_playlist@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcc670  203 interface/screens/screen_selected_saved_game_file_actions.cpp ?edit_variant@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcc740  160 interface/screens/screen_selected_saved_game_file_actions.cpp ?format_item@c_saved_game_file_actions_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fcc7e0    8 interface/screens/screen_selected_saved_game_file_actions.cpp ?get_list_item_array@c_saved_game_file_actions_list@@UEAAPEAVc_list_item_widget@@XZ
@@ -16874,6 +16962,7 @@
 180fcd070  126 interface/screens/screen_selected_saved_game_file_actions.cpp ?post_initialize@c_screen_saved_game_file_actions@@UEAAXXZ
 180fcd0f0   11 interface/screens/screen_selected_saved_game_file_actions.cpp ?receive@?$c_slot2@Vc_saved_game_file_actions_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fcd100  245 interface/screens/screen_selected_saved_game_file_actions.cpp ?rename_player_profile@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
+180fcd200   12 interface/screens/screen_selected_saved_game_file_actions.cpp ?rename_playlist@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcd210  338 interface/screens/screen_selected_saved_game_file_actions.cpp ?rename_variant@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcd390  348 interface/screens/screen_custom_game_menu.cpp ??0c_custom_game_profile_list@@QEAA@F@Z
 180fcd4f0  433 interface/screens/screen_custom_game_menu.cpp ??0c_screen_custom_game_profile_select@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
@@ -17044,6 +17133,7 @@
 180fd3430   67 interface/screens/screen_filter_select.cpp ??_Gc_screen_search_option_show_full_games_menu@@UEAAPEAXI@Z
 180fd3480   67 interface/screens/screen_filter_select.cpp ??_Gc_screen_search_option_variant_menu@@UEAAPEAXI@Z
 180fd34d0 1732 interface/screens/screen_filter_select.cpp ?format_item@c_filter_select_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
+180fd3ba0   54 interface/screens/screen_filter_select.cpp ?get_focused_item_value@c_filter_select_list@@QEAAJXZ
 180fd3be0    8 interface/screens/screen_filter_select.cpp ?get_list_item_array@c_filter_select_list@@UEAAPEAVc_list_item_widget@@XZ
 180fd3bf0    6 interface/screens/screen_filter_select.cpp ?get_list_item_array_count@c_filter_select_list@@UEAAJXZ
 180fd3c00    8 interface/screens/screen_filter_select.cpp ?get_load_function@c_screen_filter_select@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
@@ -24537,6 +24627,9 @@
 1815fc610   12 debug/menu/debug_menu_item_type.cpp ?dtor$0@?0???0c_debug_menu_item_type@@QEAA@PEAVc_debug_menu@@PEBD_NPEAVc_debug_menu_value@@@Z@4HA
 1815fc620   12 debug/menu/debug_menu_item_hs_command.cpp ?dtor$0@?0???0c_debug_menu_item_hs_command@@QEAA@PEAVc_debug_menu@@PEBD1@Z@4HA
 1815fca30   40 interface/screens/screen_error_dialog.cpp ?dtor$0@?0??load@c_screen_error_dialog_ok@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fca60   12 interface/screens/screen_error_dialog.cpp ?dtor$1@?0??load@c_screen_error_dialog_ok@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fca70   19 interface/screens/screen_error_dialog.cpp ?dtor$2@?0??load@c_screen_error_dialog_ok@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fca90   12 interface/screens/screen_error_dialog.cpp ?dtor$4@?0??load@c_screen_error_dialog_ok@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fcaa0   40 interface/screens/screen_error_dialog.cpp ?dtor$0@?0??load@c_screen_error_dialog_ok_cancel@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fcb70   12 interface/user_interface_widget_list_item.cpp ?dtor$0@?0???0c_list_item_widget@@QEAA@XZ@4HA
 1815fcb80   19 interface/user_interface_widget_list_item.cpp ?dtor$1@?0???0c_list_item_widget@@QEAA@XZ@4HA
@@ -24685,6 +24778,7 @@
 1815fe5c0   40 interface/user_interface_group_widget.cpp ?dtor$0@?0??add_text_block_from_tag_block_reference@c_group_widget@@IEAAPEAVc_text_widget@@FPEAUs_text_block_reference@@@Z@4HA
 1815fe5f0   40 interface/user_interface_group_widget.cpp ?dtor$1@?0??add_text_block_from_tag_block_reference@c_group_widget@@IEAAPEAVc_text_widget@@FPEAUs_text_block_reference@@@Z@4HA
 1815fe620   12 interface/user_interface_group_widget.cpp ?dtor$2@?0??add_text_block_from_tag_block_reference@c_group_widget@@IEAAPEAVc_text_widget@@FPEAUs_text_block_reference@@@Z@4HA
+1815fe630   12 interface/user_interface_group_widget.cpp ?dtor$5@?0??add_text_block_from_tag_block_reference@c_group_widget@@IEAAPEAVc_text_widget@@FPEAUs_text_block_reference@@@Z@4HA
 1815fe640   40 interface/user_interface_group_widget.cpp ?dtor$0@?0??setup_from_skin@c_group_widget@@QEAAXPEBTpoint2d@@PEBUs_list_item_skin_definition@@@Z@4HA
 1815fe670   40 interface/user_interface_group_widget.cpp ?dtor$1@?0??setup_from_skin@c_group_widget@@QEAAXPEBTpoint2d@@PEBUs_list_item_skin_definition@@@Z@4HA
 1815fe6a0   40 interface/user_interface_group_widget.cpp ?dtor$2@?0??setup_from_skin@c_group_widget@@QEAAXPEBTpoint2d@@PEBUs_list_item_skin_definition@@@Z@4HA
@@ -28132,6 +28226,7 @@
 1817a13f0    - d ??_C@_0BI@GCGIAFNG@recorded?5end?5reason?5?$CD?$CFd@
 1817a1410    - d ??_C@_0FA@JACJDHHP@notified?5of?5low?9priority?5end?5re@
 1817a1460    - d ??_C@_0CK@EKEPLNGM@discarding?5end?5reason?5?$CD?$CFd?5?$CInot?5@
+1817a1490    - d ??_C@_0CE@BPKGIKPI@campaign?5game?5results?5persist?5i@
 1817a1880    - d ?k_item_garbage_collection_seconds@@3QBMB
 1817a1888    - d ?k_dead_biped_garbage_collection_rest_seconds@@3QBMB
 1817a1890    - d ?k_dead_biped_garbage_collection_seconds@@3QBMB
@@ -34890,6 +34985,7 @@
 181874340    - d ??_C@_0GG@GJAILEII@?$CD?$CD?$CD?5ERROR?5user_interface_game_s@
 1818743a8    - d ??_C@_0DA@DDGMLFML@failed?5to?5load?5default?5multipla@
 1818743d8    - d ??_C@_0M@ENIGAMDN@variant_set@
+1818743e8    - d ??_C@_0DA@CKAFAADO@failed?5to?5load?5default?5multipla@
 181874418    - d ??_C@_0N@OLNCBKJC@player?$CB?$DNNULL@
 181874430    - d ??_C@_0GC@JNPGLIBJ@?$CD?$CD?$CD?5ERROR?5user_interface_reset_@
 1818744a0    - d ??_C@_0FN@PANKKIMP@?$CD?$CD?$CD?5ERROR?5user_interface_reset_@
@@ -35343,6 +35439,7 @@
 1818812b8    - d ??_C@_1BA@MEACJBIN@?$AA?$CF?$AAd?$AA?3?$AA?$CF?$AA0?$AA2?$AAd@
 1818812c8    - d ??_C@_19FLLBDBFH@?$AA?9?$AA?3?$AA?9?$AA?9@
 1818812d4    - d ??_C@_15DAMPJCDE@?$AA?$CF?$AAc@
+1818812e0    - d ??_C@_1BA@PBJEDNHN@?$AA?$CF?$AAh?$AAs?$AA?5?$AA?$CF?$AAh?$AAs@
 181881310    - d ??_C@_0DG@FFCFGJI@IN_RANGE?$CIrender?4user_index?0?50?0?5@
 181881348    - d ??_C@_0L@HNPBLAMF@entry_data@
 181881358    - d ??_C@_0CM@OEPOMGGK@network_squad_session_get_vote_@
@@ -35795,6 +35892,7 @@
 18188d088    - d ??_C@_0N@IELEHBNH@actions?5list@
 18188d098    - d ??_C@_0CP@BMNCNF@we?5don?8t?5appear?5to?5be?5editing?5a@
 18188d0c8    - d ??_C@_0CI@NJEBNMGH@we?5don?8t?5appear?5to?5be?5editing?5a@
+18188d0f0    - d ??_C@_0BO@CHNBNOJL@do?5something?5intelligent?5here@
 18188d6b8    - d ??_7?$c_slot2@Vc_custom_game_profile_list@@PEAUs_event_record@@J@@6B@
 18188d6c8    - d ??_7c_custom_game_profile_list@@6B@
 18188d7a0    - d ??_7c_screen_custom_game_profile_select@@6B@
@@ -44639,6 +44737,7 @@
 181ce85c8    - d ?maximum_light_count@?1??lights_update@@YAXXZ@4JA
 181ce85cc    - d ?debug_unit_active_camo_frequency_modulator_bias@@3MA
 181ce85d0    - d ?last_time@?4??unit_update_illumination@@YAXJ@Z@4JA
+181ce85d4    - d ?projectile_damage_effect_override@@3JA
 181ce85d8    - d ?cloth_vertex_shader_constant@@3PAMA
 181ce8ab0    - d ?unit_action_definitions@@3PAPEAUs_unit_action_definition@@A
 181ce8c94    - d ?k_TUNING_HACK_loop_trick_duration@@3MA
@@ -45135,6 +45234,7 @@
 182e39a80    - d ?game_results_globals@@3Us_game_results_globals@@A
 182e48278    - d ?campaign_stat_globals@@3PEAUs_game_campaign_results_stat_globals@@EA
 182e48280    - d ?campaign_stat_entries@@3PAPEAXA
+182e48280    - d ?campaign_stat_entries@@3PAJA
 182e482c0    - d ?event@?2??game_results_initialize@@YAXXZ@4Vc_network_event@@A
 182e482cc    - d ?$TSS0@?2??game_results_initialize@@YAXXZ@4HA
 182e482d0    - d ?event@?2??game_results_dispose@@YAXXZ@4Vc_network_event@@A
@@ -45675,8 +45775,8 @@
 183874670    - d ?structure_globals@@3U<unnamed-type-structure_globals>@@A
 183875e80    - d ?warned@?IB@??structure_render_surface_from_object_collision@@YA_NPEBUcollision_result@@JPEAUgeometry_lightmap_lookup@@@Z@4_NA
 183875e88    - d ?m_debug_print_errors@c_bitstream@@0PEB_NEB
-183875e90    - d ?warned@?CP@??push_structure_internal@c_bitstream@@AEAAXPEBDJKW4e_bitstream_value_type@2@@Z@4_NA
 183875e90    - d ?warned@?DF@??push_structure_internal@c_bitstream@@AEAAXPEBDJKW4e_bitstream_value_type@2@@Z@4_NA
+183875e90    - d ?warned@?CP@??push_structure_internal@c_bitstream@@AEAAXPEBDJKW4e_bitstream_value_type@2@@Z@4_NA
 183875e91    - d ?suppress_errors@?1??generate_read_error@c_bitstream@@AEAAXPEBDZZ@4_NA
 183875e92    - d ?game_engine_debug_statborg@@3_NA
 183875ea0    - d ?multiplayer_sound_globals@@3Us_multiplayer_sound_globals@@A

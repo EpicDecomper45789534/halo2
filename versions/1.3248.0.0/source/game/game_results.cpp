@@ -793,6 +793,11 @@ long game_results_get_final_player_team_index(long player_absolute_index)
 	return team_index;
 }
 
+long game_results_get_final_player_skill_level(long player_absolute_index)
+{
+	return NONE;
+}
+
 void game_results_get_final_player_appearance(long player_absolute_index, s_player_appearance *out_player_appearance)
 {
 	match_assert(THIS_FILE, 2109, out_player_appearance);
@@ -2247,7 +2252,7 @@ struct s_game_campaign_results_stat_globals
 static_assert(sizeof(s_game_campaign_results_stat_globals) == 0x3F80);
 
 static s_game_campaign_results_stat_globals *campaign_stat_globals;
-static void *campaign_stat_entries[8];
+static long campaign_stat_entries[k_maximum_players];
 
 #pragma push_macro("memset")
 #undef memset
@@ -2316,6 +2321,24 @@ void game_results_record_distance_walked(long player_absolute_index, real distan
 	if (game_campaign_results_stat_ensure_initialized() && player_absolute_index >= 0 && player_absolute_index < k_maximum_players)
 	{
 		campaign_stat_globals->distance_walked[player_absolute_index] += distance;
+	}
+}
+
+/* the names are guesses */
+
+void game_campaign_results_stat_synchronize_player_count(long player_absolute_index)
+{
+	long count = MAX(campaign_stat_globals->players[player_absolute_index].count, campaign_stat_entries[player_absolute_index]);
+
+	campaign_stat_globals->players[player_absolute_index].count = count;
+	campaign_stat_entries[player_absolute_index] = count;
+}
+
+void game_campaign_results_stat_synchronize_all_counts(void)
+{
+	for (long player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
+	{
+		game_campaign_results_stat_synchronize_player_count(player_absolute_index);
 	}
 }
 
@@ -2806,20 +2829,93 @@ void game_results_update(void)
 	}
 }
 
+/* the results that MCC shows after a game; the names are ours */
+
+enum
+{
+	_postgame_statistic_games_played = 1,
+	_postgame_statistic_kills = 9,
+	_postgame_statistic_deaths = 11,
+	_postgame_statistic_distance_driven = 26,
+	_postgame_statistic_distance_walked = 32,
+	k_postgame_statistic_count = 43,
+
+	_postgame_medal_winning_margin = 216,
+	k_postgame_medal_count = 434,
+
+	k_postgame_weapon_count = 819,
+	k_postgame_enemy_type_count = 49,
+	k_postgame_enemy_class_count = 8,
+	k_postgame_campaign_player_count = 4
+};
+
 struct s_postgame_player
 {
 	s_postgame_player();
-	byte data[0x1c8];
+
+	bool exists;
+	byte unknown1[7];
+	s_player_identifier identifier;
+	__int64 unknown10;
+	long unknown18;
+	bool unknown1C;
+	long unknown20;
+	long unknown24;
+	long unknown28;
+	long unknown2C;
+	char unknown30;
+	long unknown34;
+	byte unknown38[0x1C8 - 0x38];
+};
+
+static_assert(sizeof(s_postgame_player) == 0x1C8);
+
+struct s_postgame_team
+{
+	bool exists;
+	byte unknown1;
+	short unknown2;
+};
+
+struct s_postgame_weapon_statistics
+{
+	bool used;
+	long kills;
+	long unknown8[4];
+};
+
+struct s_postgame_player_statistics
+{
+	long statistics[k_postgame_statistic_count];
+	long medals[k_postgame_medal_count];
+	s_postgame_weapon_statistics weapons[k_postgame_weapon_count];
+	byte unknown543C[12];
+};
+
+static_assert(sizeof(s_postgame_player_statistics) == 0x5448);
+
+struct s_postgame_kills
+{
+	long kills;
+	long deaths;
 };
 
 struct s_postgame_game_results
 {
-	byte header[0x20];
+	long game_type;
+	__int64 start_time;
+	__int64 finish_time;
+	bool finalized;
+	bool matchmade;
 	s_postgame_player players[k_maximum_players];
-	byte remainder[0x5d138 - 0x20 - k_maximum_players * sizeof(s_postgame_player)];
+	s_postgame_team teams[k_maximum_teams];
+	s_postgame_player_statistics player_statistics[k_maximum_players];
+	s_postgame_kills player_versus_player[k_maximum_players][k_maximum_players];
+	s_postgame_kills enemies[k_postgame_campaign_player_count][k_postgame_enemy_type_count][k_postgame_enemy_class_count];
+	byte unknown59A60[0x5D138 - 0x59A60];
 };
 
-static_assert(sizeof(s_postgame_game_results) == 0x5d138);
+static_assert(sizeof(s_postgame_game_results) == 0x5D138);
 
 struct s_shell_game_engine
 {
@@ -2834,7 +2930,9 @@ struct s_shell_game_engine
 
 extern void *shell_get_game_engine(void);
 extern void postgame_results_populate(s_postgame_game_results *out_results, c_game_results const *in_results);
-extern void postgame_results_finalize_slayer_medal(s_postgame_game_results *results);
+void postgame_results_finalize_slayer_medal(s_postgame_game_results *results);
+long game_engine_choose_winner_index(void);
+void game_engine_award_medal(long player_index, e_game_results_medal medal);
 
 void game_results_finalize(void)
 {
@@ -2976,75 +3074,81 @@ void game_results_finalize(void)
 	}
 }
 
-extern long game_incidents_translate_index(byte index);
-
-struct s_postgame_player_entry
+/* a medal for the winners of a slayer game who are at least 20 kills ahead of the next */
+void postgame_results_finalize_slayer_medal(s_postgame_game_results *results)
 {
-	s_postgame_player_entry();
-	bool exists;
-	byte unknown1[7];
-	s_player_identifier identifier;
-	byte unknown10[8];
-	long unknown18;
-	byte unknown1C[12];
-	__int64 unknown28;
-	char unknown30;
-	byte unknown31[3];
-	long unknown34;
-	byte unknown38[0x1c8 - 0x38];
-};
-
-static_assert(sizeof(s_postgame_player_entry) == 0x1c8);
-
-struct s_postgame_medal_entry
-{
-	byte earned;
-	byte unknown1[3];
-	long count;
-	byte unknown8[16];
-};
-
-static_assert(sizeof(s_postgame_medal_entry) == 0x18);
-
-struct s_postgame_player_stats
-{
-	byte unknown0[0x44];
-	long games_played;
-	byte unknown48[0x1c];
-	long total_medals;
-	byte unknown68[4];
-	long medal_count;
-	byte unknown70[0x38];
-	long distance_driven;
-	byte unknownAC[0x14];
-	long distance_walked;
-	byte unknownC4[0x7b4 - 0xc4];
-	s_postgame_medal_entry medals[(0x5448 - 0x7b4) / sizeof(s_postgame_medal_entry)];
-	byte padding[(0x5448 - 0x7b4) % sizeof(s_postgame_medal_entry)];
-};
-
-static_assert(sizeof(s_postgame_player_stats) == 0x5448);
-
-struct s_postgame_campaign_game_results
-{
-	byte header[8];
-	__int64 start_time;
-	__int64 finish_time;
-	byte unknown18[8];
-	s_postgame_player_entry players[k_maximum_players];
-	s_postgame_player_stats player_stats[k_maximum_players];
-	byte unknown56120[0x56160 - 0x56120];
-	__int64 unknown56160[4][16];
-	byte unknown56360[0x56920 - 0x56360];
-	struct
+	if (results->matchmade && current_game_variant()->game_engine_index == _game_engine_type_slayer)
 	{
-		long a;
-		long b;
-	} enemy_kills[4][49][8];
-	byte remainder[0x5d138 - 0x56920 - 4 * 49 * 8 * 8];
-};
+		long winner_index = game_engine_choose_winner_index();
 
-static_assert(sizeof(s_postgame_campaign_game_results) == 0x5d138);
+		if (winner_index != NONE)
+		{
+			if (game_engine_has_teams())
+			{
+				if (winner_index >= 0 && winner_index < k_maximum_teams)
+				{
+					short winner_kills = (short)game_results_statistic_get_current(NONE, winner_index, _game_results_statistic_kills);
+					short second_place_kills = 0;
+
+					for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+					{
+						if (winner_index != team_index && game_results_team_exists(team_index))
+						{
+							short kills = (short)game_results_statistic_get_current(NONE, team_index, _game_results_statistic_kills);
+
+							second_place_kills = MAX(kills, second_place_kills);
+						}
+					}
+
+					if (winner_kills - second_place_kills >= 20)
+					{
+						c_player_in_game_iterator iterator;
+
+						iterator.begin();
+						while (iterator.next())
+						{
+							if (iterator.get_datum()->configuration.team_index == winner_index)
+							{
+								game_engine_award_medal(iterator.get_index(), (e_game_results_medal)38);
+								results->player_statistics[iterator.get_absolute_index()].medals[_postgame_medal_winning_margin]++;
+							}
+						}
+					}
+				}
+			}
+			else
+			{
+				short winner_kills = (short)game_results_statistic_get_current(DATUM_INDEX_TO_ABSOLUTE_INDEX(winner_index), NONE, _game_results_statistic_kills);
+				short second_place_kills = 0;
+				long winner_player_index = NONE;
+				c_player_in_game_iterator iterator;
+
+				iterator.begin();
+				while (iterator.next())
+				{
+					if (winner_index != iterator.get_index())
+					{
+						short kills = (short)game_results_statistic_get_current(iterator.get_absolute_index(), NONE, _game_results_statistic_kills);
+
+						second_place_kills = MAX(kills, second_place_kills);
+					}
+					else
+					{
+						winner_player_index = iterator.get_index();
+					}
+				}
+
+				if (winner_kills - second_place_kills >= 20)
+				{
+					game_engine_award_medal(winner_player_index, (e_game_results_medal)38);
+					results->player_statistics[iterator.get_absolute_index()].medals[_postgame_medal_winning_margin]++;
+				}
+			}
+		}
+	}
+}
+
+extern long game_incidents_translate_index(byte index);
 
 void game_campaign_postgame_update(void)
 {
@@ -3052,78 +3156,76 @@ void game_campaign_postgame_update(void)
 	{
 		error(_error_silent, "campaign game results persist in ui");
 
-		s_postgame_campaign_game_results postgame_results;
+		s_postgame_game_results postgame_results;
 		memset(&postgame_results, 0, sizeof(postgame_results));
 		postgame_results.start_time = campaign_stat_globals->start_seconds;
 		postgame_results.finish_time = system_seconds();
 
 		game_options const *options = game_options_get();
-		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		for (long player_index = 0; player_index < NUMBEROF(options->players); player_index++)
 		{
-			game_player_options const *option_player = &options->players[player_index];
-			if (option_player->valid)
+			game_player_options const *player_options = &options->players[player_index];
+
+			if (player_options->valid)
 			{
-				s_postgame_player_entry *entry = &postgame_results.players[player_index];
-				entry->identifier = option_player->player_identifier;
-				entry->exists = true;
-				entry->unknown28 = -1;
-				entry->unknown18 = -1;
-				entry->unknown30 = -1;
-				entry->unknown34 = -1;
+				s_postgame_player *player = &postgame_results.players[player_index];
 
-				s_postgame_player_stats *stats = &postgame_results.player_stats[player_index];
-				stats->games_played = 1;
+				player->identifier = player_options->player_identifier;
+				player->exists = true;
+				player->unknown2C = NONE;
+				player->unknown28 = NONE;
+				player->unknown18 = NONE;
+				player->unknown30 = NONE;
+				player->unknown34 = NONE;
 
-				long *entries = (long *)campaign_stat_entries;
-				long count = campaign_stat_globals->players[player_index].count;
-				if (count <= entries[player_index])
+				postgame_results.player_statistics[player_index].statistics[_postgame_statistic_games_played] = 1;
+				game_campaign_results_stat_synchronize_player_count(player_index);
+				postgame_results.player_statistics[player_index].statistics[_postgame_statistic_deaths] = campaign_stat_globals->players[player_index].count;
+				postgame_results.player_statistics[player_index].statistics[_postgame_statistic_kills] = campaign_stat_globals->players[player_index].total;
+
+				for (long weapon_index = 0; weapon_index < 44; weapon_index++)
 				{
-					count = entries[player_index];
-				}
-				campaign_stat_globals->players[player_index].count = count;
-				entries[player_index] = count;
-				stats->medal_count = campaign_stat_globals->players[player_index].count;
-				stats->total_medals = campaign_stat_globals->players[player_index].total;
+					long postgame_weapon_index = game_incidents_translate_index((byte)weapon_index);
 
-				for (long i = 0; i < 44; i++)
-				{
-					long translated = game_incidents_translate_index((byte)i);
-					stats->medals[translated].earned |= campaign_stat_globals->players[player_index].medals[i].earned != 0;
-					stats->medals[translated].count += campaign_stat_globals->players[player_index].medals[i].count;
+					postgame_results.player_statistics[player_index].weapons[postgame_weapon_index].used |= campaign_stat_globals->players[player_index].medals[weapon_index].earned != 0;
+					postgame_results.player_statistics[player_index].weapons[postgame_weapon_index].kills += campaign_stat_globals->players[player_index].medals[weapon_index].count;
 				}
 
-				stats->distance_walked = (long)campaign_stat_globals->distance_walked[player_index];
-				stats->distance_driven = (long)campaign_stat_globals->distance_driven[player_index];
+				postgame_results.player_statistics[player_index].statistics[_postgame_statistic_distance_walked] = (long)campaign_stat_globals->distance_walked[player_index];
+				postgame_results.player_statistics[player_index].statistics[_postgame_statistic_distance_driven] = (long)campaign_stat_globals->distance_driven[player_index];
 				campaign_stat_globals->distance_walked[player_index] = 0.0f;
 				campaign_stat_globals->distance_driven[player_index] = 0.0f;
 			}
 		}
 
-		for (long i = 0; i < 4; i++)
+		for (long player_index = 0; player_index < k_postgame_campaign_player_count; player_index++)
 		{
-			for (long j = 0; j < 45; j++)
+			for (long type = 0; type < 45; type++)
 			{
-				for (long k = 0; k < 8; k++)
+				for (long class_type = 0; class_type < k_postgame_enemy_class_count; class_type++)
 				{
-					long b = campaign_stat_globals->enemy_kills_b[i][j][k];
-					long a = campaign_stat_globals->enemy_kills_a[i][j][k];
-					postgame_results.enemy_kills[i][j][k].a = a;
-					postgame_results.enemy_kills[i][j][k].b = b;
+					long ally_kills = campaign_stat_globals->enemy_kills_b[player_index][type][class_type];
+					long enemy_kills = campaign_stat_globals->enemy_kills_a[player_index][type][class_type];
+					s_postgame_kills *kills = &postgame_results.enemies[player_index][type][class_type];
+
+					kills->kills = enemy_kills;
+					kills->deaths = ally_kills;
 				}
 			}
 		}
 
-		for (long i = 0; i < 4; i++)
+		for (long player_index = 0; player_index < k_postgame_campaign_player_count; player_index++)
 		{
-			for (long j = 0; j < 4; j++)
+			for (long other_player_index = 0; other_player_index < k_postgame_campaign_player_count; other_player_index++)
 			{
-				long value = campaign_stat_globals->skulls[i][j];
-				*(long *)((byte *)&postgame_results + 0x56160 + i * 0x80 + j * 8) = value;
-				*(long *)((byte *)&postgame_results + 0x5615c + j * 0x80 + i * 8) = value;
+				long kills = campaign_stat_globals->skulls[player_index][other_player_index];
+
+				postgame_results.player_versus_player[player_index][other_player_index].kills = kills;
+				postgame_results.player_versus_player[other_player_index][player_index].deaths = kills;
 			}
 		}
 
-		((s_shell_game_engine *)g_game_results_host)->submit_game_results((s_postgame_game_results const *)&postgame_results);
+		((s_shell_game_engine *)g_game_results_host)->submit_game_results(&postgame_results);
 	}
 }
 
@@ -3184,13 +3286,12 @@ void game_campaign_results_stat_increment_player_count(long player_index)
 			campaign_stat_globals->start_seconds = system_seconds();
 			campaign_stat_globals->active = 1;
 		}
-		long *entries = (long *)campaign_stat_entries;
 		word idx = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-		long count = campaign_stat_globals->players[idx].count > entries[idx] ? campaign_stat_globals->players[idx].count : entries[idx];
+		long count = campaign_stat_globals->players[idx].count > campaign_stat_entries[idx] ? campaign_stat_globals->players[idx].count : campaign_stat_entries[idx];
 		campaign_stat_globals->players[idx].count = count;
-		entries[idx] = count;
+		campaign_stat_entries[idx] = count;
 		campaign_stat_globals->players[idx].count++;
-		entries[idx]++;
+		campaign_stat_entries[idx]++;
 	}
 }
 
@@ -3206,5 +3307,59 @@ void game_campaign_results_stat_increment_pair(long subject_player_index, long r
 			campaign_stat_globals->active = 1;
 		}
 		campaign_stat_globals->skulls[DATUM_INDEX_TO_ABSOLUTE_INDEX(subject_player_index)][DATUM_INDEX_TO_ABSOLUTE_INDEX(reference_player_index)]++;
+	}
+}
+
+struct s_campaign_metagame_bucket
+{
+	char type;
+	char class_type;
+};
+
+s_campaign_metagame_bucket const *object_get_metagame_bucket(long object_index);
+bool game_incidents_is_phantom_turret(long object_index);
+
+/* the name is a guess: called for each kill in the campaign, those of allies apart from those of enemies */
+void game_campaign_results_stat_record_kill(long player_index, long dead_object_index, byte damage_reporting_info, bool dead_object_is_ally)
+{
+	if (game_is_campaign() && campaign_stat_globals)
+	{
+		if (campaign_stat_globals->version != 2)
+		{
+			memset(campaign_stat_globals, 0, sizeof(*campaign_stat_globals));
+			campaign_stat_globals->version = 2;
+			campaign_stat_globals->start_seconds = system_seconds();
+			campaign_stat_globals->active = 1;
+		}
+
+		word player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		byte damage_reporting_type = damage_reporting_info & 0x3F;
+
+		if (game_incidents_translate_index(damage_reporting_type))
+		{
+			campaign_stat_globals->players[player_absolute_index].total++;
+			campaign_stat_globals->players[player_absolute_index].medals[damage_reporting_type].count++;
+			campaign_stat_globals->players[player_absolute_index].medals[damage_reporting_type].earned = 1;
+		}
+
+		s_campaign_metagame_bucket const *bucket = object_get_metagame_bucket(dead_object_index);
+
+		if (bucket)
+		{
+			if (dead_object_is_ally)
+			{
+				long *kills = campaign_stat_globals->enemy_kills_b[player_absolute_index][bucket->type];
+				kills[bucket->class_type]++;
+			}
+			else
+			{
+				long *kills = campaign_stat_globals->enemy_kills_a[player_absolute_index][bucket->type];
+				kills[bucket->class_type]++;
+			}
+		}
+		else if (game_incidents_is_phantom_turret(dead_object_index))
+		{
+			campaign_stat_globals->enemy_kills_a[player_absolute_index][16][4]++;
+		}
 	}
 }

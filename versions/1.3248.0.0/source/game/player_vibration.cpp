@@ -109,6 +109,44 @@ __declspec(noinline) inline player_rumble_datum *rumble_get(long user_index)
 	return &vibration_globals->player_rumble_data[user_index];
 }
 
+void rumble_player_impulse(long user_index, long damage_response_index, long class_index, real scale)
+{
+	if (damage_response_index != NONE && class_index != NONE)
+	{
+		player_rumble_datum *rumble_datum = rumble_get(user_index);
+		long replaced_impulse_index = 0;
+		real largest_timestamp = rumble_datum->time_elapsed[0];
+
+		for (long impulse_index = 1; impulse_index < NUMBEROF(rumble_datum->time_elapsed); impulse_index++)
+		{
+			if (rumble_datum->time_elapsed[impulse_index] > largest_timestamp)
+			{
+				replaced_impulse_index = impulse_index;
+				largest_timestamp = rumble_datum->time_elapsed[impulse_index];
+			}
+		}
+
+		rumble_datum->impulse[replaced_impulse_index].damage_response_index = damage_response_index;
+		rumble_datum->impulse[replaced_impulse_index].class_index = class_index;
+		rumble_datum->impulse[replaced_impulse_index].rumble_scale = scale;
+		rumble_datum->time_elapsed[replaced_impulse_index] = 0.0f;
+	}
+}
+
+void rumble_player_clear(long user_index)
+{
+	player_rumble_datum *rumble_datum = rumble_get(user_index);
+
+	memset(rumble_datum, 0, sizeof(player_rumble_datum));
+
+	for (long impulse_index = 0; impulse_index < k_maximum_rumble_impulses; impulse_index++)
+	{
+		rumble_datum->impulse[impulse_index].damage_response_index = NONE;
+		rumble_datum->impulse[impulse_index].class_index = NONE;
+		rumble_datum->impulse[impulse_index].rumble_scale = 1.0f;
+	}
+}
+
 void rumble_clear_all_now(void)
 {
 	memset(vibration_globals, 0, sizeof(rumble_global_data));

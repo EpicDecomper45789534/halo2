@@ -340,3 +340,58 @@ s_text_block_reference *c_text_widget::get_text_block_reference(void)
 
 	return text_block;
 }
+
+extern "C" unsigned __int64 *__cdecl __local_stdio_printf_options(void);
+extern "C" __declspec(dllimport) int __cdecl __stdio_common_vsprintf_s(unsigned __int64 options, char *buffer, size_t buffer_count, char const *format, void *locale, va_list arg_list);
+
+/* sprintf_s of the C library, as its header compiles here */
+
+static inline int text_vsprintf_s_l(char *const buffer, size_t const buffer_count, char const *const format, void *const locale, va_list args)
+{
+	int const result = __stdio_common_vsprintf_s(*__local_stdio_printf_options(), buffer, buffer_count, format, locale, args);
+
+	return result < 0 ? -1 : result;
+}
+
+static inline int text_vsprintf_s(char *const buffer, size_t const buffer_count, char const *const format, va_list args)
+{
+	return text_vsprintf_s_l(buffer, buffer_count, format, NULL, args);
+}
+
+template<size_t k_buffer_count>
+int __cdecl text_sprintf_s(char (&buffer)[k_buffer_count], char const *const format, ...)
+{
+	int result;
+	va_list args;
+
+	va_start(args, format);
+	result = text_vsprintf_s(buffer, k_buffer_count, format, args);
+	va_end(args);
+
+	return result;
+}
+
+void c_text_widget::long_to_string(wchar_t *buffer, size_t buffer_count, long value)
+{
+	char string[30] = { 0 };
+	size_t converted_count;
+
+	text_sprintf_s(string, "%d", value);
+	mbstowcs_s(&converted_count, buffer, buffer_count, string, NUMBEROF(string));
+}
+
+void c_text_widget::set_string_from_long(long value)
+{
+	wchar_t string[30] = { 0 };
+
+	long_to_string(string, value);
+	set_string(string);
+}
+
+void c_text_widget::append_string_from_long(long value)
+{
+	wchar_t string[30] = { 0 };
+
+	long_to_string(string, value);
+	append_string(string);
+}

@@ -236,6 +236,12 @@ void halo_frame_interpolator_update_end(void)
 	}
 }
 
+/* the name is a guess */
+
+void halo_frame_interpolator_update_camera(void)
+{
+}
+
 void halo_frame_interpolator_update_delta(void)
 {
 	g_interpolation_delta = game_time_get_interpolation_delta();

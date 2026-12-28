@@ -251,7 +251,7 @@ void ice_cream_flavor_update(void);
 void collision_log_end_frame(void);
 void main_unknown_180cf9af0(void);
 void game_time_set_rally_point(void);
-void main_unknown_180ce4e80(void);
+void input_on_resume(void);
 void main_unknown_180fe4d90(void);
 void scripted_player_effect_screen_fade_in(real a, real b, real c, short d);
 void halo_frame_interpolator_update_delta(void);
@@ -1368,7 +1368,7 @@ void main_unknown_bb_end(void)
 {
 	if (debug_no_drawing_active())
 	{
-		main_unknown_180ce4e80();
+		input_on_resume();
 		main_unknown_180fe4d90();
 		main_globals.debug_no_drawing_active = false;
 		((c_localization_override *)shell_get_game_engine())->on_event(4);

@@ -63,6 +63,7 @@
 #include "saved_games/game_variant.h"
 #include "scenario/scenario.h"
 #include "shell/shell.h"
+#include "shell/std_string.h"
 #include "simulation/simulation.h"
 #include "tag_files/string_ids.h"
 #include "text/unicode.h"
@@ -147,6 +148,11 @@ bool user_interface_game_settings_set_map(s_halo_guid const &campaign_id, s_halo
 void *shell_get_game_engine();
 bool shell_flag_14(void);
 extern bool g_h2a2_movie_playing;
+
+void user_interface_networking_initialize()
+{
+	memset(&g_user_interface_networking_globals, 0, sizeof(g_user_interface_networking_globals));
+}
 
 void user_interface_networking_dispose()
 {
@@ -239,6 +245,11 @@ bool user_interface_is_active_mode_splitscreen()
 	return user_interface_is_this_active_mode_splitscreen(user_interface_get_active_multiplayer_mode());
 }
 
+bool user_interface_is_this_active_mode_matchmaking(e_active_multiplayer_mode mode)
+{
+	return mode == _active_multiplayer_mode_xbox_live_matchmaking;
+}
+
 bool user_interface_is_this_active_mode_xbox_live(e_active_multiplayer_mode mode)
 {
 	return mode == _active_multiplayer_mode_xbox_live_coop ||
@@ -249,6 +260,11 @@ bool user_interface_is_this_active_mode_xbox_live(e_active_multiplayer_mode mode
 bool user_interface_is_active_mode_xbox_live()
 {
 	return user_interface_is_this_active_mode_xbox_live(user_interface_get_active_multiplayer_mode());
+}
+
+void user_interface_available_squads_set_active(bool active)
+{
+	network_search_active(active);
 }
 
 bool user_interface_available_squads_initialize(bool system_link, s_network_search_criteria const *criteria)
@@ -655,6 +671,20 @@ wchar_t const *user_interface_squad_get_server_name()
 bool user_interface_squad_is_hosted_by_server()
 {
 	return user_interface_squad_is_dedicated();
+}
+
+e_network_game_start_mode user_interface_squad_get_start_mode()
+{
+	return network_squad_session_get_start_mode();
+}
+
+bool user_interface_squad_is_offline()
+{
+	bool offline = false;
+
+	offline = network_life_cycle_squad_is_offline();
+
+	return offline;
 }
 
 bool user_interface_squad_get_server_xuid(unsigned __int64 *server_xuid)
@@ -2327,6 +2357,21 @@ bool user_interface_game_settings_set_campaign_difficulty(short difficulty)
 	return result;
 }
 
+/* the name is a guess */
+
+void user_interface_setup_campaign_level(s_halo_guid const &campaign_id, s_halo_guid const &map_id)
+{
+	user_interface_set_selected_campaign_map_id(map_id);
+	user_interface_set_selected_campaign_difficulty(user_interface_get_selected_campaign_difficulty());
+	user_interface_set_reload_from_persistent_storage(false);
+
+	if (network_life_cycle_squad_is_leader())
+	{
+		user_interface_game_settings_set_map(campaign_id, map_id);
+		user_interface_game_settings_set_campaign_difficulty((short)user_interface_get_selected_campaign_difficulty());
+	}
+}
+
 bool user_interface_reset_networking_to_pregame()
 {
 	bool success = false;
@@ -2438,6 +2483,29 @@ bool user_interface_game_settings_set_map(s_halo_guid const &campaign_id, s_halo
 		if (success)
 		{
 			global_preferences_set_last_used_custom_game_map(static_cast<s_campaign_level_id const &>(map_id));
+		}
+	}
+
+	return success;
+}
+
+static inline s_std_string halo_guid_to_string(s_halo_guid const &guid)
+{
+	return guid.to_string();
+}
+
+bool user_interface_game_settings_set_default_map()
+{
+	bool success = false;
+	s_campaign_level_id map_id = levels_get_default_multiplayer_map_id();
+
+	if (map_id.IsNotNull())
+	{
+		success = user_interface_game_settings_set_map(k_empty_campaign_id, map_id);
+
+		if (!success)
+		{
+			error(_error_silent, "failed to load default multiplayer map (id: %s)", halo_guid_to_string(map_id).c_str());
 		}
 	}
 
