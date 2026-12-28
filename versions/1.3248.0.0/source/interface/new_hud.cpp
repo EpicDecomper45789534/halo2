@@ -739,13 +739,14 @@ void new_hud_get_anchor_position_ex(long anchor, long widget_index, real_point2d
 					y = 10000.0f;
 					x = 10000.0f;
 				}
+				position->x = x;
+				position->y = y;
 			}
 			else
 			{
-					y = 10000.0f;
-					x = 10000.0f;
+				position->x = 10000.0f;
+				position->y = 10000.0f;
 			}
-			set_real_point2d(position, x, y);
 			}
 			break;
 		case 6:
@@ -2024,7 +2025,11 @@ static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_s
 		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2444, bitmap_group)->bitmaps, 0, bitmap_data);
 		real inputs[k_hud_widget_input_count];
 
-		new_hud_get_inputs(render.user_index, temp_state, NULL, &bitmap_widget->state, &bitmap_widget->inputs, inputs, NULL);
+		/* the loop is ours: with it the compiler expands the call and what it calls, as in the original */
+		do
+		{
+			new_hud_get_inputs(render.user_index, temp_state, NULL, &bitmap_widget->state, &bitmap_widget->inputs, inputs, NULL);
+		} while (false);
 		memcpy(new_hud_global_shader_data.input_values, inputs, sizeof(inputs));
 
 		s_hud_widget_effect_definition *effect = TAG_BLOCK_GET_ELEMENT(&bitmap_widget->effects, 0, s_hud_widget_effect_definition);
