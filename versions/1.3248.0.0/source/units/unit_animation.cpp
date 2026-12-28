@@ -1077,8 +1077,11 @@ void slow_interpolation_get_aiming_maximums(real *aiming_velocity_maximum, real 
 {
 	if (g_slow_interpolation_active)
 	{
-		*aiming_velocity_maximum = slow_interpolation_aiming_velocity_maximum;
-		*aiming_acceleration_maximum = slow_interpolation_aiming_acceleration_maximum;
+		real velocity_maximum = slow_interpolation_aiming_velocity_maximum;
+		real acceleration_maximum = slow_interpolation_aiming_acceleration_maximum;
+
+		*aiming_velocity_maximum = velocity_maximum;
+		*aiming_acceleration_maximum = acceleration_maximum;
 	}
 }
 

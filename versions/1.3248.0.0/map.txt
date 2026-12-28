@@ -113,7 +113,15 @@
 # 1800c55f0 ?shell_tool_type by console_open_init at 180c7a0c0
 # 1800c5b30 ?shell_sound_disabled by sound_initialize at 180d350a0
 # 1800c6420 ?is_dedicated_server by stream_initialize at 1810922d0 and texture_cache_preload at 1811e5c30
+# 1800c7c50 ?shell_launch_parameters_get by the address it returns and its place before shell_load_player_profile
+# 1800ca060 ?shell_translate_color by its constant 489, which shell_load_player_profile has in line for the colors
 # 1800ca5b0 ?0s_shell_player_sub_settings by s_shell_player_settings (1800ca670), which calls it
+# 1800ca9f0 ?unknown10 by slot 10 of the virtual table of c_legacy_game_engine
+# 1800cae60 ?unknown8 by slot 8 of the virtual table of c_legacy_game_engine
+# 1800cae70 ?unknown7 by slot 7 of the virtual table of c_legacy_game_engine
+# 1800caf40 ?unknown6 by slot 6 of the virtual table of c_legacy_game_engine
+# 1800caf50 ?unknown4 by slot 4 of the virtual table of c_legacy_game_engine
+# 1800caf60 ?unknown5 by slot 5 of the virtual table of c_legacy_game_engine
 # 1800cce80 ?teams_enabled by vtable 181647b30 slot 14 (inferred class, no RTTI)
 # 1800cce90 ?values_equal by vtable 181647b30 slot 22 (inferred class, no RTTI)
 # 1800ccea0 ?unknown6 by vtable 181647f38 slot 6 (inferred class, no RTTI)
@@ -403,6 +411,10 @@
 # 180ce9f60 ?determinism_debug_manager_dispose_from_old_map by determinism_debug_manager system table 18179ad30 slot 18179ad50
 # 180cea840 ?determinism_debug_manager_initialize by determinism_debug_manager system table 18179ad30 slot 18179ad38
 # 180cea8c0 ?determinism_debug_manager_initialize_for_new_map by determinism_debug_manager system table 18179ad30 slot 18179ad48
+# 180cea970 ?determinism_debug_manager_initialize_for_saved_game by after_save_procs and after_load_procs, the name is a guess
+# 180cec3f0 ?determinism_debug_update_for_tick by its place after determinism_debug_update_for_game_state, nothing calls it, the name is a guess
+# 180ced3f0 ?get_bits_direct by the order of the names in the object, like 180bdd2b0
+# 180ced410 ?get_string by the order of the names in the object after determinism_debug_manager_get_globals
 # 180cedfd0 ?director_dispose by game system table at 18179b8d0
 # 180cf0690 ?cache_file_verification_dispose by callers shell_dispose and shell_game_thread
 # 180cf0740 ?cache_file_verification_initialize by caller shell_initialize
@@ -3330,6 +3342,7 @@
 1800c7b00  103 shell/shell.cpp ?shell_refresh_display_resolution@@YAXXZ
 1800c7b70  149 shell/shell.cpp ?shell_get_host_path@@YA_NPEADJ@Z
 1800c7c10   54 shell/shell.cpp ?shell_get_save_path@@YA_NPEA_WJ@Z
+1800c7c50    8 shell/shell.cpp ?shell_launch_parameters_get@@YAPEAUs_shell_launch_parameters@@XZ
 1800c7c60    - f ?shell_load_player_profile@@YA_NW4e_controller_index@@PEAUs_player_profile@@@Z
 1800c8900  174 shell/shell.cpp ?shell_game_thread@@YAKPEAX@Z
 1800c89c0   28 shell/shell.cpp ?shell_begin_frame@@YAXXZ
@@ -3345,7 +3358,7 @@
 1800c9280  824 shell/shell.cpp ?shell_update_external_launch@@YAXXZ
 1800c95c0  107 shell/shell.cpp ?shell_initialize_network_callbacks@@YAXXZ
 1800c9660  869 shell/shell.cpp ?shell_configure_launch@@YAXPEBUs_shell_launch_parameters@@@Z
-1800c99d0    - f ?shell_publish_current_game_variant@@YAXXZ
+1800c99d0  634 shell/shell.cpp ?shell_publish_current_game_variant@@YAXXZ
 1800c9c50  281 shell/shell.cpp ?shell_publish_map_variant@@YAXXZ
 1800c9d70   57 shell/shell.cpp ?shell_is_main_window@@YAHPEAUHWND__@@@Z
 1800c9db0  127 shell/shell.cpp ?shell_find_window_callback@@YAHPEAUHWND__@@_J@Z
@@ -3353,6 +3366,7 @@
 1800c9e90  306 shell/shell.cpp ?shell_fit_display@@YAXJJPEAJ000@Z
 1800c9fd0  106 shell/shell.cpp ?shell_publish_game_variant@@YAXPEBUs_halo_variant_data@@@Z
 1800ca040   26 shell/shell.cpp ?shell_button_held@@YA_NXZ
+1800ca060   15 shell/shell.cpp ?shell_translate_color@@YAJJ@Z
 1800ca080   91 shell/shell.cpp ?shell_translate_key@@YAXGPEAJPEAF@Z
 1800ca0f0   82 shell/shell.cpp ?mcc_camera_use_centered_crosshair@@YA_NJ@Z
 1800ca150  303 shell/shell.cpp ?mcc_camera_get_field_of_view@@YA_NJPEAM@Z
@@ -3367,14 +3381,20 @@
 1800ca720    - f ?shell_compare_guids@@YAJAEBUs_halo_guid@@0@Z
 1800ca790  188 shell/shell.cpp ?dispose@c_legacy_game_engine@@UEAAXXZ
 1800ca850  411 shell/shell.cpp ?post_event@c_legacy_game_engine@@UEAAXJPEBX@Z
+1800ca9f0    3 shell/shell.cpp ?unknown10@c_legacy_game_engine@@UEAAJXZ
 1800caa00  931 shell/shell.cpp ?initialize@c_legacy_game_engine@@UEAAXPEAUID3D11Device@@PEAUID3D11DeviceContext@@PEAUs_shell_display@@PEAUs_shell_resource@@@Z
 1800cadb0  162 shell/shell.cpp ?post_command@c_legacy_game_engine@@UEAAXPEBD@Z
+1800cae60    3 shell/shell.cpp ?unknown8@c_legacy_game_engine@@UEAAXXZ
+1800cae70    3 shell/shell.cpp ?unknown7@c_legacy_game_engine@@UEAAXXZ
 1800cae80  183 shell/shell.cpp ?launch@c_legacy_game_engine@@UEAAXPEAUs_game_state_host@@PEBUs_shell_launch_parameters@@@Z
+1800caf40    3 shell/shell.cpp ?unknown6@c_legacy_game_engine@@UEAAXXZ
+1800caf50    3 shell/shell.cpp ?unknown4@c_legacy_game_engine@@UEAAXXZ
+1800caf60    3 shell/shell.cpp ?unknown5@c_legacy_game_engine@@UEAAXXZ
 1800cb280  104 networking/logic/life_cycle/life_cycle_handler_joining.cpp ?current_local_state@c_network_session@@QEBAJXZ
 1800cb2f0  156 networking/logic/life_cycle/life_cycle_handler_joining.cpp ?established@c_network_session@@QEBA_NXZ
 1800cb390  472 shell/shell.cpp ?try_start_game@@YAXXZ
-1800cb570    - f ?external_launch_find_server@@YAXXZ
-1800cba30    - f ?external_launch_wait_for_players@@YAXXZ
+1800cb570 1208 shell/shell.cpp ?external_launch_find_server@@YAXXZ
+1800cba30 1231 shell/shell.cpp ?external_launch_wait_for_players@@YAXXZ
 1800cbf00 1038 shell/shell.cpp ?shell_prepare_session@@YAXXZ
 1800cc310  396 shell/shell.cpp ?h2a2_return_to_menu@@YAXJ@Z
 1800cc4a0   95 networking/logic/network_session_interface.cpp ?session_class@c_network_session@@QEBAJXZ
@@ -7466,6 +7486,7 @@
 180ce9720  247 cseries/threads_windows.cpp ?wait_for_single_object_internal@@YA_NPEAXK@Z
 180ce9820    7 saved_games/determinism_debug/determinism_debug_manager.cpp ??0s_determinism_debug_consumer@@QEAA@XZ
 180ce9830  468 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_build_log_file_name@@YAXPEAV?$c_static_string@$0BAE@@@PEBD1J@Z
+180ce9a10   43 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_close_log_file@@YAXXZ
 180ce9a40    - f ?determinism_verification_compare@@YA_NPEAUs_determinism_verification@@PEBU1@@Z
 180ce9ce0  164 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_get_consumer_name@@YAPEBDJ@Z
 180ce9d90   18 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_consumer_index_valid@@YA_NJ@Z
@@ -7485,10 +7506,11 @@
 180cea3f0    - f ?determinism_debug_manager_build_verification@@YAXPEAUs_determinism_verification@@@Z
 180cea6b0  165 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_get_consumer_interface@@YAPEAVc_game_state_consumer_interface@@J@Z
 180cea760  178 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_get_log_position@@YAXPEAJ0@Z
-180cea820    - f ?determinism_debug_manager_get_item_buffer@@YAPEAXXZ
-180cea830    - f ?determinism_debug_manager_get_item_buffer_size@@YAJXZ
+180cea820    8 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_get_item_buffer@@YAPEAXXZ
+180cea830    6 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_get_item_buffer_size@@YAJXZ
 180cea840  117 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_initialize@@YAXXZ
 180cea8c0  170 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_initialize_for_new_map@@YAXXZ
+180cea970    3 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_initialize_for_saved_game@@YAXJ@Z
 180cea980 1235 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_random_seed@@YAXPEAKPEBD11K@Z
 180ceae60  267 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_save_protocol_failure@@YAXJ@Z
 180ceaf70  458 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_save_determinism_failure@@YAXXZ
@@ -7500,14 +7522,19 @@
 180ceb840   20 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_set_trace_flags@@YAXJ@Z
 180ceb860  839 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_record_payload@@YAXJPEBXJPEBDZZ
 180ceb860    - f ?determinism_debug_record_payload@@YAXJPEBXJPEBD@Z
+180cebbb0   24 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_trace_active@@YA_NXZ
 180cebbd0  186 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_finish_verification@@YAXPEAUs_determinism_verification@@@Z
+180cebc90  823 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_update_cheats@@YAXXZ
 180cebfd0 1008 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_update_consumers@@YAXXZ
 180cec3c0   43 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_update_for_game_state@@YAXXZ
+180cec3f0    3 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_update_for_tick@@YAXXZ
 180cec400 1523 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_update_havok_memory@@YAXXZ
 180ced140  234 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_log_data@@YAXJPEBX@Z
 180ced230  251 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_build_out_of_sync_file_name@@YAXPEAV?$c_static_string@$0BAE@@@PEBD@Z
 180ced330  192 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_checksum_item@@YAKKPEBUs_determinism_debug_consumer@@J@Z
+180ced3f0    4 saved_games/determinism_debug/determinism_debug_manager.cpp ?get_bits_direct@?$c_static_flags@$0BI@@@QEBAPEBKXZ
 180ced400    8 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_manager_get_globals@@YAPEAUs_determinism_debug_manager_globals@@XZ
+180ced410    4 saved_games/determinism_debug/determinism_debug_manager.cpp ?get_string@?$c_static_string@$0BAE@@@QEBAPEBDXZ
 180ced420  180 saved_games/determinism_debug/determinism_debug_manager.cpp ?determinism_debug_clear_consumer@@YAXPEAUs_determinism_debug_consumer@@@Z
 180ced4e0  129 cseries/directories.cpp ?print@?$c_static_string@$0BAE@@@QEAAPEBDPEBDZZ
 180ced6a0  298 simulation/simulation_gamestate_entities.cpp ?set@?$c_static_flags@$0IAA@@@QEAAXJ_N@Z
@@ -23259,7 +23286,7 @@
 1811b8e10  145 units/unit_animation.cpp ?append_animation_name@@YAXPEBD0PEADHPEBVc_model_animation_graph@@Vc_animation_id@@@Z
 1811b8eb0  499 units/unit_animation.cpp ?process_all_ik_points@@YAXJJ_NMPEAVc_animation_manager@@PEAVik_point_iterator@@JPEAUreal_matrix4x3@@@Z
 1811b90b0  290 units/unit_animation.cpp ?reset_interpolators@@YAXJ@Z
-1811b91e0    - f ?slow_interpolation_get_aiming_maximums@@YAXPEAM0@Z
+1811b91e0   34 units/unit_animation.cpp ?slow_interpolation_get_aiming_maximums@@YAXPEAM0@Z
 1811b9210  223 units/unit_animation.cpp ?state_channel_paused@c_animation_manager@@QEBA_NXZ
 1811b92f0   97 units/unit_animation.cpp ?stop_slow_interpolation@@YAXXZ
 1811b9360   80 units/unit_animation.cpp ?start_slow_interpolation@@YAXXZ
@@ -24956,8 +24983,8 @@
 1812d03e0    - f ?enableBackstepping@s_havok_world_extended@@QEAAXVhkBool@@@Z
 1812d0a10    - f ?getFixedRigidBody@hkWorld@@QEAAPEAVhkRigidBody@@XZ
 1812d0a10    - f ?getFixedRigidBody@s_havok_world_extended@@QEAAPEAVhkRigidBody@@XZ
-1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d0ab0    - f ?getPairwiseBackstepFilter@s_havok_world_extended@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
+1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d2e40    - f ?removeConstraint@hkWorld@@QEAA?AVhkBool@@PEAVhkConstraint@@@Z
 1812d2f50    - f ?removeEntity@hkWorld@@QEAA?AVhkBool@@PEAVhkEntity@@@Z
 1812d35e0    - f ?removeIslandActivationListener@s_havok_world_extended@@QEAAXPEAVhkIslandActivationListener@@@Z
@@ -26800,7 +26827,17 @@
 1816470d8    - d ??_C@_0L@OKOBGCIA@simulation@
 1816470e8    - d ??_C@_09OCBCIEPH@lifecycle@
 1816470f8    - d ??_C@_0BH@LEANNMAH@mcc_map_id?4IsNotNull?$CI?$CJ@
+181647110    - d ??_C@_0EK@LGFJLPKF@networking?3logic?3session?3?5MIDNI@
+181647160    - d ??_C@_0EM@JJDELKJG@networking?3logic?3session?3?5launc@
+1816471b0    - d ??_C@_0DP@DKHLEGKI@networking?3logic?3session?3?5launc@
+1816471f0    - d ??_C@_0EL@MEONJKPL@networking?3logic?3session?3?5Waiti@
+181647240    - d ??_C@_0DF@GLKPEMLK@networking?3logic?3session?3?5Timed@
+181647278    - d ??_C@_0CB@CFNKHOCN@h2a2?3?5waitForMatchmaking?5?$DN?5fals@
 1816472a0    - d ??_C@_0DF@HHDCHHCP@h2a2?3?5network_connection_player@
+1816472d8    - d ??_C@_0CJ@GHGKIHMO@h2a2?3?5?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CKfind_se@
+181647308    - d ??_C@_0DM@CDECPNPD@h2a2?3?5?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CBaddrVa@
+181647348    - d ??_C@_0BC@NKFALGNO@?5NO?5SQUAD?5STATUS?5@
+181647360    - d ??_C@_0FF@CEDJIABE@h2a2?3?5?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CKtry_joi@
 1816473c0    - d ??_C@_0EA@FIDCMIPD@h2a2?3?5?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CKtry_sta@
 181647400    - d ??_C@_0EI@NMBGJNBJ@h2a2?3?5?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CK?$CKh2a2_re@
 181647450    - d ??_C@_0EK@CPFMEJIB@h2a2?3?5main_game_change_immediat@
@@ -30564,6 +30601,7 @@
 1817b16e0    - d ??_C@_0EH@EFFMHEP@determinism?3?5failed?5to?5set?5file@
 1817b1728    - d ??_C@_0DJ@OKGKPKMG@determinism?3?5resetting?5determin@
 1817b1770    - d ??_C@_1FG@PEDEPCHP@?$AAu?$AAp?$AAd?$AAa?$AAt?$AAe?$AA_?$AAh?$AAa?$AAv?$AAo?$AAk?$AA_?$AAm?$AAe@
+1817b17c8    - d ??_C@_1DI@LJNCMNMA@?$AAd?$AAe?$AAb?$AAu?$AAg?$AA_?$AAm?$AAa?$AAn?$AAa?$AAg?$AAe?$AAr?$AA_?$AAu@
 1817b1800    - d ??_C@_08IIIHPOCO@consumer@
 1817b1810    - d ??_C@_0BN@FAGMMGPM@consumer?9?$DOconsumer_interface@
 1817b1830    - d ??_C@_0O@GEFFIKLF@log_file_name@
@@ -46598,6 +46636,8 @@
 181ce8cc0    - d ?g_aim_screen_interp_off@@3MA
 181ce8cc4    - d ?enable_eye_tracking@@3_NA
 181ce8cc8    - d ?g_aim_screen_interpolation_type@@3W4e_interpolation_type@@A
+181ce8ccc    - d ?slow_interpolation_aiming_velocity_maximum@@3MA
+181ce8cd0    - d ?slow_interpolation_aiming_acceleration_maximum@@3MA
 181ce8cd4    - d ?enable_animation_interpolators@@3_NA
 181ce8cd8    - d ?k_yaw_angle_bounds@?1??aim_eye_matrix_at_world_point@@YAXPEBTreal_point3d@@PEAUreal_matrix4x3@@1@Z@4MA
 181ce8cdc    - d ?k_pitch_angle_bounds@?1??aim_eye_matrix_at_world_point@@YAXPEBTreal_point3d@@PEAUreal_matrix4x3@@1@Z@4MA
@@ -46890,10 +46930,36 @@
 181d318e0    - d ?event@?BI@??shell_initialize_session@@YA_NXZ@4Vc_network_event@@A
 181d318ec    - d ?$TSS1@?BI@??shell_initialize_session@@YA_NXZ@4HA
 181d318f0    - d ?g_shell_menu_initialized@@3_NA
+181d318f4    - d ?start_time@?1??external_launch_wait_for_players@@YAXXZ@4KA
+181d318f8    - d ?$TSS0@?1??external_launch_wait_for_players@@YAXXZ@4HA
+181d31900    - d ?event_timeout@?7??external_launch_wait_for_players@@YAXXZ@4Vc_network_event@@A
+181d3190c    - d ?$TSS1@?7??external_launch_wait_for_players@@YAXXZ@4HA
+181d31910    - d ?event_launch_expected@?N@??external_launch_wait_for_players@@YAXXZ@4Vc_network_event@@A
+181d3191c    - d ?$TSS2@?N@??external_launch_wait_for_players@@YAXXZ@4HA
+181d31920    - d ?event_launch@?CE@??external_launch_wait_for_players@@YAXXZ@4Vc_network_event@@A
+181d3192c    - d ?$TSS3@?CE@??external_launch_wait_for_players@@YAXXZ@4HA
+181d31930    - d ?last_log_ms@?CJ@??external_launch_wait_for_players@@YAXXZ@4KA
+181d31934    - d ?$TSS4@?CJ@??external_launch_wait_for_players@@YAXXZ@4HA
+181d31938    - d ?event_waiting@?CM@??external_launch_wait_for_players@@YAXXZ@4Vc_network_event@@A
+181d31944    - d ?$TSS5@?CM@??external_launch_wait_for_players@@YAXXZ@4HA
+181d31948    - d ?start_time@?1??external_launch_find_server@@YAXXZ@4KA
+181d3194c    - d ?$TSS0@?1??external_launch_find_server@@YAXXZ@4HA
+181d31950    - d ?event@?4??external_launch_find_server@@YAXXZ@4Vc_network_event@@A
+181d3195c    - d ?$TSS1@?4??external_launch_find_server@@YAXXZ@4HA
+181d31960    - d ?last_attempt_ms@?N@??external_launch_find_server@@YAXXZ@4KA
+181d31964    - d ?$TSS2@?N@??external_launch_find_server@@YAXXZ@4HA
+181d31968    - d ?event_done@?CH@??external_launch_find_server@@YAXXZ@4Vc_network_event@@A
+181d31974    - d ?$TSS6@?CH@??external_launch_find_server@@YAXXZ@4HA
 181d31978    - d ?event@?1??network_connection_player_booted_return_to_uui@@YA_NW4e_controller_index@@@Z@4Vc_network_event@@A
 181d31978    - d ?event@?1??network_connection_player_booted_return_to_uui@@YA_NXZ@4Vc_network_event@@A
 181d31984    - d ?$TSS0@?1??network_connection_player_booted_return_to_uui@@YA_NW4e_controller_index@@@Z@4HA
 181d31984    - d ?$TSS0@?1??network_connection_player_booted_return_to_uui@@YA_NXZ@4HA
+181d31988    - d ?event_find@?BD@??external_launch_find_server@@YAXXZ@4Vc_network_event@@A
+181d31994    - d ?$TSS3@?BD@??external_launch_find_server@@YAXXZ@4HA
+181d31998    - d ?event_invalid@?BJ@??external_launch_find_server@@YAXXZ@4Vc_network_event@@A
+181d319a4    - d ?$TSS4@?BJ@??external_launch_find_server@@YAXXZ@4HA
+181d319a8    - d ?event_join@?CB@??external_launch_find_server@@YAXXZ@4Vc_network_event@@A
+181d319b4    - d ?$TSS5@?CB@??external_launch_find_server@@YAXXZ@4HA
 181d319b8    - d ?event@?O@??try_start_game@@YAXXZ@4Vc_network_event@@A
 181d319c4    - d ?$TSS0@?O@??try_start_game@@YAXXZ@4HA
 181d319c8    - d ?event@?2??h2a2_return_to_menu@@YAXJ@Z@4Vc_network_event@@A
@@ -47295,8 +47361,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
