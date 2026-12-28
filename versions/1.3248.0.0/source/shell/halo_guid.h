@@ -6,6 +6,10 @@ enum e_mcc_map_id : int;
 enum e_campaign_id : int;
 struct s_std_string;
 
+#ifdef HALO_GUID_CLEARS_TAIL_THROUGH_POINTER
+extern "C" void *memset(void *, int, size_t);
+#endif
+
 struct s_halo_guid
 {
 	unsigned long data1;
@@ -13,7 +17,17 @@ struct s_halo_guid
 	unsigned short data3;
 	byte data4[8];
 
+#ifdef HALO_GUID_CLEARS_TAIL_THROUGH_POINTER
+	/* cl then clears the members of a structure behind a guid one by one: game_state.cpp and game_preferences.cpp need that, the network files need the other form; why is not known */
+	s_halo_guid() : data1(0), data2(0), data3(0)
+	{
+		void *tail = data4;
+
+		memset(tail, 0, sizeof(data4));
+	}
+#else
 	constexpr s_halo_guid() : data1(0), data2(0), data3(0), data4{} {}
+#endif
 	explicit s_halo_guid(e_mcc_map_id map_id);
 	explicit s_halo_guid(e_campaign_id campaign_id);
 

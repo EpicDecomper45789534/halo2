@@ -1,4 +1,5 @@
 #define CSERIES_ASSERT_ACTION_LOOP
+#define HALO_GUID_CLEARS_TAIL_THROUGH_POINTER
 #include "tag_files/files.h"
 #include "saved_games/game_state_procs.h"
 #include "memory/crc.h"
@@ -106,7 +107,16 @@ struct s_game_options_player
 	byte data[0xc4];
 };
 
-struct s_game_options_2b0
+/* An empty constructor in a private base: the block is no aggregate, but its own constructor clears nothing (??0game_state_header).
+   That follows from the code; what it is in the original is not known, the name is ours. */
+struct s_game_options_2b0_base
+{
+	s_game_options_2b0_base()
+	{
+	}
+};
+
+struct s_game_options_2b0 : private s_game_options_2b0_base
 {
 	short initial_bsp_index; // +0x2b0
 	byte pad_2b2[0xc]; // +0x2b2
@@ -271,7 +281,7 @@ struct s_game_state_host_interface
 
 static s_game_state_globals game_state_globals;
 extern bool recover_saved_games_hack;
-extern game_state_header load_from_persistent_storage_origin_header;
+game_state_header load_from_persistent_storage_origin_header = {};
 extern char const *k_game_state_test_option_description[k_game_state_test_option_count];
 extern c_normal_allocation *g_normal_allocation;
 extern bool debug_game_save;
