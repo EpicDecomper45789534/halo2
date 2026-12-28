@@ -601,7 +601,7 @@ struct s_shell_host
 	virtual void unknown27();
 	virtual void unknown28();
 	virtual void unknown29();
-	virtual void unknown30();
+	virtual void squad_updated(struct s_shell_squad const *squad);
 	virtual void unknown31();
 	virtual void get_video_settings(void *settings);
 	virtual void get_audio_settings(void *settings);
@@ -1886,6 +1886,8 @@ struct s_shell_membership
 };
 
 struct s_mcc_game_variant;
+struct s_game_variant;
+struct s_transport_secure_identifier;
 class c_network_session
 {
 public:
@@ -1928,13 +1930,23 @@ public:
 	s_mcc_game_variant const *get_game_variant_data() const;
 	long get_next_games(s_network_game_description const **games) const;
 	void leave_session(bool disconnect);
+	bool get_map(s_halo_guid *map_id, s_halo_guid *campaign_id, wchar_t const **path) const;
+	s_game_variant const *get_game_variant() const;
+	s_transport_secure_identifier const *get_session_id() const;
+
+	bool host_exists() const
+	{
+		return m_host_exists;
+	}
 
 private:
 	byte unknown00[0x78];
 	long m_session_host_peer_index;
 	byte unknown7C[0x10];
 	long m_leader_peer_index;
-	byte unknown90[0x8EC8 - 0x90];
+	byte unknown90[0x5A71 - 0x90];
+	bool m_host_exists;                                      /* the name is a guess */
+	byte unknown5A72[0x8EC8 - 0x5A72];
 	long m_local_peer_index;
 };
 
@@ -2593,23 +2605,16 @@ void shell_update_external_launch(void)
 	}
 }
 
+/* a player of the squad, as the host of the engine gets it; the names of the members are ours */
 struct s_shell_map_key
 {
-	byte unknown00[0x10];
-	long unknown10;
-	byte unknown14;
-	byte unknown15[3];
-	__int64 unknown18;
-	s_shell_map_key();
+	s_shell_player_identifier identifier = {};
+	s_shell_player_identifier peer_identifier = {};
+	long team = -1;
+	bool unknown14 = false;
+	long peer_index = -1;
+	long unknown1C = -1;
 };
-
-s_shell_map_key::s_shell_map_key()
-{
-	memset(unknown00, 0, sizeof(unknown00));
-	unknown14 = 0;
-	unknown10 = -1;
-	unknown18 = -1;
-}
 
 long user_interface_squad_get_player_index_by_identifier(unsigned __int64 identifier);
 
@@ -3457,3 +3462,137 @@ void shell_idle_and_update(void)
 		g_shell_unknown_181d01014 = false;
 	}
 }
+
+#pragma pack(push, 4)
+struct s_shell_squad_peer
+{
+	unsigned __int64 identifier;
+	byte unknown08[0xEC];
+};
+
+struct s_shell_squad_membership
+{
+	byte unknown00[0x18];
+	s_shell_squad_peer peers[17];
+};
+#pragma pack(pop)
+
+/* the parts of s_network_session_player that the shell needs */
+struct s_network_session_player
+{
+	unsigned __int64 identifier;
+	long peer_index;
+	byte unknown0C[0x10C];
+	char team;
+	byte unknown119[6];
+	bool unknown11F;
+	byte unknown120[8];
+};
+
+struct s_shell_squad
+{
+	unsigned __int64 session_identifier = 0;
+	unsigned __int64 host_identifier = 0;
+	s_shell_map_key players[16];
+	long player_count = 0;
+	long leader_peer_index = -1;
+	long map_id = -1;
+	bool unknown21C = false;
+
+	s_shell_squad() : players()
+	{
+	}
+};
+
+struct s_network_session_peer;
+long levels_constants_get_mcc_map_id_from_path(wchar_t const *path);
+bool network_session_get_membership(c_network_session const *session, long *update_number, long *local_peer_index, long *host_peer_index, long *leader_peer_index, long *peer_count, s_network_session_peer const **peers, long *player_count, unsigned long *player_mask, s_network_session_player const **players);
+
+static inline bool shell_launch_has_host(void)
+{
+	bool result = false;
+	if (shell_has_external_host())
+	{
+		result = (g_shell_launch_parameters.flags & FLAG(6)) != 0;
+	}
+	return result;
+}
+
+static inline unsigned __int64 shell_get_launch_host_identifier(void)
+{
+	unsigned __int64 identifier = 0;
+	if (shell_launch_has_host())
+	{
+		identifier = *(unsigned __int64 const *)((byte const *)&g_shell_launch_parameters + 0x2F8);
+	}
+	return identifier;
+}
+
+#pragma strict_gs_check(push, on)
+void shell_network_session_membership_updated(void)
+{
+	if (shell_host())
+	{
+		c_network_session *session = NULL;
+		if (network_life_cycle_in_squad_session(&session) && session->established() && session->host_exists() && g_external_launch_state == 10)
+		{
+			long local_peer_index = NONE;
+			long host_peer_index = NONE;
+			s_shell_squad_membership const *membership = (s_shell_squad_membership const *)session->get_session_membership(&local_peer_index, &host_peer_index);
+			s_shell_player_identifier host_identifier = { membership->peers[host_peer_index].identifier };
+			unsigned __int64 launch_host_identifier = shell_get_launch_host_identifier();
+			if (!launch_host_identifier || launch_host_identifier == host_identifier.value)
+			{
+				s_shell_squad squad;
+				squad.host_identifier = host_identifier.value;
+				s_halo_guid map_id;
+				s_halo_guid campaign_id;
+				wchar_t const *path = NULL;
+
+				session->get_map(&map_id, &campaign_id, &path);
+				if (path)
+				{
+					squad.map_id = levels_constants_get_mcc_map_id_from_path(path);
+				}
+				s_game_variant const *variant = session->get_game_variant();
+				if (variant)
+				{
+					squad.unknown21C = (((byte const *)variant)[0x48] & 1) != 0;
+				}
+				void const *session_identifier = g_shell_launch_unknown_50;
+				if (!session_identifier)
+				{
+					session_identifier = session->get_session_id();
+				}
+				if (session_identifier)
+				{
+					squad.session_identifier = *(unsigned __int64 const *)session_identifier;
+				}
+
+				long leader_peer_index = NONE;
+				unsigned long player_mask = 0;
+				s_network_session_player const *players = NULL;
+				if (network_session_get_membership(session, NULL, NULL, NULL, &leader_peer_index, NULL, NULL, NULL, &player_mask, &players))
+				{
+					long count = 0;
+					for (long i = 0; i < 16; i++)
+					{
+						if (player_mask & FLAG(i))
+						{
+							squad.players[count].team = players[i].team;
+							squad.players[count].unknown14 = players[i].unknown11F;
+							squad.players[count].identifier.value = players[i].identifier;
+							squad.players[count].peer_identifier.value = membership->peers[players[i].peer_index].identifier;
+							squad.players[count].peer_index = players[i].peer_index;
+							count++;
+						}
+					}
+					squad.leader_peer_index = leader_peer_index;
+					squad.player_count = count;
+				}
+				shell_host()->squad_updated(&squad);
+			}
+		}
+	}
+}
+#pragma strict_gs_check(pop)
