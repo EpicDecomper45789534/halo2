@@ -260,6 +260,16 @@ class hkTransform
 public:
 	hkTransform() {}
 
+	/* column by column: rigid_body_calculate_fixed_position needs it */
+	hkTransform &operator=(hkTransform const &transform)
+	{
+		m_rotation.m_col0 = transform.getRotation().getColumn(0);
+		m_rotation.m_col1 = transform.getRotation().getColumn(1);
+		m_rotation.m_col2 = transform.getRotation().getColumn(2);
+		m_translation = transform.getTranslation();
+		return *this;
+	}
+
 	hkRotation const &getRotation() const
 	{
 		return m_rotation;

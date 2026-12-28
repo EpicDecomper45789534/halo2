@@ -2420,6 +2420,182 @@ void c_havok_component::update_phantoms(real power)
 	}
 }
 
+bool c_havok_component::rigid_body_calculate_fixed_position(long rigid_body_index, e_havok_group havok_group, real_point3d const *new_position, real_vector3d const *center_of_mass_offset, real_point3d *final_position, location *location, real minimum_xy_radius, real max_search_radius, bool fix_below_new_position, real_point3d const *position_to_raycast_from, long object_to_ignore_in_ray_cast_index)
+{
+	static real_vector3d const k_search_directions[] =
+	{
+		{ 0.0f, 0.0f, 0.0f },
+		{ 1.0f, 0.0f, 0.0f },
+		{ 0.0f, 0.0f, 1.0f },
+		{ 0.70710678f, 0.0f, 0.70710678f },
+		{ 0.57735027f, 0.57735027f, 0.57735027f },
+		{ 0.57735027f, -0.57735027f, 0.57735027f },
+		{ 0.70710678f, 0.70710678f, 0.0f },
+		{ 0.70710678f, -0.70710678f, 0.0f },
+		{ 0.0f, 0.70710678f, 0.70710678f },
+		{ 0.0f, -0.70710678f, 0.70710678f },
+		{ -1.0f, 0.0f, 0.0f },
+		{ 0.0f, 1.0f, 0.0f },
+		{ 0.0f, -1.0f, 0.0f },
+		{ -0.70710678f, -0.70710678f, 0.0f },
+		{ -0.70710678f, 0.70710678f, 0.0f },
+		{ -0.70710678f, 0.0f, 0.70710678f },
+		{ -0.57735027f, -0.57735027f, 0.57735027f },
+		{ -0.57735027f, 0.57735027f, 0.57735027f },
+		{ 0.0f, 0.0f, -1.0f },
+		{ 0.70710678f, 0.0f, -0.70710678f },
+		{ -0.70710678f, 0.0f, -0.70710678f },
+		{ 0.0f, 0.70710678f, -0.70710678f },
+		{ 0.0f, -0.70710678f, -0.70710678f },
+		{ 0.57735027f, 0.57735027f, -0.57735027f },
+		{ 0.57735027f, -0.57735027f, -0.57735027f },
+		{ -0.57735027f, -0.57735027f, -0.57735027f },
+		{ -0.57735027f, 0.57735027f, -0.57735027f }
+	};
+
+	match_assert(THIS_FILE, 4191, g_havok_world);
+	match_assert(THIS_FILE, 4192, new_position != NULL);
+	match_assert(THIS_FILE, 4193, final_position != NULL);
+	match_assert(THIS_FILE, 4194, max_search_radius>=_valid_real_epsilon);
+	match_assert(THIS_FILE, 4195, location!=NULL);
+	match_assert(THIS_FILE, 4196, havok_can_modify_state());
+
+	hkAabbPhantom *aabb_phantom = NULL;
+	long aabb_phantom_ignore_havok_component_index = NONE;
+	havok_prepare_fpu_for_update();
+	if (position_to_raycast_from)
+	{
+		hkAabbPhantomCinfo info;
+		real search_radius = max_search_radius + _valid_real_epsilon;
+		info.m_min.set(new_position->x - search_radius, new_position->y - search_radius, new_position->z - search_radius, 0.0f);
+		info.m_max.set(new_position->x + search_radius, new_position->y + search_radius, new_position->z + search_radius, 0.0f);
+		for (long axis = 0; axis < 3; axis++)
+		{
+			if (position_to_raycast_from->n[axis] < info.m_min(axis) + _valid_real_epsilon)
+			{
+				info.m_min(axis) = position_to_raycast_from->n[axis] - _valid_real_epsilon;
+			}
+			if (position_to_raycast_from->n[axis] > info.m_max(axis) - _valid_real_epsilon)
+			{
+				info.m_max(axis) = position_to_raycast_from->n[axis] + _valid_real_epsilon;
+			}
+		}
+		info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(havok_group, DATUM_INDEX_TO_ABSOLUTE_INDEX(get_object_index()) + 1);
+		aabb_phantom = new hkAabbPhantom(info);
+		havok_world_add_phantom(aabb_phantom);
+		if (object_to_ignore_in_ray_cast_index != NONE)
+		{
+			object_datum *ignore_object = object_get(object_to_ignore_in_ray_cast_index);
+			aabb_phantom_ignore_havok_component_index = ignore_object->object.havok_component_index;
+		}
+	}
+
+	bool found = false;
+	long search_direction_count = NUMBEROF(k_search_directions) - (fix_below_new_position ? 0 : k_search_directions_below_count);
+	hkSimpleShapePhantom *simple_shape_phantom;
+	hkShape const *shape;
+	hkTransform transform;
+	{
+		hkSimpleShapePhantomCinfo info;
+		hkRigidBody *rigid_body;
+
+		rigid_body = get_rigid_body(rigid_body_index);
+		shape = rigid_body->getCollidable()->getShape();
+
+		match_assert(THIS_FILE, 4285, shape);
+
+		if (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
+		{
+			shape = ((hkConvexSweepShape const *)shape)->getChildShape();
+		}
+		transform = rigid_body->getRigidMotion()->getTransform();
+		info.m_shape = shape;
+		info.m_transform = transform;
+		info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(havok_group, DATUM_INDEX_TO_ABSOLUTE_INDEX(get_object_index()) + 1);
+		simple_shape_phantom = new hkSimpleShapePhantom(info);
+	}
+	g_havok_world->addPhantom(simple_shape_phantom);
+
+	c_penetration_collector penetration_collector;
+	for (long search_direction_index = 0; search_direction_index < search_direction_count; search_direction_index++)
+	{
+		real_vector3d new_position_to_final_position_vector = k_search_directions[search_direction_index];
+		if (minimum_xy_radius > 0.0f)
+		{
+			real_vector3d new_position_to_final_position_vector_minimum = new_position_to_final_position_vector;
+			new_position_to_final_position_vector_minimum.k = 0.0f;
+			if (normalize3d(&new_position_to_final_position_vector_minimum) == 0.0f)
+			{
+				continue;
+			}
+			scale_vector3d(&new_position_to_final_position_vector_minimum, minimum_xy_radius, &new_position_to_final_position_vector_minimum);
+			scale_vector3d(&new_position_to_final_position_vector, (max_search_radius - minimum_xy_radius) / max_search_radius, &new_position_to_final_position_vector);
+			add_vectors3d(&new_position_to_final_position_vector, &new_position_to_final_position_vector_minimum, &new_position_to_final_position_vector);
+		}
+		point_from_line3d(new_position, &new_position_to_final_position_vector, max_search_radius, final_position);
+		hkVector4_from_real_point3d(&transform.getTranslation(), final_position);
+		penetration_collector.reset();
+		simple_shape_phantom->setTransform(transform);
+		simple_shape_phantom->getPenetrations(penetration_collector);
+		if (!penetration_collector.getEarlyOut())
+		{
+			real_point3d target_center_of_mass = *final_position;
+			point_from_line3d(&target_center_of_mass, center_of_mass_offset, 1.0f, &target_center_of_mass);
+			if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_ignore_invisible_surfaces_bit) | FLAG(_collision_test_allow_early_out_bit), &target_center_of_mass, get_object_index(), NONE))
+			{
+				if (aabb_phantom)
+				{
+					match_assert(THIS_FILE, 4357, position_to_raycast_from!=NULL);
+
+					s_havok_ray_test ray_test;
+					ray_test.start_point = *position_to_raycast_from;
+					vector_from_points3d(&ray_test.start_point, &target_center_of_mass, &ray_test.vector);
+					if (!havok_ray_cast_in_aabb_phantom(aabb_phantom, &ray_test, aabb_phantom_ignore_havok_component_index))
+					{
+						found = true;
+					}
+				}
+				else
+				{
+					found = true;
+				}
+
+				if (found)
+				{
+					real_matrix4x3 object_transform;
+					real_matrix4x3 object_space_rigid_body_transform;
+					matrix4x3_from_hkTransform(&object_space_rigid_body_transform, &transform);
+					calculate_object_transform(&object_transform, &object_space_rigid_body_transform);
+					*final_position = object_transform.position;
+					scenario_location_from_point(location, final_position);
+					found = location->cluster_index != NONE;
+					if (found)
+					{
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	g_havok_world->removePhantom(simple_shape_phantom);
+	match_assert(THIS_FILE, 4395, simple_shape_phantom);
+	match_assert(THIS_FILE, 4396, simple_shape_phantom->getReferenceCount()==1);
+	simple_shape_phantom->removeReference();
+	simple_shape_phantom = NULL;
+
+	if (aabb_phantom)
+	{
+		havok_world_remove_phantom(aabb_phantom);
+		match_assert(THIS_FILE, 4403, aabb_phantom->getReferenceCount()==1);
+		aabb_phantom->removeReference();
+		aabb_phantom = NULL;
+	}
+	havok_restore_fpu_from_update();
+
+	return found;
+}
+
 bool c_havok_component::rigid_body_calculate_fixed_position_along_z(long rigid_body_index, e_havok_group havok_group, hkShape const *shape, real dz, long iterations_count, long *ending_iteration_index)
 {
 	hkSimpleShapePhantom *simple_shape_phantom;
