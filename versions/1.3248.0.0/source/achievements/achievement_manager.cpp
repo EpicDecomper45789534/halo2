@@ -32,19 +32,6 @@ inline void operator delete(void *pointer, char const *file, long line, long ali
 	debug_free(pointer, file, line);
 }
 
-struct s_achievement_event_vehicle_entry : s_achievement_event
-{
-	s_achievement_event_vehicle_entry(long vehicle_index, long player_index) :
-		s_achievement_event((e_achievement_event_type)16),
-		vehicle_index(vehicle_index),
-		player_index(player_index)
-	{
-	}
-
-	long vehicle_index;
-	long player_index;
-};
-
 achievement_manager *achievement_manager::get(void)
 {
 	return m_singleton;
