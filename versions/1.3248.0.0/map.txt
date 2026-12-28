@@ -501,6 +501,7 @@
 # 180d55890 ?levels_read_campaign by the function that it jumps to and caller levels_dvd_enumeration_callback
 # 180d558b0 ?levels_read_mapinfo by the function that it jumps to and caller levels_dvd_enumeration_callback
 # 180d558d0 ??$_tmpl_IN_RANGE by calls from set_object_array_index and verify_mopp_objects_list
+# 180d55940 ?0hkWorldRayCastOutput by the members that it sets and the order of names
 # 180d559e0 ?1c_broad_phase_collector by its place among the destructors of havok.obj, which are sorted by name
 # 180d559f0 ?1c_penetration_collector by the
 # 180d55a00 ?1exception by its place among the destructors of havok.obj, which are sorted by name
@@ -521,8 +522,10 @@
 # 180d56190 ?_Gc_null_shape_collection by c_null_shape_collection
 # 180d56230 ?_Gc_penetration_collector by c_penetration_collector
 # 180d56290 ?_Gexception by std::exception virtual table slot 0
+# 180d562e0 ?_GhkBaseObject by slot 0 of the virtual table of hkBaseObject
 # 180d56340 ?_GhkBroadPhaseCastCollector by hkBroadPhaseCastCollector virtual table slot 0
 # 180d56370 ?_GhkCdBodyPairCollector by hkCdBodyPairCollector
+# 180d563d0 ?_GhkConvexWelderShape by slot 0 of the virtual table of hkConvexWelderShape
 # 180d56450 ?_GhkRayShapeCollectionFilter by hkRayShapeCollectionFilter virtual table slot 1
 # 180d56480 ?_GhkCountedObject by slot 0 of the virtual table of hkReferencedObject
 # 180d56580 ?_GhkShape by hkShape
@@ -8691,6 +8694,7 @@
 180d558d0   21 physics/impacts.cpp ??$_tmpl_IN_RANGE@J@@YA_NJJJ@Z
 180d558f0   53 physics/havok.cpp ??0exception@std@@QEAA@AEBV01@@Z
 180d55930    4 physics/havok_shapes.cpp ??0hkVector4@@QEAA@XZ
+180d55940   19 physics/havok.cpp ??0hkWorldRayCastOutput@@QEAA@XZ
 180d55960   62 physics/havok.cpp ??0s_havok_constants@@QEAA@XZ
 180d559a0   62 physics/havok.cpp ??1s_havok_entity_array@@QEAA@XZ
 180d559a0    - f ??1?$hkArray@PEAVhkEntity@@@@QEAA@XZ
@@ -8710,7 +8714,7 @@
 180d55ec0   11 physics/havok.cpp ??1hkShapeCollectionFilter@@UEAA@XZ
 180d55ed0   67 physics/havok.cpp ??1hkSimpleShapePhantomCinfo@@QEAA@XZ
 180d55f20   37 physics/havok.cpp ??1hkString@@QEAA@XZ
-180d55f50   46 physics/havok.cpp ??3hkCountedObject@@SAXPEAX@Z
+180d55f50   46 physics/havok.cpp ??3hkBaseObject@@SAXPEAX@Z
 180d55f50    - f ??3c_broad_phase_border_listener@@SAXPEAX@Z
 180d55f80   46 physics/havok.cpp ??3hkCollisionFilter@@SAXPEAX@Z
 180d55fb0   46 physics/havok_component.cpp ??3hkRigidBody@@SAXPEAX@Z
@@ -8728,10 +8732,13 @@
 180d56190  159 physics/havok.cpp ??_Gc_null_shape_collection@?DC@??havok_initialize_environment_rigid_bodies@@YAXXZ@UEAAPEAXI@Z
 180d56230   94 physics/havok.cpp ??_Gc_penetration_collector@?1??havok_world_shape_collides@@YA_NPEBVhkShape@@JPEBUreal_matrix4x3@@W4e_havok_group@@@Z@UEAAPEAXI@Z
 180d56290   66 physics/havok.cpp ??_Gexception@std@@UEAAPEAXI@Z
+180d562e0   95 physics/havok.cpp ??_GhkBaseObject@@UEAAPEAXI@Z
 180d56340   43 physics/havok.cpp ??_GhkBroadPhaseCastCollector@@UEAAPEAXI@Z
 180d56370   94 physics/havok.cpp ??_GhkCdBodyPairCollector@@UEAAPEAXI@Z
+180d563d0  113 physics/havok.cpp ??_GhkConvexWelderShape@@UEAAPEAXI@Z
 180d56450   43 physics/havok.cpp ??_GhkRayShapeCollectionFilter@@UEAAPEAXI@Z
 180d56480   95 physics/havok_listeners.cpp ??_GhkCountedObject@@UEAAPEAXI@Z
+180d564e0  159 physics/havok.cpp ??_GhkReferencedObject@@UEAAPEAXI@Z
 180d56580  159 physics/havok.cpp ??_GhkShape@@UEAAPEAXI@Z
 180d56620  159 physics/havok.cpp ??_GhkShapeCollection@@UEAAPEAXI@Z
 180d566c0   43 physics/havok.cpp ??_GhkShapeCollectionFilter@@UEAAPEAXI@Z
@@ -24740,10 +24747,10 @@
 18125104c    - f __report_rangecheckfailure
 1812518f4    - f __tlregdtor
 181251e90    - f ?reserve@hkArrayUtil@@SAXPEAXJJ@Z
+181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181251f20    - f ?reserve_more@s_bodies_in_phantom_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_havok_entity_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_entity_queue@c_entity_listener@@QEAAXJ@Z
-181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181252240    - f ??YhkString@@QEAAAEAV0@PEBD@Z
 1812525e0    - f ?allocate@hkString@@CAPEAUhkStringData@@J@Z
 1812526e0    - f ?deallocate@hkString@@CAXPEAUhkStringData@@@Z
@@ -24864,8 +24871,8 @@
 1812d03e0    - f ?enableBackstepping@s_havok_world_extended@@QEAAXVhkBool@@@Z
 1812d0a10    - f ?getFixedRigidBody@hkWorld@@QEAAPEAVhkRigidBody@@XZ
 1812d0a10    - f ?getFixedRigidBody@s_havok_world_extended@@QEAAPEAVhkRigidBody@@XZ
-1812d0ab0    - f ?getPairwiseBackstepFilter@s_havok_world_extended@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
+1812d0ab0    - f ?getPairwiseBackstepFilter@s_havok_world_extended@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d2e40    - f ?removeConstraint@hkWorld@@QEAA?AVhkBool@@PEAVhkConstraint@@@Z
 1812d2f50    - f ?removeEntity@hkWorld@@QEAA?AVhkBool@@PEAVhkEntity@@@Z
 1812d35e0    - f ?removeIslandActivationListener@s_havok_world_extended@@QEAAXPEAVhkIslandActivationListener@@@Z
