@@ -914,6 +914,22 @@ void item_clear_resting_flags(long item_index)
 	item->item.flags.set(_item_on_object_bit, false);
 }
 
+/* The cross product of up and the acceleration. cross_product3d gives other registers here, this order of the reads is the one that matches; the original's
+	own form is not known, and the name is ours. */
+static inline void item_get_rotation_axis(real_vector3d const *up, real_vector3d const *acceleration, real_vector3d *axis)
+{
+	real up_i = up->i;
+	real up_j = up->j;
+	real up_k = up->k;
+	real acceleration_j = acceleration->j;
+	real acceleration_i = acceleration->i;
+	real acceleration_k = acceleration->k;
+
+	axis->i = up_j * acceleration_k - up_k * acceleration_j;
+	axis->j = up_k * acceleration_i - up_i * acceleration_k;
+	axis->k = up_i * acceleration_j - up_j * acceleration_i;
+}
+
 void item_accelerate(long item_index, real_vector3d const *acceleration, bool detonates_explosives)
 {
 	item_datum *item = item_get(item_index);
@@ -985,7 +1001,9 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 					magnitude = _real_random(get_random_seed_address(), "item-rotation-magnitude", THIS_FILE, 1152);
 				}
 
-				cross_product3d(global_up3d, acceleration, &angular_acceleration);
+				real_vector3d const *up = global_up3d;
+
+				item_get_rotation_axis(up, acceleration, &angular_acceleration);
 
 				if (!(normalize3d(&angular_acceleration) > 0.0f))
 				{
