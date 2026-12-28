@@ -2976,7 +2976,7 @@ static void projectile_distribute(real_vector3d *forward, real_vector3d *up, sho
 
 bool weapon_barrel_can_fire_this_tick(long weapon_index, short barrel_index, bool *can_start_recovering, bool *must_start_recovering, bool *did_empty_click);
 
-/* not in the map yet: the register use around player_first_person_projectile still differs from the original.
+/* not in the map yet: 4 bytes are missing, the operands of the products in normalize3d and in the dot product with the local velocity frame stand in another order.
    Its call of _random keeps that function out of line in weapon_barrel_fire, as in the original. */
 void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, long projectile_impact, bool simulated)
 {
@@ -3104,7 +3104,6 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 		short projectile_count;
 		bool player_first_person_projectile = false;
 		bool fire_from_this_marker = true;
-		bool ai_aim_success = true;
 
 		if (marker_count > 1 && barrel_definition->flags.test(_weapon_barrel_stagger_across_multiple_markers_bit))
 		{
@@ -3125,7 +3124,8 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 			unit_datum *owner_unit = unit_get(owner_unit_index);
 			unit_definition const *owner_unit_definition = unit_definition_get(owner_unit->definition_index);
 
-			if (!owner_unit->object.damage_flags.test(_object_dead_bit) || simulated && g_network_configuration.flags.test(_network_configuration_consider_fire_after_death_bit))
+			if (!owner_unit->object.damage_flags.test(_object_dead_bit)
+				|| (simulated && g_network_configuration.flags.test(_network_configuration_consider_fire_after_death_bit)))
 			{
 				long owner_player_index = owner_unit->unit.player_index;
 				long owner_actor_index = owner_unit->unit.actor_index;
@@ -3152,12 +3152,10 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 					}
 				}
 
-#ifndef TAG_BUILD
 				if (owner_actor_index != NONE && actor_firing_blindly(owner_actor_index))
 				{
 					offset_aim = false;
 				}
-#endif
 
 				if (owner_unit->unit.weapon_control_unit_index != NONE)
 				{
@@ -3176,12 +3174,9 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 
 				has_local_velocity_frame = object_get_early_mover_local_space_velcotiy(gunner_unit_index, &local_velocity_frame, true);
 
-				inherited_velocity_magnitude = dot_product3d(&inherited_velocity, &forward);
+				real forward_velocity = dot_product3d(&inherited_velocity, &forward);
 
-				if (inherited_velocity_magnitude < 0.0f)
-				{
-					inherited_velocity_magnitude = 0.0f;
-				}
+				inherited_velocity_magnitude = MAX(0.0f, forward_velocity);
 
 				if (barrel_definition->flags.test(_weapon_barrel_uses_weapon_origin_bit) && owner_unit_index != NONE)
 				{
@@ -3235,8 +3230,8 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 				}
 				else if (owner_actor_index != NONE)
 				{
+					bool ai_aim_success;
 
-#ifndef TAG_BUILD
 					if (barrel_definition->flags.test(_weapon_barrel_projectiles_fire_parallel_bit))
 					{
 						ai_aim_success = actor_aim_projectile(owner_actor_index, &common_origin, &forward, &suggested_velocity, &desired_error_angle, &targeting_data.object_index);
@@ -3245,7 +3240,6 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 					{
 						ai_aim_success = actor_aim_projectile(owner_actor_index, &origin, &forward, &suggested_velocity, &desired_error_angle, &targeting_data.object_index);
 					}
-#endif
 
 					if (barrel_definition->flags.test(_weapon_barrel_fires_locked_projectiles_bit) && targeting_data.object_index != NONE)
 					{
@@ -3278,15 +3272,13 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 						}
 					}
 
+					if (!ai_aim_success)
+					{
+						continue;
+					}
 				}
 			}
 		}
-
-		if (!ai_aim_success)
-		{
-			continue;
-		}
-
 
 		if (TEST_BIT(barrel->flags, _weapon_barrel_damaged_bit) && marker_index == skewed_marker_index)
 		{
@@ -3294,7 +3286,7 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 			real skew_max = k_degrees_to_radians * barrel_definition->damage_error_upper_bound;
 			real_vector3d rotation_vector = markers[marker_index].matrix.up;
 			real skew_distance = _real_random_range(&skew_seed, NULL, THIS_FILE, 6405, skew_min, skew_max);
-			real skew_rotation = _real_random_range(&skew_seed, NULL, THIS_FILE, 6406, 0.0f, 2.0f * _pi);
+			real skew_rotation = _real_random_range(&skew_seed, NULL, THIS_FILE, 6406, 0.0f, k_full_circle);
 
 			rotate_vector_about_axis(&rotation_vector, &forward, sine(skew_rotation), cosine(skew_rotation));
 			rotate_vector_about_axis(&forward, &rotation_vector, sine(skew_distance), cosine(skew_distance));
@@ -3402,22 +3394,19 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 					projectile_index,
 					projectile_count);
 
+				long user_index = NONE;
+
+				if (data.creator_player_index != NONE)
 				{
-					long user_index = NONE;
+					player_datum const *player = player_get(data.creator_player_index);
 
-					if (data.creator_player_index != NONE)
+					if (player)
 					{
-						player_datum *player = player_get(data.creator_player_index);
-
-						if (player)
-						{
-							user_index = player->user_index;
-						}
+						user_index = player->user_index;
 					}
-
-					h2a2_weapon_fire(weapon_index, owner_unit_index, &data.position, &data.forward, user_index);
 				}
 
+				h2a2_weapon_fire(weapon_index, owner_unit_index, &data.position, &data.forward, user_index);
 				scale_vector3d(&data.forward, inherited_velocity_magnitude, &data.translational_velocity);
 
 				if (has_local_velocity_frame)
@@ -3458,15 +3447,18 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 							damage_scale *= 2.0f;
 						}
 
-						if (ice_cream_flavor_available(29) && !players_all_are_dead() && players_any_are_dead() && owner_unit_index != NONE && unit_get(owner_unit_index)->unit.player_index != NONE)
+						if (ice_cream_flavor_available(29)
+							&& !players_all_are_dead()
+							&& players_any_are_dead()
+							&& owner_unit_index != NONE
+							&& unit_get(owner_unit_index)->unit.player_index != NONE)
 						{
 							damage_scale *= 2.0f;
 						}
 
 						if (ice_cream_flavor_available(33) && owner_unit_index != NONE && TEST_BIT(_object_mask_biped, unit_get(owner_unit_index)->object.object_identifier.get_type()))
-
 						{
-							biped_datum *biped = biped_get(owner_unit_index);
+							biped_datum const *biped = biped_get(owner_unit_index);
 
 							if (biped && biped->biped.unknown424[0] && unit_definition_is_flood(biped->definition_index))
 							{
@@ -3478,7 +3470,7 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 							&& projectiles_are_simulation_events
 							&& barrel_definition->barrel_prediction_type == _barrel_prediction_type_instant
 							&& projectile_definition_get(projectile->definition_index)->projectile.flags.test(_projectile_instantaneous_update_bit)
-							&& !projectile_impact)
+							&& projectile_impact == 0)
 						{
 							projectile->projectile.flags.set(_projectile_does_not_collide_with_objects_bit, true);
 						}
@@ -3498,17 +3490,16 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 							projectile_kill_tracer(projectile_object_index);
 						}
 
-#ifndef TAG_BUILD
 						if (projectiles_are_simulation_entities)
 						{
 							simulation_action_object_create(projectile_object_index);
 						}
-#endif
 
 						projectile->projectile.weapon_definition_index = weapon->definition_index;
-						real_point3d collision_point;
 
-						projectile_initial_update(projectile_object_index, &collision_point);
+						real_point3d projectile_impact_position;
+
+						projectile_initial_update(projectile_object_index, &projectile_impact_position);
 
 						if (projectiles_are_simulation_events
 							&& barrel_definition->barrel_prediction_type == _barrel_prediction_type_instant
@@ -3535,7 +3526,7 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 										real_matrix4x3 hit_node_space_transform;
 
 										matrix4x3_inverse(node_matrix, &hit_node_space_transform);
-										matrix4x3_transform_point(&hit_node_space_transform, &collision_point, &predicted_impact_position);
+										matrix4x3_transform_point(&hit_node_space_transform, &projectile_impact_position, &predicted_impact_position);
 										predicted_impact_node_index = projectile->projectile.simulation_collision_object_node_index;
 										predicted_impact_object_index = hit_object_index;
 									}
@@ -3574,11 +3565,10 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 		}
 	}
 
-#ifndef TAG_BUILD
 	if (projectiles_are_simulation_events)
 	{
 		c_mcc_profile_scope profile_scope(L"weapon_barrel_simulation_action");
-		bool not_predicted = !game_is_predicted() && !simulated;
+		bool authority = !game_is_predicted() && !simulated;
 		bool can_start_recovering = false;
 		bool must_start_recovering = false;
 		bool did_empty_click;
@@ -3587,9 +3577,16 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 
 		bool barrel_should_recover = can_start_recovering || must_start_recovering;
 
-		simulation_action_weapon_fire(weapon_index, barrel_index, barrel_should_recover, predicted_impact_object_index, predicted_impact_node_index, predicted_impact_result, &predicted_impact_position, not_predicted);
+		simulation_action_weapon_fire(
+			weapon_index,
+			barrel_index,
+			barrel_should_recover,
+			predicted_impact_object_index,
+			predicted_impact_node_index,
+			predicted_impact_result,
+			&predicted_impact_position,
+			authority);
 	}
-#endif
 }
 
 bool weapon_barrel_fired_all_shots(long weapon_index, short barrel_index)

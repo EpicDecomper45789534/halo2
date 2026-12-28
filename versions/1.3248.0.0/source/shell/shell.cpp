@@ -1512,6 +1512,17 @@ private:
 static s_shell_launch_parameters g_shell_launch_parameters;
 extern long g_shell_restart_reason;
 
+/* the same as shell_get_launch_parameters; nothing calls it, the name is ours */
+s_shell_launch_parameters const *shell_get_host_launch_parameters(void)
+{
+	s_shell_launch_parameters const *parameters = NULL;
+	if (shell_has_external_host())
+	{
+		parameters = &g_shell_launch_parameters;
+	}
+	return parameters;
+}
+
 s_shell_launch_parameters const *shell_get_launch_parameters(void)
 {
 	s_shell_launch_parameters const *parameters = NULL;
@@ -3056,6 +3067,12 @@ extern s_external_save_data g_external_save_data;
 static __forceinline bool shell_is_custom_map(s_halo_guid const &guid)
 {
 	return !(guid.data3 == 0x8888 && guid.tail() == 0) && guid.IsNotNull();
+}
+
+/* nothing calls it, the name is ours */
+void shell_set_initialize_session_callback(void)
+{
+	g_shell_initialize_session_callback = shell_initialize_session;
 }
 
 void shell_configure_launch(s_shell_launch_parameters const *parameters)

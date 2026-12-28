@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#define REAL_MATH_COORDINATES_BY_INDEX
 
 /*
 FIRST_PERSON_WEAPONS.CPP
@@ -1308,19 +1309,30 @@ void first_person_weapon_set_state(long user_index, long weapon_slot, string_id 
 	}
 }
 
+/* the order in which the arguments of the calls are evaluated shows that these two are classes; the names are ours */
+struct s_first_person_model_flags
+{
+	unsigned long value;
+};
+
+struct s_first_person_node_count
+{
+	long value;
+};
+
 void first_person_weapon_build_model(
 	long object_index,
 	long render_model_index,
-	unsigned long flags,
+	s_first_person_model_flags flags,
 	real_matrix4x3 const *root_matrix,
-	long animation_graph_node_count,
+	s_first_person_node_count node_count,
 	real_matrix4x3 const *animation_graph_node_matrices,
 	long *model_node_indices_to_animation_node_indices,
 	render_first_person_model *model)
 {
 	model->object_index = object_index;
 	model->render_model_index = render_model_index;
-	model->flags = flags;
+	model->flags = flags.value;
 
 	if (model_node_indices_to_animation_node_indices != NULL)
 	{
@@ -1334,6 +1346,8 @@ void first_person_weapon_build_model(
 	}
 	else
 	{
+		long animation_graph_node_count = node_count.value;
+
 		match_assert(THIS_FILE, 516, animation_graph_node_count>0 && animation_graph_node_count<=MAXIMUM_NODES_PER_FIRST_PERSON_MODEL);
 		if ((unsigned long)animation_graph_node_count > MAXIMUM_NODES_PER_FIRST_PERSON_MODEL)
 		{
@@ -2723,7 +2737,267 @@ void first_person_weapon_handle_message(long unit_index, long weapon_index, e_un
 	}
 }
 
-long first_person_weapon_build_models(long user_index, long first_person_object_index, real_point3d const *camera_position, real_vector3d const *camera_forward, real_vector3d const *camera_up, long maximum_model_count, render_first_person_model *models, bool unknown);
+bool shell_use_legacy_rendering(void); /* the name is ours */
+bool cache_file_suppresses_weather_callback(void);
+bool halo_frame_interpolator_get_object_node_matrices(long object_index, real_matrix4x3 const **out_node_matrices, long *out_node_count);
+bool halo_frame_interpolator_get_first_person_weapon_node_matrices(long local_player_index, long weapon_object_index, long slot, real_matrix4x3 const **out_node_matrices, long *out_node_count);
+
+/* tells the new engine about each model that was built; the name is ours */
+extern void (*g_h2a2_first_person_model_callback)(long user_index, long render_model_index, long object_index, long weapon_slot, real_matrix4x3 const *node_matrices);
+
+long first_person_weapon_build_models(
+	long user_index,
+	long first_person_object_index,
+	real_point3d const *position,
+	real_vector3d const *forward,
+	real_vector3d const *up,
+	long maximum_model_count,
+	render_first_person_model *models,
+	bool for_new_engine)
+{
+	long model_count = 0;
+	long model_weapon_slots[4];
+
+	if (!ice_cream_flavor_available(_ice_cream_flavor_blind))
+	{
+		match_assert(THIS_FILE, 637, user_index!=NONE);
+
+		if (user_index != NONE)
+		{
+			bool legacy_rendering = shell_use_legacy_rendering();
+			bool interpolate = (for_new_engine && !legacy_rendering) || (!for_new_engine && legacy_rendering);
+			first_person_weapon *fp_weapon = first_person_weapon_get(user_index);
+			bool weapons_are_visible = false;
+			bool has_weapon = false;
+
+			for (long weapon_slot = 0; weapon_slot < k_first_person_max_weapons; weapon_slot++)
+			{
+				first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(fp_weapon, weapon_slot);
+				weapons_are_visible |= TEST_BIT(weapon_data->flags, _weapon_visible_bit);
+				has_weapon |= weapon_data->weapon_index != NONE;
+			}
+
+			player_control_get_zoom_level(user_index);
+
+			if (weapons_are_visible && has_weapon && fp_weapon->unit_index == first_person_object_index && fp_weapon->unit_index != NONE)
+			{
+				s_game_globals *game_globals = scenario_get_game_globals();
+				if (fp_weapon->player_character_type >= 0 && fp_weapon->player_character_type < game_globals->player_representation.count)
+				{
+					s_game_globals_player_representation *player_representation = TAG_BLOCK_GET_ELEMENT(
+						&game_globals->player_representation,
+						fp_weapon->player_character_type,
+						s_game_globals_player_representation);
+					long arms_render_model_index = player_representation->first_person_hands.index;
+					long body_model_index = player_representation->first_person_body.index;
+					long object_render_model_index = NONE;
+					long unit_node_count = 0;
+					real_matrix4x3 const *node_matrices = NULL;
+
+					if (first_person_object_index != NONE)
+					{
+						object_datum *unit_object = object_get(first_person_object_index);
+						object_definition *object_definition = object_definition_get(unit_object->definition_index);
+						if (object_definition->object.model.index != NONE)
+						{
+							s_model_definition *model_definition = model_definition_get(object_definition->object.model.index);
+							if (model_definition->render_model.index != NONE)
+							{
+								object_render_model_index = model_definition->render_model.index;
+								if (!interpolate || !halo_frame_interpolator_get_object_node_matrices(first_person_object_index, &node_matrices, &unit_node_count))
+								{
+									node_matrices = object_get_node_matrices(first_person_object_index, &unit_node_count);
+								}
+							}
+						}
+					}
+
+					real_matrix4x3 root_matrix;
+					matrix4x3_from_point_and_vectors(&root_matrix, position, forward, up);
+
+					if (TEST_BIT(fp_weapon->flags, _first_person_camera_matrix_ready_bit))
+					{
+						real_matrix4x3 const *camera_offset_matrix = &fp_weapon->camera_control_offset_matrix;
+						real_matrix4x3 interpolated_camera_offset;
+						real_matrix4x3 inverse_camera_offset;
+
+						if (interpolate && halo_frame_interpolator_get_position(user_index, 1, &interpolated_camera_offset))
+						{
+							camera_offset_matrix = &interpolated_camera_offset;
+						}
+
+						matrix4x3_inverse(camera_offset_matrix, &inverse_camera_offset);
+						matrix4x3_multiply(&root_matrix, &inverse_camera_offset, &root_matrix);
+					}
+
+					if (debug_first_person_models)
+					{
+						root_matrix = fp_weapon->estimated_root_matrix;
+					}
+					else if (legacy_rendering || for_new_engine)
+					{
+						fp_weapon->estimated_root_matrix = root_matrix;
+					}
+
+					model_weapon_slots[model_count] = NONE;
+					render_first_person_model *first_person_arms_model = &models[model_count++];
+					for (long weapon_slot = 0; weapon_slot < k_first_person_max_weapons; weapon_slot++)
+					{
+						first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(fp_weapon, weapon_slot);
+						if (TEST_BIT(weapon_data->flags, _weapon_visible_bit) &&
+							weapon_data->weapon_index != NONE &&
+							model_count < maximum_model_count &&
+							TEST_BIT(weapon_data->flags, _arm_node_table_valid_bit) &&
+							arms_render_model_index != NONE)
+						{
+							weapon_datum *weapon = weapon_get(weapon_data->weapon_index);
+							weapon_definition *definition = weapon_definition_get(weapon->definition_index);
+							weapon_first_person_interface_definition const *first_person_weapon_interface = weapon_definition_get_first_person_interface(definition, fp_weapon->player_character_type);
+							real_matrix4x3 const *interpolated_node_matrices = NULL;
+							long node_matrices_count;
+
+							match_assert(THIS_FILE, 787, weapon_data->animation_manager.get_graph_tag_index() == first_person_weapon_interface->animations.index);
+
+							bool interpolated = interpolate && halo_frame_interpolator_get_first_person_weapon_node_matrices(
+								user_index,
+								first_person_weapon_interface->animations.index,
+								weapon_slot,
+								&interpolated_node_matrices,
+								&node_matrices_count);
+							if (interpolated)
+							{
+								match_assert(THIS_FILE, 790, node_matrices_count == weapon_data->node_matrices_count);
+							}
+
+							first_person_weapon_build_model(
+								first_person_object_index,
+								arms_render_model_index,
+								s_first_person_model_flags { 1 },
+								&root_matrix,
+								s_first_person_node_count { weapon_data->node_matrices_count },
+								interpolated ? interpolated_node_matrices : weapon_data->node_matrices,
+								weapon_data->hands_node_remapping_table,
+								first_person_arms_model);
+						}
+					}
+
+					render_first_person_model *first_person_weapon_models = &models[model_count];
+					for (long weapon_slot = 0; weapon_slot < k_first_person_max_weapons; weapon_slot++)
+					{
+						first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(fp_weapon, weapon_slot);
+						if (TEST_BIT(weapon_data->flags, _weapon_visible_bit) && weapon_data->weapon_index != NONE)
+						{
+							weapon_datum *weapon = weapon_get(weapon_data->weapon_index);
+							weapon_definition *definition = weapon_definition_get(weapon->definition_index);
+							weapon_first_person_interface_definition const *first_person_weapon_interface = weapon_definition_get_first_person_interface(definition, fp_weapon->player_character_type);
+							long weapon_render_model_index = first_person_weapon_interface == NULL ? NONE : first_person_weapon_interface->model.index;
+							real_matrix4x3 const *interpolated_node_matrices = NULL;
+							long node_matrices_count;
+
+							match_assert(THIS_FILE, 828, weapon_data->animation_manager.get_graph_tag_index() == first_person_weapon_interface->animations.index);
+
+							bool interpolated = interpolate && halo_frame_interpolator_get_first_person_weapon_node_matrices(
+								user_index,
+								first_person_weapon_interface->animations.index,
+								weapon_slot,
+								&interpolated_node_matrices,
+								&node_matrices_count);
+							if (interpolated)
+							{
+								match_assert(THIS_FILE, 831, node_matrices_count == weapon_data->node_matrices_count);
+							}
+
+							if (model_count < maximum_model_count &&
+								TEST_BIT(weapon_data->flags, _weapon_node_table_valid_bit) &&
+								weapon_render_model_index != NONE)
+							{
+								unsigned long flags = weapon_render_model_index == model_definition_get(definition->object.model.index)->render_model.index ? 3 : 1;
+
+								model_weapon_slots[model_count] = weapon_slot;
+								first_person_weapon_build_model(
+									weapon_data->weapon_index,
+									weapon_render_model_index,
+									s_first_person_model_flags { flags },
+									&root_matrix,
+									s_first_person_node_count { NONE },
+									interpolated ? interpolated_node_matrices : weapon_data->node_matrices,
+									weapon_data->weapon_node_remapping_table,
+									&models[model_count++]);
+							}
+						}
+					}
+
+					if (model_count < maximum_model_count &&
+						body_model_index != NONE &&
+						object_render_model_index != NONE &&
+						node_matrices != NULL)
+					{
+						render_model_definition *unit_render_model = render_model_definition_get(object_render_model_index);
+						render_model_definition *body_render_model = render_model_definition_get(body_model_index);
+
+						if (body_render_model->nodes.count == unit_render_model->nodes.count &&
+							body_render_model->node_list_checksum == unit_render_model->node_list_checksum &&
+							(body_render_model->dont_draw_over_cosine_angle == 0.0f ||
+								forward->k < body_render_model->dont_draw_over_cosine_angle))
+						{
+							real_matrix4x3 field_of_view_offset;
+
+							model_weapon_slots[model_count] = NONE;
+							bool use_offset = first_person_weapon_build_fov_offset(forward, up, &field_of_view_offset);
+							render_first_person_model *body_model = &models[model_count++];
+
+							first_person_weapon_build_model(
+								first_person_object_index,
+								body_model_index,
+								s_first_person_model_flags { 0 },
+								use_offset ? &field_of_view_offset : NULL,
+								s_first_person_node_count { unit_node_count },
+								node_matrices,
+								NULL,
+								body_model);
+						}
+					}
+
+					process_first_person_weapon_ik(user_index, first_person_arms_model, first_person_weapon_models);
+				}
+
+				first_person_weapon_update_status_lines(user_index);
+			}
+		}
+	}
+	else
+	{
+		first_person_weapon *fp_weapon = first_person_weapon_get(user_index);
+		real_matrix4x3 root_matrix;
+		matrix4x3_from_point_and_vectors(&root_matrix, position, forward, up);
+
+		if (TEST_BIT(fp_weapon->flags, _first_person_camera_matrix_ready_bit))
+		{
+			real_matrix4x3 inverse_camera_offset;
+			matrix4x3_inverse(&fp_weapon->camera_control_offset_matrix, &inverse_camera_offset);
+			matrix4x3_multiply(&root_matrix, &inverse_camera_offset, &root_matrix);
+		}
+
+		fp_weapon->estimated_root_matrix = root_matrix;
+	}
+
+	match_assert(THIS_FILE, 939, model_count <= maximum_model_count);
+
+	if (g_h2a2_first_person_model_callback && for_new_engine && !cache_file_suppresses_weather_callback())
+	{
+		for (long model_index = 0; model_index < model_count; model_index++)
+		{
+			g_h2a2_first_person_model_callback(
+				user_index,
+				models[model_index].render_model_index,
+				models[model_index].object_index,
+				model_weapon_slots[model_index],
+				models[model_index].node_matrices);
+		}
+	}
+
+	return model_count;
+}
 bool mcc_camera_use_centered_crosshair(long user_index);
 void render_camera_adjust_for_centered_crosshair(real_vector3d const *forward, real_vector3d const *up, real_vector3d *adjusted_forward, real_vector3d *adjusted_up, real vertical_field_of_view, real scale);
 extern real g_first_person_weapon_vertical_field_of_view;

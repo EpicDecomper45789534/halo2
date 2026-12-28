@@ -9,6 +9,7 @@
 #include "cseries/cseries.h"
 
 /* first: the winsock2.h in it does not like a windows.h before it */
+#include "../cseries/async.h"
 #include "cseries/system_headers.h"
 
 #include "architect/architect_directories.h"
@@ -296,24 +297,26 @@ bool cache_file_open_handle(wchar_t const *cache_file_path, s_cache_file_header 
 
 bool cache_file_open_custom_map(wchar_t const *cache_file_path, s_cache_file_header const **out_header, bool reopen)
 {
+	s_cache_map *map = cache_file_globals.get_map(_shared_resource_database_type_none);
+
 	*out_header = NULL;
 
-	if (!cache_file_open_handle(cache_file_path, &cache_file_globals.opened_map.header, &cache_file_globals.opened_map.cache_file_handle, reopen))
+	if (!cache_file_open_handle(cache_file_path, &map->header, &map->cache_file_handle, reopen))
 	{
 		return false;
 	}
 
-	if (!cache_file_globals.open_map_geometry.allocate(cache_file_globals.opened_map.header.geometry_data_size))
+	if (!cache_file_globals.open_map_geometry.allocate(map->header.geometry_data_size))
 	{
-		error(_error_delayed, "### WARNING failed to allocate %d bytes for '%S' geometry cache; perf will suck", cache_file_globals.opened_map.header.geometry_data_size, cache_file_path);
+		error(_error_delayed, "### WARNING failed to allocate %d bytes for '%S' geometry cache; perf will suck", map->header.geometry_data_size, cache_file_path);
 	}
 
-	if (!cache_file_globals.open_map_geometry.load(&cache_file_globals.opened_map))
+	if (!cache_file_globals.open_map_geometry.load(map))
 	{
 		error(_error_delayed, "### WARNING geometry load pronto failed for map '%S', perf will suck", cache_file_path);
 	}
 
-	*out_header = &cache_file_globals.opened_map.header;
+	*out_header = &map->header;
 	return true;
 }
 
@@ -381,6 +384,110 @@ bool cache_file_open_scenario(char const *scenario_name, void *out_header)
 	}
 
 	return opened;
+}
+
+/* The first call has index 0 and starts to hash the map; the following ones wait for that. */
+bool cache_file_open_secure(s_map_id const *secure_map_id, void *out_header, long index, bool *done)
+{
+	static HANDLE file = INVALID_HANDLE_VALUE;
+	static long last_index = NONE;
+	static map_descriptor *map_details = NULL;
+	static s_map_file_hash_data hash_data;
+	static crypto_hash hash;
+
+	match_assert(THIS_FILE, 289, secure_map_id);
+	match_assert(THIS_FILE, 290, out_header);
+
+	bool success = true;
+	*(s_cache_file_header const **)out_header = NULL;
+	*done = false;
+
+	if (index == 0)
+	{
+		match_assert(THIS_FILE, 306, last_index == NONE);
+
+		last_index = index;
+		memset(&hash, 0, sizeof(hash));
+		file = INVALID_HANDLE_VALUE;
+		memset(&hash_data, 0, sizeof(hash_data));
+
+		if (!g_map_manager.get_map_details(secure_map_id, &map_details))
+		{
+			error(_error_delayed, "cache files: failed to get details about the custom map '%S'", secure_map_id->map_name);
+			success = false;
+		}
+		else
+		{
+			file = CreateFileW(map_details->file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, k_file_flag_overlapped, NULL);
+			if (file == INVALID_HANDLE_VALUE)
+			{
+				error(_error_silent, "cache files: failed to re-open the cache file for hashing '%S'", map_details->file_path);
+				success = false;
+			}
+			else
+			{
+				s_map_file_hash_task task;
+
+				memset(&hash_data, 0, sizeof(hash_data));
+				hash_data.file = &file;
+				hash_data.hash = &hash;
+				hash_data.done = false;
+				hash_data.success = false;
+				task.data = &hash_data;
+
+				success = async_task_add(_async_priority_important_non_blocking, (s_async_task *)&task, _async_category_map_file_hash, map_file_hash_callback, "cache_file_open_secure", &hash_data.done) != INVALID_ASYNC_TASK_ID;
+			}
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 352, last_index + 1 == index);
+
+		last_index = index;
+
+		if (hash_data.done)
+		{
+			*done = true;
+			success = hash_data.success;
+
+			if (success)
+			{
+				if (!crypto_hashes_equal(&secure_map_id->hash, &hash))
+				{
+					error(_error_delayed, "cache files: secure map hash doesn't match that in map repository for map '%S'", secure_map_id->map_name);
+					success = false;
+				}
+				else
+				{
+					success = cache_file_open_custom_map(map_details->file_path, (s_cache_file_header const **)out_header, false);
+				}
+			}
+
+			CloseHandle(file);
+			file = INVALID_HANDLE_VALUE;
+		}
+	}
+
+	if (!success)
+	{
+		*done = true;
+	}
+
+	if (*done)
+	{
+		if (file != INVALID_HANDLE_VALUE)
+		{
+			CloseHandle(file);
+			file = INVALID_HANDLE_VALUE;
+		}
+
+		map_details = NULL;
+		memset(&hash, 0, sizeof(hash));
+		memset(&hash_data, 0, sizeof(hash_data));
+		last_index = NONE;
+	}
+
+	return success;
 }
 
 long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
