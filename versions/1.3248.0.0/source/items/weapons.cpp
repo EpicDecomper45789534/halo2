@@ -2891,3 +2891,824 @@ void h2a2_weapon_fire(long weapon_index, long projectile_index, real_point3d con
 		g_h2a2_weapon_fire(weapon_index, projectile_index, position, direction, user_index);
 	}
 }
+
+bool unit_has_shield_recharge_disabled(long unit_index);
+extern void (*g_weapon_trigger_released)(long weapon_index);
+
+/* the name is ours: tells the program that hosts the game that a trigger was let go */
+void weapon_notify_trigger_released(long weapon_index)
+{
+	match_assert(THIS_FILE, 567, weapon_index != NONE);
+
+	if (g_weapon_trigger_released && !cache_file_suppresses_weather_callback())
+	{
+		g_weapon_trigger_released(weapon_index);
+	}
+}
+
+bool weapon_barrel_fired_all_shots(long weapon_index, short barrel_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel const *barrel = weapon_barrel_get(weapon, barrel_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4252, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	bool result = false;
+
+	if (barrel_definition->maximum_shots_per_fire != 0 && barrel->fire_count >= barrel_definition->maximum_shots_per_fire)
+	{
+		result = true;
+	}
+
+	return result;
+}
+
+bool weapon_barrel_can_fire(long weapon_index, short barrel_index, bool fire_during_reloading)
+{
+	bool can_begin_firing = false;
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+	if (!unit_has_shield_recharge_disabled(weapon_get_owner_unit_index(weapon_index)))
+	{
+		return false;
+	}
+
+	if (barrel_index >= 0 && barrel_index < match_assert_return(THIS_FILE, 4511, weapon_definition)->weapon.barrels.count)
+	{
+		weapon_barrel const *barrel = weapon_barrel_get(weapon, barrel_index);
+		weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4514, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+		long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+
+		if (weapon_definition->weapon.flags.test(_weapon_cannot_fire_at_maximum_age_bit)
+			&& weapon->weapon.age >= 1.0f
+			&& TEST_BIT(barrel->flags, _weapon_barrel_did_empty_click_bit)
+			&& !weapon_has_infinite_ammo(weapon_index))
+		{
+		}
+		else if (weapon_definition->weapon.flags.test(_weapon_cannot_fire_if_parent_dead_bit)
+			&& weapon->object.parent_object_index != NONE
+			&& object_get(weapon->object.parent_object_index)->object.damage_flags.test(_object_dead_bit))
+		{
+		}
+		else if (TEST_BIT(barrel->flags, _weapon_barrel_destroyed_bit))
+		{
+		}
+		else if (barrel->state == _barrel_state_locked_recovering)
+		{
+		}
+		else if (weapon_definition->weapon.flags.test(_weapon_cannot_fire_while_boosting_bit)
+			&& owner_unit_index != NONE
+			&& TEST_MASK(FLAG(object_get_type(owner_unit_index)), _object_mask_vehicle)
+			&& unit_is_boosting(owner_unit_index))
+		{
+		}
+		else if (weapon->weapon.flags.test(_weapon_overheated_bit))
+		{
+		}
+		else if (weapon_definition->weapon.triggers.count == 1
+			&& weapon_definition->weapon.barrels.count == 2
+			&& TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4552, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition)->behavior == _weapon_trigger_behavior_latch_rocket_launcher
+			&& weapon_barrel_get(weapon, barrel_index == _weapon_barrel_primary ? _weapon_barrel_secondary : _weapon_barrel_primary)->state == _barrel_state_locked_recovering)
+		{
+		}
+		else if (barrel_definition->magazine_index != NONE)
+		{
+			weapon_magazine const *magazine = weapon_magazine_get(weapon, barrel_definition->magazine_index);
+
+			if (magazine->rounds_loaded < barrel_definition->rounds_per_shot
+				&& !barrel_definition->flags.test(_weapon_barrel_can_fire_with_partial_ammunition_bit)
+				&& (weapon_definition->weapon.weapon_type == _weapon_type_shotgun || TEST_BIT(barrel->flags, _weapon_barrel_did_empty_click_bit)))
+			{
+			}
+			else if (magazine->rounds_loaded < barrel_definition->minimum_rounds_loaded_per_shot
+				&& TEST_BIT(barrel->flags, _weapon_barrel_did_empty_click_bit))
+			{
+			}
+			else if (magazine->state != _magazine_idle && !fire_during_reloading)
+			{
+				if (weapon_definition->weapon.weapon_type == _weapon_type_shotgun)
+				{
+					weapon_magazine_finish_reload(weapon_index, barrel_definition->magazine_index, true);
+					can_begin_firing = true;
+				}
+			}
+			else
+			{
+				can_begin_firing = true;
+			}
+		}
+		else
+		{
+			can_begin_firing = true;
+		}
+
+		if (can_begin_firing)
+		{
+			real_point3d weapon_origin;
+
+			if (scenario_location_underwater(&weapon->object.location, object_get_origin(weapon_index, &weapon_origin), NULL))
+			{
+				can_begin_firing = false;
+			}
+		}
+	}
+
+	return can_begin_firing;
+}
+
+void weapon_trigger_determine_analog_autofire_behavior(long weapon_index, long trigger_index, bool *fire, bool *alternate_effect, bool *clear)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_trigger const *trigger = weapon_trigger_get(weapon, trigger_index);
+	weapon_trigger_definition const *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4621, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+	match_assert(THIS_FILE, 4623, trigger_definition);
+	long analog_fire_down_ticks = game_seconds_to_ticks_round(trigger_definition->autofire.autofire_time);
+	long analog_fire_cutoff = (byte)(UNSIGNED_CHAR_MAX * trigger_definition->autofire.autofire_throw);
+	byte const k_minimum_depression_for_fire = 20;
+	byte const k_minimum_release_for_clear = 20;
+	byte const k_autofire_gimme = 250;
+
+	*fire = false;
+	*alternate_effect = false;
+	*clear = false;
+
+	if (weapon->weapon.primary_trigger < weapon->weapon.last_primary_trigger)
+	{
+		if (weapon->weapon.primary_trigger_direction == 1)
+		{
+			long total_depression = weapon->weapon.last_primary_trigger - weapon->weapon.last_hill_or_valley;
+
+			if (total_depression > k_minimum_depression_for_fire)
+			{
+				*fire = true;
+			}
+
+			weapon->weapon.primary_trigger_direction = -1;
+			weapon->weapon.last_hill_or_valley = weapon->weapon.last_primary_trigger;
+			weapon->weapon.primary_trigger_down_ticks = 0;
+		}
+	}
+	else if (weapon->weapon.primary_trigger == weapon->weapon.last_primary_trigger)
+	{
+		if (weapon->weapon.primary_trigger_direction == 1)
+		{
+			long current_depression = weapon->weapon.primary_trigger - weapon->weapon.last_hill_or_valley;
+
+			weapon->weapon.primary_trigger_down_ticks = MIN(weapon->weapon.primary_trigger_down_ticks + 1, UNSIGNED_CHAR_MAX);
+			if (weapon->weapon.primary_trigger_down_ticks >= analog_fire_down_ticks)
+			{
+				if (current_depression < analog_fire_cutoff && weapon->weapon.primary_trigger < k_autofire_gimme)
+				{
+					*fire = true;
+				}
+				else
+				{
+					*alternate_effect = true;
+				}
+			}
+		}
+	}
+	else
+	{
+		if (weapon->weapon.primary_trigger_direction == -1)
+		{
+			long total_release = weapon->weapon.last_hill_or_valley - weapon->weapon.last_primary_trigger;
+
+			if (total_release > k_minimum_release_for_clear)
+			{
+				*clear = true;
+			}
+
+			weapon->weapon.last_hill_or_valley = weapon->weapon.last_primary_trigger;
+			weapon->weapon.primary_trigger_direction = 1;
+			weapon->weapon.primary_trigger_down_ticks = 0;
+		}
+		else if (weapon->weapon.primary_trigger_direction == 0)
+		{
+			weapon->weapon.last_hill_or_valley = 0;
+			weapon->weapon.primary_trigger_direction = 1;
+			weapon->weapon.primary_trigger_down_ticks = 0;
+		}
+		else
+		{
+			long current_depression = weapon->weapon.primary_trigger - weapon->weapon.last_hill_or_valley;
+
+			weapon->weapon.primary_trigger_down_ticks = MIN(weapon->weapon.primary_trigger_down_ticks + 1, UNSIGNED_CHAR_MAX);
+			if (weapon->weapon.primary_trigger_down_ticks >= analog_fire_down_ticks)
+			{
+				if (current_depression < analog_fire_cutoff && weapon->weapon.primary_trigger < k_autofire_gimme)
+				{
+					*fire = true;
+				}
+				else
+				{
+					*alternate_effect = true;
+				}
+			}
+		}
+	}
+
+	if (weapon->weapon.primary_trigger == 0 && !*fire && !*alternate_effect)
+	{
+		*clear = true;
+	}
+
+	if (!*clear && *fire
+		&& (TEST_BIT(trigger->flags, _weapon_trigger_did_primary_autofire_action_bit) || TEST_BIT(trigger->flags, _weapon_trigger_did_secondary_autofire_action_bit)))
+	{
+		*fire = false;
+	}
+
+	if (!*clear && *alternate_effect
+		&& (TEST_BIT(trigger->flags, _weapon_trigger_did_secondary_autofire_action_bit)
+			|| (TEST_BIT(trigger_definition->flags, _weapon_trigger_autofire_single_action_bit) && TEST_BIT(trigger->flags, _weapon_trigger_did_primary_autofire_action_bit))))
+	{
+		*alternate_effect = false;
+	}
+
+	bool const k_debug_autofire = false;
+
+	if (k_debug_autofire)
+	{
+		char status[80];
+
+		csmemset(status, '_', 32);
+		status[32] = '\0';
+		for (long i = 0; i < 32; i++)
+		{
+			if (weapon->weapon.primary_trigger / 8 > i)
+			{
+				status[i] = '-';
+			}
+		}
+		status[weapon->weapon.last_hill_or_valley / 8] = '#';
+
+		console_printf("%s:%s%s%s", status, *fire ? "[fire]" : "", *clear ? "[clear]" : "", *alternate_effect ? "[alt]" : "");
+	}
+
+	weapon->weapon.last_primary_trigger = weapon->weapon.primary_trigger;
+	weapon->weapon.primary_trigger = 0;
+}
+
+void weapon_set_current_amount(long weapon_index, real current_amount)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	bool age_based_weapon = weapon_is_age_based(weapon_index);
+
+	current_amount = PIN(current_amount, 0.0f, 1.0f);
+
+	if (age_based_weapon)
+	{
+		weapon->weapon.age = 1.0f - current_amount;
+	}
+	else if (weapon_definition->weapon.magazines.count > 0)
+	{
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3858, weapon_definition)->weapon.magazines, _weapon_magazine_primary, weapon_magazine_definition);
+		weapon_magazine *magazine = weapon_magazine_get(weapon, _weapon_magazine_primary);
+		short new_rounds_loaded = (short)real_to_long_round(magazine_definition->rounds_loaded_maximum * current_amount);
+		short new_rounds_inventory = magazine->rounds_inventory + (magazine->rounds_loaded - new_rounds_loaded);
+
+		magazine->rounds_inventory = PIN(new_rounds_inventory, 0, magazine_definition->rounds_inventory_maximum);
+		magazine->rounds_loaded = new_rounds_loaded;
+	}
+
+	object_wake(weapon_index);
+	simulation_action_weapon_state_update(weapon_index);
+}
+
+static void weapon_magazine_start_chamber(long weapon_index, short magazine_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_magazine const *magazine = weapon_magazine_get(weapon, magazine_index);
+
+	if (weapon_magazine_state_interruptable(magazine->state, _magazine_chambering) && weapon_magazine_state_change_ok(weapon_index))
+	{
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		weapon_magazine_definition const *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4980, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+		match_assert(THIS_FILE, 4982, magazine_definition);
+
+		weapon_effect_new(weapon_index, NONE, magazine_definition->chambering_effect.index, 0.0f, 0.0f);
+		weapon_set_state(weapon_index, magazine_index + _weapon_state_primary_chamber, false);
+		weapon_magazine_set_state(weapon_index, magazine_index, _magazine_chambering);
+	}
+}
+
+bool weapon_magazine_update(long weapon_index, long magazine_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
+	weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 394, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+	bool awake = false;
+	match_assert(THIS_FILE, 397, magazine_definition);
+
+	if (magazine_definition->rounds_recharged_per_second > 0 && magazine->rounds_loaded < magazine_definition->rounds_loaded_maximum)
+	{
+		short integer_recharge_per_tick = magazine_definition->rounds_recharged_per_second / game_tick_rate();
+		short fractional_recharge_per_tick = magazine_definition->rounds_recharged_per_second % game_tick_rate();
+
+		magazine->rounds_loaded += integer_recharge_per_tick;
+
+		if ((magazine->rounds_fractional_recharged += fractional_recharge_per_tick) >= game_tick_rate())
+		{
+			magazine->rounds_loaded += 1;
+			magazine->rounds_fractional_recharged -= game_tick_rate();
+		}
+
+		if (magazine->rounds_loaded > magazine_definition->rounds_loaded_maximum)
+		{
+			magazine->rounds_loaded = magazine_definition->rounds_loaded_maximum;
+		}
+
+		simulation_action_weapon_state_update(weapon_index);
+
+		awake = true;
+	}
+
+	if (magazine->state_timer > 0)
+	{
+		magazine->state_timer -= 1;
+		awake = true;
+	}
+
+	if (magazine->reload_timer > 0)
+	{
+		magazine->reload_timer -= 1;
+		awake = true;
+	}
+
+	if (magazine->state != _magazine_idle)
+	{
+		awake = true;
+	}
+
+	switch (magazine->state)
+	{
+	case _magazine_reloading_single:
+	case _magazine_reloading_continuous_starting:
+	case _magazine_reloading_continuous_underway:
+		if (magazine->reload_timer > magazine->state_timer)
+		{
+			magazine->reload_timer = magazine->state_timer;
+		}
+
+		if (magazine->reload_timer == 0)
+		{
+			weapon_magazine_update_reload(weapon_index, magazine_index);
+		}
+
+		if (magazine->state_timer == 0)
+		{
+			long rounds_inventory = weapon_get_rounds_inventory(weapon_index, magazine_index, false);
+			bool reloading = false;
+
+			if (magazine->state == _magazine_reloading_single)
+			{
+				weapon_magazine_set_state(weapon_index, magazine_index, _magazine_idle);
+			}
+			else
+			{
+				weapon_magazine_set_state(weapon_index, magazine_index, _magazine_reloading_continuous_ending);
+			}
+
+			bool primary_firing_desired = weapon->weapon.control_flags.test(_weapon_control_primary_trigger_bit) && weapon_barrel_can_fire(weapon_index, _weapon_barrel_primary, true);
+			bool secondary_firing_desired = weapon->weapon.control_flags.test(_weapon_control_secondary_trigger_bit) && weapon_barrel_can_fire(weapon_index, _weapon_barrel_secondary, true);
+
+			bool infinite_ammo_modifier = weapon_owner_has_infinite_ammo_modifier(weapon_index);
+
+			if ((rounds_inventory > 0 || cheat.infinite_ammo || ice_cream_flavor_available(15) || infinite_ammo_modifier) &&
+				magazine->rounds_loaded < magazine_definition->rounds_loaded_maximum &&
+				!TEST_BIT(magazine_definition->flags, _weapon_magazine_wastes_rounds_when_reloaded_bit) &&
+				!primary_firing_desired &&
+				!secondary_firing_desired)
+			{
+				reloading = weapon_owner_submit_reload_action(weapon_index, magazine_index);
+			}
+
+			if (!reloading)
+			{
+				weapon_magazine_finish_reload(weapon_index, magazine_index, primary_firing_desired | secondary_firing_desired);
+			}
+		}
+		break;
+
+	case _magazine_unchambered:
+		weapon_magazine_start_chamber(weapon_index, magazine_index);
+		break;
+
+	case _magazine_chambering:
+		if (magazine->state_timer == 0)
+		{
+			weapon_magazine_set_state(weapon_index, magazine_index, _magazine_idle);
+		}
+		break;
+	}
+
+	return awake;
+}
+
+long game_tick_rate_scalar(void);
+
+static inline real weapon_rate_of_fire_to_ticks_per_round(real rate_of_fire)
+{
+	rate_of_fire = weapon_compute_effective_rate_of_fire(rate_of_fire);
+
+	return rate_of_fire > k_real_epsilon ? game_tick_rate() / rate_of_fire : 0.0f;
+}
+
+bool weapon_barrel_can_fire_this_tick(long weapon_index, short barrel_index, bool *can_start_recovering, bool *must_start_recovering, bool *did_empty_click)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4278, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	real ticks_per_round = 0.0f;
+	bool can_fire = false;
+	bool waiting_for_other_barrel = false;
+
+	{
+		real scale = barrel->rate_of_fire;
+		real rate_of_fire = barrel_definition->initial_rate_of_fire + (barrel_definition->final_rate_of_fire - barrel_definition->initial_rate_of_fire) * scale;
+
+		ticks_per_round = weapon_rate_of_fire_to_ticks_per_round(rate_of_fire);
+	}
+
+	if (weapon_definition->weapon.age_rate_of_fire_penalty > 0.0f)
+	{
+		ticks_per_round += ticks_per_round * weapon->weapon.age * weapon_definition->weapon.age_rate_of_fire_penalty;
+	}
+
+	if ((barrel_definition->flags.test(_weapon_barrel_cannot_fire_while_others_firing_bit) || barrel_definition->flags.test(_weapon_barrel_cannot_fire_while_others_recovering_bit))
+		&& weapon_definition->weapon.barrels.count > 1)
+	{
+		weapon_barrel const *other_barrel = weapon_barrel_get(weapon, barrel_index == _weapon_barrel_primary ? _weapon_barrel_secondary : _weapon_barrel_primary);
+
+		if (other_barrel->state == _barrel_state_firing && barrel_definition->flags.test(_weapon_barrel_cannot_fire_while_others_firing_bit))
+		{
+			waiting_for_other_barrel = true;
+		}
+
+		if ((other_barrel->state == _barrel_state_locked_recovering || other_barrel->state == k_barrel_state_count)
+			&& barrel_definition->flags.test(_weapon_barrel_cannot_fire_while_others_recovering_bit))
+		{
+			waiting_for_other_barrel = true;
+		}
+	}
+
+	long minimum_idle_ticks = game_tick_rate_scalar() - 1;
+
+	if (!waiting_for_other_barrel && barrel->firing_idle_ticks >= minimum_idle_ticks && (barrel->fire_count == 0 || barrel->firing_idle_ticks + 1.0f >= ticks_per_round))
+	{
+		can_fire = true;
+	}
+
+	if (barrel_definition->minimum_shots_per_fire != 0 && barrel->fire_count < barrel_definition->minimum_shots_per_fire)
+	{
+		*can_start_recovering = false;
+		*must_start_recovering = false;
+	}
+	else if (barrel_definition->maximum_shots_per_fire != 0 && barrel->fire_count >= barrel_definition->maximum_shots_per_fire)
+	{
+		*can_start_recovering = false;
+		*must_start_recovering = true;
+		can_fire = false;
+	}
+	else
+	{
+		*can_start_recovering = true;
+		*must_start_recovering = false;
+	}
+
+	if (TEST_BIT(barrel->flags, _weapon_barrel_did_empty_click_bit))
+	{
+		can_fire = false;
+		*must_start_recovering = true;
+		*did_empty_click = true;
+	}
+
+	if (can_fire)
+	{
+		long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+
+		if (owner_unit_index != NONE)
+		{
+			long primary_weapon_index = unit_get_current_primary_weapon(owner_unit_index);
+			long secondary_weapon_index = unit_get_current_secondary_weapon(owner_unit_index);
+			long other_weapon_index = NONE;
+
+			if (weapon_index == primary_weapon_index)
+			{
+				other_weapon_index = secondary_weapon_index;
+			}
+
+			if (weapon_index == secondary_weapon_index)
+			{
+				other_weapon_index = primary_weapon_index;
+			}
+
+			if (other_weapon_index != NONE)
+			{
+				weapon_datum *other_weapon = weapon_get(other_weapon_index);
+
+				if (other_weapon->definition_index == weapon->definition_index)
+				{
+					weapon_barrel const *other_barrel = weapon_barrel_get(other_weapon, barrel_index);
+
+					long shared_ticks = game_tick_rate_scalar();
+
+					if (other_barrel->state == _barrel_state_firing && other_barrel->firing_idle_ticks < shared_ticks)
+					{
+						can_fire = false;
+					}
+				}
+			}
+		}
+	}
+
+	if (can_fire && ticks_per_round < 1.0f && ticks_per_round > _real_epsilon)
+	{
+		barrel->bonus_shot_fraction += 1.0f / ticks_per_round;
+	}
+
+	return can_fire;
+}
+
+/* like weapon_compute_effective_rate_of_fire, but nothing is left of a rate that is too small */
+static inline real weapon_compute_tick_aligned_rate_of_fire(real rounds_per_second)
+{
+	if (rounds_per_second > k_real_epsilon)
+	{
+		return 30.0f / ceilf(30.0f / rounds_per_second);
+	}
+
+	return 0.0f;
+}
+
+/* the simulation asks whether a shot of another machine can be shown now; it allows for a third of the wait */
+bool weapon_compute_function_value(long weapon_index, string_id function, real *value, bool *active)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	real magnitude = 0.0f;
+	bool exists = true;
+
+	switch (function)
+	{
+	case _string_id_ready:
+		if (item_in_hand(weapon_index))
+		{
+			magnitude = 1.0f;
+		}
+		break;
+
+	case _string_id_turned_on:
+		if ((!item_in_hand(weapon_index) || weapon->weapon.flags.test(_weapon_turned_on_bit)) && weapon_get_age(weapon_index) < 1.0f)
+		{
+			magnitude = 1.0f;
+		}
+		break;
+
+	case _string_id_heat:
+		magnitude = weapon->weapon.heat;
+		break;
+
+	case _string_id_overheated:
+		if (weapon->weapon.flags.test(_weapon_overheated_bit) && match_assert_return(THIS_FILE, 1859, weapon_definition)->weapon.heat_recovery_threshold != 1.0f)
+		{
+			magnitude = (weapon->weapon.heat - weapon_definition->weapon.heat_recovery_threshold) / (1.0f - weapon_definition->weapon.heat_recovery_threshold);
+		}
+		break;
+
+	case _string_id_illumination:
+	{
+		match_assert(THIS_FILE, 1867, weapon_definition);
+
+		for (long barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
+		{
+			weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
+
+			magnitude = MAX(magnitude, barrel->illumination);
+		}
+
+		for (long trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
+		{
+			weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1879, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+			weapon_trigger *trigger = weapon_trigger_get(weapon, trigger_index);
+
+			if (trigger_definition->charging.charging_time > 0.0f)
+			{
+				real charged_illumination = weapon_trigger_get_charged_fraction(weapon_index, trigger_index) * trigger_definition->charging.charged_illumination;
+
+				magnitude = MAX(magnitude, charged_illumination);
+			}
+
+			if (trigger->state == _trigger_state_charged)
+			{
+				real overcharged_illumination = (1.0f - trigger_definition->charging.charged_illumination) * weapon->weapon.overcharged + trigger_definition->charging.charged_illumination;
+
+				magnitude = MAX(magnitude, overcharged_illumination);
+			}
+		}
+
+		{
+			real heat_illumination = weapon->weapon.heat * weapon_definition->weapon.heat_illumination;
+
+			magnitude = MAX(magnitude, heat_illumination);
+		}
+		break;
+	}
+
+	case _string_id_warthog_chaingun_illumination:
+		if (objects_is_warthog_chaingun_light_enabled())
+		{
+			return weapon_compute_function_value(weapon_index, _string_id_illumination, value, active);
+		}
+		else
+		{
+			magnitude = 0.0f;
+		}
+		break;
+
+	case _string_id_primary_ammunition:
+	case _string_id_secondary_ammunition:
+	{
+		long magazine_index = function == _string_id_primary_ammunition ? _weapon_magazine_primary : _weapon_magazine_secondary;
+		match_assert(THIS_FILE, 1923, weapon_definition);
+
+		if (magazine_index < weapon_definition->weapon.magazines.count)
+		{
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1927, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+
+			if (magazine_definition->rounds_loaded_maximum != 0)
+			{
+				magnitude = (real)weapon->weapon.magazines[magazine_index].rounds_loaded / (real)magazine_definition->rounds_loaded_maximum;
+			}
+		}
+		break;
+	}
+
+	case _string_id_primary_ammunition_ones:
+		match_assert(THIS_FILE, 1938, weapon_definition);
+		if (weapon_definition->weapon.magazines.count > 0)
+		{
+			magnitude = (real)(weapon->weapon.magazines[_weapon_magazine_primary].rounds_loaded % 10);
+			magnitude /= 10.0f;
+		}
+		break;
+
+	case _string_id_primary_ammunition_tens:
+		match_assert(THIS_FILE, 1947, weapon_definition);
+		if (weapon_definition->weapon.magazines.count > 0)
+		{
+			magnitude = (real)(weapon->weapon.magazines[_weapon_magazine_primary].rounds_loaded / 10 % 10);
+			magnitude /= 10.0f;
+		}
+		break;
+
+	case _string_id_primary_ejection_port:
+	case _string_id_secondary_ejection_port:
+	{
+		long barrel_index = function == _string_id_primary_ejection_port ? _weapon_barrel_primary : _weapon_barrel_secondary;
+		match_assert(THIS_FILE, 1959, weapon_definition);
+
+		if (barrel_index < weapon_definition->weapon.barrels.count)
+		{
+			magnitude = weapon->weapon.barrels[barrel_index].ejection_port_position;
+		}
+		break;
+	}
+
+	case _string_id_primary_rate_of_fire:
+	case _string_id_secondary_rate_of_fire:
+	{
+		long barrel_index = function == _string_id_primary_rate_of_fire ? _weapon_barrel_primary : _weapon_barrel_secondary;
+		match_assert(THIS_FILE, 1973, weapon_definition);
+
+		if (barrel_index < weapon_definition->weapon.barrels.count)
+		{
+			magnitude = weapon->weapon.barrels[barrel_index].rate_of_fire;
+		}
+		break;
+	}
+
+	case _string_id_primary_firing:
+	case _string_id_secondary_firing:
+	{
+		long barrel_index = function == _string_id_primary_firing ? _weapon_barrel_primary : _weapon_barrel_secondary;
+		match_assert(THIS_FILE, 1987, weapon_definition);
+
+		if (barrel_index < weapon_definition->weapon.barrels.count)
+		{
+			magnitude = weapon->weapon.barrels[barrel_index].rate_of_fire;
+
+			long firing_ticks = (long)game_seconds_to_ticks_real(1.0f / 30.0f);
+
+			if (game_time_get() - weapon->weapon.game_time_last_fired > firing_ticks)
+			{
+				magnitude = 0.0f;
+			}
+		}
+		break;
+	}
+
+	case _string_id_primary_charged:
+	case _string_id_secondary_charged:
+	{
+		long trigger_index = function == _string_id_primary_charged ? _weapon_trigger_primary : _weapon_trigger_secondary;
+		match_assert(THIS_FILE, 2023, weapon_definition);
+
+		if (trigger_index < weapon_definition->weapon.triggers.count)
+		{
+			magnitude = weapon_trigger_get_charged_fraction(weapon_index, trigger_index);
+		}
+		break;
+	}
+
+	case _string_id_power:
+		magnitude = weapon->weapon.current_power;
+		break;
+
+	case _string_id_age:
+		magnitude = weapon_get_age(weapon_index);
+		break;
+
+	case _string_id_primary_trigger_down:
+		if (weapon->weapon.control_flags.test(_weapon_control_primary_trigger_bit))
+		{
+			magnitude = 1.0f;
+		}
+		break;
+
+	case _string_id_secondary_trigger_down:
+		if (weapon->weapon.control_flags.test(_weapon_control_secondary_trigger_bit))
+		{
+			magnitude = 1.0f;
+		}
+		break;
+
+	case _string_id_barrel_spin:
+		magnitude = weapon->weapon.barrel_spin * (1.0f / UNSIGNED_CHAR_MAX);
+		break;
+
+	case _string_id_bomb_arming_amount:
+		magnitude = 0.0f;
+
+		if (game_is_multiplayer() && weapon->weapon.multiplayer_weapon_identifier != NONE && game_engine_weapon_is_bomb(weapon_index))
+		{
+			magnitude = game_engine_bomb_get_arming_theta(weapon_index);
+		}
+		break;
+
+	case _string_id_bomb_is_unarmed:
+	case _string_id_bomb_is_arming:
+	case _string_id_bomb_is_armed:
+		magnitude = 0.0f;
+
+		if (game_is_multiplayer() && weapon->weapon.multiplayer_weapon_identifier != NONE && game_engine_weapon_is_bomb(weapon_index))
+		{
+			real theta = game_engine_bomb_get_arming_theta(weapon_index);
+
+			if (function == _string_id_bomb_is_unarmed && theta == 0.0f)
+			{
+				magnitude = 1.0f;
+			}
+			else if (function == _string_id_bomb_is_arming && theta > 0.0f && theta < 1.0f)
+			{
+				magnitude = 1.0f;
+			}
+			else if (function == _string_id_bomb_is_armed && theta == 1.0f)
+			{
+				magnitude = 1.0f;
+			}
+		}
+		break;
+
+	case _string_id_active_camouflage:
+	{
+		long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+
+		magnitude = 0.0f;
+
+		if (owner_unit_index != NONE)
+		{
+			magnitude = unit_get(owner_unit_index)->unit.active_camouflage;
+		}
+		break;
+	}
+
+	default:
+		exists = false;
+		break;
+	}
+
+	if (exists)
+	{
+		magnitude = PIN(magnitude, 0.0f, 1.0f);
+		*value = magnitude;
+		*active = magnitude > 0.0f;
+	}
+
+	return exists;
+}
