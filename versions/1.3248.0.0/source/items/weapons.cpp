@@ -2996,7 +2996,7 @@ static void projectile_distribute(real_vector3d *forward, real_vector3d *up, sho
 
 bool weapon_barrel_can_fire_this_tick(long weapon_index, short barrel_index, bool *can_start_recovering, bool *must_start_recovering, bool *did_empty_click);
 
-/* not in the map yet: 4 bytes are missing, the operands of the products in normalize3d and in the dot product with the local velocity frame stand in another order.
+/* not in the map yet: the operands of the products in normalize3d and in the scaling of the inherited velocity stand in another order.
    Its call of _random keeps that function out of line in weapon_barrel_fire, as in the original. */
 void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, long projectile_impact, bool simulated)
 {
@@ -3194,11 +3194,15 @@ void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, lon
 
 				has_local_velocity_frame = object_get_early_mover_local_space_velcotiy(gunner_unit_index, &local_velocity_frame, true);
 
-				real forward_velocity = dot_product3d(&inherited_velocity, &forward);
+				inherited_velocity_magnitude = dot_product3d(&inherited_velocity, &forward);
 
-				inherited_velocity_magnitude = MAX(0.0f, forward_velocity);
+				if (inherited_velocity_magnitude < 0.0f)
+				{
+					inherited_velocity_magnitude = 0.0f;
+				}
 
-				if (barrel_definition->flags.test(_weapon_barrel_uses_weapon_origin_bit) && owner_unit_index != NONE)
+				c_flags_no_init<e_weapon_barrel_definition_flags, unsigned long, k_weapon_barrel_flags_count> flags = barrel_definition->flags;
+				if (flags.test(_weapon_barrel_uses_weapon_origin_bit) && owner_unit_index != NONE)
 				{
 					real_point3d camera_position;
 					real_point3d good_position;
