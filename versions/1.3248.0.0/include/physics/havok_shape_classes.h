@@ -35,7 +35,7 @@ typedef unsigned short hkVertexId;
 
 static hkShapeKey const HK_INVALID_SHAPE_KEY = 0xFFFFFFFF;
 
-struct hkCdBody;
+class hkCdBody;
 class hkMoppCode;
 class hkRayHitCollector;
 class hkTransform;
@@ -267,12 +267,25 @@ public:
 
 struct hkShapeRayCastInput
 {
+	hkShapeRayCastInput() :
+		m_filter(NULL)
+	{
+	}
+
 	hkVector4 m_from;
 	hkVector4 m_to;
+	unsigned int m_filter_info;
+	void const *m_filter;
 };
+static_assert(sizeof(hkShapeRayCastInput) == 0x30);
 
 struct hkShapeRayCastOutput
 {
+	hkShapeRayCastOutput() :
+		m_hitFraction(1.0f)
+	{
+	}
+
 	hkVector4 m_normal;
 	long unknown10;
 	hkReal m_hitFraction;
@@ -441,6 +454,7 @@ public:
 	virtual hkShapeType getType() const;
 	virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const;
 	virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const;
+	virtual void castRayWithCollector(hkShapeRayCastInput const &input, hkCdBody const &body, hkRayHitCollector &collector) const;
 	virtual void querySphere(hkSphere const &sphere, hkArray<hkShapeKey> &hits) const;
 	virtual void queryObb(hkTransform const &bounding_volume_to_world, hkVector4 const &extent, hkReal tolerance, hkArray<hkShapeKey> &hits) const;
 	virtual void queryAabb(hkAabb const &aabb, hkArray<hkShapeKey> &hits) const;
