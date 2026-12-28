@@ -687,6 +687,50 @@ bool user_interface_squad_is_offline()
 	return offline;
 }
 
+#pragma push_macro("memcmp")
+#undef memcmp
+/* the name is a guess */
+
+static long user_interface_session_get_player_index_from_xuid(unsigned __int64 xuid, c_network_session const *session)
+{
+	long result = NONE;
+
+	if (xuid != 0 && session != NULL && session->established())
+	{
+		dword player_valid_flags;
+		s_network_session_player const *players;
+		s_player_identifier identifier = *reinterpret_cast<s_player_identifier const *>(&xuid);
+
+		if (network_session_get_membership(session, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, &players))
+		{
+			for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+			{
+				if (TEST_BIT(player_valid_flags, player_index) && memcmp(&players[player_index].player_identifier, &identifier, sizeof(identifier)) == 0)
+				{
+					result = player_index;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+long user_interface_squad_get_player_index_from_xuid(unsigned __int64 xuid)
+{
+	long result = NONE;
+	c_network_session *session = NULL;
+
+	if (network_life_cycle_in_squad_session(&session))
+	{
+		result = user_interface_session_get_player_index_from_xuid(xuid, session);
+	}
+
+	return result;
+}
+
+#pragma pop_macro("memcmp")
+
 bool user_interface_squad_get_server_xuid(unsigned __int64 *server_xuid)
 {
 	return network_squad_session_get_server_xuid(server_xuid);
