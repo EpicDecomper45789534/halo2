@@ -5,13 +5,16 @@
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 
 #include "cseries/debug_memory.h"
+#include "interface/interface.h"
 #include "math/integer_math.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_text.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
+#include "text/draw_string.h"
 #include "rasterizer_dx11_constants.h"
 
 #define global_d3d_device (*rasterizer_get_device_address())
@@ -38,8 +41,8 @@ struct s_debug_vertex
 
 /* ---------- globals */
 
-static bool rasterizer_debug_globals_active;
-static long rasterizer_debug_globals_unused;
+bool rasterizer_debug_globals_active;
+long rasterizer_debug_globals_unused;
 static ID3D11PixelShader *debug_pixel_shaders[k_debug_pixel_shader_count];
 static ID3D11Buffer *debug_vertices_buffer;
 extern void const *rasterizer_debug[k_debug_pixel_shader_count];
@@ -82,6 +85,8 @@ bool rasterizer_debug_initialize(void)
 		rasterizer_d3d_call_end();
 	return true;
 }
+
+void rasterizer_debug_end_screenspace(void);
 
 void rasterizer_debug_begin(bool depth_buffer)
 {
@@ -307,6 +312,63 @@ void rasterizer_debug_quad_screenspace(point2d const *points, real_argb_color co
 	}
 
 	rasterizer_submit_primitive_up(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(s_debug_vertex), debug_vertices_buffer);
+}
+
+void rasterizer_debug_draw_meter(real_rectangle2d const *bounds, real warning_value, real maximum_value, real value, char const *label)
+{
+	real maximum;
+	real yellow_x0;
+	real limit_x;
+	real value_x;
+	point2d points[6]; // four are used; the stack has room for more
+
+	rasterizer_debug_begin_screenspace();
+
+	maximum= MAX(maximum_value, value);
+	yellow_x0= (warning_value / maximum) * (bounds->x1 - bounds->x0) + bounds->x0;
+	limit_x= (maximum_value / maximum) * (bounds->x1 - bounds->x0) + bounds->x0;
+	value_x= (value / maximum) * (bounds->x1 - bounds->x0) + bounds->x0;
+
+	set_point2d(&points[0], (short)bounds->x0, (short)bounds->y1);
+	set_point2d(&points[1], (short)yellow_x0, (short)bounds->y1);
+	set_point2d(&points[2], (short)yellow_x0, (short)bounds->y0);
+	set_point2d(&points[3], (short)bounds->x0, (short)bounds->y0);
+	rasterizer_debug_quad_screenspace(points, global_real_argb_green, 1);
+
+	points[0].x= (short)yellow_x0;
+	points[1].x= (short)limit_x;
+	points[2].x= (short)limit_x;
+	points[3].x= (short)yellow_x0;
+	rasterizer_debug_quad_screenspace(points, global_real_argb_yellow, 1);
+
+	if (maximum_value < value)
+	{
+		points[0].x= (short)limit_x;
+		points[1].x= (short)bounds->x1;
+		points[2].x= (short)bounds->x1;
+		points[3].x= (short)limit_x;
+		rasterizer_debug_quad_screenspace(points, global_real_argb_red, 1);
+	}
+
+	set_point2d(&points[0], (short)value_x, (short)bounds->y1);
+	set_point2d(&points[1], (short)value_x, (short)bounds->y1);
+	set_point2d(&points[2], (short)(value_x - 2.0f), (short)(bounds->y1 + 4.0f));
+	set_point2d(&points[3], (short)(value_x + 2.0f), (short)(bounds->y1 + 4.0f));
+	rasterizer_debug_quad_screenspace(points, global_real_argb_white, 1);
+
+	rasterizer_debug_end_screenspace();
+
+	if (label)
+	{
+		rectangle2d text_bounds;
+
+		interface_set_bitmap_text_draw_mode(0, (e_text_style)NONE, (e_text_justification)0, 0, 5, 0);
+		set_rectangle2d(&text_bounds, (short)(bounds->x1 + 4.0f), (short)(bounds->y0 - 2.0f), (short)(bounds->x1 + 400.0f), (short)(bounds->y0 + 50.0f));
+		draw_string_set_tab_stops(NULL, 0);
+		draw_string_set_color(global_real_argb_white);
+		rasterizer_draw_string(&text_bounds, NULL, NULL, 0, label);
+		draw_string_reset_state();
+	}
 }
 
 void rasterizer_debug_end_screenspace(void)

@@ -17,7 +17,10 @@ public:
 private:
 	struct s_register
 	{
-		unsigned int data[4];
+		unsigned int x;
+		unsigned int y;
+		unsigned int z;
+		unsigned int w;
 	};
 	s_register registers[size];
 	ID3D11Buffer *buffer;
