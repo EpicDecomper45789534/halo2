@@ -2763,6 +2763,119 @@ bool find_closest_point_on_2planes(real_point3d const *point, real_plane3d const
 	}
 }
 
+bool find_closest_point_on_3planes(real_point3d const *point, real_plane3d const *plane0, real_plane3d const *plane1, real_plane3d const *plane2, real *out_d0, real *out_d1, real *out_d2, real_point3d *result, long *plane_to_discard)
+{
+	double_point3d double_point;
+	double_point.x = point->x;
+	double_point.y = point->y;
+	double_point.z = point->z;
+
+	double_vector3d normals[3];
+	normals[0].i = plane0->n.i;
+	normals[0].j = plane0->n.j;
+	normals[0].k = plane0->n.k;
+	normals[1].i = plane1->n.i;
+	normals[1].j = plane1->n.j;
+	normals[1].k = plane1->n.k;
+	normals[2].i = plane2->n.i;
+	normals[2].j = plane2->n.j;
+	normals[2].k = plane2->n.k;
+
+	double_vector3d n_cross[3];
+	cross_product3d(&normals[0], &normals[1], &n_cross[0]);
+	cross_product3d(&normals[1], &normals[2], &n_cross[1]);
+	cross_product3d(&normals[2], &normals[0], &n_cross[2]);
+
+	double cross_magnitude_sq[3];
+	cross_magnitude_sq[0] = magnitude_squared3d(&n_cross[0]);
+	cross_magnitude_sq[1] = magnitude_squared3d(&n_cross[1]);
+	cross_magnitude_sq[2] = magnitude_squared3d(&n_cross[2]);
+
+	double determinant = normals[0].n[_x] * (normals[1].n[_y] * normals[2].n[_z] - normals[1].n[_z] * normals[2].n[_y]);
+	determinant -= normals[1].n[_x] * (normals[0].n[_y] * normals[2].n[_z] - normals[0].n[_z] * normals[2].n[_y]);
+	determinant += normals[2].n[_x] * (normals[0].n[_y] * normals[1].n[_z] - normals[0].n[_z] * normals[1].n[_y]);
+
+	if (abs(determinant) < _plane_normal_cross_epsilon)
+	{
+		if (plane_to_discard)
+		{
+			if (cross_magnitude_sq[1] > cross_magnitude_sq[2])
+			{
+				if (cross_magnitude_sq[0] > cross_magnitude_sq[1])
+				{
+					*plane_to_discard = 2;
+				}
+				else
+				{
+					*plane_to_discard = 0;
+				}
+			}
+			else
+			{
+				if (cross_magnitude_sq[0] > cross_magnitude_sq[2])
+				{
+					*plane_to_discard = 2;
+				}
+				else
+				{
+					*plane_to_discard = 1;
+				}
+			}
+		}
+
+		*result = *point;
+		return false;
+	}
+	else
+	{
+		double d0 = plane0->d - (double_point.x * normals[0].i + double_point.y * normals[0].j + double_point.z * normals[0].k);
+		double d1 = plane1->d - (double_point.x * normals[1].i + double_point.y * normals[1].j + double_point.z * normals[1].k);
+		double d2 = plane2->d - (double_point.x * normals[2].i + double_point.y * normals[2].j + double_point.z * normals[2].k);
+
+		double_point3d p;
+		p.x = (n_cross[1].i * d0 + n_cross[2].i * d1 + n_cross[0].i * d2) / determinant;
+		p.y = (n_cross[1].j * d0 + n_cross[2].j * d1 + n_cross[0].j * d2) / determinant;
+		p.z = (n_cross[1].k * d0 + n_cross[2].k * d1 + n_cross[0].k * d2) / determinant;
+
+#ifdef ASSERTS_ENABLED
+		{
+			double e0 = dot_product3d((double_vector3d const *)&p, &normals[0]) - d0;
+			double e1 = dot_product3d((double_vector3d const *)&p, &normals[1]) - d1;
+			double e2 = dot_product3d((double_vector3d const *)&p, &normals[2]) - d2;
+
+			match_assert(THIS_FILE, 4528, abs(e0) < k_real_epsilon*MAX(1.0, abs(d0)));
+			match_assert(THIS_FILE, 4529, abs(e1) < k_real_epsilon*MAX(1.0, abs(d1)));
+			match_assert(THIS_FILE, 4530, abs(e2) < k_real_epsilon*MAX(1.0, abs(d2)));
+		}
+#endif
+
+		result->x = (real)(double_point.x + p.x);
+		result->y = (real)(double_point.y + p.y);
+		result->z = (real)(double_point.z + p.z);
+
+		match_assert(THIS_FILE, 4538, plane3d_passes_through_point(plane0, result, k_real_epsilon));
+		match_assert(THIS_FILE, 4539, plane3d_passes_through_point(plane1, result, k_real_epsilon));
+		match_assert(THIS_FILE, 4540, plane3d_passes_through_point(plane2, result, k_real_epsilon));
+
+		if (out_d0)
+		{
+			*out_d0 = (real)d0;
+		}
+
+		if (out_d1)
+		{
+			*out_d1 = (real)d1;
+		}
+
+		if (out_d2)
+		{
+			*out_d2 = (real)d2;
+		}
+
+		return true;
+	}
+}
+
 real normalize3d_with_default(real_vector3d *v, real_vector3d const *default_vector)
 {
 	real magnitude = magnitude3d(v);
