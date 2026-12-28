@@ -5,6 +5,7 @@
 #include "networking/tools/network_blf.h"
 #include "saved_games/game_variant.h"
 #include "shell/halo_guid.h"
+#include "shell/shell_halo_interface_settings.h"
 #include "interface/user_interface_multiplayer_game_settings_group.h"
 
 class c_halo2_map_variant;
@@ -223,31 +224,12 @@ struct s_halo_variant_buffer
 	s_halo_variant_data data;
 };
 
-struct s_variant_value_definition
-{
-	long unknown0;
-	long value;
-	wchar_t const *name;
-	wchar_t const *description;
-};
-
-struct s_variant_setting_definition
-{
-	e_game_variant_parameter parameter;
-	wchar_t const *name;
-	wchar_t const *description;
-	long value_count;
-	s_variant_value_definition const *values;
-};
-
-struct s_variant_setting_group;
-
 struct s_variant_setting
 {
 	bool is_setting;
 	bool is_group;
-	wchar_t const *name;
-	wchar_t const *description;
+	char const *name;
+	char const *description;
 	s_variant_setting_group const *group;
 	s_variant_setting_definition const *setting;
 	byte unknown28[0x70];
@@ -255,8 +237,8 @@ struct s_variant_setting
 
 struct s_variant_value
 {
-	wchar_t const *name;
-	wchar_t const *description;
+	char const *name;
+	char const *description;
 	s_variant_value_definition const *value;
 	byte unknown18[0x78];
 };
@@ -326,7 +308,6 @@ private:
 
 static_assert(sizeof(s_halo_variant_data) == 0x350, "s_halo_variant_data");
 static_assert(sizeof(c_halo2_game_variant) == 0x358, "c_halo2_game_variant");
-static_assert(sizeof(s_variant_value_definition) == 0x18, "s_variant_value_definition");
 static_assert(sizeof(s_variant_setting) == 0x98, "s_variant_setting");
 static_assert(sizeof(s_variant_value) == 0x90, "s_variant_value");
 
@@ -647,6 +628,53 @@ bool c_halo2_game_variant::get_setting_value(s_variant_setting const *setting, s
 	out->description = definition->description;
 	out->value = definition;
 	return true;
+}
+
+long c_halo2_game_variant::enumerate_settings(s_variant_setting const *parent, s_variant_setting *out) const
+{
+	long count = 0;
+
+	if (parent != NULL)
+	{
+		if (parent->group != NULL)
+		{
+			for (long i = 0; i < parent->group->setting_count; ++i)
+			{
+				s_variant_setting_definition const *const *definition = &parent->group->settings[i];
+				s_variant_setting *setting = &out[count++];
+
+				memset(setting, 0, sizeof(*setting));
+				setting->name = (*definition)->name;
+				setting->description = (*definition)->description;
+				setting->is_setting = true;
+				setting->is_group = false;
+				setting->group = NULL;
+				setting->setting = *definition;
+			}
+		}
+
+		return count;
+	}
+
+	s_variant_setting_group const *const *groups = variant_setting_groups_get(m_data.variant.game_engine_index);
+
+	if (groups != NULL)
+	{
+		for (long i = 0; groups[i] != NULL; ++i)
+		{
+			s_variant_setting *setting = &out[count++];
+
+			memset(setting, 0, sizeof(*setting));
+			setting->name = groups[i]->name;
+			setting->description = groups[i]->description;
+			setting->is_setting = false;
+			setting->is_group = true;
+			setting->group = groups[i];
+			setting->setting = NULL;
+		}
+	}
+
+	return count;
 }
 
 long c_halo2_game_variant::enumerate_values(s_variant_setting const *setting, s_variant_value *out) const
