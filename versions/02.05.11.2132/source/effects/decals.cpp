@@ -1595,7 +1595,7 @@ void render_debug_decals(void)
 			vertex_offset += vertex_count;
 		}
 
-		render_visible_clusters_iterate(render_debug_decals_in_cluster);
+		render_visible_clusters_iterate((void (*)(long, long))render_debug_decals_in_cluster, 0);
 	}
 }
 

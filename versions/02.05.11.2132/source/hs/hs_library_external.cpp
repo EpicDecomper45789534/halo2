@@ -3,6 +3,8 @@
 #include "cseries/cseries.h"
 #include "bitmaps/bitmap_group.h"
 #include "cache/cache_files.h"
+#include "cache/geometry_cache.h"
+#include "cache/predicted_resources.h"
 #include "cache/texture_cache.h"
 #include "cseries/cseries_errors.h"
 #include "effects/effects.h"
@@ -25,6 +27,8 @@
 #include "objects/objects.h"
 #include "scenario/scenario.h"
 #include "sound/sound_definitions.h"
+#include "structures/structure_bsp_definitions.h"
+#include "shaders/shader_definitions.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 #include "units/unit_action_system.h"
@@ -44,6 +48,11 @@ static void hs_object_orient(long object_index, short flag_index, bool position,
 static real *hs_sound_get_gain_reference(char const *tag_name);
 void hs_object_destroy_all_type_mask(long mask);
 void hs_object_hide(long object_index, bool hide);
+void hs_object_set_shadowless(long object_index, bool shadowless);
+void hs_objects_predict_high(long object_list_index);
+void hs_objects_predict_low(long object_list_index);
+void hs_position_predict(real x, real y, real z);
+void hs_shader_predict(char const *shader_name);
 void hs_bitmap_predict(char const *bitmap_name);
 void hs_damage_object_list(long definition_index, long object_list_index);
 
@@ -388,6 +397,14 @@ void hs_object_hide(long object_index, bool hide)
 	}
 }
 
+void hs_object_set_shadowless(long object_index, bool shadowless)
+{
+	if (object_index != NONE)
+	{
+		object_set_shadowless(object_index, shadowless);
+	}
+}
+
 void hs_object_create_containing(char const *name_string)
 {
 	hs_object_iterate_names_containing(name_string, hs_object_create);
@@ -572,6 +589,74 @@ void hs_objects_predict(long object_list_index)
 		object_index = object_list_get_next(object_list_index, &reference_index))
 	{
 		object_predict(object_index);
+	}
+}
+
+void hs_objects_predict_high(long object_list_index)
+{
+	long reference_index;
+	long object_index;
+
+	for (object_index = object_list_get_first(object_list_index, &reference_index);
+		object_index != NONE;
+		object_index = object_list_get_next(object_list_index, &reference_index))
+	{
+		object_predict_all(object_index);
+	}
+}
+
+void hs_objects_predict_low(long object_list_index)
+{
+	long reference_index;
+	long object_index;
+
+	for (object_index = object_list_get_first(object_list_index, &reference_index);
+		object_index != NONE;
+		object_index = object_list_get_next(object_list_index, &reference_index))
+	{
+		object_predict_low(object_index);
+	}
+}
+
+void hs_position_predict(real x, real y, real z)
+{
+	structure_bsp *structure = global_structure_bsp_get();
+	real_point3d position;
+	location location;
+
+	set_real_point3d(&position, x, y, z);
+	scenario_location_from_point(&location, &position);
+
+	if (location.cluster_index >= 0 && location.cluster_index < structure->clusters.count)
+	{
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, location.cluster_index, structure_cluster);
+
+		if (geometry_cache_debug_options.block_warning)
+		{
+			console_printf("predict %.2f, %.2f, %.2f", x, y, z);
+		}
+
+		predicted_resources_precache_low(&cluster->predicted_resources);
+	}
+	else
+	{
+		error(_error_silent, "### ERROR a script tried precache an invalid cluster (%d) position (%.2f, %.2f, %.2f)", location.cluster_index, x, y, z);
+	}
+}
+
+void hs_shader_predict(char const *shader_name)
+{
+	long tag_index = tag_loaded(SHADER_DEFINITION_TAG, shader_name);
+
+	if (tag_index != NONE)
+	{
+		s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, tag_index);
+
+		predicted_resources_precache(&shader->predicted_resources);
+	}
+	else
+	{
+		error(_error_silent, "### ERROR a script tried precache an invalid shader (%s)", shader_name);
 	}
 }
 

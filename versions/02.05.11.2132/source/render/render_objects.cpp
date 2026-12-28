@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "camera/camera_scripting.h"
 #include "camera/director.h"
 #include "cseries/profile.h"
@@ -71,7 +72,7 @@ struct s_render_object_globals
 /* ---------- prototypes */
 
 static void render_build_submission_parameter_functions_for_object(long object_index, s_render_submission_parameters *parameters);
-static void render_objects_submit_visible_object(long object_index);
+static void render_objects_submit_visible_object(long object_index, unsigned char flags);
 static void render_objects_submit_lit_object(long object_index, bool lit, bool shadow, bool shadow_carmack_reverse);
 static long object_get_cached_render_state(long object_index, real level_of_detail_pixels);
 static void object_render_state_refresh(long cache_index, long object_index, real level_of_detail_pixels, bool dirty);
@@ -191,7 +192,7 @@ static void render_build_submission_parameter_functions_for_object(long object_i
 	}
 }
 
-void render_build_submission_parameters_for_object(long object_index, unsigned long flags, s_render_submission_parameters *parameters)
+void render_build_submission_parameters_for_object(long object_index, long model_data, unsigned long flags, s_render_submission_parameters *parameters)
 {
 	object_datum const *object = object_get(object_index);
 	object_definition const *object_definition = object_definition_get(object->definition_index);
@@ -211,7 +212,7 @@ void render_build_submission_parameters_for_object(long object_index, unsigned l
 	}
 }
 
-void render_build_submission_parameters_for_first_person_model(long first_person_model_index, unsigned long flags, s_render_submission_parameters *parameters)
+void render_build_submission_parameters_for_first_person_model(long first_person_model_index, long model_data, unsigned long flags, s_render_submission_parameters *parameters)
 {
 	render_first_person_model const *first_person_model = &render_object_globals.first_person_models[first_person_model_index];
 
@@ -323,11 +324,11 @@ bool render_object_should_cast_shadow(long object_index, light_definition const 
 void render_objects_submit_visible_objects(long depth_range)
 {
 	render_lod_visible_models_begin();
-	render_visible_objects_iterate(render_objects_submit_visible_object);
+	render_visible_objects_iterate(render_objects_submit_visible_object, depth_range);
 	render_lod_visible_models_end();
 }
 
-static void render_objects_submit_visible_object(long object_index)
+static void render_objects_submit_visible_object(long object_index, unsigned char visibility_flags)
 {
 	while (object_index != NONE)
 	{
@@ -336,13 +337,15 @@ static void render_objects_submit_visible_object(long object_index)
 
 		if (render_object_should_be_visible(object_index, &first_person))
 		{
+			long model_data = visibility_flags & 7;
+
 			if (first_person)
 			{
 				long model_index;
 
 				for (model_index = 0; model_index < render_object_globals.first_person_model_count; model_index++)
 				{
-					render_lod_submit_model(render_build_submission_parameters_for_first_person_model, model_index, 0);
+					render_lod_submit_model(render_build_submission_parameters_for_first_person_model, model_index, model_data, 0);
 				}
 			}
 			else
@@ -355,11 +358,11 @@ static void render_objects_submit_visible_object(long object_index)
 
 					if (model_definition->render_model.index != NONE)
 					{
-						render_lod_submit_model(render_build_submission_parameters_for_object, object_index, 0);
+						render_lod_submit_model(render_build_submission_parameters_for_object, object_index, model_data, 0);
 					}
 				}
 
-				render_objects_submit_visible_object(object->object.first_child_object_index);
+				render_objects_submit_visible_object(object->object.first_child_object_index, visibility_flags);
 			}
 		}
 
@@ -417,13 +420,10 @@ static void render_objects_submit_lit_object(long object_index, bool lit, bool s
 				}
 
 				SET_FLAG(flags, _render_lod_model_no_shadow_bit, true);
-				render_lod_submit_model(render_build_submission_parameters_for_first_person_model, model_index, flags);
+				render_lod_submit_model(render_build_submission_parameters_for_first_person_model, model_index, NONE, flags);
 			}
-
-			is_lit = false;
 		}
-
-		if (is_lit || is_shadow_casting)
+		else if (is_lit || is_shadow_casting)
 		{
 			object_definition const *object_definition = object_definition_get(object->definition_index);
 
@@ -444,7 +444,7 @@ static void render_objects_submit_lit_object(long object_index, bool lit, bool s
 
 				if (model_definition->render_model.index != NONE)
 				{
-					render_lod_submit_model(render_build_submission_parameters_for_object, object_index, flags);
+					render_lod_submit_model(render_build_submission_parameters_for_object, object_index, NONE, flags);
 				}
 			}
 
@@ -459,7 +459,7 @@ void render_debug_objects(void)
 {
 	if (debug_objects)
 	{
-		render_visible_objects_iterate(object_type_render_debug);
+		render_visible_objects_iterate(object_type_render_debug, 0);
 	}
 }
 

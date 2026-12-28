@@ -294,7 +294,7 @@ static void render_dynamic_light(long light_index, light_state const *state, lig
 
 	profile_enter(profile_section_render_dynamic_light);
 
-	rasterizer_light_begin(light_index, state, definition, geometry, maximum_depth);
+	rasterizer_light_begin(light_index, state, definition, geometry, maximum_depth, cast_shadows);
 
 	if (cast_shadows)
 	{

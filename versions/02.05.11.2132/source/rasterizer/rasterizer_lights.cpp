@@ -292,7 +292,7 @@ void rasterizer_lights_end(void)
 {
 }
 
-void rasterizer_light_begin(long light_index, light_state const *state, light_definition const *light_definition, light_geometry const *geometry, real shadow_extrusion)
+void rasterizer_light_begin(long light_index, light_state const *state, light_definition const *light_definition, light_geometry const *geometry, real shadow_extrusion, bool cast_shadows)
 {
 	point_light const *light = light_index == NONE ? NULL : DATUM_GET(light_data, light_index, point_light const);
 

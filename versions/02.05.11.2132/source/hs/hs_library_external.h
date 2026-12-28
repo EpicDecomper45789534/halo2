@@ -45,5 +45,14 @@ void hs_object_destroy_by_name(short object_name_index);
 void hs_objects_predict(long object_list_index);
 real hs_sound_get_gain(char const *tag_name);
 void hs_sound_set_gain(char const *tag_name, real gain);
+void hs_damage_object_list(long definition_index, long object_list_index);
+void hs_object_destroy_all_type_mask(long mask);
+void hs_object_hide(long object_index, bool hide);
+void hs_object_set_shadowless(long object_index, bool shadowless);
+void hs_objects_predict_high(long object_list_index);
+void hs_objects_predict_low(long object_list_index);
+void hs_position_predict(real x, real y, real z);
+void hs_shader_predict(char const *shader_name);
+void hs_bitmap_predict(char const *bitmap_name);
 
 #endif // __HS_LIBRARY_EXTERNAL_H__

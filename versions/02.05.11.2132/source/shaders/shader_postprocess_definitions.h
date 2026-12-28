@@ -38,24 +38,30 @@ struct tag_block_definition;
 struct s_shader_postprocess_global_lighting_model
 {
 	word lighting_model;
-	byte pad2[10];
+	byte pad2[6];
 
-	/* s_shader_postprocess_layer */
-	tag_block layers;
+	tag_block layers;                             /* s_shader_postprocess_layer */
+	tag_block passes;                             /* s_shader_postprocess_pass */
+	tag_block implementation_info;
+	tag_block implementations;
+	tag_block vs_constants;
+	tag_block ps_constants;
+	tag_block textures;
+	tag_block override_states;
+	tag_block overlays;
 };
 
 struct s_shader_postprocess_layer
 {
-	/* s_shader_postprocess_pass */
-	tag_block passes;
+	short first_pass_index;
+	short pass_count;
 };
 
 struct s_shader_postprocess_pass
 {
 	tag_reference shader_pass;
-
-	/* s_shader_postprocess_implementation */
-	tag_block implementations;
+	short first_implementation;
+	short implementation_count;
 };
 
 /* A constant, and the parameters of the shader that change it. */

@@ -44,7 +44,7 @@ void render_lod_visible_models_begin(void);
 void render_lod_visible_models_end(void);
 void render_lod_lit_models_begin(void);
 void render_lod_lit_models_end(void);
-void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned long, s_render_submission_parameters *), long model_index, unsigned long flags);
+void render_lod_submit_model(void (*build_submission_parameters)(long, long, unsigned long, s_render_submission_parameters *), long model_index, long model_data, unsigned long flags);
 void rendered_model_storage_initialize(s_rendered_model_storage *storage);
 long rendered_models_draw(long scene_type);
 s_rasterizer_model *rendered_model_get_rasterizer_model(long rendered_model_index);

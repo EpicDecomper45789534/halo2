@@ -46,6 +46,7 @@
 #include "shaders/shader_definitions.h"
 #include "shaders/shader_setup.h"
 #include "structures/structure_lightmap_definitions.h"
+#include "tag_files/tag_files.h"
 #include "tag_files/tag_groups.h"
 
 #include <math.h>
@@ -93,10 +94,10 @@ struct s_model_part_reference
 
 struct s_rasterizer_transparent_geometry_node_data
 {
+	s_rasterizer_model const *model;
 	s_model_skinning_matrix matrix;
 	render_model_section const *section;
 	render_model_section_data const *section_data;
-	render_model_definition const *definition;
 	long part_index;
 };
 
@@ -420,7 +421,8 @@ void rasterizer_stencilshadow_shadows_begin(void)
 
 	if (stencilshadow_control.shadow)
 	{
-		rasterizer_clear(FLAG(_rasterizer_clear_stencil_bit), 0, 1.0f, 128);
+		rasterizer_clear(FLAG(_rasterizer_clear_stencil_bit), 0, 1.0f, 0);
+		rasterizer_submit_renderstate(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_4X);
 
 		if (stencilshadow_control.single_pass_vol)
 		{
@@ -493,13 +495,27 @@ void rasterizer_stencilshadow_shadows_begin(void)
 void rasterizer_stencilshadow_lightmap_shadows_model_begin(void)
 {
 	rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_light(&global_rasterizer_state.lighting->distant_lights[0].direction);
-	global_rasterizer_state.model_first_person= true;
+
+	if (stencilshadow_control.lightmap_shadow_carmack_optimization)
+	{
+		global_rasterizer_state.model_first_person= global_rasterizer_state.model->shadow_manifold;
+	}
+	else
+	{
+		global_rasterizer_state.model_first_person= true;
+	}
+
+	if (global_scene_parameters.depth_range == 2)
+	{
+		global_rasterizer_state.model_first_person= false;
+	}
+
 	rasterizer_stencilshadow_shadows_model_begin();
 }
 
 static void rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_light(real_vector3d const *direction)
 {
-	light_definition directional_light=
+	static light_definition directional_light=
 	{
 		FLAG(_light_no_specular_bit),
 		{
@@ -556,9 +572,9 @@ static void rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_lig
 		{ _light_default_lightmap_setting_dynamic, 0, 0.0f, 0.0f, { 0, 0, 0, 0, 0 } },
 		{ 0.0f, 0, 0, { 0, 0 } }
 	};
-	light_state directional_light_state=
+	static light_state directional_light_state=
 	{
-		{ -20000.0f * direction->i, -20000.0f * direction->j, -20000.0f * direction->k },
+		{ 0.0f, 0.0f, 0.0f },
 		{ 0.0f, 0.0f, 0.0f },
 		0.0f,
 		{ 0.0f, 0.0f, 0.0f },
@@ -575,15 +591,17 @@ static void rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_lig
 		1.0f,
 		1.0f
 	};
-	long user_index= 0;
-	light_state const *state= &directional_light_state;
+	light_state *state= &directional_light_state;
 	light_geometry geometry;
 	light_definition const *definition= &directional_light;
 
+	directional_light_state.position.x= -(800.0f * direction->i);
+	directional_light_state.position.y= -(800.0f * direction->j);
+	directional_light_state.position.z= -(800.0f * direction->k);
 	light_get_geometry_from_definition(definition, &geometry);
 	light_build_intermediate_geometry(state, definition, &geometry);
 	global_rasterizer_state.light.valid= false;
-	rasterizer_light_begin(NONE, state, definition, &geometry, 2.0f);
+	rasterizer_light_begin(NONE, state, definition, &geometry, stencilshadow_control.lightmap_shadow_extrusion, true);
 }
 
 void rasterizer_stencilshadow_shadows_model_begin(void)
@@ -620,6 +638,8 @@ void rasterizer_stencilshadow_shadows_end(void)
 	bool success= true;
 
 	match_assert(THIS_FILE, 806, global_rasterizer_state.light.valid);
+
+	rasterizer_submit_renderstate(D3DRS_MULTISAMPLERENDERTARGETMODE, D3DMULTISAMPLEMODE_1X);
 
 	if (stencilshadow_control.shadow)
 	{
@@ -750,6 +770,7 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 			else if (shader_index != NONE)
 			{
 				_shader_stencilshadow const *stencilshadow= &((shader_stencilshadow const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_stencilshadow))->stencilshadow;
+				rasterizer_screen_effect_bloom_parameters bloom_parameters;
 				real_rgb_color diffuse_color;
 				real_rgb_color specular_color;
 				real diffuse_bloom;
@@ -763,8 +784,6 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 				}
 				else
 				{
-					rasterizer_screen_effect_bloom_parameters bloom_parameters;
-
 					rasterizer_screen_effect_get_bloom_parameters(&bloom_parameters);
 					diffuse_bloom= bloom_parameters.diffuse * stencilshadow_control.bloom_diffuse * stencilshadow->bloom_diffuse;
 					specular_bloom= bloom_parameters.specular * stencilshadow_control.bloom_specular * stencilshadow->bloom_specular;
@@ -946,6 +965,8 @@ void rasterizer_stencilshadow_texture_accumulate_end(void)
 
 void rasterizer_stencilshadow_debug_view_begin(void)
 {
+	rasterizer_shader_submit_initialize();
+
 	if (rasterizer_debug_options.debug_view == _debug_view_diffuse_maps)
 	{
 		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
@@ -957,12 +978,12 @@ void rasterizer_stencilshadow_debug_view_begin(void)
 		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
 		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
 		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-		rasterizer_submit_renderstate(D3DRS_CULLMODE, _cull_front);
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
 		pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(2, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_SAME_C0 | PS_COMBINERCOUNT_SAME_C1);
-		pixel_shader.definition.PSConstant0[0]= 0x9e9ef8;
+		pixel_shader.definition.PSConstant0[0]= 0;
 		pixel_shader.definition.PSAlphaInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_ONE_HALF, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader.definition.PSAlphaOutputs[0]= PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 		pixel_shader.definition.PSRGBInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_V0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_C0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
@@ -1384,15 +1405,7 @@ void rasterizer_stencilshadow_fog_begin(void)
 
 		if (global_window_parameters.fog.fog_definition_flags & FLAG(1))
 		{
-			static short below_fog_plane_warning_count= 0;
-
 			atmospheric_density= 1.0f;
-
-			if (distance < -0.3f && below_fog_plane_warning_count < MAXIMUM_BELOW_FOG_PLANE_WARNINGS)
-			{
-				error(_error_silent, "### WARNING camera went below atmosphere-dominant fog plane");
-				below_fog_plane_warning_count++;
-			}
 		}
 
 		rasterizer_set_texture_direct(0, global_rasterizer_data->atmospheric_fog_density.index, 0, 0.0f);
@@ -1415,8 +1428,21 @@ void rasterizer_stencilshadow_fog_begin(void)
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
 		pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(2, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-		pixel_shader.definition.PSConstant0[0]= real_alpha_intensity_to_pixel32(atmospheric_density * global_window_parameters.fog.atmospheric_maximum_density, global_window_parameters.fog.atmospheric_maximum_density);
-		pixel_shader.definition.PSConstant1[0]= real_alpha_intensity_to_pixel32(planar_density * global_window_parameters.fog.planar_maximum_density, (1.0f - planar_density) * global_window_parameters.fog.planar_maximum_density);
+		{
+			real_argb_color color;
+
+			color.alpha= atmospheric_density * global_window_parameters.fog.atmospheric_maximum_density;
+			color.red= global_window_parameters.fog.atmospheric_maximum_density;
+			color.green= global_window_parameters.fog.atmospheric_maximum_density;
+			color.blue= global_window_parameters.fog.atmospheric_maximum_density;
+			pixel_shader.definition.PSConstant0[0]= real_argb_color_to_pixel32(&color);
+
+			color.alpha= (1.0f - planar_density) * global_window_parameters.fog.planar_maximum_density;
+			color.red= planar_density * global_window_parameters.fog.planar_maximum_density;
+			color.green= color.red;
+			color.blue= color.red;
+			pixel_shader.definition.PSConstant1[0]= real_argb_color_to_pixel32(&color);
+		}
 		pixel_shader.definition.PSAlphaInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_C1, PS_REGISTER_T1 | PS_CHANNEL_ALPHA, PS_REGISTER_C1 | PS_CHANNEL_ALPHA, PS_REGISTER_T1);
 		pixel_shader.definition.PSAlphaOutputs[0]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
 		pixel_shader.definition.PSRGBInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_C0 | PS_CHANNEL_ALPHA, PS_REGISTER_T0 | PS_CHANNEL_ALPHA, PS_REGISTER_C0, PS_REGISTER_T0 | PS_CHANNEL_ALPHA);
@@ -1923,9 +1949,9 @@ void rasterizer_model_transparent_geometry_draw(void)
 				match_assert(THIS_FILE, 2993, sizeof(s_rasterizer_transparent_geometry_node_data)<=k_rasterizer_transparent_node_data_size);
 
 				vector_from_points3d(&global_window_parameters.camera.position, &centroid, &view_vector);
-				render_data->section= section;
 				render_data->section_data= section_data;
-				render_data->definition= definition;
+				render_data->section= section;
+				render_data->model= global_rasterizer_state.model;
 				render_data->part_index= part_index;
 				render_data->matrix= *matrix;
 				transparent_node->sort_layer= 0;
@@ -1933,6 +1959,13 @@ void rasterizer_model_transparent_geometry_draw(void)
 				transparent_node->render_func= transparent_geometry_node_draw;
 				transparent_node->z_sort= -dot_product3d(&global_window_parameters.camera.forward, &view_vector);
 				transparent_node->centroid= centroid;
+				csnzprintf(
+					transparent_node->name,
+					sizeof(transparent_node->name),
+					"model-rigid %s %d/%d",
+					tag_name_strip_path(tag_get_name(global_rasterizer_state.model->render_model_index)),
+					global_rasterizer_state.model_section_index,
+					part_index);
 			}
 		}
 	}
@@ -1942,7 +1975,8 @@ static void transparent_geometry_node_draw(byte *data)
 {
 	s_rasterizer_transparent_geometry_node_data const *node_data= (s_rasterizer_transparent_geometry_node_data const *)data;
 	geometry_part const *part= TAG_BLOCK_GET_ELEMENT(&node_data->section_data->geometry.parts, node_data->part_index, geometry_part);
-	geometry_material const *material= TAG_BLOCK_GET_ELEMENT(&node_data->definition->materials, part->material_index, geometry_material);
+	render_model_definition const *definition= render_model_definition_get(node_data->model->render_model_index);
+	geometry_material const *material= TAG_BLOCK_GET_ELEMENT(&definition->materials, part->material_index, geometry_material);
 
 	match_assert(THIS_FILE, 2894, part->type==_geometry_part_type_transparent);
 
@@ -1954,8 +1988,6 @@ static void transparent_geometry_node_draw(byte *data)
 		IDirect3DDevice8_SetVertexData4f(global_d3d_device, 14, node_data->matrix.z.i, node_data->matrix.z.j, node_data->matrix.z.k, node_data->matrix.z.l);
 		rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&node_data->section_data->geometry.strip_indices, part->strip_start_index, word), part->indices_length, material->shader.index);
 	}
-
-	D3DDevice::SetVertexShaderInput(0, 0, NULL);
 }
 
 static long model_get_part_count(render_model_section const *section)
@@ -2024,7 +2056,7 @@ long rasterizer_get_light_type(void)
 	return light_type;
 }
 
-void rasterize_model_part(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long part_reference)
+void rasterize_model_part(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long part_reference, s_rasterizer_primitive_sort_key const *sort_key)
 {
 	s_model_part_reference packed= *(s_model_part_reference *)&part_reference;
 	s_rasterizer_model *model= rendered_model_get_rasterizer_model(packed.rendered_model_index);
@@ -2124,7 +2156,7 @@ void rasterize_model_part(long shader_index, long scene_type, long level_of_deta
 				}
 			}
 
-			if (layer->passes.count > pass_index)
+			if (layer->pass_count > pass_index)
 			{
 				s_shader_setup_data data;
 

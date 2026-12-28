@@ -49,6 +49,7 @@ enum e_rasterizer_window_target
 /* ---------- forward declarations */
 
 struct D3DSurface;
+struct D3DTexture;
 struct D3DCubeTexture;
 struct D3DVertexBuffer;
 
@@ -61,6 +62,11 @@ extern D3DVertexBuffer *global_d3d_stream_bloom_position[];
 
 /* ---------- prototypes */
 
+bool rasterizer_targets_initialize(void);
+void rasterizer_targets_idle(void);
+bool rasterizer_target_allocate_from_texture_cache(long rasterizer_target, long width, long height, long unknown);
+D3DSurface *rasterizer_target_get_d3d_surface(long rasterizer_target);
+D3DTexture *rasterizer_target_get_d3d_texture(long rasterizer_target);
 bool rasterizer_target_is_usable(long rasterizer_target);
 void rasterizer_target_deallocate_from_texture_cache(long rasterizer_target);
 

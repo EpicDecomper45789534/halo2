@@ -28,6 +28,7 @@
 #include "rasterizer/rasterizer_debug.h"
 #include "rasterizer/rasterizer_lens_flares.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
+#include "rasterizer/xbox/rasterizer_xbox_bitmaps.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "render/old_render_debug.h"
 #include "render/render.h"
@@ -80,12 +81,14 @@ static void find_point_lights_for_object_in_cluster(long object_index, long clus
 static real light_attenuation(real radius, real distance);
 static void brighten_real_rgb_color(real_rgb_color *color, real fraction);
 static void light_update_bounding_sphere(long light_index);
+static void real_vector3d_exclude_from_up_by_angle(real_vector3d const *vector, real_vector3d *result, real lower_angle, real upper_angle);
 static void lightmap_sample_debug_spray_proc(collision_result *collision, void *userdata);
 
 /* ---------- globals */
 
 static real const k_light_illumination_fade_distances[k_number_of_light_distance_fadings] = { 20.0f, 15.0f, 12.0f, 9.0f, 5.0f };
 static real const k_light_shadow_fade_distances[k_number_of_light_distance_fadings] = { 10.0f, 8.0f, 6.0f, 4.0f, 2.0f };
+static real const k_light_specular_fade_distances[k_number_of_light_distance_fadings] = { 2.5f, 2.0f, 1.5f, 1.0f, 0.5f };
 
 static render_radiosity const default_radiosity =
 {
@@ -129,6 +132,15 @@ real object_light_accuracy_upper_bound = 0.95f;
 real object_light_accuracy_exponent = 0.5f;
 bool object_light_interpolate = true;
 real_rgb_color object_light_fake_sun_color = { 0.4f, 0.4f, 0.36f };
+bool object_light_new = true;
+real object_light_ambient_brightness = 0.4f;
+real object_light_primary_brightness = 0.8f;
+real object_light_secondary_brightness = 0.8f;
+real object_light_primary_exclusion_cone_lower_bound = 30.0f;
+real object_light_primary_exclusion_cone_upper_bound = 60.0f;
+real object_light_secondary_exclusion_cone_lower_bound = 15.0f;
+real object_light_secondary_exclusion_cone_upper_bound = 80.0f;
+real object_light_secondary_rotation = 30.0f;
 
 bool debug_object_lights;
 bool debug_lightmap_sampling;
@@ -1291,7 +1303,7 @@ void light_build_visibility_projections(light_state const *state, light_geometry
 void lights_submit_lens_flares(void)
 {
 	render_visible_lights_iterate(light_submit_lens_flares);
-	render_visible_clusters_iterate(lights_submit_cluster_lens_flares);
+	render_visible_clusters_iterate((void (*)(long, long))lights_submit_cluster_lens_flares, 0);
 }
 
 static void light_submit_lens_flares(long light_index)
@@ -1526,9 +1538,13 @@ bool lights_prepare_for_object_static(long object_index, render_radiosity *radio
 		SET_FLAG(flags, _distant_lighting_artificially_bright_bit, true);
 	}
 
-	if (lights_distant_lighting_at_point(flags, &object->object.bounding_sphere_center, radiosity) == _distant_lighting_result_temporary_failure)
 	{
-		failed = true;
+		long result = lights_distant_lighting_at_point(flags, &object->object.bounding_sphere_center, radiosity);
+
+		if (result == _distant_lighting_result_temporary_failure || result == 3)
+		{
+			failed = true;
+		}
 	}
 
 	if (!TEST_FLAG(object->object.flags, _object_static_lighting_recompute_bit))
@@ -1553,7 +1569,7 @@ bool lights_prepare_for_object_static(long object_index, render_radiosity *radio
 			sample_point.z = object->object.bounding_sphere_center.z;
 
 			result = lights_distant_lighting_at_point(flags, &sample_point, &sample);
-			if (result == _distant_lighting_result_success)
+			if (result == _distant_lighting_result_success || result == 3)
 			{
 				real_rgb_color color;
 
@@ -1670,35 +1686,52 @@ long lights_distant_lighting_at_point(long flags, real_point3d const *position, 
 						bitmap_data *diffuse_bitmap = diffuse_map_index != NONE ? bitmap_group_try_and_get_bitmap(diffuse_map_index, 0) : NULL;
 						bitmap_data *lightmap_bitmap = bitmap_group_try_and_get_bitmap(lightmap_group->bitmap_group.index, (short)lightmap_section->bitmap_index);
 						byte reverse_winding = part_strip_index & 1;
+						bitmap_data fake_diffuse_bitmap;
+						bitmap_data fake_lightmap_bitmap;
+						bitmap_data *sample_diffuse_bitmap = NULL;
+						bitmap_data *sample_lightmap_bitmap = NULL;
 
 						if (lightmap_bitmap)
 						{
 							lighting_result = _distant_lighting_result_success;
 
-							if (TEST_FLAG(flags, _distant_lighting_block_on_textures_bit))
+							if (!_texture_cache_bitmap_get_hardware_format(lightmap_bitmap, 0, 0.0f))
 							{
-								if (lightmap_bitmap && !texture_cache_bitmap_high_resolution_loaded(lightmap_bitmap))
-								{
-									texture_cache_bitmap_high_resolution_load(lightmap_bitmap);
-								}
-								if (diffuse_bitmap && !texture_cache_bitmap_high_resolution_loaded(diffuse_bitmap))
-								{
-									texture_cache_bitmap_high_resolution_load(diffuse_bitmap);
-								}
+								texture_cache_bitmap_precache(lightmap_bitmap, 0.0f);
+								lighting_result = _distant_lighting_result_temporary_failure;
 							}
-
-							if (lightmap_bitmap && !texture_cache_bitmap_high_resolution_loaded(lightmap_bitmap))
+							else if (texture_cache_bitmap_high_resolution_loaded(lightmap_bitmap))
+							{
+								sample_lightmap_bitmap = lightmap_bitmap;
+							}
+							else
 							{
 								texture_cache_bitmap_high_resolution_precache(lightmap_bitmap);
-								lighting_result = _distant_lighting_result_temporary_failure;
-							}
-							if (diffuse_bitmap && !texture_cache_bitmap_high_resolution_loaded(diffuse_bitmap))
-							{
-								texture_cache_bitmap_high_resolution_precache(diffuse_bitmap);
-								lighting_result = _distant_lighting_result_temporary_failure;
+								if (rasterizer_build_fake_bitmap_from_texture(_texture_cache_bitmap_get_hardware_format(lightmap_bitmap, 0, 0.0f), &fake_lightmap_bitmap))
+								{
+									lighting_result = 3;
+									sample_lightmap_bitmap = &fake_lightmap_bitmap;
+								}
 							}
 
-							if (lighting_result == _distant_lighting_result_success)
+							if (diffuse_bitmap)
+							{
+								if (!_texture_cache_bitmap_get_hardware_format(diffuse_bitmap, 0, 0.0f))
+								{
+									texture_cache_bitmap_precache(diffuse_bitmap, 0.0f);
+								}
+								else if (rasterizer_build_fake_bitmap_from_texture(_texture_cache_bitmap_get_hardware_format(diffuse_bitmap, 0, 0.0f), &fake_diffuse_bitmap))
+								{
+									sample_diffuse_bitmap = &fake_diffuse_bitmap;
+								}
+							}
+
+							if (!sample_lightmap_bitmap)
+							{
+								lighting_result = _distant_lighting_result_failure;
+								return lighting_result;
+							}
+							if (lighting_result == _distant_lighting_result_success || lighting_result == 3)
 							{
 								real fake_sunlight;
 								real_vector3d normal = *global_up3d;
@@ -1708,11 +1741,11 @@ long lights_distant_lighting_at_point(long flags, real_point3d const *position, 
 								real_rgb_color lightmap_color;
 								real_point3d triangle_vertices[3];
 
-								if (diffuse_bitmap)
+								if (sample_diffuse_bitmap)
 								{
-									sample_diffuse_texture(cluster, cluster_data, diffuse_bitmap, part_index, part_strip_index, s, t, &diffuse_color);
+									sample_diffuse_texture(cluster, cluster_data, sample_diffuse_bitmap, part_index, part_strip_index, s, t, &diffuse_color);
 								}
-								sample_lightmap(cluster, cluster_data, lightmap_section, lightmap_section_data, lightmap_bitmap, lightmap_triangle_index, s, t, &lightmap_color, &fake_sunlight);
+								sample_lightmap(cluster, cluster_data, lightmap_section, lightmap_section_data, sample_lightmap_bitmap, lightmap_triangle_index, s, t, &lightmap_color, &fake_sunlight);
 
 								if (debug_object_lights)
 								{
@@ -1720,6 +1753,23 @@ long lights_distant_lighting_at_point(long flags, real_point3d const *position, 
 									rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[1], &triangle_vertices[1]);
 									rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[2], &triangle_vertices[2]);
 									OLD_render_debug_polygon_edges(triangle_vertices, 3, global_real_argb_orange);
+								}
+
+								if (debug_object_lights)
+								{
+									long i;
+
+									for (i = 0; i < 3; i++)
+									{
+										real_vector3d tangent;
+										real_vector3d binormal;
+										real_vector3d vertex_normal;
+
+										rasterizer_debug_get_cluster_tangent_space(cluster, cluster_data, lightmap_triangle_indices[i], &tangent, &binormal, &vertex_normal);
+										OLD_render_debug_vector(true, &triangle_vertices[i], &tangent, 0.1f, global_real_argb_red);
+										OLD_render_debug_vector(true, &triangle_vertices[i], &binormal, 0.1f, global_real_argb_green);
+										OLD_render_debug_vector(true, &triangle_vertices[i], &vertex_normal, 0.1f, global_real_argb_blue);
+									}
 								}
 
 								{
@@ -2029,6 +2079,62 @@ static real light_attenuation(real radius, real distance)
 
 void build_distant_lights(long flags, render_radiosity *radiosity, render_lighting *lighting)
 {
+	if (object_light_new)
+	{
+		real_vector3d radiosity_normal = radiosity->incident_radiosity_vector;
+		real_rgb_color diffuse_color;
+		real_rgb_color lightmap_color;
+
+		normalize3d(&radiosity_normal);
+		pixel32_to_real_rgb_color(radiosity->diffuse_color, &diffuse_color);
+		pixel32_to_real_rgb_color(radiosity->lightmap_color, &lightmap_color);
+
+		lighting->ambient_color.red = object_light_ambient_brightness * diffuse_color.red * lightmap_color.red + object_light_ambient_base;
+		lighting->ambient_color.green = object_light_ambient_brightness * diffuse_color.green * lightmap_color.green + object_light_ambient_base;
+		lighting->ambient_color.blue = object_light_ambient_brightness * diffuse_color.blue * lightmap_color.blue + object_light_ambient_base;
+		lighting->ambient_color.red = PIN(lighting->ambient_color.red, 0.0f, 1.0f);
+		lighting->ambient_color.green = PIN(lighting->ambient_color.green, 0.0f, 1.0f);
+		lighting->ambient_color.blue = PIN(lighting->ambient_color.blue, 0.0f, 1.0f);
+
+		lighting->distant_lights[0].color.red = object_light_primary_brightness * lightmap_color.red + object_light_distant_light_base;
+		lighting->distant_lights[0].color.green = object_light_primary_brightness * lightmap_color.green + object_light_distant_light_base;
+		lighting->distant_lights[0].color.blue = object_light_primary_brightness * lightmap_color.blue + object_light_distant_light_base;
+		lighting->distant_lights[0].color.red = PIN(lighting->distant_lights[0].color.red, 0.0f, 1.0f);
+		lighting->distant_lights[0].color.green = PIN(lighting->distant_lights[0].color.green, 0.0f, 1.0f);
+		lighting->distant_lights[0].color.blue = PIN(lighting->distant_lights[0].color.blue, 0.0f, 1.0f);
+
+		real_vector3d_exclude_from_up_by_angle(&radiosity_normal, &lighting->distant_lights[0].direction,
+			object_light_primary_exclusion_cone_lower_bound * (_pi / 180.0f),
+			object_light_primary_exclusion_cone_upper_bound * (_pi / 180.0f));
+		negate_vector3d(&lighting->distant_lights[0].direction, &lighting->distant_lights[0].direction);
+		valid_real_normal3d(&lighting->distant_lights[0].direction);
+
+		negate_vector3d(&radiosity_normal, &lighting->shadow_vector);
+
+		lighting->distant_lights[1].color.red = (diffuse_color.red + lightmap_color.red) * object_light_secondary_brightness * 0.5f + object_light_distant_light_base;
+		lighting->distant_lights[1].color.green = (diffuse_color.green + lightmap_color.green) * object_light_secondary_brightness * 0.5f + object_light_distant_light_base;
+		lighting->distant_lights[1].color.blue = (diffuse_color.blue + lightmap_color.blue) * object_light_secondary_brightness * 0.5f + object_light_distant_light_base;
+		lighting->distant_lights[1].color.red = PIN(lighting->distant_lights[1].color.red, 0.0f, 1.0f);
+		lighting->distant_lights[1].color.green = PIN(lighting->distant_lights[1].color.green, 0.0f, 1.0f);
+		lighting->distant_lights[1].color.blue = PIN(lighting->distant_lights[1].color.blue, 0.0f, 1.0f);
+
+		real_vector3d_exclude_from_up_by_angle(&radiosity_normal, &lighting->distant_lights[1].direction,
+			object_light_secondary_exclusion_cone_lower_bound * (_pi / 180.0f),
+			object_light_secondary_exclusion_cone_upper_bound * (_pi / 180.0f));
+		rotate_vector_about_axis(&lighting->distant_lights[1].direction, global_up3d,
+			sine(object_light_secondary_rotation * (_pi / 180.0f)),
+			cosine(object_light_secondary_rotation * (_pi / 180.0f)));
+		valid_real_normal3d(&lighting->distant_lights[1].direction);
+
+		if (TEST_FLAG(flags, _distant_lighting_artificially_bright_bit))
+		{
+			brighten_real_rgb_color(&lighting->ambient_color, 0.2f);
+			brighten_real_rgb_color(&lighting->distant_lights[0].color, 0.3f);
+			brighten_real_rgb_color(&lighting->distant_lights[1].color, 0.2f);
+		}
+		return;
+	}
+
 	real_vector3d radiosity_normal = radiosity->incident_radiosity_vector;
 	real original_accuracy = normalize3d(&radiosity_normal);
 	real modified_accuracy = pow(original_accuracy, object_light_accuracy_exponent);
@@ -2134,6 +2240,25 @@ void build_distant_lights(long flags, render_radiosity *radiosity, render_lighti
 		brighten_real_rgb_color(&lighting->distant_lights[0].color, 0.3f);
 		brighten_real_rgb_color(&lighting->distant_lights[1].color, 0.2f);
 	}
+}
+
+static void real_vector3d_exclude_from_up_by_angle(real_vector3d const *vector, real_vector3d *result, real lower_angle, real upper_angle)
+{
+	real lower_cosine = cosine(lower_angle);
+	real upper_cosine = cosine(upper_angle);
+	real k;
+
+	*result = *vector;
+	k = lower_cosine + (upper_cosine - lower_cosine) * fabs(vector->k);
+	result->k = vector->k < 0.0f ? -k : k;
+
+	if (normalize2d((real_vector2d *)result) == 0.0f)
+	{
+		result->i = 1.0f;
+		result->j = 0.0f;
+	}
+
+	scale_vector2d((real_vector2d *)result, square_root(1.0f - k * k), (real_vector2d *)result);
 }
 
 static void brighten_real_rgb_color(real_rgb_color *color, real fraction)
@@ -2395,6 +2520,24 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 		{
 			OLD_render_debug_line(true, &near_v[i], &cutoff_v[i], primary_color);
 		}
+	}
+
+	if (!inactive)
+	{
+		if (state->specular_color.red * state->specular_fade > 0.0f ||
+			state->specular_color.green * state->specular_fade > 0.0f ||
+			state->specular_color.blue * state->specular_fade > 0.0f)
+		{
+			OLD_render_debug_string_at_point(&state->position, "2 pass", primary_color);
+		}
+		else
+		{
+			OLD_render_debug_string_at_point(&state->position, "1 pass", primary_color);
+		}
+	}
+	else
+	{
+		OLD_render_debug_string_at_point(&state->position, "0 pass", global_real_argb_red);
 	}
 }
 

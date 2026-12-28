@@ -419,18 +419,19 @@ void havok_update(real dt)
 static void havok_get_entity_and_island_counts(long *active_island_count, long *active_entity_count, long *island_count, long *entity_count)
 {
 	*active_island_count = 0;
-	*entity_count = 0;
-	*active_entity_count = 0;
 	*island_count = 0;
+	*active_entity_count = 0;
+	*entity_count = 0;
 
 	if (g_world)
 	{
 		c_havok_world_inspector const *world = static_cast<c_havok_world_inspector const *>(g_world);
 		hkArray<hkSimulationIsland *> const &inactive_islands = world->getInactiveSimulationIslands();
 		hkArray<hkSimulationIsland *> const &active_islands = world->getActiveSimulationIslands();
+		long inactive_island_count = inactive_islands.getSize();
 		long inactive_entity_count = 0;
 
-		for (long index = 0; index < inactive_islands.getSize(); index++)
+		for (long index = 0; index < inactive_island_count; index++)
 		{
 			inactive_entity_count += inactive_islands[index]->m_entities.getSize();
 		}
@@ -441,7 +442,7 @@ static void havok_get_entity_and_island_counts(long *active_island_count, long *
 			*active_entity_count += active_islands[index]->m_entities.getSize();
 		}
 
-		*island_count = *active_island_count + inactive_islands.getSize();
+		*island_count = *active_island_count + inactive_island_count;
 		*entity_count = *active_entity_count + inactive_entity_count;
 	}
 }

@@ -2986,10 +2986,12 @@ static short ai_communication_consider_speech(long unit_index, short communicati
 
 	if (play_type == _unit_play_speech_none)
 	{
+#ifdef DEBUG
 		if (debugstring)
 		{
 			sprintf(debugstring, "nospch-%s", unit_get_speech_priority_name(speech_priority));
 		}
+#endif
 	}
 	else if (play_type == _unit_play_speech_queue)
 	{
@@ -3010,10 +3012,12 @@ static short ai_communication_consider_speech(long unit_index, short communicati
 			play_type = _unit_play_speech_none;
 			*weight = 0.0f;
 
+#ifdef DEBUG
 			if (debugstring)
 			{
 				sprintf(debugstring, "spk%d<tol%d+%d", ticks_silent, delay_ticks, tolerance_ticks - delay_ticks);
 			}
+#endif
 		}
 		else if (ticks_silent < tolerance_ticks + communication_unit_prefer_silent_time)
 		{
@@ -3658,7 +3662,9 @@ bool ai_conversation(short conversation_definition_index, bool scripted)
 
 		if (conversation_index == NONE)
 		{
+#ifdef DEBUG
 			error(_error_silent, "WARNING: too many executing conversations (ran out of MAXIMUM_CONVERSATIONS_PER_MAP %d)", MAXIMUM_CONVERSATIONS_PER_MAP);
+#endif
 		}
 		else
 		{
@@ -4355,15 +4361,19 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 		bool first_unit;
 		short nearby_unit_count;
 		real_point3d nearby_unit_positions[MAXIMUM_PARTICIPANTS_PER_CONVERSATION];
+#ifdef DEBUG
 		short rejected_counts[NUMBER_OF_PARTICIPANT_REJECTION_REASONS];
+#endif
 		bool ignore_position = false;
 		bool select_by_unit = false;
 		bool select_by_ai_index = false;
 		long select_unit_index = NONE;
 		real selected_actor_weight = 0.0f;
+#ifdef DEBUG
 		short possible_actor_count = 0;
 
 		csmemset(rejected_counts, 0, sizeof(rejected_counts));
+#endif
 
 		if (participant->selection_type == _ai_conversation_selection_radio || participant->selection_type == _ai_conversation_selection_radio_sargeant)
 		{
@@ -4439,17 +4449,23 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 				break;
 			}
 
+#ifdef DEBUG
 			possible_actor_count += 1;
+#endif
 
 			if (actor->meta.unit_index == NONE)
 			{
+#ifdef DEBUG
 				rejected_counts[_participant_rejected_swarm] += 1;
+#endif
 				continue;
 			}
 
 			if (actor->meta.type != participant->actor_type)
 			{
+#ifdef DEBUG
 				rejected_counts[_participant_rejected_wrong_type] += 1;
+#endif
 				continue;
 			}
 
@@ -4466,7 +4482,9 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 
 				if (conversation_participant_index < conversation_definition->participants.count)
 				{
+#ifdef DEBUG
 					rejected_counts[_participant_rejected_already_conversing] += 1;
+#endif
 					continue;
 				}
 			}
@@ -4480,7 +4498,9 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 				{
 					if (!ignore_position)
 					{
+#ifdef DEBUG
 						rejected_counts[_participant_rejected_nowhere_near_player] += 1;
+#endif
 						success_with_better_player_rating = true;
 						continue;
 					}
@@ -4532,7 +4552,9 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 
 				if (!valid)
 				{
+#ifdef DEBUG
 					rejected_counts[_participant_rejected_selection] += 1;
+#endif
 					continue;
 				}
 			}
@@ -4540,7 +4562,9 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 			if (first_unit && !ignore_position && player_rating < 2.0f && conversation_definition->run_to_player_dist == 0.0f)
 			{
 				success_with_better_player_rating = true;
+#ifdef DEBUG
 				rejected_counts[_participant_rejected_not_near_player] += 1;
+#endif
 				continue;
 			}
 
@@ -4612,7 +4636,9 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 				}
 				else
 				{
+#ifdef DEBUG
 					rejected_counts[_participant_rejected_no_dialogue_match] += 1;
+#endif
 					continue;
 				}
 			}
@@ -4627,6 +4653,7 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 			}
 		}
 
+#ifdef DEBUG
 		if (!success && AI_DEBUG_ENABLED(print_conversations))
 		{
 			char potential_desc[256];
@@ -4689,6 +4716,7 @@ static bool ai_conversation_find_participant(long conversation_index, short part
 				console_printf(str);
 			}
 		}
+#endif
 	}
 
 	if (success)

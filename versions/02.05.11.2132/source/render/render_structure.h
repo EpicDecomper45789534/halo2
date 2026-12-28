@@ -27,8 +27,9 @@ struct structure_cluster_data;
 /* The visible sections of the strip of a part, joined. */
 struct s_render_structure_material_strip
 {
-	long cluster_index;
-	long part_index;
+	short cluster_index;
+	byte part_index;
+	byte flags;
 	long strip_index_count;
 	long first_strip_index_offset;
 };

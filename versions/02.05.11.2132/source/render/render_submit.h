@@ -45,9 +45,9 @@ union u_render_submit_model_part
 	struct
 	{
 		unsigned long rendered_model_index : 12;
+		unsigned long region_index : 4;
 		unsigned long section_index : 10;
 		unsigned long part_index : 6;
-		unsigned long region_index : 4;
 	};
 	long user_data;
 };
@@ -59,7 +59,7 @@ unsigned long render_submit_profile_get(long scene_type, long geom_type, long at
 void render_submit_profile_render(void);
 void render_submit_profile_increment(long scene_type, long geom_type, long attribute);
 void render_submit_profile_add(long scene_type, long geom_type, long attribute, long amount);
-void render_submit_dynamic_geometry(long scene_type, long shader_index, long global_lighting_model_index, rasterizer_primitive_rasterize_function rasterize, long user_data);
+void render_submit_dynamic_geometry(long scene_type, long shader_index, long global_lighting_model_index, long part_type, rasterizer_primitive_prepare_function prepare, rasterizer_primitive_rasterize_function rasterize, long user_data);
 void render_submit_scene(long scene_type);
 
 /* ---------- globals */

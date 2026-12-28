@@ -805,9 +805,13 @@ static bool environment_texaccum_begin_material(structure_cluster const *cluster
 	{
 		if (rasterizer_shader_draw_geometry(shader_index_new, 1, false, 0, 0, NULL, NULL, 0))
 		{
-			/* the shader has drawn it */
+			draw = true;
 		}
-		else if (shader_index != NONE)
+		else if (shader_index == NONE)
+		{
+			draw = true;
+		}
+		else
 		{
 			_shader_environment const *environment = &((shader_environment const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_environment))->environment;
 
@@ -872,9 +876,9 @@ static bool environment_texaccum_begin_material(structure_cluster const *cluster
 
 				rasterizer_submit_vertex_shader_constant(VSH_CONSTANTS__TEXSCALE_OFFSET, vsh_constants__texscale, VSH_CONSTANTS__TEXSCALE_COUNT);
 			}
-		}
 
-		draw = true;
+			draw = true;
+		}
 	}
 
 	return draw;
@@ -1162,17 +1166,15 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 					real primary_animation = periodic_function_evaluate(illumination->primary_animation_function, (global_frame_parameters.time + illumination->primary_animation_phase) / illumination->primary_animation_period);
 					real secondary_animation = periodic_function_evaluate(illumination->secondary_animation_function, (global_frame_parameters.time + illumination->secondary_animation_phase) / illumination->secondary_animation_period);
 					rasterizer_screen_effect_bloom_parameters bloom_parameters;
-					real intensity;
 
 					plasma_animation = periodic_function_evaluate(illumination->plasma_animation_function, (global_frame_parameters.time + illumination->plasma_animation_phase) / illumination->plasma_animation_period);
-					intensity = 1.0f;
 
-					scale_vector3d((real_vector3d const *)&illumination->primary_off_color, (1.0f - primary_animation) * intensity, (real_vector3d *)&primary_color);
-					scale_vector3d((real_vector3d const *)&illumination->secondary_off_color, (1.0f - secondary_animation) * intensity, (real_vector3d *)&secondary_color);
-					point_from_line3d((real_point3d const *)&primary_color, (real_vector3d const *)&illumination->primary_on_color, intensity * primary_animation, (real_point3d *)&primary_color);
-					point_from_line3d((real_point3d const *)&secondary_color, (real_vector3d const *)&illumination->secondary_on_color, intensity * secondary_animation, (real_point3d *)&secondary_color);
-					scale_vector3d((real_vector3d const *)&illumination->plasma_on_color, intensity, (real_vector3d *)&plasma_on_color);
-					scale_vector3d((real_vector3d const *)&illumination->plasma_off_color, intensity, (real_vector3d *)&plasma_off_color);
+					scale_vector3d((real_vector3d const *)&illumination->primary_off_color, 1.0f - primary_animation, (real_vector3d *)&primary_color);
+					scale_vector3d((real_vector3d const *)&illumination->secondary_off_color, 1.0f - secondary_animation, (real_vector3d *)&secondary_color);
+					point_from_line3d((real_point3d const *)&primary_color, (real_vector3d const *)&illumination->primary_on_color, primary_animation, (real_point3d *)&primary_color);
+					point_from_line3d((real_point3d const *)&secondary_color, (real_vector3d const *)&illumination->secondary_on_color, secondary_animation, (real_point3d *)&secondary_color);
+					scale_vector3d((real_vector3d const *)&illumination->plasma_on_color, 1.0f, (real_vector3d *)&plasma_on_color);
+					scale_vector3d((real_vector3d const *)&illumination->plasma_off_color, 1.0f, (real_vector3d *)&plasma_off_color);
 					bloom_filter = illumination->bloom_color;
 					rasterizer_screen_effect_get_bloom_parameters(&bloom_parameters);
 					bloom_intensity = bloom_parameters.emissive * stencilshadow_control.bloom_emissive;
@@ -1181,6 +1183,7 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 				pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
 				pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(8, PS_COMBINERCOUNT_MUX_MSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
+				pixel_shader.definition.PSConstant0[0] = real_alpha_to_pixel32(plasma_animation);
 				pixel_shader.definition.PSAlphaInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_C0 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE, PS_REGISTER_T1 | PS_INPUTMAPPING_HALFBIAS_NEGATE | PS_CHANNEL_ALPHA, PS_REGISTER_ONE);
 				pixel_shader.definition.PSAlphaOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
 				pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T1 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE, PS_REGISTER_C0 | PS_INPUTMAPPING_HALFBIAS_NEGATE | PS_CHANNEL_ALPHA, PS_REGISTER_ONE);
@@ -1207,7 +1210,6 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 				pixel_shader.definition.PSAlphaOutputs[7] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, 0);
 				pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0);
 				pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, 0);
-				pixel_shader.definition.PSConstant0[0] = real_alpha_to_pixel32(plasma_animation);
 				pixel_shader.definition.PSConstant0[3] = real_rgb_color_to_pixel32(&primary_color);
 				pixel_shader.definition.PSConstant1[3] = real_rgb_color_to_pixel32(&secondary_color);
 				pixel_shader.definition.PSConstant0[4] = real_rgb_color_to_pixel32(&plasma_on_color);
@@ -1362,7 +1364,7 @@ static bool environment_transparent_begin_material(structure_cluster const *clus
 	return draw;
 }
 
-void rasterize_environment_strip(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long strip_reference)
+void rasterize_environment_strip(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long strip_reference, s_rasterizer_primitive_sort_key *sort_key)
 {
 	s_render_structure_built_geometry const *built_geometry = render_structure_get_built_geometry(scene_type);
 	s_render_structure_material_strip const *strip = (s_render_structure_material_strip const *)strip_reference;
@@ -1403,7 +1405,7 @@ void rasterize_environment_strip(long shader_index, long scene_type, long level_
 
 		global_rasterizer_state.model = NULL;
 
-		match_assert(THIS_FILE, 2509, pass_index<layer->passes.count);
+		match_assert(THIS_FILE, 2509, pass_index<layer->pass_count);
 
 		if (layer_index == _render_layer_lightmap_indirect)
 		{
