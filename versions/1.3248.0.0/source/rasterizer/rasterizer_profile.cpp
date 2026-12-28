@@ -547,6 +547,11 @@ void rasterizer_profile_vertex_buffer_lock_end(rasterizer_vertex_buffer const *v
 	rasterizer_profile_globals.lock_hardware_address = NULL;
 }
 
+/* empty here and called by nobody; the names of this function and of rasterizer_profile_submit_time_marker follow from Vista and the alphabetical order of the functions */
+void rasterizer_profile_sort_shaders(void)
+{
+}
+
 void rasterizer_profile_stall_spin_begin(long stall_type)
 {
 	rasterizer_profile_stall_spin_globals.stall_type = stall_type;
