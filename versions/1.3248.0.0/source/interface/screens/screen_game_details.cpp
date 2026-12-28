@@ -60,6 +60,9 @@ enum
 
 /* ---------- prototypes */
 
+struct s_campaign_level_id;
+s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
+
 extern "C"
 {
 	__declspec(dllimport) int _itow_s(int value, wchar_t *buffer, size_t size_in_words, int radix);
@@ -423,6 +426,90 @@ void c_screen_game_details::update_text()
 			ping->append_string(not_available);
 			median_ping->append_string(not_available);
 		}
+	}
+}
+
+void c_screen_game_details::update_bitmaps()
+{
+	s_network_squad_status_data const *game_info;
+
+	if (m_current_session)
+	{
+		s_network_squad_status_data status_data;
+
+		network_squad_session_build_status(&status_data);
+		game_info = &status_data;
+	}
+	else
+	{
+		game_info = get_status_data();
+	}
+
+	c_bitmap_widget *map_bitmap = (c_bitmap_widget *)try_and_get_nth_widget_of_type(_widget_type_bitmap, 1, false);
+
+	map_bitmap->set_bitmap(NULL);
+
+	if (game_info != NULL)
+	{
+		/* a map of the user's own has no identifier; the copies of the captured pointers count: cl computes the address of the game twice */
+		auto is_custom_map = [=]()
+		{
+			return game_info->games[m_playlist_index].mcc_map_id.is_empty();
+		};
+
+		if (is_custom_map())
+		{
+			s_multiplayer_map_level_definition level;
+
+			if (levels_get_multiplayer_level_from_map_id(&game_info->games[m_playlist_index].custom_map_id, &level))
+			{
+				map_bitmap->set_bitmap(level.bitmap);
+			}
+		}
+		else
+		{
+			s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&game_info->games[m_playlist_index].mcc_map_id));
+
+			if (level != NULL)
+			{
+				map_bitmap->set_bitmap(bitmap_group_try_and_get_bitmap(level->bitmap.index, 0));
+			}
+		}
+
+		if (m_xbox_live && game_info->server_hosted && user_interface_favorites_get()->is_favorite(&game_info->host_xuid))
+		{
+			update_dedicated_server_bitmap(true);
+		}
+		else
+		{
+			update_dedicated_server_bitmap(false);
+		}
+	}
+	else
+	{
+		map_bitmap->set_bitmap(NULL);
+		update_dedicated_server_bitmap(false);
+	}
+
+	s_network_squad_status_data const *status = get_status_data();
+
+	if (status != NULL && status->games_included > 1 && status->server_hosted)
+	{
+		if (m_playlist_index == 0)
+		{
+			m_special_widgets[_special_widget_tab_left]->set_visible(false);
+			m_special_widgets[_special_widget_tab_right]->set_visible(true);
+		}
+		else
+		{
+			m_special_widgets[_special_widget_tab_left]->set_visible(true);
+			m_special_widgets[_special_widget_tab_right]->set_visible(false);
+		}
+	}
+	else
+	{
+		m_special_widgets[_special_widget_tab_left]->set_visible(false);
+		m_special_widgets[_special_widget_tab_right]->set_visible(false);
 	}
 }
 
