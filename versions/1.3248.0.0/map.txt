@@ -2880,7 +2880,10 @@
 # 181221380 ?rasterizer_occlusion_is_first_person by rasterizer_lens_flare_draw_func, which compares it with global_rasterizer_state.first_person
 # 181223ad0 ?rasterizer_fullscreen_quad_get_vertex_buffer by rasterizer_screen_flash, which draws with it
 # 181231eb0 ?uncompress_int8_to_real by its place behind uncompress_int32_to_real_vector3d
+# 18123b9c0 ?rasterizer_bitmap_get_native_pixels by its assertion and its place between the functions of rasterizer_dx11_bitmaps.cpp, the name is ours
 # 18123ba10 ?rasterizer_bitmap_write_native_pixels by bitmap_write_pixels_to_buffer and its position between the functions of rasterizer_dx11_bitmaps.cpp
+# 18123c5c0 ?rasterizer_bitmap_allocate_native_pixels by its assertion and its place between the functions of rasterizer_dx11_bitmaps.cpp, the name is ours
+# 18123cd30 ?rasterizer_bitmap_deallocate_native_pixels by its assertion and its place between the functions of rasterizer_dx11_bitmaps.cpp, the name is ours
 # 1812404b0 ?rasterizer_xbox_bitmap_rebuild_hardware_format by the order of the names between rasterizer_xbox_bitmap_get_pixel_data_size and rasterizer_xbox_bitmap_size_get_max_mipmap_count
 # 181241790 ?rasterizer_transparent_geometry_nodes_end by rasterizer_transparent_geometry_draw and rasterizer_transparent_geometry_draw_unsorted
 # 1814211c0 ?initialized by neighbours and Vista call graph
@@ -48104,8 +48107,8 @@
 18387e2c4    - d ?$TSS0@?1??sound_opus_get_decoder@@YAJJJJ@Z@4HA
 18387e2d0    - d ?g_determinism_log_globals@@3Us_determinism_log_globals@@A
 18387f7ec    - d ?g_determinism_random_use_history@@3Us_random_use_history@@A
-1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
 1838805f0    - d ?g_determinism_compare_files@@3PAVc_async_buffer_set@@A
+1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
 1838805f0    - d ?g_determinism_compare_file_1@@3Vc_async_buffer_set@@A
 183880698    - d ?g_determinism_compare_file_2@@3Vc_async_buffer_set@@A
 183880740    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUobject_header_datum@@EB
