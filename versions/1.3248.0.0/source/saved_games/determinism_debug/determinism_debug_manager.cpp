@@ -909,3 +909,108 @@ bool determinism_verification_decode(c_bitstream *bitstream, s_determinism_verif
 
 	return !bitstream->error_occurred();
 }
+
+void determinism_debug_write_checkpoint(void)
+{
+	c_profile_section_scoped profile(L"debug_manager_write_checkpoint");
+
+	if (determinism_debug_manager_globals.settings.logging)
+	{
+		long consumer_count = 0;
+		long consumer_written_count = 0;
+
+		{
+			s_determinism_log_header header = { 0 };
+
+			header.game_time = game_time_get();
+			random_seed_allow_use();
+			header.random_seed = determinism_debug_get_random_seed();
+			random_seed_disallow_use();
+			header.entry_type = _determinism_log_entry_checkpoint;
+			determinism_debug_log_data(sizeof(header), &header);
+		}
+
+		for (long consumer_index = 0; consumer_index < g_determinism_consumer_count; consumer_index++)
+		{
+			if (determinism_debug_manager_globals.consumers[consumer_index].consumer_interface)
+			{
+				consumer_count++;
+			}
+		}
+		determinism_debug_log_data(sizeof(consumer_count), &consumer_count);
+
+		for (long consumer_index = 0; consumer_index < g_determinism_consumer_count; consumer_index++)
+		{
+			s_determinism_debug_consumer *consumer = &determinism_debug_manager_globals.consumers[consumer_index];
+
+			if (consumer->consumer_interface)
+			{
+				s_determinism_log_consumer log_consumer = { 0 };
+
+				log_consumer.consumer_index = (short)consumer_index;
+				match_assert(THIS_FILE, 1164, VALID_INDEX(consumer->sample_level,k_determinism_checkpoint_sample_level_count));
+				log_consumer.sample_level = consumer->sample_level;
+				log_consumer.checksum = consumer->checksum;
+				log_consumer.item_count = (short)(consumer->sample_level == _determinism_checkpoint_sample_level_consumer_checksum ? consumer->item_count : consumer->item_change_count);
+				determinism_debug_log_data(sizeof(log_consumer), &log_consumer);
+
+				switch (consumer->sample_level)
+				{
+				case _determinism_checkpoint_sample_level_consumer_checksum:
+					break;
+				case _determinism_checkpoint_sample_level_item_checksums:
+				case _determinism_checkpoint_sample_level_item_data:
+				{
+					long change_item_count = 0;
+
+					for (long item_index = 0; item_index < consumer->item_count; item_index++)
+					{
+						if (consumer->item_changed_flags.test(item_index))
+						{
+							s_determinism_debug_item const *item = &consumer->items[item_index];
+
+							if (consumer->sample_level == _determinism_checkpoint_sample_level_item_checksums)
+							{
+								s_determinism_log_item log_item;
+
+								log_item.checksum = item->checksum;
+								log_item.index = item->index;
+								log_item.size = NONE;
+								determinism_debug_log_data(sizeof(log_item), &log_item);
+							}
+							else if (consumer->sample_level == _determinism_checkpoint_sample_level_item_data)
+							{
+								s_determinism_log_item log_item;
+
+								/* always true and nothing of it is left: that an assertion like this one stood here shows only in the order of operands above */
+								match_assert(THIS_FILE, 1210, sizeof(determinism_debug_manager_globals.item_buffer) == k_maximum_determinism_item_size);
+
+								log_item.size = 0;
+								log_item.checksum = item->checksum;
+								log_item.index = item->index;
+								consumer->consumer_interface->get_item(item->index, consumer->base_address, determinism_debug_manager_globals.item_buffer, sizeof(determinism_debug_manager_globals.item_buffer), &log_item.size);
+								determinism_debug_log_data(sizeof(log_item), &log_item);
+								determinism_debug_log_data(log_item.size, determinism_debug_manager_globals.item_buffer);
+							}
+							change_item_count++;
+						}
+					}
+					match_assert(THIS_FILE, 1233, change_item_count == consumer->item_change_count);
+					break;
+				}
+				default:
+					match_vassert(THIS_FILE, 1237, false, "unreachable");
+					break;
+				}
+
+				consumer_written_count++;
+			}
+		}
+		match_assert(THIS_FILE, 1245, consumer_written_count == consumer_count);
+
+		if (determinism_debug_manager_globals.log_file.get_position() > k_maximum_determinism_log_file_size)
+		{
+			determinism_debug_close_log_file();
+		}
+	}
+}
