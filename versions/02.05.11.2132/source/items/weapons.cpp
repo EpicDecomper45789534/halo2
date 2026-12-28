@@ -1771,6 +1771,11 @@ static void weapon_trigger_finish_tracking(long weapon_index, short trigger_inde
 	weapon_trigger_recover(weapon_index, trigger_index);
 }
 
+static inline trigger_firing_effect *trigger_firing_effect_get(weapon_trigger_definition const *trigger_definition, short firing_effect_index)
+{
+	return TAG_BLOCK_GET_ELEMENT(&trigger_definition->firing_effects, firing_effect_index, trigger_firing_effect);
+}
+
 static void weapon_trigger_fire(long weapon_index, short trigger_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
@@ -1870,7 +1875,7 @@ static void weapon_trigger_fire(long weapon_index, short trigger_index)
 				while (TEST_FLAG(trigger->firing_effects_used_flags, firing_effect_index));
 
 				{
-					trigger_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&trigger_definition->firing_effects, firing_effect_index, trigger_firing_effect);
+					trigger_firing_effect *firing_effect = trigger_firing_effect_get(trigger_definition, firing_effect_index);
 
 					trigger->firing_effect_index = firing_effect_index;
 					trigger->firing_effects_used_flags |= FLAG(firing_effect_index);
@@ -1884,7 +1889,7 @@ static void weapon_trigger_fire(long weapon_index, short trigger_index)
 		trigger->firing_effect_shots_remaining -= 1;
 
 		{
-			trigger_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&trigger_definition->firing_effects, trigger->firing_effect_index, trigger_firing_effect);
+			trigger_firing_effect *firing_effect = trigger_firing_effect_get(trigger_definition, trigger->firing_effect_index);
 			short index;
 
 			if (weapon_definition->weapon.age_misfire_start > 0.0f &&

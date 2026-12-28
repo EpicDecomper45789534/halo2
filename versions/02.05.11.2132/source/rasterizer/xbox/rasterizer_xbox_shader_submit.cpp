@@ -1742,6 +1742,7 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 	{
 	case 1:
 		color = k_profile_lighting_model_colors[definition->lighting_model];
+		g_shader_submit_globals.pixel_shader.PSConstant0[0] = color;
 		break;
 
 	case 2:
@@ -1764,6 +1765,7 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 			}
 
 			color = k_profile_layer_count_colors[PIN(count, 0, NUMBEROF(k_profile_layer_count_colors))];
+			g_shader_submit_globals.pixel_shader.PSConstant0[0] = color;
 		}
 		break;
 
@@ -1805,7 +1807,6 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 		break;
 	}
 
-	g_shader_submit_globals.pixel_shader.PSConstant0[0] = color;
 	g_shader_submit_globals.pixel_shader.PSTextureModes = 0;
 	g_shader_submit_globals.pixel_shader.PSCombinerCount = PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_SAME_C0 | PS_COMBINERCOUNT_SAME_C1);
 	g_shader_submit_globals.pixel_shader.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
