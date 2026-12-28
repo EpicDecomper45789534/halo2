@@ -268,6 +268,22 @@ string_id string_id_exists_exact(char const *string)
 	return id;
 }
 
+// The empty buffer has no use any more; only the stack frame of the original still shows it.
+bool c_old_string_id::is_string(char const *string) const
+{
+	bool result = m_id != _string_id_invalid;
+
+	if (result)
+	{
+		char buffer[k_string_id_length];
+
+		buffer[0] = '\0';
+		result = m_id == string_id_exists_exact(string);
+	}
+
+	return result;
+}
+
 char const *c_old_string_id::get_string() const
 {
 	return string_id_get_string_const(m_id);
