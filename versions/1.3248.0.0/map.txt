@@ -25,8 +25,16 @@
 # 18008a7b0 ?__Eg_simulation_projectile_entity_definition by the definition whose destructor it registers
 # 18008a7c0 ?__Eg_simulation_weapon_entity_definition by the definition whose destructor it registers
 # 18008a7d0 ?__Eg_simulation_device_entity_definition by the definition whose destructor it registers
+# 1800b8ec0 ?stack_walk_to_buffer behind stack_walk in the object, order of the file
+# 1800b8ed0 ?stack_walk_with_context behind stack_walk in the object, order of the file
+# 1800b8ee0 ?symbol_name_from_address behind stack_walk in the object, the only function of the file with a string as its result
+# 1800b8f00 ?editor_render_scene behind editor_render_debug, order of the file
+# 1800b8f10 ?editor_render_ui behind editor_render_debug, order of the file
 # 1800b8f20 ?game_in_editor by main_events_pending, editor_flags_clear and rasterizer_initialize
 # 1800b8f30 ?editor_should_render_object by render_object_should_be_lit and render_object_should_be_visible
+# 1800b8f40 ?editor_should_resolve_block_references behind editor_should_render_object, the two left that return true
+# 1800b8f50 ?editor_should_resolve_tag_reference behind editor_should_render_object, the two left that return true
+# 1800b8f60 ?editor_get_cluster_color between editor_should_render_object and editor_initialize, the only query left
 # 1800b8f70 ?editor_initialize by editor system table 18179c3b0 slot 18179c3b8
 # 1800b8f80 ?editor_dispose by editor system table 18179c3b0 slot 18179c3c0
 # 1800b8f90 ?editor_initialize_for_new_map by editor system table 18179c3b0 slot 18179c3c8
@@ -36,6 +44,9 @@
 # 1800b8ff0 ?editor_save_progress by assertion failure paths after stack_walk in cseries.cpp
 # 1800b9010 ?editor_register_script_referenced_block by hs_parse_tag_block_element and hs_parse_tag_block_element_string_id
 # 1800b9020 ?editor_orphan_object by object_new_by_name
+# 1800b9040 ?editor_prepare_for_tag_reload behind editor_register_new_object, order of the header
+# 1800b9050 ?editor_handle_tag_reload behind editor_register_new_object, order of the header
+# 1800b9060 ?editor_flag_new behind editor_register_new_object, order of the header
 # 1800b9fd0 ?$connect connect<c_main_menu_list> by its place directly before the slot destructor 1800b9ff0 of the same list
 # 1800b9ff0 ~c_slot2<c_main_menu_list> by owner 1800b9070 unwind 1819edf70 state 2 cleanup 181550ead
 # 1800ba000 ??1c_bungie_news_list by caller 1800ba270
@@ -2527,9 +2538,17 @@
 1800b8e90    3 cseries/stack_walk_windows.cpp ?stack_walk_initialize@@YAXXZ
 1800b8ea0    3 cseries/stack_walk_windows.cpp ?stack_walk_dispose@@YAXXZ
 1800b8eb0    3 cseries/stack_walk_windows.cpp ?stack_walk@@YAXF@Z
+1800b8ec0    3 cseries/stack_walk_windows.cpp ?stack_walk_to_buffer@@YAXFJPEAK@Z
+1800b8ed0    3 cseries/stack_walk_windows.cpp ?stack_walk_with_context@@YAXPEAU_iobuf@@FPEAU_CONTEXT@@@Z
+1800b8ee0    8 cseries/stack_walk_windows.cpp ?symbol_name_from_address@@YAPEBDKPEAUdebug_symbol_table@@PEAJ@Z
 1800b8ef0    3 editor/editor_render_stubs.cpp ?editor_render_debug@@YAXXZ
+1800b8f00    3 editor/editor_render_stubs.cpp ?editor_render_scene@@YAXJ@Z
+1800b8f10    3 editor/editor_render_stubs.cpp ?editor_render_ui@@YAXW4e_window_index@@PEBTrectangle2d@@@Z
 1800b8f20    3 editor/editor_stubs.cpp ?game_in_editor@@YA_NXZ
 1800b8f30    3 editor/editor_stubs.cpp ?editor_should_render_object@@YA_NJ@Z
+1800b8f40    3 editor/editor_stubs.cpp ?editor_should_resolve_block_references@@YA_NPEBUtag_field@@@Z
+1800b8f50    3 editor/editor_stubs.cpp ?editor_should_resolve_tag_reference@@YA_NPEBUtag_field@@@Z
+1800b8f60    3 editor/editor_stubs.cpp ?editor_get_cluster_color@@YAXPEBUstructure_cluster@@PEATreal_rgb_color@@@Z
 1800b8f70    3 editor/editor_stubs.cpp ?editor_initialize@@YAXXZ
 1800b8f80    3 editor/editor_stubs.cpp ?editor_dispose@@YAXXZ
 1800b8f90    3 editor/editor_stubs.cpp ?editor_initialize_for_new_map@@YAXXZ
@@ -2543,6 +2562,9 @@
 1800b9010    3 editor/editor_stubs.cpp ?editor_register_script_referenced_block@@YAXPEAUtag_block@@@Z
 1800b9020    3 editor/editor_stubs.cpp ?editor_orphan_object@@YAXW4e_object_type@@J@Z
 1800b9030    3 editor/editor_stubs.cpp ?editor_register_new_object@@YAXW4e_object_type@@JJ@Z
+1800b9040    3 editor/editor_stubs.cpp ?editor_prepare_for_tag_reload@@YAX_N@Z
+1800b9050    3 editor/editor_stubs.cpp ?editor_handle_tag_reload@@YAX_N@Z
+1800b9060    3 editor/editor_stubs.cpp ?editor_flag_new@@YAXPEBD0PEBTreal_point3d@@@Z
 1800b9070  349 interface/screens/screen_main_menu.cpp ??0c_main_menu_list@@QEAA@F@Z
 1800b91e0  352 interface/screens/screen_main_menu.cpp ?format_item@c_main_menu_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 1800b9350  380 interface/screens/screen_main_menu.cpp ?item_selected@c_main_menu_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
@@ -4972,7 +4994,7 @@
 180c5a800   77 ai/actor_type_flood.cpp ?behavior_flood_self_preservation_get_desire@@YAFJ@Z
 180c5a850   87 ai/actor_type_flood.cpp ?behavior_flood_self_preservation_next@@YAFJPEAUbehavior_state@@0@Z
 180c5a8b0   96 ai/actor_type_juggernaut.cpp ?behavior_juggernaut_flurry_activate@@YA_NJPEAUbehavior_state@@@Z
-180c5a910    - f ?behavior_juggernaut_flurry_control@@YAXJPEAUbehavior_state@@@Z
+180c5a910    3 ai/actor_type_juggernaut.cpp ?behavior_juggernaut_flurry_control@@YAXJPEAUbehavior_state@@@Z
 180c5a920  130 ai/actor_type_juggernaut.cpp ?behavior_juggernaut_flurry_get_desire@@YAFJ@Z
 180c5a9b0  205 ai/actor_type_juggernaut.cpp ?behavior_juggernaut_flurry_next@@YAFJPEAUbehavior_state@@0@Z
 180c5aa80  898 ai/actor_type_sentinel.cpp ?sentinel_enforcer_weapon_control_get_impulse@@YAFJPEAUbehavior_state@@@Z
@@ -44579,8 +44601,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A

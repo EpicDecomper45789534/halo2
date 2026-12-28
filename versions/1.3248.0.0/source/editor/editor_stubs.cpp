@@ -18,6 +18,20 @@ bool editor_should_render_object(long object_index)
 	return true;
 }
 
+bool editor_should_resolve_block_references(tag_field const *block_field)
+{
+	return true;
+}
+
+bool editor_should_resolve_tag_reference(tag_field const *reference_field)
+{
+	return true;
+}
+
+void editor_get_cluster_color(structure_cluster const *cluster, real_rgb_color *color)
+{
+}
+
 void editor_register_script_referenced_block(tag_block *block)
 {
 }
@@ -68,5 +82,17 @@ void editor_register_new_object(e_object_type object_type, long scenario_datum_i
 }
 
 void editor_reset_script_referenced_blocks(void)
+{
+}
+
+void editor_prepare_for_tag_reload(bool reloading_scenario)
+{
+}
+
+void editor_handle_tag_reload(bool reloading_scenario)
+{
+}
+
+void editor_flag_new(char const *flag_name, char const *description, real_point3d const *point)
 {
 }
