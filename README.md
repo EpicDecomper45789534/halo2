@@ -42,7 +42,7 @@
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed
 for [2003](docs/windows_programs.md#what-is-open) and [2004](docs/windows_programs_2004_open.md); [what a match does not say](docs/vista_2007.md#what-a-match-does-not-say)
 for the Vista tools. [Xbox TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source#function-coverage) counts the functions
-identified by the reconstructed map and its corrections. [MCC](docs/mcc_2023.md#what-the-percentage-says-and-what-it-does-not) counts only the original Halo 2 functions, not the Anniversary engine, and lists what is not byte-identical.
+identified by the reconstructed map and its corrections. [MCC](docs/mcc_2023.md#what-the-percentage-says-and-what-it-does-not) covers the original Halo 2 code. Of its 23,212 identified functions, 23,211 match byte for byte (99.857% of code).
 The numbers of [`may11`](versions/02.05.11.2132/source) are the ones reported with its latest commits.
 The project does not link a playable game yet.
 

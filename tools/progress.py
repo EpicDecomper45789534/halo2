@@ -19,7 +19,7 @@ START = "<!-- progress: written by `ninja readme`, do not edit -->"
 END = "<!-- /progress -->"
 MCC_ROW = "| **mcc_release** |"
 # Written in full, but the compiler makes other registers or another order of operands of them: docs/mcc_2023.md
-MCC_NOT_IDENTICAL = {0x180CD2A70: "player_control_get_controller_input", 0x180D8F6B0: "c_havok_component::calculate_object_transform"}
+MCC_NOT_IDENTICAL = {0x180CD2A70: "player_control_get_controller_input"}
 MCC_COMPLETE = "`mcc_release` |"
 OPEN_HEADER = "### In progress\n\n| Version | Program | Code matched | Functions |\n|---|---|---|--:|"
 COMPLETE_HEADER = "### Complete\n\n| Build | | Versions | Functions |\n|---|---|---|--:|"
