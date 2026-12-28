@@ -53,6 +53,7 @@
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "main/main_screenshot.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
+#include "rasterizer/dx11/rasterizer_dx11_constants.inl"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_screen_effect.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
@@ -122,6 +123,14 @@ static void render_decals(long layer);
 __declspec(noinline) void render_frame_begin(long player_window_count);
 __declspec(noinline) void render_nonplayer_window(render_window *window);
 static void render_fullscreen_text(char const *text, real_rgb_color const *text_color, real_rgb_color const *shadow_color);
+
+void pix_begin_event(wchar_t const *name);
+void pix_end_event(void);
+bool game_engine_suppress_render_scene(void);
+void rasterizer_fog_draw_fullscreen_atmospheric_fog(void);
+void rasterizer_fog_draw_fullscreen_patchy_fog(bool composite, bool from_stencil);
+void rasterizer_postprocess_scene(long scene_type, bool draw_lens_flares, bool draw_bloom);
+extern long g_rasterizer_z_target_mode;
 
 /* ---------- globals */
 
@@ -466,10 +475,10 @@ public:
 	}
 };
 
-struct ID3D11RenderTargetView : IUnknown {};
 extern ID3D11RenderTargetView *global_d3d_surface_render_primary;
 extern ID3D11RenderTargetView *global_d3d_surface_screenshot;
 extern ID3D11RenderTargetView *global_d3d_surface_back_buffer;
+extern ID3D11RenderTargetView *global_d3d_surface_secondary_1;
 void rasterizer_copy_surface(ID3D11RenderTargetView *src, RECT const *source_bounds, ID3D11RenderTargetView *dst, RECT const *destination_bounds);
 
 static ID3D11RenderTargetView *render_acquire_window_target(void)
@@ -1098,4 +1107,584 @@ void render_first_person(long scene_type, bool draw_transparent_geometry, bool d
 	global_window_parameters.camera = saved_camera;
 	global_window_parameters.projection = saved_projection;
 	rasterizer_setup_windows_vertex_shader_constants(false, saved_camera, saved_projection, NONE);
+}
+
+void initialize_default_shader_extern_info(shader_extern_info *info)
+{
+	info->change_color_count = 0;
+	info->context = NONE;
+	info->context_interface = NULL;
+	info->effect_amount = 0;
+	info->active_camo_amount = 0;
+	info->skinning_memory_index = NONE;
+
+	info->lighting.ambient_color.red = 0.09f;
+	info->lighting.distant_lights[0].color.red = 0.12f;
+	info->lighting.distant_lights[1].color.red = 0.09f;
+	info->lighting.ambient_color.green = 0.09f;
+	info->lighting.distant_lights[0].color.green = 0.12f;
+	info->lighting.distant_lights[1].color.green = 0.09f;
+	info->lighting.ambient_color.blue = 0.09f;
+	info->lighting.distant_lights[0].color.blue = 0.12f;
+	info->lighting.distant_lights[1].color.blue = 0.09f;
+
+	info->lighting.radiosity_accuracy = 0.4f;
+	info->lighting.shadow_opacity = 0.4f;
+
+	real_euler_angles2d direction;
+	direction.pitch = -0.4f * _pi;
+	direction.yaw = 0.0f;
+	vector3d_from_euler_angles2d(&info->lighting.distant_lights[0].direction, &direction);
+	negate_vector3d(&info->lighting.distant_lights[0].direction, &info->lighting.distant_lights[1].direction);
+	info->lighting.shadow_vector = info->lighting.distant_lights[0].direction;
+	info->lighting.cinematic_light_index = NONE;
+}
+
+void render_set_quality(long level_of_detail)
+{
+	g_shader_and_mipmap_lod_scale = 0.85f;
+	render.split_screen_lod.light_shadows_enabled = true;
+	render.split_screen_lod.splitscreen_lights_only = false;
+	render.split_screen_lod.window_scale = 1.0f;
+	render.split_screen_lod.maximum_level_of_detail = 4;
+	render.split_screen_lod.draw_environment_maps = true;
+	render.split_screen_lod.draw_selfibloomination = true;
+	render.split_screen_lod.draw_overlays = true;
+	render.split_screen_lod.draw_decorators = true;
+	render.split_screen_lod.object_screen_pixels_scale = 1.0f;
+
+	g_bloom_target_divisor = 4;
+	g_render_quality_unknown1 = 1;
+	g_dynamic_environment_map_resolution = 128;
+	g_autoexposure_width = 64;
+	g_autoexposure_height = 48;
+	g_autoexposure_gamma_lut_width = 64;
+	g_autoexposure_gamma_lut_height = 64;
+	g_render_quality_unknown2 = 128;
+	g_render_quality_unknown3 = 4;
+	g_motion_sensor_resolution = 128;
+	g_active_camo_divisor = 2;
+	g_particle_distortion_divisor = 2;
+
+	switch (level_of_detail)
+	{
+		default:
+		{
+			render_fog_enabled = true;
+			g_shadow_buffer_resolution = 1024;
+			g_convolution_target_height = 480;
+			g_low_quality_bitmaps = 0;
+			rasterizer_set_bloom_quality(1);
+			break;
+		}
+		case 1:
+		{
+			g_shadow_buffer_resolution = 512;
+			g_convolution_target_height = 240;
+			g_low_quality_bitmaps = 0;
+			rasterizer_set_bloom_quality(1);
+			break;
+		}
+		case 2:
+		{
+			g_shader_and_mipmap_lod_scale = 0.3f;
+			render.split_screen_lod.window_scale = 0.5f;
+			render.split_screen_lod.object_screen_pixels_scale = 0.8f;
+			g_low_quality_bitmaps = 1;
+			render.split_screen_lod.light_shadows_enabled = false;
+			render.split_screen_lod.maximum_level_of_detail = 3;
+			render.split_screen_lod.draw_environment_maps = false;
+			render.split_screen_lod.draw_overlays = false;
+			render.split_screen_lod.draw_decorators = false;
+			g_shadow_buffer_resolution = 256;
+			g_convolution_target_height = 240;
+			rasterizer_set_bloom_quality(1);
+			break;
+		}
+	}
+}
+
+void render_hud_frame(long frame_type, long window_count, long player_window_count, long player_window_arrangement, render_window const *windows)
+{
+	profile_enter(L"render_hud_frame");
+
+	bool havok_was_initialized = is_havok_update_memory_initialized();
+	if (havok_was_initialized)
+	{
+		havok_memory_update_dispose();
+	}
+
+	render_globals.frame_type = frame_type;
+	render_globals.frame_index++;
+	render_globals.player_window_count = player_window_count;
+	render_globals.player_window_arrangement = player_window_arrangement;
+
+	render_frame_begin(player_window_count);
+
+	{
+		rasterizer_frame_begin_parameters parameters;
+		memset(&parameters, 0, sizeof(parameters));
+		parameters.frame_type = frame_type;
+		parameters.time = render_time_get();
+		rasterizer_frame_begin(&parameters);
+	}
+
+#ifndef TAG_BUILD
+	user_interface_render_begin();
+#endif
+
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	rasterizer_submit_renderstate(209, TRUE);
+	rasterizer_submit_renderstate(D3DRS_SRCBLENDALPHA, 8);
+	rasterizer_submit_renderstate(D3DRS_DESTBLENDALPHA, 2);
+
+	for (long window_index = 0; window_index < window_count; window_index++)
+	{
+		render_window *window = (render_window *)&windows[window_index];
+
+		if (window->window_type == _render_window_type_player)
+		{
+			real_rectangle2d frustum_bounds;
+			e_controller_index controller_index = k_no_controller;
+
+			render_camera_build_viewport_frustum_bounds(&window->render_camera, &frustum_bounds);
+			if (window->user_index != NONE)
+			{
+				long player_index = player_index_from_user_index(window->user_index);
+				controller_index = player_get(player_index)->controller_index;
+			}
+
+			render_globals.view_index++;
+			render.player_window_index = window->player_window_index;
+			render.camera_cluster_index = NONE;
+			render.leaf_index = NONE;
+			render.lost_camera = false;
+			render.controller_index = controller_index;
+			render.user_index = window->user_index;
+			render.visible_sky_model = false;
+			render.visible_sky_index = NONE;
+			memset(&render.fog, 0, sizeof(render.fog));
+			render.is_ui_view = false;
+			render.camera = window->render_camera;
+			render_camera_build_projection(&render.camera, &frustum_bounds, &render.projection);
+			render_prepare_for_window();
+
+			rasterizer_window_begin_parameters window_parameters;
+			memset(&window_parameters, 0, sizeof(window_parameters));
+			window_parameters.camera = render.camera;
+			window_parameters.projection = render.projection;
+			window_parameters.rasterizer_target = _rasterizer_target_render_primary;
+			window_parameters.has_mirror = false;
+			window_parameters.is_texture_camera = false;
+			window_parameters.window_index = (short)render.player_window_index;
+			window_parameters.mirror_index = 0;
+			window_parameters.clear_mode = _rasterizer_window_clear_none;
+			window_parameters.fog = render.fog;
+			window_parameters.fog_valid = true;
+			if (window->user_index != NONE)
+			{
+				player_effect_get_screen_flash(window->user_index, &window_parameters.screen_flash);
+			}
+			rasterizer_window_begin(&window_parameters);
+			profile_enter(L"render_player_window");
+			interface_draw_screen();
+			profile_exit();
+			rasterizer_screen_flash();
+			rasterizer_window_end();
+			rasterizer_globals.camera_forward = render.camera.forward;
+		}
+		else
+		{
+			profile_enter(L"postprocess");
+			render_nonplayer_window(window);
+			profile_exit();
+		}
+	}
+
+#ifndef TAG_BUILD
+	user_interface_render_end();
+#endif
+	profile_enter(L"postprocess");
+	rasterizer_postprocess_frame();
+	profile_exit();
+	rasterizer_frame_end();
+
+	render_globals.frame_type = _render_frame_none;
+
+	if (havok_was_initialized)
+	{
+		havok_memory_update_initialize();
+	}
+
+	profile_exit();
+}
+
+static void render_decals(long layer)
+{
+	if (render_decals_enabled)
+	{
+		rasterizer_decals_begin(layer);
+		render_visible_clusters_iterate(rasterizer_decals_draw, 0);
+		rasterizer_decals_end();
+	}
+}
+
+class c_pix_scope_event
+{
+public:
+	explicit c_pix_scope_event(wchar_t const *name)
+	{
+		pix_begin_event(name);
+	}
+
+	~c_pix_scope_event()
+	{
+		pix_end_event();
+	}
+};
+
+#define mcc_render_scene_geometry_profile(collection_type, render_layer) \
+	do \
+	{ \
+		profile_enter(L"rsgp" L#render_layer); \
+		render_scene_geometry(collection_type, render_layer, NONE); \
+		profile_exit(); \
+	} while (0)
+
+static __forceinline bool render_set_pixel_shader_constant(unsigned int index, void const *values, unsigned int count)
+{
+	return g_pixel_shader_constants.set(index, values, count);
+}
+
+void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long render_pass, long depth_range, real depth)
+{
+	profile_enter(L"render_scene");
+
+	render_globals.scene_index++;
+
+	{
+		rasterizer_scene_begin_parameters parameters;
+		memset(&parameters, 0, sizeof(parameters));
+		parameters.scene_index = render_globals.scene_index;
+		parameters.depth_range = depth_range;
+		parameters.depth = depth;
+		rasterizer_scene_begin(&parameters);
+	}
+
+	if (!game_engine_suppress_render_scene())
+	{
+		profile_enter(L"create_visible_render_primitives");
+		render_submit_create_visible_render_primitives(render_pass);
+		profile_exit();
+
+		real FogCalcInAlphaTrue[4] = { 1.0f, 0.0f, global_window_parameters.camera.z_far - global_window_parameters.camera.z_near, 1.0f };
+		g_pixel_shader_constants.set(16, FogCalcInAlphaTrue, 1);
+
+		if (scene_type == _render_scene_type_debug_view)
+		{
+			mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_debug_view);
+		}
+		else
+		{
+			if (scene_type == _render_scene_type_normal || scene_type == _render_scene_type_ui)
+			{
+				if (rasterizer_globals.unknownE1)
+				{
+					g_rasterizer_z_target_mode = 2;
+				}
+
+				pix_begin_event(L"texaccum");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_texaccum);
+				pix_end_event();
+
+				profile_enter(L"lightmap_indirect");
+				pix_begin_event(L"lightmap_indirect");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_lightmap_indirect);
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"sh_prt");
+				pix_begin_event(L"sh_prt");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_sh_prt);
+				pix_end_event();
+				profile_exit();
+
+				g_rasterizer_z_target_mode = 0;
+
+				profile_enter(L"environment_map");
+				pix_begin_event(L"environment_map");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_environment_map);
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"decal");
+				pix_begin_event(L"decal");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_decal);
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"render_decals_alpha_blend_prelight");
+				pix_begin_event(L"decals_alpha_blend_prelight");
+				render_decals(_decal_layer_lit_alpha_blend_prelight);
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"render_lightmap_shadows");
+				pix_begin_event(L"lightmap_shadows");
+				render_lightmap_shadows(depth_range);
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"selfillumination");
+				pix_begin_event(L"selfillumination");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_selfillumination);
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"render_lights_new");
+				pix_begin_event(L"render_lights_new");
+				render_lights_new();
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"render_decals_alpha_blend");
+				pix_begin_event(L"decals_alpha_blend");
+				render_decals(_decal_layer_lit_alpha_blend);
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"render_decals_overlay");
+				pix_begin_event(L"overlay");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_overlay);
+				pix_end_event();
+				pix_begin_event(L"overlay");
+				render_decals(_decal_layer_double_multiply);
+				render_decals(_decal_layer_multiply);
+				render_decals(_decal_layer_max);
+				render_decals(_decal_layer_add);
+				render_decals(_decal_layer_error);
+				pix_end_event();
+				profile_exit();
+			}
+			else
+			{
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_texaccum);
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_lightmap_indirect);
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_sh_prt);
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_overlay);
+			}
+
+			if (scene_type != _render_scene_type_ui)
+			{
+				if (global_window_parameters.fog.draw_sky && depth_range != _render_scene_depth_range_near)
+				{
+					c_pix_scope_event pix_event(L"render_sky");
+					rasterizer_set_stencil_mode(_rasterizer_stencil_mode_none);
+					profile_enter(L"render_sky");
+					render_sky();
+					profile_exit();
+				}
+
+				if (render_fog_enabled && depth_range != _render_scene_depth_range_near)
+				{
+					mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_fog);
+
+					if (!rasterizer_globals.unknownE1)
+					{
+						real FogCalcInAlphaTrue[4] = { 1.0f, 0.0f, global_window_parameters.camera.z_far - global_window_parameters.camera.z_near, 1.0f };
+
+						rasterizer_set_target(_rasterizer_target_z, 0, true);
+						rasterizer_clear(FLAG(_rasterizer_clear_target_bit) | FLAG(_rasterizer_clear_z_bit), 0xFFFFFFFF, 1.0f, 0);
+						g_rasterizer_z_target_mode = 1;
+						render_set_pixel_shader_constant(16, FogCalcInAlphaTrue, 1);
+						mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_lightmap_indirect);
+						mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_sh_prt);
+					}
+					else
+					{
+						rasterizer_copy_surface(global_d3d_surface_render_z_as_target_z, NULL, global_d3d_surface_secondary_1, NULL);
+					}
+				}
+
+				g_rasterizer_z_target_mode = 0;
+
+				if (render_fog_enabled && depth_range != _render_scene_depth_range_near)
+				{
+					c_pix_scope_event pix_event(L"atmospheric_fog");
+					profile_enter(L"atmospheric_fog");
+					rasterizer_fog_draw_fullscreen_atmospheric_fog();
+					profile_exit();
+				}
+
+				if (rasterizer_debug_options.water)
+				{
+					c_pix_scope_event pix_event(L"water");
+					profile_enter(L"water");
+					c_water_renderer::reset_refraction_state();
+
+					if (!TEST_BIT(render.fog.camera_immersion_flags, _scenario_atmospheric_fog_camera_immersion_disable_water_bit))
+					{
+						bool alpha_layer_is_empty = c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_visible)->layer_is_empty(_render_layer_water_alpha);
+
+						mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_water_alpha);
+						c_water_renderer::render_water(true, alpha_layer_is_empty);
+					}
+					else
+					{
+						c_water_renderer::render_water(false, false);
+					}
+					profile_exit();
+				}
+
+				if (render_fog_enabled && render_patchy_fog_enabled && depth_range != _render_scene_depth_range_near)
+				{
+					c_pix_scope_event pix_event(L"patchy_fog");
+					profile_enter(L"patchy_fog");
+					if (render.fog.patchy_fog_sort_behind_transparents)
+					{
+						rasterizer_fog_draw_fullscreen_patchy_fog(true, true);
+					}
+					profile_exit();
+				}
+
+				if (depth_range != _render_scene_depth_range_near)
+				{
+					c_pix_scope_event pix_event(L"lens_flares");
+					profile_enter(L"lens_flares");
+					if (draw_lens_flares && render_lens_flares_enabled)
+					{
+						lights_submit_lens_flares();
+						render_sky_submit_lens_flares();
+					}
+					if (!rasterizer_debug_options.lens_flares_occluded_by_active_camo)
+					{
+						render_submit_lens_flare_occlusion_tests(draw_lens_flares);
+					}
+					profile_exit();
+				}
+
+				profile_enter(L"liquids");
+				pix_begin_event(L"liquids");
+				liquid_render_submit_all();
+				pix_end_event();
+				profile_exit();
+
+				profile_enter(L"weather");
+				pix_begin_event(L"weather");
+				c_weather_renderer::render_weather();
+				pix_end_event();
+				profile_exit();
+			}
+
+			mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_transparent);
+
+			if (scene_type != _render_scene_type_ui)
+			{
+				pix_begin_event(L"game_engine_render");
+				game_engine_render();
+				pix_end_event();
+
+				profile_enter(L"contrails");
+				pix_begin_event(L"contrails");
+				render_contrails_normal();
+				pix_end_event();
+				profile_exit();
+			}
+
+			if (draw_transparent_geometry)
+			{
+				rasterizer_transparent_geometry_draw();
+				rasterizer_transparent_geometry_stop();
+			}
+
+			if (rasterizer_debug_options.lens_flares_occluded_by_active_camo && depth_range != _render_scene_depth_range_near)
+			{
+				profile_enter(L"lens_flare_occlusion_tests");
+				render_submit_lens_flare_occlusion_tests(draw_lens_flares);
+				profile_exit();
+			}
+
+			if (scene_type != _render_scene_type_ui)
+			{
+				if (render_fog_enabled && render_patchy_fog_enabled && depth_range != _render_scene_depth_range_near)
+				{
+					if (!render.fog.patchy_fog_sort_behind_transparents)
+					{
+						c_pix_scope_event pix_event(L"fullscreen_patchy_fog");
+						profile_enter(L"patchy_fog");
+						rasterizer_fog_draw_fullscreen_patchy_fog(true, true);
+						profile_exit();
+					}
+				}
+			}
+
+			if (draw_bloom && depth_range != _render_scene_depth_range_near)
+			{
+				c_pix_scope_event pix_event(L"selfibloomination");
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_selfibloomination);
+			}
+
+			if (depth_range != _render_scene_depth_range_near)
+			{
+				rasterizer_occlusion_update_visibility_test_results();
+			}
+
+			if (draw_lens_flares)
+			{
+				profile_enter(L"lens_flares");
+				rasterizer_lens_flares_draw(_rasterizer_target_render_primary);
+				profile_exit();
+			}
+
+			rasterizer_submit_renderstate(D3DRS_FILLMODE, D3DFILL_SOLID);
+			rasterizer_render_debug();
+			render_debug_decal_recent_instances();
+			rasterizer_submit_renderstate(D3DRS_FILLMODE, rasterizer_debug_options.wireframe_enabled ? D3DFILL_WIREFRAME : D3DFILL_SOLID);
+
+			{
+				rasterizer_transparent_geometry_end();
+				rasterizer_profile_begin(_rasterizer_profile_debug);
+				rasterizer_profile_insert_section_begin("debug", NULL);
+				render_debug_begin(true);
+				mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_error_report);
+				render_debug_structure_draw();
+				render_debug_clients();
+				render_debug_end(true);
+				rasterizer_profile_insert_section_end();
+				rasterizer_profile_end(_rasterizer_profile_debug);
+				rasterizer_transparent_geometry_begin();
+			}
+
+			if (scene_type != _render_scene_type_ui)
+			{
+				c_render_primitive_list::reset_primitive_list(_visibility_collection_type_camera);
+				render_first_person(scene_type, draw_transparent_geometry, draw_lens_flares, draw_bloom, render_pass, depth_range, depth);
+			}
+			else
+			{
+				rasterizer_sun_glows_occlude(_rasterizer_target_render_primary);
+			}
+
+			rasterizer_submit_renderstate(D3DRS_FILLMODE, D3DFILL_SOLID);
+
+			if (depth_range != _render_scene_depth_range_near)
+			{
+				profile_enter(L"rasterizer_postprocess_scene");
+				if (scene_type != _render_scene_type_ui)
+				{
+					rasterizer_postprocess_scene(scene_type, draw_lens_flares, draw_bloom);
+				}
+				profile_exit();
+			}
+		}
+	}
+
+	profile_enter(L"rasterizer_scene_end");
+	rasterizer_scene_end();
+	profile_exit();
+
+	profile_exit();
 }
