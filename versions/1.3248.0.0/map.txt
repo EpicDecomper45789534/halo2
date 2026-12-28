@@ -16954,6 +16954,7 @@
 180faa0e0    6 interface/screens/screen_single_player_level_select.cpp ?get_list_item_array_count@c_single_player_level_list@@UEAAJXZ
 180faa0f0   26 interface/screens/screen_single_player_level_select.cpp ?get_load_function@c_screen_single_player_difficulty_select@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180faa110  106 interface/screens/screen_single_player_level_select.cpp ?handle_event@c_single_player_level_list@@UEAA_NPEAUs_event_record@@@Z
+180faa180  287 interface/screens/screen_single_player_level_select.cpp ?initialize@c_single_player_level_list@@UEAAXXZ
 180faa2a0  182 interface/screens/screen_single_player_level_select.cpp ?load_for_coop@c_screen_single_player_difficulty_select@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180faa360  182 interface/screens/screen_single_player_level_select.cpp ?load_for_single_player@c_screen_single_player_difficulty_select@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180faa420   11 interface/screens/screen_single_player_level_select.cpp ?receive@?$c_slot2@Vc_single_player_level_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z

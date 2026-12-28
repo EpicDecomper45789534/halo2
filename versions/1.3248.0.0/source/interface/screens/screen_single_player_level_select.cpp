@@ -38,6 +38,16 @@ struct s_mcc_level_handle_datum
 };
 static_assert(sizeof(s_mcc_level_handle_datum) == 0x14, "s_mcc_level_handle_datum");
 
+/* the two words of a guid as fields of one long; the original reads data2 as a long (the name is ours) */
+struct s_halo_guid_words
+{
+	unsigned long data1;
+	unsigned long data2 : 16;
+	unsigned long data3 : 16;
+	byte data4[8];
+};
+static_assert(sizeof(s_halo_guid_words) == sizeof(s_halo_guid), "s_halo_guid_words");
+
 /* ---------- prototypes */
 
 s_data_array *levels_get_campaign_map_handles(s_halo_guid const &campaign_id);
@@ -56,6 +66,43 @@ extern e_map_id const k_first_coop_map_id;
 bool g_force_campaign_maps_unlocked = false;
 
 /* ---------- inline code */
+
+static inline unsigned short halo_guid_get_data2(s_halo_guid const &guid)
+{
+	return (unsigned short)reinterpret_cast<s_halo_guid_words const *>(&guid)->data2;
+}
+
+static inline int compare_halo_guid_tails(s_halo_guid const &a, s_halo_guid const &b)
+{
+	for (size_t index = 0; index < 8; index++)
+	{
+		if (a.data4[index] != b.data4[index])
+		{
+			return a.data4[index] < b.data4[index] ? -1 : 1;
+		}
+	}
+
+	return 0;
+}
+
+/* as compare_halo_guids, but the original keeps its result and tests it here */
+static inline int compare_level_guids(s_halo_guid const &a, s_halo_guid const &b)
+{
+	if (a.data1 != b.data1)
+	{
+		return a.data1 < b.data1 ? -1 : 1;
+	}
+	if (halo_guid_get_data2(a) != halo_guid_get_data2(b))
+	{
+		return halo_guid_get_data2(a) < halo_guid_get_data2(b) ? -1 : 1;
+	}
+	if (a.data3 != b.data3)
+	{
+		return a.data3 < b.data3 ? -1 : 1;
+	}
+
+	return compare_halo_guid_tails(a, b);
+}
 
 /* the only place where the original has the code of it inline */
 inline bool s_halo_guid::IsBuiltInMapAndInsertionPointPair() const
@@ -114,6 +161,30 @@ c_single_player_level_list::c_single_player_level_list(short controller_mask, bo
 	}
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
+}
+
+void c_single_player_level_list::initialize()
+{
+	s_halo_guid last_level = user_interface_get_last_campaign_level();
+
+	c_list_widget::initialize();
+
+	if (legacy_map_id_from_guid(last_level) <= m_last_map_id)
+	{
+		c_data_iterator<s_mcc_level_handle_datum> iterator;
+
+		iterator.begin(m_list_data);
+		while (iterator.next())
+		{
+			if (compare_level_guids(last_level, iterator.get_datum()->mcc_map_id) == 0)
+			{
+				restore_focused_list_item_by_datum_index(iterator.get_index());
+				break;
+			}
+		}
+	}
+
+	set_select_items_on_focus(false);
 }
 
 bool c_single_player_level_list::handle_event(s_event_record *event)
