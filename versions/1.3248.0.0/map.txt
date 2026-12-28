@@ -2677,6 +2677,7 @@
 # 1811e9170 ?rasterizer_flush_palettes_for_bsp_load by its place in front of rasterizer_flush_palettes_for_new_bsp: the functions of rasterizer_dx11_main.cpp stand in alphabetical order
 # 1811e9180 ?rasterizer_flush_palettes_for_new_bsp by rasterizer_initialize_for_new_structure_bsp at 181200ce0
 # 1811e9620 ?rasterizer_get_default_palette by its place between rasterizer_get_bloom_values and rasterizer_get_display_aspect_ratio; the name is a guess
+# 1811e9660 ?rasterizer_get_stencil_mode by current_stencil_mode
 # 1811eaac0 ?rasterizer_preinitialize by the order of the names between rasterizer_postprocess_scene and rasterizer_present
 # 1811ebb50 ?rasterizer_invalidate_shader_constants by the caller at 180111550; the name is a guess
 # 1811ecb50 ?rasterizer_set_hack_palette by the call in rasterizer_visible_section_part_render
@@ -5889,9 +5890,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -23753,6 +23754,7 @@
 1811e9430  483 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_get_bloom_values@@YAXPEAM0@Z
 1811e9620    9 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_get_default_palette@@YAPEAXPEAJ@Z
 1811e9630   35 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_get_display_aspect_ratio@@YAMXZ
+1811e9660    8 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_get_stencil_mode@@YAFXZ
 1811e9670 1032 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_get_target_surface@@YAPEAUID3D11RenderTargetView@@FF@Z
 1811e9a80  258 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_get_texture_resolution@@YAXJPEAJ0@Z
 1811e9b90  107 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_global_bloom_enter_cinematics@@YAX_N@Z
@@ -24298,6 +24300,7 @@
 18120bde0  100 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_flush@@YAXXZ
 18120be50  681 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_initialize@@YAXXZ
 18120c100    3 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_initialize_for_new_map@@YAXXZ
+18120c110 1032 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_set_layer_states@@YAXJ@Z
 18120c520  112 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_update_function_pointers@@YAXJ@Z
 18120c590  116 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_release_vertex_buffer@@YAXXZ
 18120c610  219 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_allocate_vertex_buffer@@YAXXZ
@@ -25072,7 +25075,11 @@
 18141fa40   37 main/multiplayer_map_names.cpp ?multiplayer_map_is_new@@YA_NW4e_map_id@@@Z
 18141fa70  144 main/multiplayer_map_names.cpp ?multiplayer_map_get_missing_map_text@@YAPEB_W_N0@Z
 18141ff40  269 saved_games/content_item.cpp ?content_item_generate_random_identifier@@YA_KXZ
+181420050   59 saved_games/content_item.cpp ?content_item_get_type_from_file_type@@YAJJ@Z
+181420090   65 saved_games/content_item.cpp ?get_content_item_type@s_saved_game_item_metadata@@QEBAJXZ
+1814200e0   58 saved_games/content_item.cpp ?content_item_type_get_file_type@@YAJJ@Z
 1814202b0    - f ?initialize@s_saved_game_item_metadata@@QEAAXJJPEB_W0_K@Z
+181420600  572 saved_games/content_item.cpp ?is_valid@s_saved_game_item_metadata@@QEBA_NXZ
 181420d50  404 memory/sliding_window.cpp ?close@c_sliding_window@@QEAAXJ@Z
 181420ef0  173 memory/sliding_window.cpp ?current_size@c_sliding_window@@QEBAJXZ
 181420fa0   19 memory/sliding_window.cpp ?empty@c_sliding_window@@QEBA_NXZ
@@ -45666,6 +45673,9 @@
 18195e100    - d ??_C@_0DA@JNJHMKMD@scratch_size?$DO?$DNk_data_decompress@
 18195e130    - d ?original_multiplayer_maps@@3QBUs_multiplayer_map_name@@B
 18195efe0    - d ??_C@_0EE@EACFGIPB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18195f130    - d ??_C@_0IP@CKEDDHCD@saved_games?3?5s_saved_game_item_@
+18195f1c0    - d ??_C@_0IO@FKPJCBNB@saved_games?3?5s_saved_game_item_@
+18195f250    - d ??_C@_0IO@HIAPBHF@saved_games?3?5s_saved_game_item_@
 18195f3b0    - d ??_C@_0EB@LLLACCFA@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18195f3f8    - d ??_C@_0BI@NDEFKKAO@size?$DO?$DN0?5?$CG?$CG?5size?$DM?$DNm_size@
 18195f410    - d ??_C@_0DF@LGDCLELG@index_in_window?$DO?$DN0?5?$CG?$CG?5index_in_@

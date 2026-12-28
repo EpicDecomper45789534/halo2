@@ -6,6 +6,34 @@
 
 #include "cseries/cseries.h"
 
+/* ---------- constants */
+
+/* The files are numbered as in Halo 3. The names are those of its saved games as well. */
+enum
+{
+	_saved_game_file_type_halo3_first_variant = 1,
+	_saved_game_file_type_halo3_last_variant = 9,
+	_saved_game_file_type_halo3_usermap,
+	_saved_game_file_type_halo3_film,
+	_saved_game_file_type_halo3_film_clip,
+	_saved_game_file_type_halo3_screenshot,
+	k_saved_game_file_type_halo3_count,
+	k_saved_game_file_type_halo3_any,
+	k_saved_game_file_type_halo3_none = -1
+};
+
+/* What a player sees of the types: all game variants are one. Nothing shows these names. */
+enum
+{
+	_content_item_type_film = 0,
+	_content_item_type_film_clip,
+	_content_item_type_usermap,
+	_content_item_type_screenshot,
+	_content_item_type_variant,
+	k_content_item_type_count,
+	k_content_item_type_none = -1
+};
+
 /* ---------- types */
 
 /* What a saved file tells about its content. The assertions name file_type, the other names are those of Halo 3's saved games. */
@@ -14,6 +42,8 @@ struct s_saved_game_item_metadata
 	s_saved_game_item_metadata(void);
 	void initialize(void);
 	void initialize(long user_index, long file_type, wchar_t const *item_name, wchar_t const *item_description, unsigned __int64 item_size);
+	bool is_valid(void) const;
+	long get_content_item_type(void) const;
 
 	unsigned __int64 unique_id;
 	wchar_t name[16];
@@ -21,6 +51,7 @@ struct s_saved_game_item_metadata
 	char author[16];
 	long file_type;
 	bool author_is_online;
+	byte pad0[3];
 	unsigned __int64 author_id;
 	unsigned __int64 size_in_bytes;
 	unsigned __int64 date;
@@ -29,7 +60,8 @@ struct s_saved_game_item_metadata
 	long map_id;
 	long game_engine_type;
 	long campaign_difficulty;
-	short hopper_id;
+	word hopper_id;
+	byte pad1[2];
 	unsigned __int64 game_id;
 };
 static_assert(sizeof(s_saved_game_item_metadata) == 0xF8, "s_saved_game_item_metadata");
