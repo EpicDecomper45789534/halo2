@@ -174,6 +174,46 @@ public:
 		return m_x * vector.m_x + m_y * vector.m_y + m_z * vector.m_z;
 	}
 
+	void setMul4(hkVector4 const &vector_a, hkVector4 const &vector_b)
+	{
+		set(vector_a.m_x * vector_b.m_x, vector_a.m_y * vector_b.m_y, vector_a.m_z * vector_b.m_z, vector_a.m_w * vector_b.m_w);
+	}
+
+	/* setAdd4 without its temporary vector: calcAabb needs it. */
+	void setSum4(hkVector4 const &vector_a, hkVector4 const &vector_b)
+	{
+		m_x = vector_a.m_x + vector_b.m_x;
+		m_y = vector_a.m_y + vector_b.m_y;
+		m_z = vector_a.m_z + vector_b.m_z;
+		m_w = vector_a.m_w + vector_b.m_w;
+	}
+
+	void setNeg4(hkVector4 const &vector)
+	{
+		for (long index = 0; index < 4; index++)
+		{
+			(*this)(index) = -vector(index);
+		}
+	}
+
+	void setAll4(real value)
+	{
+		m_x = m_y = m_z = m_w = value;
+	}
+
+	void setAbs4()
+	{
+		set(hkMath::fabs(m_x), hkMath::fabs(m_y), hkMath::fabs(m_z), hkMath::fabs(m_w));
+	}
+
+	void add4(hkVector4 const &vector)
+	{
+		m_x += vector.m_x;
+		m_y += vector.m_y;
+		m_z += vector.m_z;
+		m_w += vector.m_w;
+	}
+
 	void sub4(hkVector4 const &vector)
 	{
 		m_x -= vector.m_x;
@@ -372,6 +412,51 @@ class hkAabbUtil
 public:
 	static void calcAabb(hkTransform const &transform, hkVector4 const &half_extents, hkVector4 const &center, real extra_radius, hkAabb &aabb);
 };
+
+/* The box around a box that is turned and moved: along each axis of the world it reaches as far as its three half axes together.
+   The second name for half_extents and the copy of center are needed for the registers. */
+inline void hkAabbUtil::calcAabb(hkTransform const &transform, hkVector4 const &half_extents, hkVector4 const &center, real extra_radius, hkAabb &aabb)
+{
+	hkVector4 const &extents = half_extents;
+	real x = extents(0);
+	real y = extents(1);
+	real z = extents(2);
+	hkVector4 axis_x;
+	hkVector4 axis_y;
+	hkVector4 axis_z;
+	hkVector4 extent_x;
+	hkVector4 extent_y;
+	hkVector4 extent_z;
+	extent_x.setAll4(x);
+	extent_y.setAll4(y);
+	extent_z.setAll4(z);
+	axis_x.setMul4(extent_x, transform.getRotation().getColumn(0));
+	axis_y.setMul4(extent_y, transform.getRotation().getColumn(1));
+	axis_z.setMul4(extent_z, transform.getRotation().getColumn(2));
+	axis_x.setAbs4();
+	axis_y.setAbs4();
+	axis_z.setAbs4();
+
+	hkVector4 radius;
+	aabb.m_max.setSum4(axis_x, axis_y);
+	radius.setAll4(extra_radius);
+	axis_z.add4(radius);
+	aabb.m_max.add4(axis_z);
+	aabb.m_min.setNeg4(aabb.m_max);
+
+	/* the center in the world */
+	hkVector4 local_center = center;
+	real center_x = local_center(0);
+	real center_y = local_center(1);
+	real center_z = local_center(2);
+	real position_x = transform.getRotation().getColumn(0)(0) * center_x + transform.getRotation().getColumn(1)(0) * center_y + transform.getRotation().getColumn(2)(0) * center_z + transform.getTranslation()(0);
+	real position_y = transform.getRotation().getColumn(0)(1) * center_x + transform.getRotation().getColumn(1)(1) * center_y + transform.getRotation().getColumn(2)(1) * center_z + transform.getTranslation()(1);
+	real position_z = transform.getRotation().getColumn(0)(2) * center_x + transform.getRotation().getColumn(1)(2) * center_y + transform.getRotation().getColumn(2)(2) * center_z + transform.getTranslation()(2);
+	hkVector4 position;
+	position.set(position_x, position_y, position_z, 0.0f);
+	aabb.m_max.setSum4(aabb.m_max, position);
+	aabb.m_min.setSum4(aabb.m_min, position);
+}
 
 /* ---------- masses, bodies and phantoms */
 
