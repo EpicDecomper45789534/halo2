@@ -29,6 +29,7 @@
 #include "networking/network_event.h"
 #include "scenario/scenario.h"
 #include "shell/shell.h"
+#include "shell/std_string.h"
 #include "tag_files/files.h"
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
@@ -100,6 +101,7 @@ struct s_halo_guid
 	unsigned char data4[8];
 
 	s_halo_guid(void);
+	s_std_string to_string(void) const;
 };
 static_assert(sizeof(s_halo_guid) == 0x10, "s_halo_guid");
 
@@ -421,6 +423,11 @@ static inline bool map_id_same(s_campaign_level_id const &a, s_campaign_level_id
 	return a.data1 == b.data1;
 }
 
+static inline s_std_string guid_to_string(s_halo_guid const &guid)
+{
+	return guid.to_string();
+}
+
 static inline c_external_host *get_external_host(void)
 {
 	return reinterpret_cast<c_external_host *>(shell_get_game_engine());
@@ -602,6 +609,29 @@ void levels_load_ugc_scenario(s_campaign_level_id const *map_id)
 		success = host->get_scenario_path(map_id, level->scenario_file, sizeof(level->scenario_file));
 		match_assert(THIS_FILE, 384, success);
 	}
+}
+
+/* nothing calls the next four, their names are guesses */
+
+void clear_level_handle(s_mcc_level_handle_datum *level_handle)
+{
+	level_handle->flags = 0;
+	level_handle->map_id = *reinterpret_cast<s_campaign_level_id const *>(&k_empty_map_id);
+}
+
+void copy_scenario_file_to_image_file(s_level_datum *level)
+{
+	csstrnzcpy(level->image_file, level->scenario_file, sizeof(level->image_file));
+}
+
+void levels_add_campaign_chunk(s_blf_chunk_campaign const *campaign_chunk, char const *path, bool is_dlc)
+{
+	add_campaign(campaign_chunk, path, is_dlc);
+}
+
+void levels_add_scenario_chunk(s_blf_chunk_scenario const *scenario_chunk, char const *path, bool is_dlc)
+{
+	add_level(scenario_chunk, path, is_dlc);
 }
 
 void levels_load_ugc_campaign(s_campaign_level_id const *campaign_id)
@@ -882,6 +912,74 @@ s_campaign_level_id levels_get_map_id_from_path(wchar_t const *path)
 	if (level != NULL)
 	{
 		result = *reinterpret_cast<s_campaign_level_id const *>(&legacy_map_id_to_guid(level->map_id));
+	}
+
+	return result;
+}
+
+/* the campaigns of the game itself have such identifiers */
+static inline bool is_built_in_campaign(s_halo_guid const &campaign_id)
+{
+	if (campaign_id.data3 != 0x1111)
+	{
+		return false;
+	}
+
+	unsigned __int64 high = (unsigned __int64)campaign_id.data4[0] << 24 | (unsigned __int64)campaign_id.data4[1] << 16 | (unsigned __int64)campaign_id.data4[2] << 8 | (unsigned __int64)campaign_id.data4[3];
+	high <<= 32;
+	unsigned __int64 low = (unsigned __int64)campaign_id.data4[4] << 24 | (unsigned __int64)campaign_id.data4[5] << 16 | (unsigned __int64)campaign_id.data4[6] << 8 | (unsigned __int64)campaign_id.data4[7];
+
+	return (high | low) == 0 && campaign_id.data2 == 1 && campaign_id.data1 <= 6;
+}
+
+s_halo_guid levels_get_campaign_next_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id)
+{
+	s_halo_guid result = k_empty_map_id;
+
+	if (is_built_in_campaign(campaign_id))
+	{
+		e_campaign_id legacy_campaign_id = campaign_id_from_guid(campaign_id);
+		e_map_id legacy_map_id = (e_map_id)legacy_map_id_from_guid(map_id);
+
+		result = legacy_map_id_to_guid(levels_get_campaign_next_map_id(legacy_campaign_id, legacy_map_id));
+	}
+	else if (g_level_globals.initialized &&
+		reinterpret_cast<s_mcc_map_id const *>(&campaign_id)->is_valid() &&
+		reinterpret_cast<s_mcc_map_id const *>(&map_id)->is_valid())
+	{
+		c_critical_section_scope lock(g_level_globals_lock);
+		c_data_iterator<s_campaign_datum> iterator;
+		iterator.begin(g_level_globals.campaigns);
+		while (iterator.next())
+		{
+			s_campaign_datum *campaign = iterator.get_datum();
+
+			if (campaign->campaign_id == *reinterpret_cast<s_campaign_level_id const *>(&campaign_id))
+			{
+				long next_map_index = NONE;
+
+				for (long i = 0; i < NUMBEROF(campaign->mcc_map_ids); i++)
+				{
+					if (campaign->mcc_map_ids[i].matches(*reinterpret_cast<s_campaign_level_id const *>(&map_id)))
+					{
+						if (next_map_index != NONE)
+						{
+							error(_error_silent, "levels: mcc_map_id %s already exists in campaign %s.",
+								guid_to_string(reinterpret_cast<s_halo_guid const &>(campaign->mcc_map_ids[next_map_index])).c_str(),
+								guid_to_string(campaign_id).c_str());
+						}
+
+						next_map_index = i < NUMBEROF(campaign->mcc_map_ids) - 1 ? i + 1 : NONE;
+					}
+				}
+
+				if (next_map_index != NONE)
+				{
+					result = reinterpret_cast<s_halo_guid const &>(campaign->mcc_map_ids[next_map_index]);
+					break;
+				}
+			}
+		}
 	}
 
 	return result;
