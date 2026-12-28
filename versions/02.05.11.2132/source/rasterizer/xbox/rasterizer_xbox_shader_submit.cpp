@@ -1781,18 +1781,15 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 		{
 			g_shader_submit_globals.pixel_shader.PSConstant0[0] = color;
 
-			long layer = stencilshadow_control.shader_profile_layer;
-
-			if (layer < 0)
+			if (stencilshadow_control.shader_profile_layer < 0)
 			{
-				layer = 0;
-				stencilshadow_control.shader_profile_layer = layer;
+				stencilshadow_control.shader_profile_layer = 0;
 			}
-			else if (layer > 26)
+			else if (stencilshadow_control.shader_profile_layer > 26)
 			{
-				layer = 26;
+				stencilshadow_control.shader_profile_layer = 26;
 			}
-			else if (layer == _render_layer_environment_map)
+			else if (stencilshadow_control.shader_profile_layer == _render_layer_environment_map)
 			{
 				if (!rasterizer_shader_profile_check_layer(check_mode, check_pass, check_flag))
 				{
@@ -1808,7 +1805,7 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 				break;
 			}
 
-			if (((short const *)definition->layers.address)[layer * 2 + 1] <= 0)
+			if (((short const *)definition->layers.address)[stencilshadow_control.shader_profile_layer * 2 + 1] <= 0)
 			{
 				return;
 			}

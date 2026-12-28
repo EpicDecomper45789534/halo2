@@ -833,9 +833,8 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 	for (group_index = 0; group_index < info->rigid_plane_groups.count; group_index++)
 	{
 		geometry_rigid_plane_group const *group = TAG_BLOCK_GET_ELEMENT(&info->rigid_plane_groups, group_index, geometry_rigid_plane_group);
-		byte rigid_node_index = group->rigid_node_index;
 
-		if (rigid_node_index == UNSIGNED_CHAR_MAX)
+		if (group->rigid_node_index == UNSIGNED_CHAR_MAX)
 		{
 			long plane_index;
 
@@ -871,13 +870,13 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 			{
 				simd_count = 0;
 			}
-			remaining_count = group->triangle_count - head_count - simd_count * 4;
+			remaining_count = group->triangle_count - simd_count * 4 - head_count;
 
 			if (light_is_parallel)
 			{
 				if (skinning)
 				{
-					model_skinning_inverse_transform_normal(skinning, rigid_node_index, (real_vector3d const *)&light->constants.position, (real_vector3d *)&local_light_position);
+					model_skinning_inverse_transform_normal(skinning, group->rigid_node_index, (real_vector3d const *)&light->constants.position, (real_vector3d *)&local_light_position);
 				}
 				else
 				{
@@ -892,7 +891,7 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 			{
 				if (skinning)
 				{
-					model_skinning_inverse_transform_point(skinning, rigid_node_index, &light->constants.position, &local_light_position);
+					model_skinning_inverse_transform_point(skinning, group->rigid_node_index, &light->constants.position, &local_light_position);
 				}
 				else
 				{
@@ -978,17 +977,21 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 
 			match_assert(THIS_FILE, 1644, bit_position>=0 && bit_position<32);
 
-			for (plane_offset = 0; plane_offset < remaining_count; plane_offset++)
 			{
-				real_plane3d const *plane = (real_plane3d const *)info->runtime_plane_data.address + first_rigid_plane_index + simd_count * 4 + head_count + plane_offset;
+				long simd_plane_count = simd_count * 4;
 
-				if (light_is_parallel)
+				for (plane_offset = 0; plane_offset < remaining_count; plane_offset++)
 				{
-					WRITE_FACING_BIT(dot_product3d(&plane->n, (real_vector3d const *)&local_light_position));
-				}
-				else
-				{
-					WRITE_FACING_BIT(plane3d_distance_to_point(plane, &local_light_position));
+					real_plane3d const *plane = (real_plane3d const *)info->runtime_plane_data.address + first_rigid_plane_index + simd_plane_count + head_count + plane_offset;
+
+					if (light_is_parallel)
+					{
+						WRITE_FACING_BIT(dot_product3d(&plane->n, (real_vector3d const *)&local_light_position));
+					}
+					else
+					{
+						WRITE_FACING_BIT(plane3d_distance_to_point(plane, &local_light_position));
+					}
 				}
 			}
 			first_rigid_plane_index += group->triangle_count;
@@ -1029,7 +1032,7 @@ void rasterizer_stencilshadow_shadows_model_section_draw(void)
 		alpha = (byte)real_to_long_round(global_rasterizer_state.light.shadow_fade * UNSIGNED_CHAR_MAX);
 		if (global_rasterizer_state.pass_index == _render_layer_lightmap_shadow)
 		{
-			alpha = MIN(alpha, (byte)model->shadow_manifold);
+			alpha = MIN(alpha, model->shadow_manifold);
 		}
 		else
 		{

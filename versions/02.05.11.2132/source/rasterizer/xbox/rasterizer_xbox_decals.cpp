@@ -265,9 +265,8 @@ void rasterizer_decals_begin(long layer)
 		csnzprintf(section_name, sizeof(section_name), "decals (%s)", decal_layer_names[layer]);
 		rasterizer_profile_begin(decal_profiles[layer]);
 		rasterizer_profile_insert_section_begin(section_name, NULL);
+		local_layer = (short)layer;
 	}
-
-	local_layer = (short)layer;
 
 	if (layer == _decal_layer_light)
 	{

@@ -371,16 +371,17 @@ bool weapon_update(long weapon_index)
 
 		if (magazine_definition->rounds_recharged_per_second > 0 && magazine->rounds_loaded < magazine_definition->rounds_loaded_maximum)
 		{
-			short rounds_recharged = magazine_definition->rounds_recharged_per_second / TICKS_PER_SECOND;
-			short fractional_rounds_recharged = magazine_definition->rounds_recharged_per_second % TICKS_PER_SECOND;
+			short ticks_per_second = TICKS_PER_SECOND;
+			short rounds_recharged = magazine_definition->rounds_recharged_per_second / ticks_per_second;
+			short fractional_rounds_recharged = magazine_definition->rounds_recharged_per_second % ticks_per_second;
 
 			magazine->rounds_loaded += rounds_recharged;
 			magazine->rounds_fractional_recharged += fractional_rounds_recharged;
 
-			if (magazine->rounds_fractional_recharged >= TICKS_PER_SECOND)
+			if (magazine->rounds_fractional_recharged >= ticks_per_second)
 			{
 				magazine->rounds_loaded += 1;
-				magazine->rounds_fractional_recharged -= TICKS_PER_SECOND;
+				magazine->rounds_fractional_recharged -= ticks_per_second;
 			}
 
 			if (magazine->rounds_loaded > magazine_definition->rounds_loaded_maximum)

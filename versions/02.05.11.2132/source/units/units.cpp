@@ -919,44 +919,44 @@ bool unit_update(long unit_index)
 				}
 			}
 
-			match_assert_valid_real_normal3d(THIS_FILE, 1240,&unit->unit.looking_vector);
+			match_assert_valid_real_normal3d(THIS_FILE, 1240, &unit->unit.looking_vector);
 
 			unit_verify_vectors(unit_index, "unit-update-postvector");
+		}
+
+		if (!jetpacking)
+		{
+			/* throwing grenades is an action of the unit now */
+		}
+
+		if (unit->unit.current_weapon_index != NONE)
+		{
+			unsigned long weapon_control_flags = 0;
+			weapon_datum *weapon = weapon_get(unit_get_current_weapon(unit_index));
+			bool reloading = TEST_FLAG(weapon->weapon.control_flags, _weapon_control_reload_bit);
+			real primary_trigger = unit->unit.primary_trigger;
+			bool persistent_control_active = unit->unit.persistent_control_timer > 0 && TEST_FLAG(unit->unit.persistent_control_flags, _unit_control_weapon_primary_trigger_bit);
+			bool animation_busy;
 
 			if (!jetpacking)
 			{
-				/* throwing grenades is an action of the unit now */
+				SET_FLAG(weapon_control_flags, _weapon_control_integrated_light_bit, allow_integrated_lights && TEST_FLAG(unit->unit.control_flags, _unit_control_integrated_light_bit));
+				SET_FLAG(weapon_control_flags, _weapon_control_primary_trigger_bit, TEST_FLAG(unit->unit.control_flags, _unit_control_weapon_primary_trigger_bit));
+				SET_FLAG(weapon_control_flags, _weapon_control_secondary_trigger_bit, TEST_FLAG(unit->unit.control_flags, _unit_control_weapon_secondary_trigger_bit));
 			}
 
-			if (unit->unit.current_weapon_index != NONE)
+			if (TEST_FLAG(unit_definition_get(unit->definition_index)->unit.flags, _unit_integrated_light_controls_weapon_directly_bit))
 			{
-				unsigned long weapon_control_flags = 0;
-				weapon_datum *weapon = weapon_get(unit_get_current_weapon(unit_index));
-				bool reloading = TEST_FLAG(weapon->weapon.control_flags, _weapon_control_reload_bit);
-				real primary_trigger = unit->unit.primary_trigger;
-				bool persistent_control_active = unit->unit.persistent_control_timer > 0 && TEST_FLAG(unit->unit.persistent_control_flags, _unit_control_weapon_primary_trigger_bit);
-				bool animation_busy;
-
-				if (!jetpacking)
-				{
-					SET_FLAG(weapon_control_flags, _weapon_control_integrated_light_bit, allow_integrated_lights && TEST_FLAG(unit->unit.control_flags, _unit_control_integrated_light_bit));
-					SET_FLAG(weapon_control_flags, _weapon_control_primary_trigger_bit, TEST_FLAG(unit->unit.control_flags, _unit_control_weapon_primary_trigger_bit));
-					SET_FLAG(weapon_control_flags, _weapon_control_secondary_trigger_bit, TEST_FLAG(unit->unit.control_flags, _unit_control_weapon_secondary_trigger_bit));
-				}
-
-				if (TEST_FLAG(unit_definition_get(unit->definition_index)->unit.flags, _unit_integrated_light_controls_weapon_directly_bit))
-				{
-					weapon_set_integrated_light_power(unit_get_current_weapon(unit_index), unit->unit.integrated_light_power);
-				}
-
-				animation_busy = unit_animation_busy(unit_index) && !persistent_control_active ||
-					unit->object.type == _object_type_biped && ((biped_datum *)unit)->biped.player_melee_ticks > 0;
-				SET_FLAG(weapon_control_flags, _weapon_control_user_busy_bit, animation_busy);
-				SET_FLAG(weapon_control_flags, _weapon_control_zoomed_bit, unit->unit.current_zoom_level != NONE);
-				SET_FLAG(weapon_control_flags, _weapon_control_user_switching_weapons_bit, false);
-				SET_FLAG(weapon_control_flags, _weapon_control_reload_bit, reloading);
-				weapon_owner_update(unit_get_current_weapon(unit_index), weapon_control_flags, primary_trigger);
+				weapon_set_integrated_light_power(unit_get_current_weapon(unit_index), unit->unit.integrated_light_power);
 			}
+
+			animation_busy = unit_animation_busy(unit_index) && !persistent_control_active ||
+				unit->object.type == _object_type_biped && ((biped_datum *)unit)->biped.player_melee_ticks > 0;
+			SET_FLAG(weapon_control_flags, _weapon_control_user_busy_bit, animation_busy);
+			SET_FLAG(weapon_control_flags, _weapon_control_zoomed_bit, unit->unit.current_zoom_level != NONE);
+			SET_FLAG(weapon_control_flags, _weapon_control_user_switching_weapons_bit, false);
+			SET_FLAG(weapon_control_flags, _weapon_control_reload_bit, reloading);
+			weapon_owner_update(unit_get_current_weapon(unit_index), weapon_control_flags, primary_trigger);
 		}
 	}
 

@@ -261,6 +261,7 @@ static long shader_setup_fill_vs_Cn_constants(bool all, real_vector4d *values, b
 static unsigned long shader_setup_evaluate_ps_constant(s_shader_postprocess_ps_constant_flat const *ps_constant);
 static void shader_setup_fill_ps_constants(D3DPIXELSHADERDEF *pixel_shader);
 static void shader_setup_submit_ps_constants(bool all);
+static tag_block const *shader_setup_get_shader_parameters(long shader_index);
 
 /* ---------- public code */
 
@@ -932,6 +933,27 @@ static void shader_setup_submit_ps_constants(bool all)
 	}
 }
 
+static tag_block const *shader_setup_get_shader_parameters(long shader_index)
+{
+	switch (tag_get_group_tag(shader_index))
+	{
+	case SHADER_DEFINITION_TAG:
+		{
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			return &shader->parameters;
+		}
+	case PARTICLE_DEFINITION_TAG:
+		{
+			c_particle_definition *particle_definition = c_particle_definition::get_modifiable(shader_index);
+			return particle_definition->get_shader_parameters();
+		}
+	default:
+		match_unreachable(THIS_FILE, 0);
+	}
+
+	return NULL;
+}
+
 void shader_setup_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, s_shader_submit_state *state)
 {
 	static profile_section profile_section_shader_submit = { "shader_submit", NONE, true };
@@ -953,23 +975,7 @@ void shader_setup_submit(long shader_index, long global_lighting_model_index, lo
 	g_postprocess_implementation = postprocess_implementation;
 	g_submit_state = state;
 
-	switch (tag_get_group_tag(shader_index))
-	{
-	case SHADER_DEFINITION_TAG:
-		{
-			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-			g_shader_parameters = &shader->parameters;
-		}
-		break;
-	case PARTICLE_DEFINITION_TAG:
-		{
-			c_particle_definition *particle_definition = c_particle_definition::get_modifiable(shader_index);
-			g_shader_parameters = particle_definition->get_shader_parameters();
-		}
-		break;
-	default:
-		match_unreachable(THIS_FILE, 0);
-	}
+	g_shader_parameters = shader_setup_get_shader_parameters(shader_index);
 
 	g_vs_Vn_constant_count = g_pass_implementation->vs_Vn_constants.count;
 	g_vs_Cn_constant_count = g_pass_implementation->vs_Cn_constants.count;

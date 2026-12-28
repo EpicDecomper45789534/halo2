@@ -2148,9 +2148,12 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 	{
 		s_shader_postprocess_global_lighting_model const *postprocess_definition= TAG_BLOCK_GET_ELEMENT(&shader_definition->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
 		s_shader_postprocess_layer const *layer= TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_layer);
-		s_shader_postprocess_pass const *pass= TAG_BLOCK_GET_ELEMENT(&postprocess_definition->passes, layer->first_pass_index + pass_index, s_shader_postprocess_pass);
+		s_shader_postprocess_pass const *passes= (s_shader_postprocess_pass const *)postprocess_definition->passes.address;
+		long index= layer->first_pass_index + pass_index;
+		s_shader_postprocess_pass const *pass;
 
 		sort_key->pass_index= 1;
+		pass= &passes[index];
 
 		switch (section->section_info.geometry_classification_OLD)
 		{
