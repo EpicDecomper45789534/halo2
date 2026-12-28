@@ -77,6 +77,12 @@ void profile_exit(void);
 long game_ticks_to_scaled_ticks(long ticks);
 extern "C" float expf(float);
 
+/* the overload of <cmath>, its parentheses count */
+static inline real real_exp(real x)
+{
+	return (expf(x));
+}
+
 enum
 {
 	_actor_knowledge_none = 0,
@@ -3509,11 +3515,11 @@ void actor_emotion_update(long actor_index)
 
 	if (actor->emotions.instantaneous_danger > actor->emotions.perceived_danger)
 	{
-		fear_approach_fraction = expf(-0.6931472f / (real)game_seconds_to_ticks_round(0.25f));
+		fear_approach_fraction = real_exp(-0.6931472f / (real)game_seconds_to_ticks_round(0.25f));
 	}
 	else
 	{
-		fear_approach_fraction = expf(-0.6931472f / (real)game_seconds_to_ticks_round(1.0f));
+		fear_approach_fraction = real_exp(-0.6931472f / (real)game_seconds_to_ticks_round(1.0f));
 	}
 
 	actor->emotions.perceived_danger = actor->emotions.perceived_danger + (1.0f - fear_approach_fraction) * (actor->emotions.instantaneous_danger - actor->emotions.perceived_danger);
