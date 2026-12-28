@@ -403,9 +403,11 @@ static void item_translate(long item_index)
 					item_align_to_normal_and_point(item_index, &collision.plane.n, &collision.point, &new_position);
 					item_moved = false;
 					new_velocity = *global_zero_vector3d;
+					real_vector3d const *normal = &collision.plane.n;
+
 					scale_vector3d(
-						&collision.plane.n,
-						dot_product3d(&collision.plane.n, &new_angular_velocity),
+						normal,
+						dot_product3d(normal, &new_angular_velocity),
 						&new_angular_velocity);
 					item->item.rotation_axis = collision.plane.n;
 					came_to_rest = true;
@@ -562,6 +564,8 @@ static void item_translate(long item_index)
 			{
 				real_matrix4x3 ground_point_matrix = marker.matrix;
 
+				real_vector3d const *up = &ground_point_matrix.up;
+
 				rotate_vector_about_axis(
 					&ground_point_matrix.forward,
 					&item->item.rotation_axis,
@@ -573,7 +577,7 @@ static void item_translate(long item_index)
 					item->item.rotation_sine,
 					item->item.rotation_cosine);
 				cross_product3d(&ground_point_matrix.up, &ground_point_matrix.forward, &ground_point_matrix.left);
-				cross_product3d(&ground_point_matrix.left, &ground_point_matrix.up, &ground_point_matrix.forward);
+				cross_product3d(&ground_point_matrix.left, up, &ground_point_matrix.forward);
 				normalize3d(&ground_point_matrix.forward);
 				normalize3d(&ground_point_matrix.left);
 				normalize3d(&ground_point_matrix.up);
