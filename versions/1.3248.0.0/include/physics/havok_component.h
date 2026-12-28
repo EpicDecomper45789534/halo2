@@ -79,6 +79,11 @@ public:
 	long get_contact_havok_component_index() const;
 	long get_contact_surfce_index() const;
 
+	c_global_material_type get_global_material_type_a() const
+	{
+		return m_global_material_type_a;
+	}
+
 	c_global_material_type get_global_material_type_b() const
 	{
 		return m_global_material_type_b;
@@ -285,6 +290,16 @@ public:
 		}
 	}
 
+	void remove_impact(long impact_datum_index)
+	{
+		impact_array_remove_impact(m_impact_array_index, impact_datum_index);
+		if (impact_array_impact_count(m_impact_array_index) == 0)
+		{
+			impact_array_delete(m_impact_array_index);
+			m_impact_array_index = NONE;
+		}
+	}
+
 	void add_impact(long impact_datum_index)
 	{
 		if (m_impact_array_index == NONE)
@@ -378,6 +393,11 @@ public:
 	{
 		match_assert(HAVOK_COMPONENT_H, 685, m_constraints[constraint_index].get_constraint()!=NULL);
 		return &m_constraints[constraint_index];
+	}
+
+	void set_constraint_impact_datum_index(long constraint_index, long impact_datum_index)
+	{
+		m_constraints[constraint_index].set_constraint_impact_datum_index(impact_datum_index);
 	}
 
 	long get_constraint_impact_datum_index(long constraint_index)

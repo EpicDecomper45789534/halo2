@@ -1701,11 +1701,6 @@ enum
 	_physics_model_constraint_type_prismatic_local
 };
 
-enum
-{
-	_physics_model_rigid_body_constraint_edge_constraint_is_rigid_bit = 0
-};
-
 struct s_physics_model_node_constraint_edge_constraint_local
 {
 	short constraint_type;

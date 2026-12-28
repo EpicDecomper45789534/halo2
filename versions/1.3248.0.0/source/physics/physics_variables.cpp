@@ -89,16 +89,21 @@ void physics_variable_speed_update(
 			if (*speed <= -deceleration)
 			{
 				*speed += deceleration;
+				*speed = MIN(*speed, definition->maximum_forward_speed);
+				return;
 			}
 			else if (*speed >= 0.0f)
 			{
 				*speed += acceleration;
+				*speed = MIN(*speed, definition->maximum_forward_speed);
+				return;
 			}
 			else
 			{
 				*speed = (1.0f + *speed / deceleration) * acceleration;
+				*speed = MIN(*speed, definition->maximum_forward_speed);
+				return;
 			}
-			*speed = MIN(*speed, definition->maximum_forward_speed);
 		}
 		else
 		{
