@@ -168,6 +168,93 @@ inline real_point3d const *get_region_node_position(byte *region_section_indices
 	return position;
 }
 
+void c_prt_manager::init_frame(void)
+{
+	for (long i = 0; i < k_maximum_prt_rendered_models; i++)
+	{
+		m_model_info_new[i].memory = { NONE };
+		m_model_info_new[i].level_of_detail = NONE;
+		m_model_info_new[i].object_index = NONE;
+		memset(m_model_info_new[i].region_transform_offsets, 0, sizeof(m_model_info_new[i].region_transform_offsets));
+		memset(m_model_info_new[i].region_transform_counts, 0, sizeof(m_model_info_new[i].region_transform_counts));
+	}
+
+	m_num_of_rendered_models = 0;
+
+	if (rasterizer_lightmaps_available())
+	{
+		structure_lightmap *lightmap = global_structure_lightmap_get();
+		structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+		long environment_count = group->lighting_environments.count;
+
+		if (environment_count > 0)
+		{
+			for (long environment_index = 0; environment_index < environment_count; environment_index++)
+			{
+				structure_lightmap_lighting_environment *environment = TAG_BLOCK_GET_ELEMENT(&group->lighting_environments, environment_index, structure_lightmap_lighting_environment);
+
+				if (environment->rotation_speed != 0.0f)
+				{
+					real_matrix3x3 rotation;
+					real out[k_prt_sh_coefficient_count];
+
+					matrix3x3_from_axis_and_angle(&rotation, &environment->rotation_axis, sinf(environment->rotation_speed), cosf(environment->rotation_speed));
+					sh_rotate(out, k_prt_sh_order, &rotation, environment->red_coefficients);
+					memcpy(environment->red_coefficients, out, sizeof(out));
+					sh_rotate(out, k_prt_sh_order, &rotation, environment->green_coefficients);
+					memcpy(environment->green_coefficients, out, sizeof(out));
+					sh_rotate(out, k_prt_sh_order, &rotation, environment->blue_coefficients);
+					memcpy(environment->blue_coefficients, out, sizeof(out));
+				}
+			}
+
+			if (lightmap->light_probe_interpolation_override > 0.0f)
+			{
+				m_overide_sampling = true;
+
+				real last_time = m_timer;
+				m_timer = rasterizer_time_get();
+				real elapsed_time = m_timer - last_time;
+
+				m_t += elapsed_time / lightmap->light_probe_interpolation_override;
+				m_t -= (long)m_t;
+
+				if (m_t < 0.0f)
+				{
+					m_t = 0.0f;
+				}
+
+				if (environment_count == 1)
+				{
+					structure_lightmap_lighting_environment *environment = TAG_BLOCK_GET_ELEMENT(&group->lighting_environments, 0, structure_lightmap_lighting_environment);
+
+					memcpy(m_overide_lightprobe[0], environment->red_coefficients, sizeof(m_overide_lightprobe[0]));
+					memcpy(m_overide_lightprobe[1], environment->green_coefficients, sizeof(m_overide_lightprobe[1]));
+					memcpy(m_overide_lightprobe[2], environment->blue_coefficients, sizeof(m_overide_lightprobe[2]));
+				}
+				else
+				{
+					real interval = 1.0f / (environment_count - 1);
+					long interval_index = (long)(m_t / interval);
+					real t = (m_t - interval_index * interval) / interval;
+					long first_index = interval_index;
+					long end_index = interval_index + 1;
+					structure_lightmap_lighting_environment *environment0 = TAG_BLOCK_GET_ELEMENT(&group->lighting_environments, first_index, structure_lightmap_lighting_environment);
+					structure_lightmap_lighting_environment *environment1 = TAG_BLOCK_GET_ELEMENT(&group->lighting_environments, end_index, structure_lightmap_lighting_environment);
+
+					interpolotate_sh(environment0->red_coefficients, environment1->red_coefficients, k_prt_sh_order, t, m_overide_lightprobe[0]);
+					interpolotate_sh(environment0->green_coefficients, environment1->green_coefficients, k_prt_sh_order, t, m_overide_lightprobe[1]);
+					interpolotate_sh(environment0->blue_coefficients, environment1->blue_coefficients, k_prt_sh_order, t, m_overide_lightprobe[2]);
+				}
+			}
+			else
+			{
+				m_overide_sampling = false;
+			}
+		}
+	}
+}
+
 void c_prt_manager::calculate_incident_lighting_new(real_point3d const &position, tag_block const *lighting_environments, real *red, real *green, real *blue, byte order, real_vector3d *bump_direction)
 {
 	structure_lightmap *lightmap = global_structure_lightmap_get();
@@ -377,7 +464,7 @@ bool c_prt_manager::precompute_pca_new(real_point3d const &object_position, prt_
 				real green_sh_local[k_maximum_prt_sh_coefficient_count];
 				real blue_sh_local[k_maximum_prt_sh_coefficient_count];
 
-				m_model_info_new[m_num_of_rendered_models].memory_index = memory_index;
+				m_model_info_new[m_num_of_rendered_models].memory.index = memory_index;
 
 				for (long region_index = 0; region_index < region_count; region_index++)
 				{
@@ -493,7 +580,7 @@ void c_prt_manager::set_constant_registers_new(prt_info const *info, long object
 
 	if (model_index != NONE)
 	{
-		real *transforms = (real *)rasterizer_memory_get(m_model_info_new[model_index].memory_index);
+		real *transforms = (real *)rasterizer_memory_get(m_model_info_new[model_index].memory.index);
 		transforms += m_model_info_new[model_index].region_transform_offsets[region_index];
 
 		long transform_size = info->number_of_clusters * (info->pca_vectors_per_cluster * k_prt_color_channel_count + k_reals_per_vertex_register);
@@ -539,7 +626,7 @@ bool c_prt_manager::sample_prt_lighting(long object_index, long region_index, s_
 		scale_vector3d(radiosity, 0.8f, radiosity);
 
 		real_rgb_color colors[3];
-		real *data = (real *)rasterizer_memory_get(m_model_info_new[rendered_model_index].memory_index);
+		real *data = (real *)rasterizer_memory_get(m_model_info_new[rendered_model_index].memory.index);
 		data += m_model_info_new[rendered_model_index].region_transform_offsets[region_index];
 
 		/* an original bug: compute_pca_new packs info->number_of_clusters clusters, so with fewer than the maximum the second node is read from the wrong place */
