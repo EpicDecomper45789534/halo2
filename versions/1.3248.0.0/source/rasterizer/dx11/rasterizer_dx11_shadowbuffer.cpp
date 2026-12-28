@@ -51,6 +51,14 @@ struct s_shadowbuffer_vertex_shader_constants
 
 static s_shadowbuffer_vertex_shader_constants shadowbuffer_constants;
 
+/* ---------- private code */
+
+/* One shader register at a time, as c_shader_constants copies them. The name is a guess. */
+static inline void copy_shader_constant(real_vector4d const *source, real_vector4d *destination)
+{
+	*(__m128 *)destination = _mm_loadu_ps(&source->i);
+}
+
 /* ---------- public code */
 
 void multiply_vectors(real_vector4d const *a, real_vector4d const *b, real_vector4d *result)
@@ -59,6 +67,142 @@ void multiply_vectors(real_vector4d const *a, real_vector4d const *b, real_vecto
 	result->j = a->j * b->j;
 	result->k = a->k * b->k;
 	result->l = a->l * b->l;
+}
+
+void rasterizer_shadowbuffer_begin(long light_index, light_state const *state, light_definition const *definition, light_geometry const *geometry)
+{
+	if (stencilshadow_control.shadow_mode == _shadow_mode_shadow_buffer)
+	{
+		light_datum *light = NULL;
+
+		if (light_index != NONE)
+		{
+			light = DATUM_GET(light_data, light_index, light_datum);
+		}
+
+		light_falloff_parameters const *falloff = &definition->falloff;
+		light_intermediate_frustum_geometry const *intermediate_frustum = NULL;
+		real near_distance;
+		real light_range;
+		real depth_scale;
+		real desired_resolution = 0.0f;
+		real sqrt_height_scale;
+		real far_width;
+		long resolution_x;
+		long resolution_y;
+		long shadow_buffer_importance = 0;
+		real shadow_buffer_offset_bias = 0.0f;
+
+		match_assert(THIS_FILE, 87, geometry->intermediate.valid);
+		match_assert(THIS_FILE, 88, !light_type_is_spherical(geometry->geometry_type));
+		match_vassert(THIS_FILE, 89, geometry->frustum.height_scale > 0.0f, "light frustum must have > 0 height scale for frustum");
+
+		sqrt_height_scale = sqrt(geometry->frustum.height_scale);
+
+		intermediate_frustum = &geometry->intermediate.frustum;
+		match_assert(THIS_FILE, 94, intermediate_frustum);
+
+		switch (falloff->falloff_geometry)
+		{
+		case _light_falloff_geometry_directional:
+			light_range = intermediate_frustum->cutoff_distance;
+			near_distance = geometry->intermediate.origin_offset;
+			break;
+		case _light_falloff_geometry_spherical:
+			light_range = intermediate_frustum->cutoff_distance;
+			near_distance = 0.0f;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 115);
+		}
+
+		depth_scale = light_range != 0.0f ? (1.0f / light_range) : k_real_min;
+
+		shadowbuffer_constants.light_depth.i = depth_scale * state->forward.i;
+		shadowbuffer_constants.light_depth.j = depth_scale * state->forward.j;
+		shadowbuffer_constants.light_depth.k = depth_scale * state->forward.k;
+		shadowbuffer_constants.light_depth.l = -depth_scale * near_distance;
+		shadowbuffer_constants.light_direction.i = -state->forward.i;
+		shadowbuffer_constants.light_direction.j = -state->forward.j;
+		shadowbuffer_constants.light_direction.k = -state->forward.k;
+		shadowbuffer_constants.light_direction.l = 0.0f;
+
+		if (c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_shadow_casting)->layer_is_empty(_render_layer_shadow_buffer_generate))
+		{
+			shadow_buffer_importance = 2;
+		}
+		else if (global_rasterizer_state.light.shadow_tap_fade > 0.0f && definition->geometry.shadow_tap_bias == _light_shadow_tap_bias_3_tap)
+		{
+			shadow_buffer_importance = 1;
+		}
+		else
+		{
+			shadow_buffer_importance = 0;
+		}
+
+		far_width = geometry->frustum.near_width;
+
+		if (geometry->frustum.field_of_view > 0.0f)
+		{
+			far_width += 2.0f * tangent(geometry->frustum.field_of_view * 0.5f) * light_range;
+		}
+
+		rasterizer_target_get_resolution(_rasterizer_target_shadow_buffer, &resolution_x, &resolution_y);
+
+		if (light && rasterizer_debug_options.shadow_buffer_debug)
+		{
+			char output[256];
+
+			render_debug_string_at_point(&light->lod_sphere_center,
+				csnzprintf(output, sizeof(output), "desired: %d - actual:%d,%d, imp: %d", real_to_long_floor(desired_resolution), resolution_x, resolution_y, shadow_buffer_importance),
+				global_real_argb_grey);
+		}
+
+		global_rasterizer_state.light.importance = (byte)shadow_buffer_importance;
+
+		rasterizer_submit_texture(0, NULL);
+		rasterizer_submit_texture(1, NULL);
+		rasterizer_submit_texture(2, NULL);
+		rasterizer_submit_texture(3, NULL);
+
+		set_real_vector4d(&shadowbuffer_constants.target_size, (real)resolution_x, (real)resolution_y, 16777215.0f, 1.0f);
+		set_real_vector4d(&shadowbuffer_constants.viewport_transform, 1.0f, 1.0f, 0.0f, 0.0f);
+
+		if (shadow_buffer_importance > 0)
+		{
+			shadow_buffer_offset_bias = rasterizer_debug_options.shadow_buffer_blur;
+		}
+
+		shadowbuffer_constants.depth_offset.i = (0.5f + shadow_buffer_offset_bias) / g_shadow_buffer_resolution;
+		shadowbuffer_constants.depth_offset.j = (0.5f - shadow_buffer_offset_bias) / g_shadow_buffer_resolution;
+		shadowbuffer_constants.depth_offset.l = 0.0f;
+
+		{
+			light_geometry_parameters const *parameters = &definition->geometry;
+			real_point3d position;
+			real_vector3d vector;
+			real inverse_falloff;
+
+			point_from_line3d(&state->position, &state->forward, 0.01f, &position);
+			negate_vector3d(&state->forward, &vector);
+			plane3d_from_point_and_normal(&shadowbuffer_constants.near_plane, &position, &vector);
+			scale_vector3d(&shadowbuffer_constants.near_plane.n, 100.0f, &shadowbuffer_constants.near_plane.n);
+			shadowbuffer_constants.near_plane.d = shadowbuffer_constants.near_plane.d * -100.0f;
+
+			inverse_falloff = parameters->frustum.cutoff_distance > parameters->frustum.falloff_distance ? 1.0f / (parameters->frustum.cutoff_distance - parameters->frustum.falloff_distance) : 1000.0f;
+
+			point_from_line3d(&state->position, &state->forward, parameters->frustum.falloff_distance, &position);
+			vector = state->forward;
+			plane3d_from_point_and_normal(&shadowbuffer_constants.far_plane, &position, &vector);
+			scale_vector3d(&shadowbuffer_constants.far_plane.n, inverse_falloff, &shadowbuffer_constants.far_plane.n);
+			shadowbuffer_constants.far_plane.d *= -inverse_falloff;
+		}
+
+		copy_shader_constant(&global_rasterizer_state.light.shadow_buffer_xform_x, &shadowbuffer_constants.gel_projection_u);
+		copy_shader_constant(&global_rasterizer_state.light.shadow_buffer_xform_y, &shadowbuffer_constants.gel_projection_v);
+
+		g_vertex_shader_constants.set(VSH_CONSTANTS__SHADOWBUFFER_START_INDEX, &shadowbuffer_constants, sizeof(shadowbuffer_constants) / sizeof(real_vector4d));
+	}
 }
 
 void rasterizer_shadow_buffer_set_cinematic_shadow_projection(real_rectangle3d const *projected_bounds, real_rectangle2d const *frame_bounds)
