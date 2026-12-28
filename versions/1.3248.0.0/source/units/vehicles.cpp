@@ -2115,17 +2115,15 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 		if (vehicle->vehicle.hover > 0.0f)
 		{
 			real const theta = steering;
-			real omega;
+			real omega = dot_product3d(&vehicle->object.angular_velocity, &vehicle->object.up);
 			real constant_alpha;
-
-			omega = dot_product3d(&vehicle->object.angular_velocity, &vehicle->object.up);
 
 			if (vehicle_definition->vehicle.specific_type == _vehicle_specific_type_ghost ||
 				vehicle_definition->vehicle.specific_type == _vehicle_specific_type_wraith ||
 				vehicle_definition->vehicle.specific_type == _vehicle_specific_type_spectre)
 			{
 				constant_alpha = 1.5f * _pi;
-				omega = (omega + vehicle->object.angular_velocity.k) * 0.5f;
+				omega = (dot_product3d(&vehicle->object.angular_velocity, &vehicle->object.up) + vehicle->object.angular_velocity.k) * 0.5f;
 
 				if ((theta > 0.0f) != (omega > 0.0f))
 				{
@@ -2141,6 +2139,7 @@ void update_alien_scout_physics(long vehicle_index, s_havok_vehicle_physics_inst
 			else
 			{
 				constant_alpha = _pi;
+				omega = dot_product3d(&vehicle->object.angular_velocity, &vehicle->object.up);
 			}
 
 			real desired_omega = (real)SGN(theta) * square_root(2.0f * constant_alpha * fabs(theta));
