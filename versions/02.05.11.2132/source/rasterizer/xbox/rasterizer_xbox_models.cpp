@@ -781,8 +781,7 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 			else if (shader_index != NONE)
 			{
 				_shader_stencilshadow const *stencilshadow= &((shader_stencilshadow const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_stencilshadow))->stencilshadow;
-				real_rgb_color specular_color;
-				real_rgb_color diffuse_color;
+				real_rgb_color specular_colors[2];
 				real diffuse_bloom;
 				real specular_bloom;
 
@@ -809,22 +808,22 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 
 				if (specular_enabled)
 				{
-					diffuse_color= specular_color= global_rasterizer_state.light.constants.specular_color;
-					diffuse_color.red*= stencilshadow->specular_view_perpendicular_color.red * stencilshadow->specular_view_perpendicular_brightness;
-					diffuse_color.green*= stencilshadow->specular_view_perpendicular_color.green * stencilshadow->specular_view_perpendicular_brightness;
-					diffuse_color.blue*= stencilshadow->specular_view_perpendicular_color.blue * stencilshadow->specular_view_perpendicular_brightness;
-					specular_color.red*= stencilshadow->specular_view_parallel_color.red * stencilshadow->specular_view_parallel_brightness;
-					specular_color.green*= stencilshadow->specular_view_parallel_color.green * stencilshadow->specular_view_parallel_brightness;
-					specular_color.blue*= stencilshadow->specular_view_parallel_color.blue * stencilshadow->specular_view_parallel_brightness;
+					specular_colors[0]= specular_colors[1]= global_rasterizer_state.light.constants.specular_color;
+					specular_colors[0].red*= stencilshadow->specular_view_perpendicular_color.red * stencilshadow->specular_view_perpendicular_brightness;
+					specular_colors[0].green*= stencilshadow->specular_view_perpendicular_color.green * stencilshadow->specular_view_perpendicular_brightness;
+					specular_colors[0].blue*= stencilshadow->specular_view_perpendicular_color.blue * stencilshadow->specular_view_perpendicular_brightness;
+					specular_colors[1].red*= stencilshadow->specular_view_parallel_color.red * stencilshadow->specular_view_parallel_brightness;
+					specular_colors[1].green*= stencilshadow->specular_view_parallel_color.green * stencilshadow->specular_view_parallel_brightness;
+					specular_colors[1].blue*= stencilshadow->specular_view_parallel_color.blue * stencilshadow->specular_view_parallel_brightness;
 				}
 				else
 				{
-					diffuse_color= *global_real_rgb_black;
-					specular_color= *global_real_rgb_black;
+					specular_colors[0]= *global_real_rgb_black;
+					specular_colors[1]= *global_real_rgb_black;
 				}
 
-				IDirect3DDevice8_SetVertexData4f(global_d3d_device, 10, diffuse_color.red, diffuse_color.green, diffuse_color.blue, diffuse_bloom);
-				IDirect3DDevice8_SetVertexData4f(global_d3d_device, 11, specular_color.red, specular_color.green, specular_color.blue, specular_bloom);
+				IDirect3DDevice8_SetVertexData4f(global_d3d_device, 10, specular_colors[0].red, specular_colors[0].green, specular_colors[0].blue, diffuse_bloom);
+				IDirect3DDevice8_SetVertexData4f(global_d3d_device, 11, specular_colors[1].red, specular_colors[1].green, specular_colors[1].blue, specular_bloom);
 				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, indices, index_count, shader_index_new);
 			}
 		}
@@ -2416,6 +2415,7 @@ bool rasterizer_submit_geometry_section(geometry_section const *section, geometr
 			12,
 			12,
 			rasterizer_vertex_get_declaration(1));
+		vertex_buffer_count++;
 	}
 	else if (section->vertex_buffers_OLD[_geometry_vertex_buffer_position].count > 0)
 	{

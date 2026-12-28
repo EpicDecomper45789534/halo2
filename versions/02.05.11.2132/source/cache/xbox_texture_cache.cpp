@@ -445,6 +445,7 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 		if (texture_cache_debug_options.force_low_detail && hardware_format)
 		{
 			/* the low detail texture is all that is needed */
+			goto done;
 		}
 		else
 		{
@@ -498,6 +499,7 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 		}
 	}
 
+done:
 	return hardware_format;
 }
 

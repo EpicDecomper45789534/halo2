@@ -537,7 +537,10 @@ void rasterizer_sun_glow_draw(rasterizer_lens_flare_submit_parameters const *fla
 		brightness= PIN((cosine_angle - 0.70710677f) / (1.0f - 0.70710677f), 0.0f, 1.0f);
 		point_from_line3d(&global_window_parameters.camera.position, &eye_to_corona_vector, global_window_parameters.camera.z_far / cosine_angle, &position);
 
-		if (rasterizer_widget_project_billboard(&position, &center, flare->definition->occlusion_radius, &axes))
+		/* Local function pointer keeps VC 7.0 from assuming center/axes do not escape. */
+		bool (*const project_billboard)(real_point3d const *, real_vector4d *, real, real_vector2d *)= rasterizer_widget_project_billboard;
+
+		if (project_billboard(&position, &center, flare->definition->occlusion_radius, &axes))
 		{
 			real_rectangle2d bounds;
 			real_rectangle2d screen_bounds;

@@ -1314,6 +1314,7 @@ static long actor_perception_unit_from_swarm(long actor_index, actor_position_da
 {
 	actor_datum *swarm_actor = actor_get(swarm_actor_index);
 	long best_unit_index = NONE;
+	real_point3d const *body_position = &sense_position->body_position;
 
 	match_assert(THIS_FILE, 1542, swarm_actor->meta.swarm);
 
@@ -1326,7 +1327,7 @@ static long actor_perception_unit_from_swarm(long actor_index, actor_position_da
 		for (index = 0; index < swarm->unit_count; index++)
 		{
 			swarm_component_datum *component = swarm_component_get(swarm->component_indices[index]);
-			real dist_sq = distance_squared3d(&component->position, &sense_position->body_position);
+			real dist_sq = distance_squared3d(&component->position, body_position);
 
 			if (TEST_FLAG(component->flags, _swarm_component_attached_to_unit_bit))
 			{
@@ -1361,7 +1362,7 @@ static long actor_perception_unit_from_swarm(long actor_index, actor_position_da
 			real dist_sq;
 
 			object_get_origin(unit_index, &unit_position);
-			dist_sq = distance_squared3d(&unit_position, &sense_position->body_position);
+			dist_sq = distance_squared3d(&unit_position, body_position);
 
 			if (unit_index == existing_unit_index)
 			{

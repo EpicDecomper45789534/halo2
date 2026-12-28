@@ -2544,7 +2544,7 @@ static bool weapon_set_state(long weapon_index, long new_state, bool immediate)
 	{
 		bool notify_unit = true;
 
-		if (weapon->object.animation.valid_graph())
+		if (weapon && weapon->object.animation.valid_graph())
 		{
 			string_id animation_identifier = _string_id_invalid;
 

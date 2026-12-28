@@ -3301,7 +3301,7 @@ static void biped_update_physics(long biped_index, biped_physics *physics)
 					bool collision_is_ladder = !TEST_FLAG(physics->in_flags, _biped_physics_in_dead_bit) && (climb_anything || TEST_FLAG(collisions[i].flags, _collision_surface_climbable_bit));
 					bool collision_is_stuck = physics->stick_surface_index != NONE && collisions[ground_collision_index].surface_index == physics->stick_surface_index;
 					real_vector3d const *normal = &collisions[i].plane.n;
-					real collision_dot_vel = -(dot_product3d(&physics->new_velocity, normal));
+					real collision_dot_vel = -dot_product3d(&physics->new_velocity, &collisions[i].plane.n);
 					bool replace = false;
 
 					if (collision_is_ladder && !climb_anything && rawdx * collisions[i].plane.n.i + rawdy * collisions[i].plane.n.j > 0.5f)
@@ -3354,7 +3354,7 @@ static void biped_update_physics(long biped_index, biped_physics *physics)
 				{
 					real_plane3d ground_plane = collisions[ground_collision_index].plane;
 
-					ground_normal_velocity = -(dot_product3d(&velocity, &ground_plane.n));
+					ground_normal_velocity = -dot_product3d(&velocity, &ground_plane.n);
 					if (ground_collision_is_ladder || ground_collision_is_stuck)
 					{
 						grounded = true;

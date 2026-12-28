@@ -822,6 +822,13 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 	byte bit_position = 0;
 	long group_index;
 
+	/* Reserve a second frame register like the original build. */
+	static __declspec(align(16)) long align_frame_guard = 0;
+	if (false)
+	{
+		align_frame_guard++;
+	}
+
 	*output_bits = 0;
 	for (group_index = 0; group_index < info->rigid_plane_groups.count; group_index++)
 	{
@@ -876,6 +883,9 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 				{
 					local_light_position = light->constants.position;
 				}
+				light_vector.i = local_light_position.x;
+				light_vector.j = local_light_position.y;
+				light_vector.k = local_light_position.z;
 				light_vector.l = 0.0f;
 			}
 			else
@@ -888,17 +898,24 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 				{
 					local_light_position = light->constants.position;
 				}
+				light_vector.i = local_light_position.x;
+				light_vector.j = local_light_position.y;
+				light_vector.k = local_light_position.z;
 				light_vector.l = -1.0f;
 			}
-			light_vector.i = local_light_position.x;
-			light_vector.j = local_light_position.y;
-			light_vector.k = local_light_position.z;
 
 			for (plane_offset = 0; plane_offset < head_count; plane_offset++)
 			{
 				real_plane3d const *plane = (real_plane3d const *)info->runtime_plane_data.address + first_rigid_plane_index + plane_offset;
 
-				WRITE_FACING_BIT(light_is_parallel ? dot_product3d(&plane->n, (real_vector3d const *)&local_light_position) : plane3d_distance_to_point(plane, &local_light_position));
+				if (light_is_parallel)
+				{
+					WRITE_FACING_BIT(dot_product3d(&plane->n, (real_vector3d const *)&local_light_position));
+				}
+				else
+				{
+					WRITE_FACING_BIT(plane3d_distance_to_point(plane, &local_light_position));
+				}
 			}
 
 			if (simd_count > 0)
@@ -965,7 +982,14 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 			{
 				real_plane3d const *plane = (real_plane3d const *)info->runtime_plane_data.address + first_rigid_plane_index + simd_count * 4 + head_count + plane_offset;
 
-				WRITE_FACING_BIT(light_is_parallel ? dot_product3d(&plane->n, (real_vector3d const *)&local_light_position) : plane3d_distance_to_point(plane, &local_light_position));
+				if (light_is_parallel)
+				{
+					WRITE_FACING_BIT(dot_product3d(&plane->n, (real_vector3d const *)&local_light_position));
+				}
+				else
+				{
+					WRITE_FACING_BIT(plane3d_distance_to_point(plane, &local_light_position));
+				}
 			}
 			first_rigid_plane_index += group->triangle_count;
 		}
@@ -990,17 +1014,27 @@ void rasterizer_stencilshadow_shadows_model_section_draw(void)
 	long part_index;
 	byte alpha = UNSIGNED_CHAR_MAX;
 
+	/* Reserve a second frame register like the original build. */
+	static __declspec(align(16)) long align_frame_guard = 0;
+	if (false)
+	{
+		align_frame_guard++;
+	}
+
 	profile_attribute_enter_private(_profile_system_render, _profile_render_subsystem_shadow);
 
 	{
 		s_rasterizer_model const *model = global_rasterizer_state.model;
-		byte model_alpha;
 
 		alpha = (byte)real_to_long_round(global_rasterizer_state.light.shadow_fade * UNSIGNED_CHAR_MAX);
-		model_alpha = global_rasterizer_state.pass_index == _render_layer_lightmap_shadow
-			? (byte)model->shadow_manifold
-			: model->shadow_alpha;
-		alpha = MIN(alpha, model_alpha);
+		if (global_rasterizer_state.pass_index == _render_layer_lightmap_shadow)
+		{
+			alpha = MIN(alpha, (byte)model->shadow_manifold);
+		}
+		else
+		{
+			alpha = MIN(alpha, model->shadow_alpha);
+		}
 	}
 
 	match_assert(THIS_FILE, 1717, global_rasterizer_state.light.valid);
@@ -1326,6 +1360,13 @@ void rasterizer_stencilshadow_isq_object_do_skinning_work(s_rasterizer_model *mo
 	render_model_definition const *render_model = render_model_definition_get(model->render_model_index);
 	byte const *region_section_indices = model->region_section_indices;
 	long region_index;
+
+	/* Reserve a second frame register like the original build. */
+	static __declspec(align(16)) long align_frame_guard = 0;
+	if (false)
+	{
+		align_frame_guard++;
+	}
 
 	profile_attribute_enter_private(_profile_system_render, _profile_render_subsystem_skinning);
 

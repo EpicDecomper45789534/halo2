@@ -313,7 +313,7 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 	global_rasterizer_state.light.brightness = state->brightness;
 	global_rasterizer_state.light.bloom = rasterizer_debug_options.pad3_scale + state->bloom - 1.0f;
 	global_rasterizer_state.light.type = geometry->geometry_type;
-	global_rasterizer_state.light.debug_name = light == NULL ? NULL : tag_name_strip_path(tag_get_name(light->definition_index));
+	global_rasterizer_state.light.debug_name = light == NULL ? "fake light" : tag_name_strip_path(tag_get_name(light->definition_index));
 
 	match_assert(THIS_FILE, 457, light_geometry_is_valid(global_rasterizer_state.light.debug_name, light_definition, geometry));
 

@@ -246,9 +246,8 @@ void vehicle_update_control_direct_turn(long vehicle_index)
 		{
 			real stick_x = gamepad->sticks[_gamepad_stick_right].x * (1.0f / SHORT_MAX);
 			real turn_sign = stick_x >= 0.0f ? 1.0f : -1.0f;
-			real new_steering = pow(fabs(stick_x), non_linear_turning) * turn_sign;
 
-			steering = new_steering;
+			steering = pow(fabs(stick_x), non_linear_turning) * turn_sign;
 			if (steering < 0.0f)
 			{
 				match_assert(THIS_FILE, 274, vehicle_definition->vehicle.turn.minimum_position < 0.f);
@@ -1173,8 +1172,7 @@ static void update_human_plane_physics(long vehicle_index, powered_mass_point_da
 		real_vector3d desired_angular_velocity;
 		real torque;
 
-		forward2d.i = desired_forward.i;
-		forward2d.j = desired_forward.j;
+		forward2d = *(real_vector2d const *)&desired_forward;
 		velocity2d = *(real_vector2d const *)&vehicle->object.translational_velocity;
 		yaw = cross_product2d(&forward2d, &velocity2d) * heading_scale / fabs(vehicle_definition->vehicle.speed.maximum_forward_speed);
 		yaw_vectors(&desired_up, &desired_forward, (sine(yaw)), (cosine(yaw)));

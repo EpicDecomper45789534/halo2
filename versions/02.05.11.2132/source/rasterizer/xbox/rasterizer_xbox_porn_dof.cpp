@@ -324,21 +324,27 @@ static void filter_copy(
 	parameters.destination= destination;
 	parameters.source_scale= source_scale;
 	parameters.destination_scale= destination_scale;
-	parameters.color0= color0;
 	parameters.skip_filter= skip_filter;
+	parameters.color0= color0;
 	parameters.color1= color1;
 	parameters.color2= color2;
 	parameters.color3= color3;
-	set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
+	real y1= global_window_parameters.camera.viewport_bounds.y1;
+	real y0= global_window_parameters.camera.viewport_bounds.y0;
+	real x1= global_window_parameters.camera.viewport_bounds.x1;
+	real x0= global_window_parameters.camera.viewport_bounds.x0;
 	switch (mode)
 	{
 		case 0:
+			set_real_rectangle2d(&bounds, x0, x1, y0, y1);
 			setup= filter_copy_pass_setup;
 			break;
 		case 1:
+			set_real_rectangle2d(&bounds, x0, x1, y0, y1);
 			setup= bloom_extract_pass_setup;
 			break;
 		default:
+			set_real_rectangle2d(&bounds, x0, x1, y0, y1);
 			setup= bloom_composite_pass_setup;
 			break;
 	}

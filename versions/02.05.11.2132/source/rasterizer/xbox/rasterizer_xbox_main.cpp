@@ -1856,7 +1856,6 @@ void rasterizer_set_target(short rasterizer_target, short mipmap_index, bool zbu
 		break;
 	default:
 		match_vassert(THIS_FILE, 2601, false, "### ERROR unsupported rasterizer target");
-		break;
 	}
 	rasterizer_submit_render_target(d3d_surface, zbuffer ? d3d_surface_z : NULL, primary);
 	if (true)

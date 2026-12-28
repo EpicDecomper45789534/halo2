@@ -263,7 +263,7 @@ bool render_layer_begin(long layer)
 			result = render_layer_texaccum(true);
 			break;
 		case _render_layer_lightmap_indirect:
-			result = render_layer_lightmap(true);
+			render_layer_lightmap(true);
 			break;
 		case _render_layer_lightmap_shadow:
 			result = render_layer_lightmap_shadow(true);
@@ -272,6 +272,7 @@ bool render_layer_begin(long layer)
 			result = render_layer_lightmap_diffuse(true);
 			break;
 		case _render_layer_lightmap_specular:
+			result = true;
 			break;
 		case _render_layer_self_illumination:
 			result = render_layer_self_illumination(true);
@@ -298,7 +299,7 @@ bool render_layer_begin(long layer)
 			result = render_layer_lightaccum_specular(true);
 			break;
 		case _render_layer_overlay:
-			result = render_layer_overlay(true);
+			render_layer_overlay(true);
 			break;
 		case _render_layer_transparent:
 			result = render_layer_transparent(true);
@@ -310,7 +311,7 @@ bool render_layer_begin(long layer)
 			result = render_layer_error_report(true);
 			break;
 		case _render_layer_debug_view:
-			result = render_layer_debug_view(true);
+			render_layer_debug_view(true);
 			break;
 #else // _XBOX
 		case _render_layer_texaccum:

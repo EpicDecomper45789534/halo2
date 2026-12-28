@@ -3121,42 +3121,28 @@ static bool unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 		long state_name = died ? _string_id_landing_dead : _string_id_h_ping;
 		bool interrupt;
 
-		if (died)
+		if (died && unit->object.type == _object_type_biped)
 		{
-			if (unit->object.type == _object_type_biped)
+			biped_datum *biped = biped_get(unit_index);
+			biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+
+			if (TEST_FLAG(biped->biped.flags, _biped_airborne_bit) && !TEST_FLAG(biped_definition->biped.flags, _biped_has_no_dying_airborne_bit))
 			{
-				biped_datum *biped = biped_get(unit_index);
-				biped_definition *biped_definition = biped_definition_get(biped->definition_index);
-
-				if (TEST_FLAG(biped->biped.flags, _biped_airborne_bit) && !TEST_FLAG(biped_definition->biped.flags, _biped_has_no_dying_airborne_bit))
-				{
-					state_name = _string_id_airborne_dead;
-				}
+				state_name = _string_id_airborne_dead;
 			}
-
-			interrupt = true;
 		}
-		else
+
+		interrupt = false;
+
+		if (!died && (TEST_FLAG(unit->object.damage_flags, _object_dead_bit) || unit->object.parent_object_index != NONE))
 		{
 			interrupt = false;
-
-			if (!TEST_FLAG(unit->object.damage_flags, _object_dead_bit) &&
-				unit->object.parent_object_index == NONE)
-			{
-				if (unit_animation_state_interruptable(unit_index, state_name))
-				{
-					interrupt = true;
-				}
-				else if (unit->object.animation.get_state_name() == _string_id_h_ping)
-				{
-					real frame_time = unit->object.animation.get_frame_time();
-
-					if (frame_time > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks)
-					{
-						interrupt = true;
-					}
-				}
-			}
+		}
+		else if (died ||
+			unit_animation_state_interruptable(unit_index, state_name) ||
+			unit->object.animation.get_state_name() == _string_id_h_ping && unit->object.animation.get_frame_time() > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks)
+		{
+			interrupt = true;
 		}
 
 		if (interrupt)
@@ -3196,10 +3182,8 @@ static bool unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 
 					if (TEST_FLAG(unit_definition->unit.flags, _unit_is_destroyed_after_dying_bit))
 					{
-						object_destroy(unit_index);
+						unit_destroy(unit_index);
 					}
-
-					unit_test_spawning(unit_index);
 
 					result = true;
 				}
@@ -3345,7 +3329,7 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 #endif
 
 		{
-			real recent_damage = unit->object.recent_body_damage + unit->object.recent_shield_damage;
+			real recent_damage = (unit->object.recent_body_damage + unit->object.recent_shield_damage);
 
 			if (recent_damage > 0.0f)
 			{

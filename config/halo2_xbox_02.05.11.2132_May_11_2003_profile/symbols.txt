@@ -1611,3 +1611,32 @@ _communication_player_rating_low_priority = 0x002ADFC4 ai_communication.obj size
 # rasterizer_primitive.obj
 
 # rasterizer_profile.obj
+
+# Step 1.1: exact render_visible_light size + colliding integer/color mask constants
+?render_visible_light@@3Urender_visible_light_globals@@A = 0x007CEA40 render_visibility.obj size:0x4BE80
+constant 0x007F00FF hud_unit.obj
+constant 0x007FFFFF breakable_surfaces.obj
+constant 0x007FFFFF draw_string.obj
+constant 0x007FFFFF hud_draw.obj
+constant 0x007FFFFF hud_weapon.obj
+constant 0x007FFFFF model_animations.obj
+constant 0x007FFFFF render_lod.obj
+constant 0x007FFFFF sound_dsound_xbox.obj
+constant 0x007FFFFF tif_lzw.obj
+constant 0x007FFFFF units.obj
+constant 0x00800000 breakable_surfaces.obj
+constant 0x00800000 draw_string.obj
+constant 0x00800000 hud_draw.obj
+constant 0x00800000 hud_weapon.obj
+constant 0x00800000 model_animations.obj
+constant 0x00800000 render_lod.obj
+constant 0x00800000 units.obj
+
+# havok.obj
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# units.obj
+?profile_section_unit_damage_aftermath@?1??unit_damage_aftermath@@YIXJPAUdamage_data@@KMMF@Z@4Uprofile_section@@A = 0x002DCC20 units.obj size:0x5F8
