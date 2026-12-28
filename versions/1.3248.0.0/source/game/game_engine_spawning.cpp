@@ -575,29 +575,33 @@ void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone, real *
 			if (spawn_data->dynamic_spawn_lower_height == 0.0f)
 			{
 				match_assert(THIS_FILE, 364, runtime_data);
-				*lower_height = fabs(runtime_data->dynamic_spawn_lower_height);
+				double height = fabs(runtime_data->dynamic_spawn_lower_height);
+
+				*lower_height = height;
 			}
 			else
 			{
-				*lower_height = fabs(spawn_data->dynamic_spawn_lower_height);
+				double height = fabs(spawn_data->dynamic_spawn_lower_height);
+
+				*lower_height = height;
 			}
 		}
 		else
 		{
 			match_assert(THIS_FILE, 374, runtime_data);
-			*lower_height = fabs(runtime_data->dynamic_spawn_lower_height);
+			double height = fabs(runtime_data->dynamic_spawn_lower_height);
+
+			*lower_height = height;
 		}
 	}
 	else
 	{
-		*lower_height = fabs(spawn_zone->lower_height);
+		double height = fabs(spawn_zone->lower_height);
+
+		*lower_height = height;
 	}
 
-	if (spawn_zone->upper_height != 0.0f)
-	{
-		*upper_height = fabs(spawn_zone->upper_height);
-	}
-	else
+	if (spawn_zone->upper_height == 0.0f)
 	{
 		scenario *scenario = global_scenario_get();
 		s_game_globals *game_globals = scenario_get_game_globals();
@@ -611,18 +615,30 @@ void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone, real *
 			if (spawn_data->dynamic_spawn_upper_height == 0.0f)
 			{
 				match_assert(THIS_FILE, 396, runtime_data);
-				*upper_height = fabs(runtime_data->dynamic_spawn_upper_height);
+				double height = fabs(runtime_data->dynamic_spawn_upper_height);
+
+				*upper_height = height;
 			}
 			else
 			{
-				*upper_height = fabs(spawn_data->dynamic_spawn_upper_height);
+				double height = fabs(spawn_data->dynamic_spawn_upper_height);
+
+				*upper_height = height;
 			}
 		}
 		else
 		{
 			match_assert(THIS_FILE, 406, runtime_data);
-			*upper_height = fabs(runtime_data->dynamic_spawn_upper_height);
+			double height = fabs(runtime_data->dynamic_spawn_upper_height);
+
+			*upper_height = height;
 		}
+	}
+	else
+	{
+		double height = fabs(spawn_zone->upper_height);
+
+		*upper_height = height;
 	}
 }
 
