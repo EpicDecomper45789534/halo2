@@ -139,6 +139,7 @@ struct s_campaign_level_id
 	bool is_built_in_map_id(void) const;
 	bool operator==(s_campaign_level_id const &other) const;
 	bool matches(s_campaign_level_id const &other) const;
+	s_map_and_insertion_point to_pair(void) const;
 	s_map_and_insertion_point to_pair_wrap(void) const;
 };
 static_assert(sizeof(s_campaign_level_id) == 0x10, "s_campaign_level_id");
@@ -788,9 +789,16 @@ s_campaign_runtime_level_definition const *levels_get_runtime_campaign_map(e_cam
 	return result;
 }
 
-bool levels_use_hardcoded_maps(void)
+/* what the functions of this file expand; the name is ours */
+static inline bool use_hardcoded_maps(void)
 {
 	return shell_get_game_engine() != NULL && (scenario_try_and_get_game_globals() == NULL || shell_flag_14());
+}
+
+/* only the search for a path calls it */
+__declspec(noinline) bool levels_use_hardcoded_maps(void)
+{
+	return use_hardcoded_maps();
 }
 
 s_campaign_runtime_level_definition const *levels_get_runtime_level_from_path(wchar_t const *path)
@@ -826,7 +834,7 @@ s_campaign_runtime_level_definition const *levels_get_runtime_level_from_path(wc
 
 s_campaign_level_id levels_get_campaign_id_from_path(wchar_t const *path)
 {
-	if (levels_use_hardcoded_maps())
+	if (use_hardcoded_maps())
 	{
 		for (s_level_constant const &entry : k_level_constants)
 		{
@@ -880,7 +888,7 @@ s_campaign_level_id levels_get_map_id_from_path(wchar_t const *path)
 {
 	s_campaign_level_id result = *reinterpret_cast<s_campaign_level_id const *>(&k_empty_map_id);
 
-	if (levels_use_hardcoded_maps())
+	if (use_hardcoded_maps())
 	{
 		for (s_level_constant const &entry : k_level_constants)
 		{
@@ -979,7 +987,7 @@ e_map_id levels_get_campaign_next_map_id(e_campaign_id campaign_id, e_map_id map
 	s_runtime_levels_definition const *runtime_level_definitions = runtime_get_level_definitions();
 	e_map_id next_map_id = _map_id_none;
 
-	if (levels_use_hardcoded_maps() && campaign_id == _campaign_id_default)
+	if (use_hardcoded_maps() && campaign_id == _campaign_id_default)
 	{
 		long next_hardcoded_level_index = NONE;
 
@@ -1036,7 +1044,7 @@ e_map_id levels_get_campaign_highest_map_id(e_campaign_id campaign_id)
 	e_map_id result = _map_id_none;
 	bool found = false;
 
-	if (levels_use_hardcoded_maps() && campaign_id == _campaign_id_default)
+	if (use_hardcoded_maps() && campaign_id == _campaign_id_default)
 	{
 		for (s_level_constant const &entry : k_level_constants)
 		{
@@ -1071,7 +1079,7 @@ s_campaign_level_id levels_get_default_multiplayer_map_id(void)
 {
 	s_campaign_level_id result = *reinterpret_cast<s_campaign_level_id const *>(&k_empty_map_id);
 
-	if (levels_use_hardcoded_maps())
+	if (use_hardcoded_maps())
 	{
 		for (s_level_constant const &entry : k_level_constants)
 		{
@@ -1786,6 +1794,77 @@ bool levels_get_campaign_id_for_scenario(char const *scenario, s_campaign_level_
 
 	*out_campaign_id = campaign_id;
 	return campaign_id.is_valid_wrap();
+}
+
+/* the name is ours */
+static inline char const *levels_get_multiplayer_path(s_campaign_level_id const &map_id)
+{
+	if (levels_use_hardcoded_maps())
+	{
+		long mcc_map_id = map_id.to_pair().map_id;
+
+		for (s_level_constant const &entry : k_level_constants)
+		{
+			if (mcc_map_id == entry.mcc_map_id)
+			{
+				return entry.scenario_path;
+			}
+		}
+	}
+
+	s_multiplayer_ui_level_definition const *level_data = levels_get_multiplayer_ui_level(&map_id);
+
+	return level_data != NULL ? level_data->scenario_file : NULL;
+}
+
+char const *levels_get_path(s_halo_guid const &campaign_id, s_halo_guid const &map_id)
+{
+	s_campaign_level_id const &level_id = reinterpret_cast<s_campaign_level_id const &>(map_id);
+	char const *path = NULL;
+
+	if (level_id == *reinterpret_cast<s_campaign_level_id const *>(&k_shell_special_map_id))
+	{
+		return k_main_menu_scenario_tag;
+	}
+
+	if (!level_id.is_built_in_map_id() && level_id.is_valid_wrap())
+	{
+		if (reinterpret_cast<s_mcc_map_id const &>(campaign_id).is_valid())
+		{
+			path = find_level_path_by_id(g_level_globals.campaign_levels, &level_id);
+		}
+		else
+		{
+			path = find_level_path_by_id(g_level_globals.multiplayer_levels, &level_id);
+
+			if (path == NULL)
+			{
+				path = find_level_path_by_id(g_level_globals.campaign_levels, &level_id);
+			}
+		}
+	}
+	else if (level_id.is_built_in_map_id())
+	{
+		if (reinterpret_cast<s_campaign_level_id const &>(campaign_id).is_null())
+		{
+			path = levels_get_multiplayer_path(level_id);
+		}
+		else
+		{
+			s_campaign_runtime_level_definition const *level_data = levels_get_runtime_campaign_map(campaign_id_from_guid(campaign_id), (e_map_id)legacy_map_id_from_guid(map_id));
+
+			if (level_data != NULL)
+			{
+				path = level_data->scenario_file;
+			}
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1804, false);
+	}
+
+	return path;
 }
 
 char *levels_get_path_copy(s_campaign_level_id const *campaign_id, s_campaign_level_id const *map_id, char *path, long maximum_characters)
