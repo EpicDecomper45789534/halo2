@@ -183,13 +183,14 @@ struct s_shader_submit_state
 	void set_state(long texture_stage, long state, unsigned long value) const;
 	void build_pixel_shader(long hack_pixel_shader_index, D3DPIXELSHADERDEF *result) const;
 	void set_pixel_shader(long hack_pixel_shader_index, D3DPIXELSHADERDEF const *pixel_shader) const;
+	void set_pixel_shader_program(D3DPIXELSHADERDEF const *pixel_shader) const;
 };
 
 /* ---------- external declarations (pending header updates) */
 
 extern real_vector4d const *global_zero_vector4d;
 
-extern void __stdcall rasterizer_profile_insert_marker(char const *text, real_argb_color const *color);
+extern void __stdcall rasterizer_shader_insert_profile_marker(char const *text, real_argb_color const *color);
 
 /* ---------- globals */
 
@@ -260,6 +261,27 @@ static void shader_setup_submit_ps_constants(bool all);
 
 /* ---------- public code */
 
+s_shader_postprocess_definition_flat const *shader_setup_get_postprocess_definition(long shader_index, long global_lighting_model_index)
+{
+	switch (tag_get_group_tag(shader_index))
+	{
+	case SHADER_DEFINITION_TAG:
+		{
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			return TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_definition_flat);
+		}
+	case PARTICLE_DEFINITION_TAG:
+		{
+			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
+			return (s_shader_postprocess_definition_flat const *)particle_definition->get_postprocess_definition(global_lighting_model_index);
+		}
+	default:
+		match_unreachable(THIS_FILE, 0);
+	}
+
+	return NULL;
+}
+
 real shader_setup_compute_mipmap_lod(short bitmap_size, real texture_scale, real projected_size)
 {
 	real const maximum_lod = 4.0f;
@@ -276,317 +298,7 @@ real shader_setup_compute_mipmap_lod(short bitmap_size, real texture_scale, real
 	return lod;
 }
 
-long shader_setup_get_global_lighting_model_index(long shader_index, long lighting_model_index)
-{
-	switch (tag_get_group_tag(shader_index))
-	{
-	case SHADER_DEFINITION_TAG:
-		{
-			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-			return *TAG_BLOCK_GET_ELEMENT(&shader->lighting_model_indices, lighting_model_index, long);
-		}
-	case PARTICLE_DEFINITION_TAG:
-		{
-			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
-			return particle_definition->get_global_lighting_model_index(lighting_model_index);
-		}
-	default:
-		match_unreachable(THIS_FILE, 855);
-	}
-
-	return NONE;
-}
-
-void shader_setup_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, s_shader_submit_state *state)
-{
-	static profile_section profile_section_shader_submit = { "shader_submit", NONE, true };
-
-	profile_enter(profile_section_shader_submit);
-
-	s_shader_postprocess_definition_flat const *postprocess_definition = shader_setup_get_postprocess_definition(shader_index, global_lighting_model_index);
-	s_shader_postprocess_tag_block_index const *layer = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_tag_block_index);
-	s_shader_postprocess_pass_flat const *pass = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->passes, layer->start_index + pass_index, s_shader_postprocess_pass_flat);
-	s_shader_postprocess_implementation_flat const *postprocess_implementation = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->implementations, pass->first_implementation + implementation_index, s_shader_postprocess_implementation_flat);
-	s_shader_pass_definition const *pass_definition = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->shader_pass.index);
-	s_shader_pass_postprocess_implementation_flat const *pass_implementation = (s_shader_pass_postprocess_implementation_flat const *)((byte const *)pass_definition->postprocess_implementations.address + implementation_index * sizeof(s_shader_pass_postprocess_implementation_flat));
-
-	g_shader_index = shader_index;
-	g_shader_pass_index = pass->shader_pass.index;
-	g_implementation_index = implementation_index;
-	g_postprocess_definition = postprocess_definition;
-	g_postprocess_implementation = postprocess_implementation;
-	g_pass_implementation = pass_implementation;
-	g_submit_state = state;
-
-	switch (tag_get_group_tag(shader_index))
-	{
-	case SHADER_DEFINITION_TAG:
-		{
-			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-			g_shader_parameters = &shader->parameters;
-		}
-		break;
-	case PARTICLE_DEFINITION_TAG:
-		{
-			c_particle_definition *particle_definition = c_particle_definition::get_modifiable(shader_index);
-			g_shader_parameters = particle_definition->get_shader_parameters();
-		}
-		break;
-	default:
-		match_unreachable(THIS_FILE, 0);
-	}
-
-	g_vs_Vn_constant_count = pass_implementation->vs_Vn_constants.count;
-	g_vs_Cn_constant_count = pass_implementation->vs_Cn_constants.count;
-	g_state_count = pass_implementation->states.count;
-
-	g_postprocess_vs_Vn_constant_count = postprocess_implementation->vs_Vn_constants.count;
-	g_postprocess_vs_Cn_constant_count = postprocess_implementation->vs_Cn_constants.count;
-	g_postprocess_ps_constant_count = postprocess_implementation->ps_constants.count;
-	g_postprocess_texture_count = postprocess_implementation->textures.count;
-	g_postprocess_override_state_count = postprocess_implementation->override_states.count;
-
-	if (g_postprocess_vs_Vn_constant_count != 0)
-	{
-		g_postprocess_vs_Vn_constants = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->vs_constants, postprocess_implementation->vs_Vn_constants.start_index, s_shader_postprocess_vs_constant_flat);
-	}
-	else
-	{
-		g_postprocess_vs_Vn_constants = NULL;
-	}
-
-	if (g_postprocess_vs_Cn_constant_count != 0)
-	{
-		g_postprocess_vs_Cn_constants = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->vs_constants, postprocess_implementation->vs_Cn_constants.start_index, s_shader_postprocess_vs_constant_flat);
-	}
-	else
-	{
-		g_postprocess_vs_Cn_constants = NULL;
-	}
-
-	if (g_postprocess_ps_constant_count != 0)
-	{
-		g_postprocess_ps_constants = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->ps_constants, postprocess_implementation->ps_constants.start_index, s_shader_postprocess_ps_constant_flat);
-	}
-	else
-	{
-		g_postprocess_ps_constants = NULL;
-	}
-
-	if (g_postprocess_texture_count != 0)
-	{
-		g_postprocess_textures = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->textures, postprocess_implementation->textures.start_index, s_shader_postprocess_texture_flat);
-	}
-	else
-	{
-		g_postprocess_textures = NULL;
-	}
-
-	if (g_postprocess_override_state_count != 0)
-	{
-		g_postprocess_override_states = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->override_states, postprocess_implementation->override_states.start_index, s_shader_postprocess_state_flat);
-	}
-	else
-	{
-		g_postprocess_override_states = NULL;
-	}
-
-	g_postprocess_overlay_count = postprocess_implementation->overlays.count;
-
-	if (g_postprocess_overlay_count != 0)
-	{
-		g_postprocess_overlays = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->overlays, postprocess_implementation->overlays.start_index, s_shader_postprocess_overlay_flat);
-	}
-	else
-	{
-		g_postprocess_overlays = NULL;
-	}
-
-	csmemset(g_submit_state->vs_Vn_set, 0, g_vs_Vn_constant_count);
-	csmemset(g_submit_state->vs_Cn_set, 0, g_vs_Cn_constant_count);
-	csmemset(g_submit_state->ps_set, 0, sizeof(g_submit_state->ps_set));
-	csmemset(g_submit_state->state_set, 0, g_state_count);
-
-	bool new_pass = false;
-
-	if (g_submit_state->shader_pass_index == g_shader_pass_index &&
-		g_submit_state->implementation_index == g_implementation_index &&
-		!g_submit_state->force_reset)
-	{
-		if (g_submit_state->shader_index == g_shader_index &&
-			!g_submit_state->force_resubmit)
-		{
-			rasterizer_profile_insert_marker("resubmit shader", global_real_argb_green);
-
-			if (g_postprocess_implementation->vs_Vn_constants.animated_count > 0)
-			{
-				shader_setup_submit_vs_Vn_constants(false);
-			}
-
-			if (g_postprocess_implementation->vs_Cn_constants.animated_count > 0)
-			{
-				bool dirty[k_vs_Cn_constant_count];
-				real_vector4d values[k_vs_Cn_constant_count];
-
-				csmemset(dirty, 0, g_vs_Cn_constant_count);
-
-				if (shader_setup_fill_vs_Cn_constants(false, values, dirty) > 0)
-				{
-					g_submit_state->set_vs_Cn_constants(
-						g_vs_Cn_constant_count,
-						(char const *)g_pass_implementation->vs_Cn_constants.address,
-						dirty,
-						values);
-				}
-			}
-
-			if (g_postprocess_implementation->ps_constants.animated_count > 0)
-			{
-				shader_setup_submit_ps_constants(false);
-			}
-
-			new_pass = false;
-		}
-		else
-		{
-			rasterizer_profile_insert_marker("submit new shader", global_real_argb_orange);
-
-			if (g_vs_Vn_constant_count > 0)
-			{
-				shader_setup_submit_vs_Vn_constants(true);
-				shader_setup_submit_default_vs_Vn_constants();
-			}
-
-			if (g_vs_Cn_constant_count > 0)
-			{
-				bool dirty[k_vs_Cn_constant_count];
-				real_vector4d values[k_vs_Cn_constant_count];
-
-				csmemset(dirty, 0, g_vs_Cn_constant_count);
-
-				long count = shader_setup_fill_vs_Cn_constants(true, values, dirty);
-				count += shader_setup_fill_default_vs_Cn_constants(dirty, values);
-
-				if (count > 0)
-				{
-					g_submit_state->set_vs_Cn_constants(
-						g_vs_Cn_constant_count,
-						(char const *)g_pass_implementation->vs_Cn_constants.address,
-						dirty,
-						values);
-				}
-			}
-
-			shader_setup_submit_ps_constants(true);
-			shader_setup_submit_default_ps_constants();
-
-			if (g_state_count > 0)
-			{
-				shader_setup_submit_states();
-			}
-
-			new_pass = true;
-		}
-	}
-	else
-	{
-		rasterizer_profile_insert_marker("submit new pass", global_real_argb_red);
-
-		g_submit_state->new_pass = true;
-
-		if (g_vs_Vn_constant_count > 0)
-		{
-			shader_setup_submit_vs_Vn_constants(true);
-			shader_setup_submit_default_vs_Vn_constants();
-		}
-
-		if (g_vs_Cn_constant_count > 0)
-		{
-			bool dirty[k_vs_Cn_constant_count];
-			real_vector4d values[k_vs_Cn_constant_count];
-
-			csmemcpy(values, g_pass_implementation->vs_Cn_constant_data.address, g_vs_Cn_constant_count * sizeof(real_vector4d));
-			csmemset(dirty, 1, g_vs_Cn_constant_count);
-
-			shader_setup_fill_vs_Cn_constants(true, values, dirty);
-
-			g_submit_state->set_vs_Cn_constants(
-				g_vs_Cn_constant_count,
-				(char const *)g_pass_implementation->vs_Cn_constants.address,
-				dirty,
-				values);
-		}
-
-		csmemset(g_submit_state->ps_dirty, 0, sizeof(g_submit_state->ps_dirty));
-
-		if (g_postprocess_ps_constant_count == 0)
-		{
-			if (g_pass_implementation->pixel_shader_type != _pixel_shader_type_data)
-			{
-				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, NULL);
-			}
-			else
-			{
-				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, (D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader);
-			}
-		}
-		else
-		{
-			D3DPIXELSHADERDEF local_pixel_shader;
-
-			if (g_pass_implementation->pixel_shader_type != _pixel_shader_type_data)
-			{
-				g_submit_state->build_pixel_shader(g_pass_implementation->pixel_shader_type, &local_pixel_shader);
-			}
-			else
-			{
-				csmemcpy(&local_pixel_shader, g_pass_implementation->pixel_shader, sizeof(local_pixel_shader));
-			}
-
-			shader_setup_fill_ps_constants(&local_pixel_shader);
-			D3DDevice::SetPixelShaderProgram(&local_pixel_shader);
-		}
-
-		if (g_state_count > 0)
-		{
-			shader_setup_submit_states();
-		}
-
-		new_pass = true;
-	}
-
-	shader_setup_submit_textures(new_pass);
-
-	g_submit_state->shader_pass_index = g_shader_pass_index;
-	g_submit_state->implementation_index = g_implementation_index;
-	g_submit_state->shader_index = g_shader_index;
-	g_submit_state->new_pass = false;
-
-	profile_exit(profile_section_shader_submit);
-}
-
 /* ---------- private code */
-
-s_shader_postprocess_definition_flat const *shader_setup_get_postprocess_definition(long shader_index, long global_lighting_model_index)
-{
-	switch (tag_get_group_tag(shader_index))
-	{
-	case SHADER_DEFINITION_TAG:
-		{
-			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-			return TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_definition_flat);
-		}
-	case PARTICLE_DEFINITION_TAG:
-		{
-			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
-			return (s_shader_postprocess_definition_flat const *)particle_definition->get_runtime_postprocess_layers(global_lighting_model_index);
-		}
-	default:
-		match_unreachable(THIS_FILE, 0);
-	}
-
-	return NULL;
-}
 
 static void shader_setup_submit_default_vs_Vn_constants(void)
 {
@@ -613,10 +325,10 @@ static long shader_setup_fill_default_vs_Cn_constants(bool *dirty, real_vector4d
 		if ((g_submit_state->new_pass || g_submit_state->vs_Cn_dirty[index]) &&
 			!g_submit_state->vs_Cn_set[index])
 		{
-			real_vector4d const *default_values = (real_vector4d const *)g_pass_implementation->vs_Cn_constant_data.address;
+			real_vector4d const *src = &((real_vector4d const *)g_pass_implementation->vs_Cn_constant_data.address)[index];
 
 			dirty[index] = true;
-			values[index] = default_values[index];
+			values[index] = *src;
 			g_submit_state->vs_Cn_dirty[index] = false;
 			count++;
 		}
@@ -752,6 +464,27 @@ static unsigned long shader_setup_evaluate_overlay_override(long extern_index, s
 	}
 
 	return valid_components;
+}
+
+long shader_setup_get_global_lighting_model_index(long shader_index, long lighting_model_index)
+{
+	switch (tag_get_group_tag(shader_index))
+	{
+	case SHADER_DEFINITION_TAG:
+		{
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			return *TAG_BLOCK_GET_ELEMENT(&shader->lighting_model_indices, lighting_model_index, long);
+		}
+	case PARTICLE_DEFINITION_TAG:
+		{
+			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
+			return particle_definition->get_global_lighting_model_index(lighting_model_index);
+		}
+	default:
+		match_unreachable(THIS_FILE, 855);
+	}
+
+	return NONE;
 }
 
 static real shader_setup_get_object_function(string_id name)
@@ -917,6 +650,12 @@ static unsigned long shader_setup_evaluate_overlay_bitmap_xform_animation(long p
 			case _shader_animation_type_bitmap_rotation_angle:
 				rotation_angle = value;
 				break;
+			case _shader_animation_type_bitmap_rotation_axis_x:
+			case _shader_animation_type_bitmap_rotation_axis_y:
+			case _shader_animation_type_bitmap_rotation_axis_z:
+			case _shader_animation_type_value:
+			case _shader_animation_type_color:
+				break;
 			default:
 				match_unreachable(THIS_FILE, 0);
 			}
@@ -979,12 +718,28 @@ static unsigned long shader_setup_evaluate_overlay_bitmap_xform_animation(long p
 			SET_FLAG(valid_components, _shader_component_y_bit, true);
 			SET_FLAG(valid_components, _shader_component_w_bit, true);
 			break;
+		case _shader_component_mask_xyzw_row1_3d_affine_transform:
+		case _shader_component_mask_xyzw_row2_3d_affine_transform:
+		case _shader_component_mask_xyzw_row3_3d_affine_transform:
+			break;
 		default:
 			match_unreachable(THIS_FILE, 0);
 		}
 	}
 
 	return valid_components;
+}
+
+static unsigned long shader_setup_evaluate_overlay_animation(long parameter_index, long component_mask, long animation_type, bool vs_ps, real_vector4d *result)
+{
+	if (animation_type != NONE)
+	{
+		return shader_setup_evaluate_overlay_simple_animation(parameter_index, component_mask, animation_type, vs_ps, result);
+	}
+	else
+	{
+		return shader_setup_evaluate_overlay_bitmap_xform_animation(parameter_index, component_mask, result);
+	}
 }
 
 static unsigned long shader_setup_evaluate_overlays(real_vector4d *result, long overlay_count, s_shader_postprocess_overlay_flat const *overlays, bool vs_ps)
@@ -1027,23 +782,14 @@ static unsigned long shader_setup_evaluate_overlays(real_vector4d *result, long 
 
 			if (overlay->parameter_index != NONE)
 			{
-				s_shader_parameter const *parameter = TAG_BLOCK_GET_ELEMENT(g_shader_parameters, overlay->parameter_index, s_shader_parameter);
-
-				name = parameter->name;
+				name = TAG_BLOCK_GET_ELEMENT(g_shader_parameters, overlay->parameter_index, s_shader_parameter)->name;
 			}
 
 			valid_components |= shader_setup_evaluate_overlay_override(overlay->extern_index, name, overlay->component_mask, shader_animation_type, vs_ps, result);
 		}
 		else
 		{
-			if (shader_animation_type != NONE)
-			{
-				valid_components |= shader_setup_evaluate_overlay_simple_animation(overlay->parameter_index, overlay->component_mask, shader_animation_type, vs_ps, result);
-			}
-			else
-			{
-				valid_components |= shader_setup_evaluate_overlay_bitmap_xform_animation(overlay->parameter_index, overlay->component_mask, result);
-			}
+			valid_components |= shader_setup_evaluate_overlay_animation(overlay->parameter_index, overlay->component_mask, shader_animation_type, vs_ps, result);
 		}
 	}
 
@@ -1066,10 +812,10 @@ static void shader_setup_submit_vs_Vn_constants(bool all)
 
 		if (g_submit_state->new_pass ||
 			!g_submit_state->vs_Vn_dirty[constant->data_index] ||
-			!(realcmp(g_submit_state->vs_Vn_constants[constant->data_index].i, value.i) &&
-			  realcmp(g_submit_state->vs_Vn_constants[constant->data_index].j, value.j) &&
-			  realcmp(g_submit_state->vs_Vn_constants[constant->data_index].k, value.k) &&
-			  realcmp(g_submit_state->vs_Vn_constants[constant->data_index].l, value.l)))
+			!(realcmp(value.i, g_submit_state->vs_Vn_constants[constant->data_index].i) &&
+			  realcmp(value.j, g_submit_state->vs_Vn_constants[constant->data_index].j) &&
+			  realcmp(value.k, g_submit_state->vs_Vn_constants[constant->data_index].k) &&
+			  realcmp(value.l, g_submit_state->vs_Vn_constants[constant->data_index].l)))
 		{
 			g_submit_state->set_vs_Vn_constant(constant->register_index, &value);
 			g_submit_state->vs_Vn_constants[constant->data_index] = value;
@@ -1096,10 +842,10 @@ static long shader_setup_fill_vs_Cn_constants(bool all, real_vector4d *values, b
 
 		if (g_submit_state->new_pass ||
 			!g_submit_state->vs_Cn_dirty[constant->data_index] ||
-			!(realcmp(g_submit_state->vs_Cn_constants[constant->data_index].i, value.i) &&
-			  realcmp(g_submit_state->vs_Cn_constants[constant->data_index].j, value.j) &&
-			  realcmp(g_submit_state->vs_Cn_constants[constant->data_index].k, value.k) &&
-			  realcmp(g_submit_state->vs_Cn_constants[constant->data_index].l, value.l)))
+			!(realcmp(value.i, g_submit_state->vs_Cn_constants[constant->data_index].i) &&
+			  realcmp(value.j, g_submit_state->vs_Cn_constants[constant->data_index].j) &&
+			  realcmp(value.k, g_submit_state->vs_Cn_constants[constant->data_index].k) &&
+			  realcmp(value.l, g_submit_state->vs_Cn_constants[constant->data_index].l)))
 		{
 			values[constant->data_index] = value;
 			dirty[constant->data_index] = true;
@@ -1182,3 +928,272 @@ static void shader_setup_submit_ps_constants(bool all)
 		g_submit_state->ps_dirty[slot] = true;
 	}
 }
+
+void shader_setup_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, s_shader_submit_state *state)
+{
+	static profile_section profile_section_shader_submit = { "shader_submit", NONE, true };
+
+	profile_enter(profile_section_shader_submit);
+
+	s_shader_postprocess_definition_flat const *postprocess_definition = shader_setup_get_postprocess_definition(shader_index, global_lighting_model_index);
+	s_shader_postprocess_tag_block_index const *layer = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_tag_block_index);
+	s_shader_postprocess_pass_flat const *pass = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->passes, layer->start_index + pass_index, s_shader_postprocess_pass_flat);
+	s_shader_postprocess_implementation_flat const *postprocess_implementation = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->implementations, pass->first_implementation + implementation_index, s_shader_postprocess_implementation_flat);
+	s_shader_pass_definition const *pass_definition = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->shader_pass.index);
+	s_shader_pass_postprocess_implementation_flat const *pass_implementation = (s_shader_pass_postprocess_implementation_flat const *)((byte const *)pass_definition->postprocess_implementations.address + implementation_index * sizeof(s_shader_pass_postprocess_implementation_flat));
+
+	g_shader_pass_index = pass->shader_pass.index;
+	g_pass_implementation = pass_implementation;
+	g_postprocess_definition = postprocess_definition;
+	g_submit_state = state;
+	g_shader_index = shader_index;
+	g_implementation_index = implementation_index;
+	g_postprocess_implementation = postprocess_implementation;
+
+	switch (tag_get_group_tag(shader_index))
+	{
+	case SHADER_DEFINITION_TAG:
+		{
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			g_shader_parameters = &shader->parameters;
+		}
+		break;
+	case PARTICLE_DEFINITION_TAG:
+		{
+			c_particle_definition *particle_definition = c_particle_definition::get_modifiable(shader_index);
+			g_shader_parameters = particle_definition->get_shader_parameters();
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 0);
+	}
+
+	g_vs_Vn_constant_count = g_pass_implementation->vs_Vn_constants.count;
+	g_vs_Cn_constant_count = g_pass_implementation->vs_Cn_constants.count;
+	g_state_count = g_pass_implementation->states.count;
+
+	g_postprocess_vs_Vn_constant_count = g_postprocess_implementation->vs_Vn_constants.count;
+	g_postprocess_vs_Cn_constant_count = g_postprocess_implementation->vs_Cn_constants.count;
+	g_postprocess_ps_constant_count = g_postprocess_implementation->ps_constants.count;
+	g_postprocess_texture_count = g_postprocess_implementation->textures.count;
+	g_postprocess_override_state_count = g_postprocess_implementation->override_states.count;
+
+	if (g_postprocess_vs_Vn_constant_count != 0)
+	{
+		g_postprocess_vs_Vn_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->vs_constants, g_postprocess_implementation->vs_Vn_constants.start_index, s_shader_postprocess_vs_constant_flat);
+	}
+	else
+	{
+		g_postprocess_vs_Vn_constants = NULL;
+	}
+
+	if (g_postprocess_vs_Cn_constant_count != 0)
+	{
+		g_postprocess_vs_Cn_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->vs_constants, g_postprocess_implementation->vs_Cn_constants.start_index, s_shader_postprocess_vs_constant_flat);
+	}
+	else
+	{
+		g_postprocess_vs_Cn_constants = NULL;
+	}
+
+	if (g_postprocess_ps_constant_count != 0)
+	{
+		g_postprocess_ps_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->ps_constants, g_postprocess_implementation->ps_constants.start_index, s_shader_postprocess_ps_constant_flat);
+	}
+	else
+	{
+		g_postprocess_ps_constants = NULL;
+	}
+
+	if (g_postprocess_texture_count != 0)
+	{
+		g_postprocess_textures = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->textures, g_postprocess_implementation->textures.start_index, s_shader_postprocess_texture_flat);
+	}
+	else
+	{
+		g_postprocess_textures = NULL;
+	}
+
+	if (g_postprocess_override_state_count != 0)
+	{
+		g_postprocess_override_states = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->override_states, g_postprocess_implementation->override_states.start_index, s_shader_postprocess_state_flat);
+	}
+	else
+	{
+		g_postprocess_override_states = NULL;
+	}
+
+	g_postprocess_overlay_count = g_postprocess_implementation->overlays.count;
+
+	if (g_postprocess_overlay_count != 0)
+	{
+		g_postprocess_overlays = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->overlays, g_postprocess_implementation->overlays.start_index, s_shader_postprocess_overlay_flat);
+	}
+	else
+	{
+		g_postprocess_overlays = NULL;
+	}
+
+	csmemset(g_submit_state->vs_Vn_set, 0, g_vs_Vn_constant_count);
+	csmemset(g_submit_state->vs_Cn_set, 0, g_vs_Cn_constant_count);
+	csmemset(g_submit_state->ps_set, 0, sizeof(g_submit_state->ps_set));
+	csmemset(g_submit_state->state_set, 0, g_state_count);
+
+	bool new_pass = false;
+
+	if (g_submit_state->shader_pass_index == g_shader_pass_index &&
+		g_submit_state->implementation_index == g_implementation_index &&
+		!g_submit_state->force_reset)
+	{
+		if (g_submit_state->shader_index == g_shader_index &&
+			!g_submit_state->force_resubmit)
+		{
+			rasterizer_shader_insert_profile_marker("resubmit shader", global_real_argb_green);
+
+			if (g_postprocess_implementation->vs_Vn_constants.animated_count > 0)
+			{
+				shader_setup_submit_vs_Vn_constants(false);
+			}
+
+			if (g_postprocess_implementation->vs_Cn_constants.animated_count > 0)
+			{
+				bool dirty[k_vs_Cn_constant_count];
+				real_vector4d values[k_vs_Cn_constant_count];
+
+				csmemset(dirty, 0, g_vs_Cn_constant_count);
+
+				if (shader_setup_fill_vs_Cn_constants(false, values, dirty) > 0)
+				{
+					g_submit_state->set_vs_Cn_constants(
+						g_vs_Cn_constant_count,
+						(char const *)g_pass_implementation->vs_Cn_constants.address,
+						dirty,
+						values);
+				}
+			}
+
+			if (g_postprocess_implementation->ps_constants.animated_count > 0)
+			{
+				shader_setup_submit_ps_constants(false);
+			}
+
+			new_pass = false;
+		}
+		else
+		{
+			rasterizer_shader_insert_profile_marker("submit new shader", global_real_argb_orange);
+
+			if (g_vs_Vn_constant_count > 0)
+			{
+				shader_setup_submit_vs_Vn_constants(true);
+				shader_setup_submit_default_vs_Vn_constants();
+			}
+
+			if (g_vs_Cn_constant_count > 0)
+			{
+				bool dirty[k_vs_Cn_constant_count];
+				real_vector4d values[k_vs_Cn_constant_count];
+
+				csmemset(dirty, 0, g_vs_Cn_constant_count);
+
+				long count = shader_setup_fill_vs_Cn_constants(true, values, dirty);
+				count += shader_setup_fill_default_vs_Cn_constants(dirty, values);
+
+				if (count > 0)
+				{
+					g_submit_state->set_vs_Cn_constants(
+						g_vs_Cn_constant_count,
+						(char const *)g_pass_implementation->vs_Cn_constants.address,
+						dirty,
+						values);
+				}
+			}
+
+			shader_setup_submit_ps_constants(true);
+			shader_setup_submit_default_ps_constants();
+
+			if (g_state_count > 0)
+			{
+				shader_setup_submit_states();
+			}
+
+			new_pass = true;
+		}
+	}
+	else
+	{
+		rasterizer_shader_insert_profile_marker("submit new pass", global_real_argb_red);
+
+		g_submit_state->new_pass = true;
+
+		if (g_vs_Vn_constant_count > 0)
+		{
+			shader_setup_submit_vs_Vn_constants(true);
+			shader_setup_submit_default_vs_Vn_constants();
+		}
+
+		if (g_vs_Cn_constant_count > 0)
+		{
+			bool dirty[k_vs_Cn_constant_count];
+			real_vector4d values[k_vs_Cn_constant_count];
+
+			csmemcpy(values, g_pass_implementation->vs_Cn_constant_data.address, g_vs_Cn_constant_count * sizeof(real_vector4d));
+			csmemset(dirty, 1, g_vs_Cn_constant_count);
+
+			shader_setup_fill_vs_Cn_constants(true, values, dirty);
+
+			g_submit_state->set_vs_Cn_constants(
+				g_vs_Cn_constant_count,
+				(char const *)g_pass_implementation->vs_Cn_constants.address,
+				dirty,
+				values);
+		}
+
+		csmemset(g_submit_state->ps_dirty, 0, sizeof(g_submit_state->ps_dirty));
+
+		if (g_postprocess_ps_constant_count == 0)
+		{
+			if (g_pass_implementation->pixel_shader_type != _pixel_shader_type_data)
+			{
+				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, NULL);
+			}
+			else
+			{
+				g_submit_state->set_pixel_shader_program((D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader);
+			}
+		}
+		else
+		{
+			D3DPIXELSHADERDEF local_pixel_shader;
+
+			if (g_pass_implementation->pixel_shader_type != _pixel_shader_type_data)
+			{
+				g_submit_state->build_pixel_shader(g_pass_implementation->pixel_shader_type, &local_pixel_shader);
+			}
+			else
+			{
+				csmemcpy(&local_pixel_shader, g_pass_implementation->pixel_shader, sizeof(local_pixel_shader));
+			}
+
+			shader_setup_fill_ps_constants(&local_pixel_shader);
+			g_submit_state->set_pixel_shader_program(&local_pixel_shader);
+		}
+
+		if (g_state_count > 0)
+		{
+			shader_setup_submit_states();
+		}
+
+		new_pass = true;
+	}
+
+	shader_setup_submit_textures(new_pass);
+
+	g_submit_state->shader_pass_index = g_shader_pass_index;
+	g_submit_state->implementation_index = g_implementation_index;
+	g_submit_state->shader_index = g_shader_index;
+	g_submit_state->new_pass = false;
+
+	profile_exit(profile_section_shader_submit);
+}
+

@@ -205,6 +205,7 @@ void render_build_submission_parameters_for_object(long object_index, long model
 	parameters->node_matrices = object_get_node_matrices(object_index);
 	parameters->region_permutation_indices = object->object.region_states;
 	parameters->rendered_model_storage = render_get_rendered_model_storage_from_object(object_index);
+	parameters->visibility_flags = (byte)model_data;
 
 	if (TEST_FLAG(flags, _render_submission_parameters_shader_inputs_bit))
 	{
@@ -223,6 +224,7 @@ void render_build_submission_parameters_for_first_person_model(long first_person
 	parameters->node_matrices = first_person_model->node_matrices;
 	parameters->region_permutation_indices = NULL;
 	parameters->rendered_model_storage = render_get_rendered_model_storage_from_first_person_model(first_person_model_index);
+	parameters->visibility_flags = 0;
 
 	if (TEST_FLAG(flags, _render_submission_parameters_shader_inputs_bit))
 	{
@@ -321,6 +323,59 @@ bool render_object_should_cast_shadow(long object_index, light_definition const 
 	return is_shadow_casting;
 }
 
+bool render_object_should_cast_lightmap_shadows(long object_index, real *out_shadow_alpha)
+{
+	object_datum const *object = object_get(object_index);
+	object_definition const *object_definition = object_definition_get(object->definition_index);
+	bool lightmap_shadows = false;
+	real lightmap_shadow_alpha = 0.0f;
+
+	if (!TEST_FLAG(object->object.flags, _object_shadowless_bit))
+	{
+		switch (*(short const *)&object_definition->object.runtime_flags)
+		{
+		case 0: /* _object_lightmap_shadow_mode_default */
+			if (object->object.type == _object_type_biped)
+			{
+				if (TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+				{
+					lightmap_shadow_alpha = 1.0f - (real)(object->object.idle_ticks - 60) / 30.0f;
+					lightmap_shadow_alpha = PIN(lightmap_shadow_alpha, 0.0f, 1.0f);
+					lightmap_shadows = lightmap_shadow_alpha > 0.0f;
+				}
+				else
+				{
+					lightmap_shadows = true;
+					lightmap_shadow_alpha = 1.0f;
+				}
+			}
+			else if (object->object.type == _object_type_vehicle)
+			{
+				lightmap_shadows = true;
+				lightmap_shadow_alpha = 1.0f;
+			}
+
+			if (!lightmap_shadows && object->object.parent_object_index != NONE)
+			{
+				lightmap_shadows = render_object_should_cast_lightmap_shadows(object_get_ultimate_parent(object_index), &lightmap_shadow_alpha);
+			}
+			break;
+
+		case 1: /* _object_lightmap_shadow_mode_never */
+			break;
+
+		case 2: /* _object_lightmap_shadow_mode_always */
+			lightmap_shadows = true;
+			lightmap_shadow_alpha = 1.0f;
+			break;
+		}
+	}
+
+	*out_shadow_alpha = lightmap_shadow_alpha;
+
+	return lightmap_shadows;
+}
+
 void render_objects_submit_visible_objects(long depth_range)
 {
 	render_lod_visible_models_begin();
@@ -405,22 +460,25 @@ static void render_objects_submit_lit_object(long object_index, bool lit, bool s
 			render_object_globals.light_parent_object_index,
 			render_object_globals.light_ultimate_parent_object_index);
 
-		if (first_person && is_lit)
+		if (first_person)
 		{
-			long model_index;
-
-			for (model_index = 0; model_index < render_object_globals.first_person_model_count; model_index++)
+			if (is_lit)
 			{
-				render_first_person_model const *first_person_model = &render_object_globals.first_person_models[model_index];
-				unsigned long flags = 0;
+				long model_index;
 
-				if (!render_model_check_shadow_manifold(first_person_model->render_model_index, NULL))
+				for (model_index = 0; model_index < render_object_globals.first_person_model_count; model_index++)
 				{
-					SET_FLAG(flags, _render_lod_model_no_shadow_bit, true);
-				}
+					render_first_person_model const *first_person_model = &render_object_globals.first_person_models[model_index];
+					unsigned long flags = 0;
 
-				SET_FLAG(flags, _render_lod_model_no_shadow_bit, true);
-				render_lod_submit_model(render_build_submission_parameters_for_first_person_model, model_index, NONE, flags);
+					if (!render_model_check_shadow_manifold(first_person_model->render_model_index, NULL))
+					{
+						SET_FLAG(flags, _render_lod_model_no_shadow_bit, true);
+					}
+
+					SET_FLAG(flags, _render_lod_model_no_shadow_bit, true);
+					render_lod_submit_model(render_build_submission_parameters_for_first_person_model, model_index, NONE, flags);
+				}
 			}
 		}
 		else if (is_lit || is_shadow_casting)
@@ -470,6 +528,11 @@ render_lighting *object_get_cached_render_lighting(long object_index, real level
 	long render_state_index;
 
 	match_assert(THIS_FILE, 722, object_index!=NONE);
+
+	if (TEST_FLAG(object_get(object_index)->object.flags, _object_uses_cinematic_lighting_bit))
+	{
+		return objects_get_cinematic_lighting();
+	}
 
 	long ultimate_parent_index = object_get_ultimate_parent(object_index);
 

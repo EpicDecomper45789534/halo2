@@ -1155,7 +1155,7 @@ base 00010ba0
 000498c0 f code blamlibXboxCache_Profile:units.obj ?unit_add_initial_weapons@@YIXJ@Z # maybe ?unit_add_initial_weapons@@YIXJ@Z
 000499b0 f ref blamlibXboxCache_Profile:units.obj ?unit_add_starting_profile_equipment@@YIXJF_N@Z
 00049af0 f code blamlibXboxCache_Profile:units.obj ?unit_new@@YI_NJ@Z
-00049f40 f none blamlibXboxCache_Profile:observer.obj may11_sub_00049f40
+00049f40 f none blamlibXboxCache_Profile:observer.obj ?observer_initialize@@YIXXZ
 00049f60 f code blamlibXboxCache_Profile:observer.obj ?observer_initialize_for_new_structure_bsp@@YIXXZ
 00049fa0 f code blamlibXboxCache_Profile:observer.obj ?observer_set_camera@@YIXJPAUobserver_command@@@Z
 0004a000 f code blamlibXboxCache_Profile:observer.obj ?observer_get_camera@@YIPBUobserver_result@@J@Z
@@ -1481,7 +1481,7 @@ base 00010ba0
 0005e320 f code blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_get_cinematic_layer@@YIMJ@Z
 0005e470 f code blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_cinematics_initialize@@YIXXZ
 0005e4c0 f none blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_cinematics_initialize_for_new_map@@YIXXZ
-0005e500 f ref blamlibXboxCache_Profile:rasterizer_globals.obj ?rasterizer_get_bloom_enabled@@YI_NXZ
+0005e500 f ref blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_get_bloom_enabled@@YI_NXZ
 0005e530 f code blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_screen_effect_set_crossfade@@YIXM@Z
 0005e550 f code blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_set_cinematic_layer@@YIXJMM@Z
 0005e5d0 fs code blamlibXboxCache_Profile:rasterizer_xbox_porn_dof.obj ?filter_copy_pass_setup@@YI_NPAX@Z
@@ -1611,9 +1611,9 @@ base 00010ba0
 00063af0 f code library:- ?rasterizer_vertex_shaders_initialize@@YI_NXZ
 00063b70 f code blamlibXboxCache_Profile:rasterizer_primitive.obj ?add_primitive@c_rasterizer_primitive_list@@QAE_NJJJP6I_NJJJJJJPAUs_rasterizer_primitive_sort_key@@@ZP6IXJJJJJJPBU2@@ZJJ@Z
 00063c60 f code blamlibXboxCache_Profile:rasterizer_primitive.obj ?get_has_layer@c_rasterizer_primitive_list@@QBE_NJ@Z
-00063c80 f none blamlibXboxCache_Profile:rasterizer_primitive.obj may11_sub_00063c80
-00063cf0 f none blamlibXboxCache_Profile:rasterizer_primitive.obj may11_sub_00063cf0
-00063d60 f none blamlibXboxCache_Profile:rasterizer_primitive.obj may11_sub_00063d60
+00063c80 f none blamlibXboxCache_Profile:rasterizer_primitive.obj ?sort_order_2@c_rasterizer_primitive_list@@CI_NPBX00@Z
+00063cf0 f none blamlibXboxCache_Profile:rasterizer_primitive.obj ?sort_order_0@c_rasterizer_primitive_list@@CI_NPBX00@Z
+00063d60 f none blamlibXboxCache_Profile:rasterizer_primitive.obj ?sort_order_1@c_rasterizer_primitive_list@@CI_NPBX00@Z
 00063dd0 f code blamlibXboxCache_Profile:rasterizer_primitive.obj ?initialize_for_game@c_rasterizer_primitive_list@@SIXXZ
 00063e40 f ref blamlibXboxCache_Profile:rasterizer_primitive.obj ?dispose_from_game@c_rasterizer_primitive_list@@SIXXZ
 00063e90 f code blamlibXboxCache_Profile:rasterizer_primitive.obj ?build_rendered_geometry@c_rasterizer_primitive_list@@AAEJJJPAUs_rasterizer_primitive_sort_key@@J@Z
@@ -3704,7 +3704,6 @@ base 00010ba0
 000d63d0 f code blamlibXboxCache_Profile:vehicles.obj ?vehicle_count_bipeds_killed@@YIJJ@Z
 000d6400 f code blamlibXboxCache_Profile:vehicles.obj ?vehicle_engine_hack@@YIXJ_NM@Z
 000d6490 fs code blamlibXboxCache_Profile:vehicles.obj ?update_alien_scout_physics@@YIXJMPAUpowered_mass_point_datum@@PAUmass_point_datum@@@Z
-000d6c8e f none library:- _D3DDevice_SetScissors@12
 000d6f60 fs code blamlibXboxCache_Profile:vehicles.obj ?create_vehicle_specific_effects@@YIXJ@Z
 000d6fb0 f ref blamlibXboxCache_Profile:vehicles.obj ?vehicle_moving_near_any_player@@YI_NXZ
 000d7140 f code blamlibXboxCache_Profile:vehicles.obj ?vehicle_update@@YI_NJ@Z
@@ -5635,7 +5634,7 @@ base 00010ba0
 00126720 f none blamlibXboxCache_Profile:rasterizer_lights.obj ?rasterizer_light_end@@YIXXZ
 00126760 f none blamlibXboxCache_Profile:rasterizer_xbox_transparent_geometry.obj may11_sub_00126760
 00126890 f none blamlibXboxCache_Profile:rasterizer_xbox_transparent_geometry.obj may11_sub_00126890
-00126a50 f none blamlibXboxCache_Profile:rasterizer_xbox_transparent_geometry.obj may11_sub_00126a50
+00126a50 f none blamlibXboxCache_Profile:rasterizer_xbox_transparent_geometry.obj ?rasterizer_transparent_geometry_TIMBITS@@YIXPBUgeometry_section@@PBUgeometry_section_info@@PBUgeometry_part@@PBUs_rasterizer_model@@PBUrender_animation@@JJ@Z
 00126bf0 f none blamlibXboxCache_Profile:rasterizer_xbox_transparent_geometry.obj may11_sub_00126bf0
 00127670 f ref blamlibXboxCache_Profile:sound_dsound_xbox_packets.obj ?queue_sound_permutation@c_sound_packet_manager@@QAEXPBUsound_permutation@@F@Z
 001276f0 f code blamlibXboxCache_Profile:sound_dsound_xbox_packets.obj ?initialize@c_sound_packet_manager@@QAEXD@Z
@@ -6967,7 +6966,6 @@ base 00010ba0
 00170920 f code blamlibXboxCache_Profile:screen_network_squad_browser.obj ?advance_to_custom_game_profile_select_screen@c_screen_network_squad_browser@@QAEXXZ
 00170970 f code blamlibXboxCache_Profile:screen_network_squad_browser.obj ?initialize@c_network_squad_list@@UAEXXZ
 001709b0 f ref blamlibXboxCache_Profile:screen_network_squad_browser.obj ?load@c_screen_network_squad_browser@@SIPAVc_screen_widget@@PAUs_screen_widget_setup_parameters@@@Z
-001709e6 f none library:- _D3DDevice_DrawVertices@12
 00170a50 f code blamlibXboxCache_Profile:screen_network_squad_browser.obj ?pre_initialize@c_screen_network_squad_browser@@UAEXXZ
 00170aa0 f code blamlibXboxCache_Profile:screen_network_squad_browser.obj ?dispose@c_screen_network_squad_browser@@UAEXXZ
 00170ab0 f code blamlibXboxCache_Profile:screen_network_squad_browser.obj ?update@c_screen_network_squad_browser@@UAEXXZ
@@ -6980,7 +6978,6 @@ base 00010ba0
 00170dc0 f none blamlibXboxCache_Profile:screen_network_squad_browser.obj ??0c_network_squad_list@@QAE@F@Z
 00170ef0 f none blamlibXboxCache_Profile:screen_network_squad_browser.obj ??_Gc_network_squad_list@@UAEPAXI@Z
 00170f10 f none blamlibXboxCache_Profile:screen_network_squad_browser.obj ??1c_network_squad_list@@UAE@XZ
-00170f46 f none library:- _D3DDevice_SetVertexData4ub@20
 00170f70 f none blamlibXboxCache_Profile:screen_network_squad_browser.obj ?allocate_interactive_child_widget_objects@c_screen_network_squad_browser@@UAEXXZ
 00170fd0 f code blamlibXboxCache_Profile:screen_error_dialog.obj ?update@c_screen_error_dialog@@UAEXXZ
 00171000 f code blamlibXboxCache_Profile:screen_error_dialog.obj ?handle_event@c_screen_error_dialog@@UAE_NPAUs_event_record@@@Z
@@ -7404,6 +7401,7 @@ base 00010ba0
 001fbd90 d ref -:- _D3DDevice_BlockOnFence@4
 001fbdd0 d ref -:- _D3DDevice_BeginVisibilityTest@0
 001fbea0 d ref -:- _D3DDevice_EndVisibilityTest@4
+001fc080 f none library:- _D3DDevice_SetScissors@12
 001fc370 d ref -:- _D3DDevice_PersistDisplay@0
 001fc520 d ref -:- _D3DDevice_SetStipple@4
 001fd240 d ref -:- _D3DDevice_Swap@4

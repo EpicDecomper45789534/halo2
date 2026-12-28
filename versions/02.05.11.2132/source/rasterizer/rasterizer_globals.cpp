@@ -358,15 +358,6 @@ void rasterizer_get_z_planes(real *z_near, real *z_far)
 	*z_far = rasterizer_globals.clip_planes.z_far;
 }
 
-bool rasterizer_get_bloom_enabled(void)
-{
-	bool result = false;
-
-#ifdef _XBOX
-	result = stencilshadow_control.bloom;
-#endif
-	return result;
-}
 
 void *rasterizer_get_default_bitmap_hardware_format(bitmap_data const *bitmap)
 {

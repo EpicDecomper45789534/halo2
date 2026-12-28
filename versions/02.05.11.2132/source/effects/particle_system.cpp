@@ -199,10 +199,8 @@ void c_particle_system::submit_systems(long scene_type)
 			if (BIT_VECTOR_TEST_FLAG(render_visibility.cluster_bitvector, system->m_location.cluster_index))
 			{
 				c_particle_definition const *particle_def = system->get_particle_definition();
-				tag_block const *layers = &particle_def->get_postprocess_definition(0)->layers;
-				s_shader_postprocess_layer const *layer = TAG_BLOCK_GET_ELEMENT(layers, _render_layer_transparent, s_shader_postprocess_layer const);
 
-				if (layer->pass_count > 0)
+				if (TAG_BLOCK_GET_ELEMENT(&particle_def->get_postprocess_definition(0)->layers, _render_layer_transparent, s_shader_postprocess_layer const)->pass_count > 0)
 				{
 					if (scene_type == 0)
 					{

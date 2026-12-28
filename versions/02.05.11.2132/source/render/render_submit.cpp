@@ -37,7 +37,7 @@
 
 #define THIS_FILE "\\prophets\\source\\render\\render_submit.cpp"
 
-static real const k_maximum_diameter_in_pixels = 100000.0f;
+extern real const k_maximum_diameter_in_pixels = 100000.0f;
 
 /* ---------- types */
 
@@ -65,6 +65,10 @@ static void render_submit_environment(long scene_type);
 #ifdef _XBOX
 static void transparent_geometry_node_draw(byte *user_data);
 static void transparent_environment_node_draw(byte *user_data);
+bool prepare_model_part(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key *sort_key);
+bool prepare_environment_strip(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key *sort_key);
+void rasterizer_shader_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, real projected_size, long check_mode, long check_pass, bool check_flag);
+void rasterizer_transparent_geometry_TIMBITS(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, s_rasterizer_model const *model, render_animation const *animation, long shader_index, long shader_depth);
 #endif // _XBOX
 
 /* ---------- globals */
@@ -286,7 +290,7 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 
 						if (global_lighting_model_index != NONE)
 						{
-							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, part->type, NULL, rasterize_model_part, model_part.user_data);
+							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, part->type, prepare_model_part, rasterize_model_part, model_part.user_data);
 						}
 					}
 #ifdef _XBOX
@@ -350,7 +354,6 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 
 static void transparent_geometry_node_draw(byte *user_data)
 {
-	s_shader_setup_data setup_result;
 	s_rasterizer_transparent_geometry_node_data *data = (s_rasterizer_transparent_geometry_node_data *)user_data;
 	geometry_part *part = TAG_BLOCK_GET_ELEMENT(&data->section_data->geometry.parts, data->part_index, geometry_part);
 	render_model_definition *definition = render_model_definition_get(data->model->render_model_index);
@@ -364,14 +367,13 @@ static void transparent_geometry_node_draw(byte *user_data)
 	{
 		match_assert(THIS_FILE, 258, data->model);
 
-		rasterizer_transparent_geometry_TIMBITS(&data->section_data->geometry, &data->section->section_info, part, NULL, material->shader.index, 0);
+		rasterizer_transparent_geometry_TIMBITS(&data->section_data->geometry, &data->section->section_info, part, data->model, NULL, material->shader.index, 0);
 
 		D3DDevice::SetVertexData4f(12, data->node_matrix.x.i, data->node_matrix.x.j, data->node_matrix.x.k, data->node_matrix.x.l);
 		D3DDevice::SetVertexData4f(13, data->node_matrix.y.i, data->node_matrix.y.j, data->node_matrix.y.k, data->node_matrix.y.l);
 		D3DDevice::SetVertexData4f(14, data->node_matrix.z.i, data->node_matrix.z.j, data->node_matrix.z.k, data->node_matrix.z.l);
 
-		shader_setup(material->shader.index, index, _render_layer_transparent, 0, 0, 0.0f, &setup_result);
-		rasterizer_shader_submit(&setup_result);
+		rasterizer_shader_submit(material->shader.index, index, _render_layer_transparent, 0, 0, 0.0f, 0, 0, false);
 
 		render_submit_profile_increment(_render_scene_type_visible, _render_submit_geometry_type_transparent, _render_submit_attribute_count);
 		render_submit_profile_increment(_render_scene_type_visible, _render_submit_geometry_type_transparent, _render_submit_attribute_primitives);
@@ -434,7 +436,7 @@ static void render_submit_environment(long scene_type)
 
 						if (global_lighting_model_index != NONE)
 						{
-							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, geometry_part->type, NULL, (rasterizer_primitive_rasterize_function)rasterize_environment_strip, (long)strip);
+							render_submit_dynamic_geometry(scene_type, material->shader.index, global_lighting_model_index, geometry_part->type, prepare_environment_strip, (rasterizer_primitive_rasterize_function)rasterize_environment_strip, (long)strip);
 						}
 					}
 #ifdef _XBOX
@@ -493,7 +495,12 @@ static void transparent_environment_node_draw(byte *user_data)
 
 	if (global_lighting_model_index != NONE)
 	{
-		rasterize_environment_strip(data->shader_index, _render_scene_type_visible, global_lighting_model_index, _render_layer_transparent, 0, (long)data->strip, NULL);
+		s_rasterizer_primitive_sort_key sort_key;
+
+		if (prepare_environment_strip(data->shader_index, _render_scene_type_visible, global_lighting_model_index, _render_layer_transparent, 0, (long)data->strip, &sort_key))
+		{
+			rasterize_environment_strip(data->shader_index, _render_scene_type_visible, global_lighting_model_index, _render_layer_transparent, 0, (long)data->strip, &sort_key);
+		}
 	}
 }
 

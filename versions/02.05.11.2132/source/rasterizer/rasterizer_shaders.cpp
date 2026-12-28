@@ -145,24 +145,20 @@ bool rasterizer_shader_get_color_override(long type, bool keep_vectors, real_rgb
 			success = true;
 			break;
 		case _shader_color_extern_lightmap_primary_direction:
-			match_assert(THIS_FILE, 139, global_rasterizer_state.lighting->distant_light_count>=1);
 			*color = *(real_rgb_color const *)&global_rasterizer_state.lighting->distant_lights[0].direction;
 			is_vector = true;
 			success = true;
 			break;
 		case _shader_color_extern_lightmap_primary_color:
-			match_assert(THIS_FILE, 145, global_rasterizer_state.lighting->distant_light_count>=1);
 			*color = global_rasterizer_state.lighting->distant_lights[0].color;
 			success = true;
 			break;
 		case _shader_color_extern_lightmap_secondary_direction:
-			match_assert(THIS_FILE, 150, global_rasterizer_state.lighting->distant_light_count>=2);
 			*color = *(real_rgb_color const *)&global_rasterizer_state.lighting->distant_lights[1].direction;
 			is_vector = true;
 			success = true;
 			break;
 		case _shader_color_extern_lightmap_secondary_color:
-			match_assert(THIS_FILE, 156, global_rasterizer_state.lighting->distant_light_count>=2);
 			*color = global_rasterizer_state.lighting->distant_lights[1].color;
 			success = true;
 			break;

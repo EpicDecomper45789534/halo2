@@ -532,7 +532,7 @@ __forceinline bool object_unmarked_secondary(long object_index)
 {
 	object_datum const *object = object_get(object_index);
 
-	return ((object->object.magic_number >> 16) & 0x0000FFFF) != global_object_marker_secondary;
+	return (object->object.magic_number & 0xFFFF0000) != global_object_marker_secondary;
 }
 
 __forceinline bool object_mark(long object_index)
@@ -551,9 +551,9 @@ __forceinline bool object_mark_secondary(long object_index)
 {
 	object_datum *object = object_get(object_index);
 
-	if (((object->object.magic_number >> 16) & 0x0000FFFF) != global_object_marker_secondary)
+	if ((object->object.magic_number & 0xFFFF0000) != global_object_marker_secondary)
 	{
-		object->object.magic_number = (object->object.magic_number & 0x0000FFFF) | (global_object_marker_secondary << 16);
+		object->object.magic_number = (object->object.magic_number & 0x0000FFFF) | global_object_marker_secondary;
 		return true;
 	}
 	return false;

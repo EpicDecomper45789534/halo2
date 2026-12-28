@@ -69,7 +69,7 @@ static bool render_layer_transparent(bool begin);
 static bool render_layer_fog(bool begin);
 static bool render_layer_debug_view(bool begin);
 static void render_layer_set_light_scissors(void);
-static void clip_d3d_rect_to_screen(D3DRECT *rect);
+extern void clip_d3d_rect_to_screen(D3DRECT *rect);
 static bool render_layer_lightmap_diffuse_setup(void *data);
 static bool render_layer_lightmap_diffuse_get_register(long stream_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
 static bool rasterizer_stencilshadow_bumpmaps_setup(void *data);
@@ -173,7 +173,7 @@ bool render_layer_begin(long layer)
 {
 	long scene_type;
 	c_rasterizer_primitive_list *primitive_list;
-	bool result = false;
+	bool result;
 
 	match_assert(THIS_FILE, 713, layer>=0 && layer<k_number_of_render_layers);
 	match_assert(THIS_FILE, 714, g_render_layer_globals.current_render_layer==_render_layer_none);
@@ -185,19 +185,25 @@ bool render_layer_begin(long layer)
 
 	match_assert(THIS_FILE, 729, !TEST_FLAG(g_layers_which_use_primitive_lists, layer) || primitive_list!=NULL);
 
-	bool skip = false;
+	bool draw = true;
 
 	if (TEST_FLAG(g_layers_which_use_primitive_lists, layer))
 	{
-		skip = !primitive_list->get_has_layer(layer);
+		draw = !primitive_list->get_has_layer(layer);
 	}
 
-	if (!skip && (stencilshadow_control.lightmaps || layer != _render_layer_lightmap_indirect))
+	if (!draw)
 	{
-		g_render_layer_globals.current_render_layer = layer;
-		g_render_layer_globals.scene_type = scene_type;
-		g_render_layer_globals.primitive_list = primitive_list;
-		result = true;
+		result = false;
+	}
+	else
+	{
+		result = stencilshadow_control.lightmaps || layer != _render_layer_lightmap_indirect;
+		if (result)
+		{
+			g_render_layer_globals.current_render_layer = layer;
+			g_render_layer_globals.scene_type = scene_type;
+			g_render_layer_globals.primitive_list = primitive_list;
 
 #ifdef _XBOX
 		{
@@ -343,6 +349,7 @@ bool render_layer_begin(long layer)
 			match_unreachable(THIS_FILE, 887);
 			break;
 		}
+		}
 	}
 
 	return result;
@@ -378,14 +385,6 @@ static void render_layer_set_light_scissors(void)
 		D3DDevice::SetScissors(1, FALSE, &rect);
 		rasterizer_set_z_clipping(true, -global_rasterizer_state.light.projected_bounds.z1, -global_rasterizer_state.light.projected_bounds.z0);
 	}
-}
-
-static void clip_d3d_rect_to_screen(D3DRECT *rect)
-{
-	rect->x1 = MAX(rect->x1, rasterizer_globals.screen_bounds.x0);
-	rect->x2 = MIN(rect->x2, rasterizer_globals.screen_bounds.x1);
-	rect->y1 = MAX(rect->y1, rasterizer_globals.screen_bounds.y0);
-	rect->y2 = MIN(rect->y2, rasterizer_globals.screen_bounds.y1);
 }
 
 static bool render_layer_bumpaccum(bool begin)

@@ -224,6 +224,13 @@ static void rasterizer_build_light_constants(light_state const *light_state, lig
 			*overbrighten_scale = _overbrighten_scale_one;
 		}
 	}
+
+	if (!light_type_is_spherical(geometry->geometry_type))
+	{
+		match_assert(THIS_FILE, 336, intermediate_frustum);
+		constants->unknown80.i = (1.0f / stencilshadow_control.e3_clip_scale) * (intermediate_frustum->cutoff_distance - intermediate_frustum->falloff_distance) * 0.5f;
+		constants->unknown80.j = 0.5f;
+	}
 }
 
 static void rasterizer_light_debug(point_light const *light, light_state const *state, light_definition const *definition, light_geometry const *geometry, rasterizer_light_constants const *constants, bitmap_data const *gel_bitmap, real gel_aspect_ratio)
@@ -306,7 +313,7 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 	global_rasterizer_state.light.brightness = state->brightness;
 	global_rasterizer_state.light.bloom = rasterizer_debug_options.pad3_scale + state->bloom - 1.0f;
 	global_rasterizer_state.light.type = geometry->geometry_type;
-	global_rasterizer_state.light.debug_name = light == NULL ? "fake light" : tag_name_strip_path(tag_get_name(light->definition_index));
+	global_rasterizer_state.light.debug_name = light == NULL ? NULL : tag_name_strip_path(tag_get_name(light->definition_index));
 
 	match_assert(THIS_FILE, 457, light_geometry_is_valid(global_rasterizer_state.light.debug_name, light_definition, geometry));
 
@@ -314,17 +321,19 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 	{
 		global_rasterizer_state.light.shadow_fade = state->shadow_fade;
 		global_rasterizer_state.light.illumination_fade = state->illumination_fade;
+		global_rasterizer_state.light.specular_fade = MIN(state->specular_fade, state->illumination_fade);
 		global_rasterizer_state.light.diffuse_color.red = global_rasterizer_state.light.diffuse_color.red * global_rasterizer_state.light.illumination_fade;
 		global_rasterizer_state.light.diffuse_color.green = global_rasterizer_state.light.diffuse_color.green * global_rasterizer_state.light.illumination_fade;
 		global_rasterizer_state.light.diffuse_color.blue = global_rasterizer_state.light.diffuse_color.blue * global_rasterizer_state.light.illumination_fade;
-		global_rasterizer_state.light.specular_color.red = global_rasterizer_state.light.specular_color.red * global_rasterizer_state.light.illumination_fade;
-		global_rasterizer_state.light.specular_color.green = global_rasterizer_state.light.specular_color.green * global_rasterizer_state.light.illumination_fade;
-		global_rasterizer_state.light.specular_color.blue = global_rasterizer_state.light.specular_color.blue * global_rasterizer_state.light.illumination_fade;
+		global_rasterizer_state.light.specular_color.red = global_rasterizer_state.light.specular_color.red * global_rasterizer_state.light.specular_fade;
+		global_rasterizer_state.light.specular_color.green = global_rasterizer_state.light.specular_color.green * global_rasterizer_state.light.specular_fade;
+		global_rasterizer_state.light.specular_color.blue = global_rasterizer_state.light.specular_color.blue * global_rasterizer_state.light.specular_fade;
 	}
 	else
 	{
 		global_rasterizer_state.light.shadow_fade = 1.0f;
 		global_rasterizer_state.light.illumination_fade = 1.0f;
+		global_rasterizer_state.light.specular_fade = 1.0f;
 	}
 
 	rasterizer_build_light_constants(state, light_definition, geometry,
@@ -411,6 +420,7 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 		}
 	}
 
+	global_rasterizer_state.light.cast_shadows = cast_shadows;
 	rasterizer_light_submit();
 }
 

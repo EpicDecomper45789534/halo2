@@ -286,9 +286,9 @@ void rasterizer_screen_effect_stop(void)
 	if (rasterizer_cinematic_globals)
 	{
 		csmemset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
-		if (rasterizer_target_is_usable(_rasterizer_target_render_secondary))
+		if (rasterizer_target_is_usable(_rasterizer_target_depth_of_field_near))
 		{
-			rasterizer_target_deallocate_from_texture_cache(_rasterizer_target_render_secondary);
+			rasterizer_target_deallocate_from_texture_cache(_rasterizer_target_depth_of_field_near);
 		}
 	}
 }
@@ -834,4 +834,18 @@ real rasterizer_get_cinematic_layer(long layer_index)
 	}
 
 	return value;
+}
+
+bool rasterizer_get_bloom_enabled(void)
+{
+	bool enabled = false;
+
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_screen_effect_parameters const *parameters = rasterizer_screen_effect_get_cinematic_parameters(NULL);
+
+		enabled = parameters && parameters->bloom_layer_intensities[3] > 0.0f;
+	}
+
+	return enabled;
 }

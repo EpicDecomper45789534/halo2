@@ -168,47 +168,57 @@ bool c_rasterizer_primitive_list::sort_order_2(void const *a, void const *b, voi
 	{
 		return true;
 	}
-	if (key_a->pass_index >= key_b->pass_index)
+	if (key_a->pass_index < key_b->pass_index)
 	{
-		if (key_a->shader_pass_index > key_b->shader_pass_index)
-		{
-			return true;
-		}
-		if (key_a->shader_pass_index >= key_b->shader_pass_index)
-		{
-			if (key_a->field_8 > key_b->field_8)
-			{
-				return true;
-			}
-			if (key_a->field_8 >= key_b->field_8)
-			{
-				if (key_a->field_6 > key_b->field_6)
-				{
-					return true;
-				}
-				if (key_a->field_6 >= key_b->field_6)
-				{
-					if (key_a->field_a > key_b->field_a)
-					{
-						return true;
-					}
-					if (key_a->field_a >= key_b->field_a)
-					{
-						if (key_a->field_c > key_b->field_c)
-						{
-							return true;
-						}
-						if (key_a->field_c >= key_b->field_c)
-						{
-							if (key_a->primitive_index > key_b->primitive_index)
-							{
-								return true;
-							}
-						}
-					}
-				}
-			}
-		}
+		return false;
+	}
+	if (key_a->shader_pass_index > key_b->shader_pass_index)
+	{
+		return true;
+	}
+	if (key_a->shader_pass_index < key_b->shader_pass_index)
+	{
+		return false;
+	}
+	if (key_a->field_8 > key_b->field_8)
+	{
+		return true;
+	}
+	if (key_a->field_8 < key_b->field_8)
+	{
+		return false;
+	}
+	if (key_a->field_6 > key_b->field_6)
+	{
+		return true;
+	}
+	if (key_a->field_6 < key_b->field_6)
+	{
+		return false;
+	}
+	if (key_a->field_a > key_b->field_a)
+	{
+		return true;
+	}
+	if (key_a->field_a < key_b->field_a)
+	{
+		return false;
+	}
+	if (key_a->field_c > key_b->field_c)
+	{
+		return true;
+	}
+	if (key_a->field_c < key_b->field_c)
+	{
+		return false;
+	}
+	if (key_a->primitive_index > key_b->primitive_index)
+	{
+		return true;
+	}
+	if (key_a->primitive_index < key_b->primitive_index)
+	{
+		return false;
 	}
 
 	return false;
@@ -223,47 +233,57 @@ bool c_rasterizer_primitive_list::sort_order_0(void const *a, void const *b, voi
 	{
 		return true;
 	}
-	if (key_a->pass_index >= key_b->pass_index)
+	if (key_a->pass_index < key_b->pass_index)
 	{
-		if (key_a->shader_pass_index > key_b->shader_pass_index)
-		{
-			return true;
-		}
-		if (key_a->shader_pass_index >= key_b->shader_pass_index)
-		{
-			if (key_a->field_8 > key_b->field_8)
-			{
-				return true;
-			}
-			if (key_a->field_8 >= key_b->field_8)
-			{
-				if (key_a->field_c > key_b->field_c)
-				{
-					return true;
-				}
-				if (key_a->field_c >= key_b->field_c)
-				{
-					if (key_a->field_a > key_b->field_a)
-					{
-						return true;
-					}
-					if (key_a->field_a >= key_b->field_a)
-					{
-						if (key_a->field_6 > key_b->field_6)
-						{
-							return true;
-						}
-						if (key_a->field_6 >= key_b->field_6)
-						{
-							if (key_a->primitive_index > key_b->primitive_index)
-							{
-								return true;
-							}
-						}
-					}
-				}
-			}
-		}
+		return false;
+	}
+	if (key_a->shader_pass_index > key_b->shader_pass_index)
+	{
+		return true;
+	}
+	if (key_a->shader_pass_index < key_b->shader_pass_index)
+	{
+		return false;
+	}
+	if (key_a->field_8 > key_b->field_8)
+	{
+		return true;
+	}
+	if (key_a->field_8 < key_b->field_8)
+	{
+		return false;
+	}
+	if (key_a->field_c > key_b->field_c)
+	{
+		return true;
+	}
+	if (key_a->field_c < key_b->field_c)
+	{
+		return false;
+	}
+	if (key_a->field_a > key_b->field_a)
+	{
+		return true;
+	}
+	if (key_a->field_a < key_b->field_a)
+	{
+		return false;
+	}
+	if (key_a->field_6 > key_b->field_6)
+	{
+		return true;
+	}
+	if (key_a->field_6 < key_b->field_6)
+	{
+		return false;
+	}
+	if (key_a->primitive_index > key_b->primitive_index)
+	{
+		return true;
+	}
+	if (key_a->primitive_index < key_b->primitive_index)
+	{
+		return false;
 	}
 
 	return false;
@@ -278,47 +298,57 @@ bool c_rasterizer_primitive_list::sort_order_1(void const *a, void const *b, voi
 	{
 		return true;
 	}
-	if (key_a->pass_index >= key_b->pass_index)
+	if (key_a->pass_index < key_b->pass_index)
 	{
-		if (key_a->shader_pass_index > key_b->shader_pass_index)
-		{
-			return true;
-		}
-		if (key_a->shader_pass_index >= key_b->shader_pass_index)
-		{
-			if (key_a->field_8 > key_b->field_8)
-			{
-				return true;
-			}
-			if (key_a->field_8 >= key_b->field_8)
-			{
-				if (key_a->field_a > key_b->field_a)
-				{
-					return true;
-				}
-				if (key_a->field_a >= key_b->field_a)
-				{
-					if (key_a->field_c > key_b->field_c)
-					{
-						return true;
-					}
-					if (key_a->field_c >= key_b->field_c)
-					{
-						if (key_a->field_6 > key_b->field_6)
-						{
-							return true;
-						}
-						if (key_a->field_6 >= key_b->field_6)
-						{
-							if (key_a->primitive_index > key_b->primitive_index)
-							{
-								return true;
-							}
-						}
-					}
-				}
-			}
-		}
+		return false;
+	}
+	if (key_a->shader_pass_index > key_b->shader_pass_index)
+	{
+		return true;
+	}
+	if (key_a->shader_pass_index < key_b->shader_pass_index)
+	{
+		return false;
+	}
+	if (key_a->field_8 > key_b->field_8)
+	{
+		return true;
+	}
+	if (key_a->field_8 < key_b->field_8)
+	{
+		return false;
+	}
+	if (key_a->field_a > key_b->field_a)
+	{
+		return true;
+	}
+	if (key_a->field_a < key_b->field_a)
+	{
+		return false;
+	}
+	if (key_a->field_c > key_b->field_c)
+	{
+		return true;
+	}
+	if (key_a->field_c < key_b->field_c)
+	{
+		return false;
+	}
+	if (key_a->field_6 > key_b->field_6)
+	{
+		return true;
+	}
+	if (key_a->field_6 < key_b->field_6)
+	{
+		return false;
+	}
+	if (key_a->primitive_index > key_b->primitive_index)
+	{
+		return true;
+	}
+	if (key_a->primitive_index < key_b->primitive_index)
+	{
+		return false;
 	}
 
 	return false;
