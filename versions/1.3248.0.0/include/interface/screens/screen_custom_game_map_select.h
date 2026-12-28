@@ -149,6 +149,7 @@ private:
 	string_id m_header_strings[k_number_of_map_lists];
 	void *m_unknown21C8; /* only cleared; that it is a pointer is a guess */
 };
+static_assert(sizeof(c_screen_custom_game_map_select) == 0x21D0, "c_screen_custom_game_map_select");
 
 static_assert(sizeof(c_screen_custom_game_map_select) == 0x21D0);
 

@@ -61,6 +61,22 @@ c_multiplayer_controller_settings_list::c_multiplayer_controller_settings_list(s
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_multiplayer_controller_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table table[k_number_of_controller_settings_menu_items] =
+	{
+		{ _controller_settings_menu_item_thumbsticks, _string_id_thumbstick_settings },
+		{ _controller_settings_menu_item_buttons, _string_id_button_settings },
+		{ _controller_settings_menu_item_look_sensitivity, _string_id_look_sensitivity },
+		{ _controller_settings_menu_item_invert_look, _string_id_invert_look },
+		{ _controller_settings_menu_item_auto_level, _string_id_auto_center },
+		{ _controller_settings_menu_item_vibration, _string_id_vibration },
+		{ _controller_settings_menu_item_restore_defaults, _string_id_restore_controller_defaults }
+	};
+
+	format_text_item(item, skin, 0, table, NUMBEROF(table));
+}
+
 void c_multiplayer_controller_settings_list::item_selected(s_event_record *const &event, long const &datum_index)
 {
 	if (datum_index != NONE)

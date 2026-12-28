@@ -14,10 +14,12 @@ enum e_main_menu_item;
 enum e_map_id;
 enum e_network_game_hopper;
 enum e_xbox_live_main_menu_item;
+struct s_campaign_level_id;
 struct s_file_last_modification_date;
 struct s_game_variant;
 struct s_halo_guid;
 struct s_map_id;
+struct s_mcc_game_variant;
 struct s_network_bandwidth_persistent_data;
 
 /* ---------- prototypes */
@@ -30,10 +32,10 @@ void global_preferences_set_last_campaign_level(s_halo_guid const &map_id);
 s_halo_guid global_preferences_get_last_campaign_level(void);
 void global_preferences_set_last_used_player_profile(e_controller_index controller, wchar_t const *const profile_name);
 void global_preferences_get_last_used_player_profile(e_controller_index controller, long *player_profile_index);
-void global_preferences_set_last_used_custom_game_variant(wchar_t const *const variant_name);
-long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant);
-void global_preferences_set_last_used_custom_game_map(e_map_id map_id);
-e_map_id global_preferences_get_last_used_custom_game_map(void);
+void global_preferences_set_last_used_custom_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
+long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant, s_mcc_game_variant *mcc_variant);
+void global_preferences_set_last_used_custom_game_map(s_campaign_level_id const &map_id);
+s_campaign_level_id global_preferences_get_last_used_custom_game_map(void);
 void global_preferences_set_last_used_custom_game_map_id(s_map_id const *map_id);
 s_map_id const *global_preferences_get_last_used_custom_game_map_id(void);
 void global_preferences_set_last_campaign_difficulty(long difficulty);

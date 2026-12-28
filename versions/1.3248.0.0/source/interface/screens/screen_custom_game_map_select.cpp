@@ -37,7 +37,9 @@
 
 /* ---------- types */
 
-struct s_campaign_level_id;
+struct s_campaign_level_id : s_halo_guid
+{
+};
 
 struct s_map_selection_datum
 {
@@ -103,6 +105,44 @@ void c_custom_game_map_list::initialize()
 	if (!m_editing_playlist)
 	{
 		try_setting_list_to_last_used_profile();
+	}
+}
+
+void c_custom_game_map_list::try_setting_list_to_last_used_profile()
+{
+	s_campaign_level_id last_map_id = global_preferences_get_last_used_custom_game_map();
+	if (last_map_id.data1 != 0 || last_map_id.data2 != 0 || last_map_id.data3 != 0 || last_map_id.tail() != 0)
+	{
+		long last_map = legacy_map_id_from_guid(last_map_id);
+		c_data_iterator<s_map_selection_datum> iterator;
+		iterator.begin(m_list_data);
+		while (iterator.next())
+		{
+			s_map_selection_datum *datum = iterator.get_datum();
+			s_multiplayer_ui_level_definition const *level_def = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&datum->map_id));
+			if (level_def->map_id == last_map)
+			{
+				restore_focused_list_item_by_datum_index(iterator.get_index());
+				break;
+			}
+		}
+	}
+}
+
+void c_custom_game_map_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 131, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	if (datum_index != NONE)
+	{
+		s_map_selection_datum *datum = DATUM_GET(m_list_data, datum_index, s_map_selection_datum);
+		s_multiplayer_ui_level_definition const *level_def = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&datum->map_id));
+		c_text_widget *text = item->try_and_get_nth_text_widget(0);
+		if (text != NULL)
+		{
+			text->set_string(multiplayer_ui_level_definition_get_name(level_def));
+		}
 	}
 }
 
@@ -179,6 +219,123 @@ void c_screen_custom_game_map_select::initialize(c_screen_widget_setup_parameter
 		m_custom_map_list.set_select_items_on_focus(false);
 		m_list.set_select_items_on_focus(false);
 	}
+}
+
+void c_screen_custom_game_map_select::dispose()
+{
+	m_menu = &m_list;
+	m_custom_map_list.dispose();
+	c_screen_with_menu::dispose();
+}
+
+void c_screen_custom_game_map_select::update()
+{
+	c_bitmap_widget *map_bitmap = try_and_get_nth_bitmap_widget(1);
+	map_bitmap->set_bitmap(NULL);
+	c_text_widget *description_text = try_and_get_nth_text_widget(2);
+	description_text->set_string_from_string_id(_string_id_mp_map_select_no_maps_found);
+	c_text_widget *header_text = try_and_get_nth_text_widget(3);
+
+	if (g_map_list_was_changed)
+	{
+		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(m_menu->get_focused_item_index()) && m_menu->get_children() != NULL)
+		{
+			m_menu->get_children()->lost_focus(_user_interface_focus_controller);
+		}
+		g_map_list_was_changed = false;
+	}
+
+	if (m_active_list_changed)
+	{
+		user_interface_play_sound(_user_interface_sound_effect_selection);
+		set_focus(_user_interface_focus_controller, true);
+		m_menu->remove_highlight_from_all_items(_user_interface_focus_controller);
+		m_menu->remove_highlight_from_all_items(_user_interface_focus_mouse);
+		remove_one_child(m_menu);
+		m_menu->set_visible(false);
+
+		if (m_active_list == _map_list_default)
+		{
+			m_menu = &m_list;
+		}
+		else
+		{
+			m_menu = &m_custom_map_list;
+		}
+
+		add_child_widget(m_menu);
+		m_active_list_changed = false;
+		m_menu->set_visible(true);
+		m_menu->reset_list_item_indices();
+		m_menu->set_focus(_user_interface_focus_controller, true);
+
+		if (m_active_list == _map_list_default)
+		{
+			m_list.try_setting_list_to_last_used_profile();
+		}
+		else
+		{
+			m_custom_map_list.try_setting_list_to_last_used_map();
+		}
+
+		long focused_item_index = m_menu->get_focused_item_index();
+		if (focused_item_index != NONE)
+		{
+			m_menu->remove_highlight_from_all_items(_user_interface_focus_controller);
+			m_menu->restore_focused_list_item_by_absolute_index((short)focused_item_index);
+		}
+
+		user_interface_memory_print_usage();
+		g_map_list_was_changed = true;
+	}
+
+	if (m_active_list == _map_list_custom)
+	{
+		s_data_array *list_data = m_custom_map_list.get_list_data();
+		header_text->set_string_from_string_id(_string_id_mp_base_map_select_custom_map_header);
+
+		if (list_data != NULL)
+		{
+			s_map_id *map_id = static_cast<s_map_id *>(datum_try_and_get(list_data, m_custom_map_list.get_focused_item_index()));
+			s_multiplayer_map_level_definition level_definition;
+			if (map_id != NULL && levels_get_multiplayer_level_from_map_id(map_id, &level_definition))
+			{
+				if (map_bitmap != NULL)
+				{
+					map_bitmap->set_bitmap(level_definition.bitmap);
+				}
+				if (description_text != NULL)
+				{
+					description_text->set_string(level_definition.description[get_current_language()]);
+				}
+			}
+		}
+	}
+	else
+	{
+		s_map_selection_datum *datum = static_cast<s_map_selection_datum *>(datum_try_and_get(m_list.get_list_data(), m_list.get_focused_item_index()));
+		header_text->set_string_from_string_id(_string_id_mp_base_map_select_default_map_header);
+
+		if (datum != NULL)
+		{
+			s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&datum->map_id));
+			header_text->set_string_from_string_id(_string_id_mp_base_map_select_default_map_header);
+			if (level_definition != NULL)
+			{
+				if (map_bitmap != NULL)
+				{
+					bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(level_definition->bitmap.index, 0);
+					map_bitmap->set_bitmap(bitmap);
+				}
+				if (description_text != NULL)
+				{
+					description_text->set_string(level_definition->description[get_current_language()]);
+				}
+			}
+		}
+	}
+
+	c_user_interface_widget::update();
 }
 
 bool c_screen_custom_game_map_select::handle_event(s_event_record *event)

@@ -38,7 +38,6 @@
 /* ---------- constants */
 
 struct s_mcc_game_variant;
-long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant, s_mcc_game_variant *mcc_variant);
 bool user_interface_game_settings_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_custom_game_menu.cpp"

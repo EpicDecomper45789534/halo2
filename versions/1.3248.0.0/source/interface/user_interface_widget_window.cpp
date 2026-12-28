@@ -143,7 +143,7 @@ bool c_screen_widget::should_render()
 void c_screen_widget::setup_from_window_pane_reference(s_screen_layout_map *expected_layout, bool is_tabbed)
 {
 	long i = 0;
-	if (is_tabbed || (m_pane_index >= 0 && m_pane_index < expected_layout->pane_count))
+	if (is_tabbed || (0 <= m_pane_index && m_pane_index < expected_layout->pane_count))
 	{
 		s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 		s_window_pane_reference const *pane = get_pane_definition();
@@ -759,8 +759,8 @@ void c_screen_widget::build_button_key_widgets()
 	text_widget->set_bounds(&bounds);
 	long top = bounds.y0;
 	long bottom = bounds.y1;
-	long string_offset = 0;
 	wchar_t button_key_string[512] = {0};
+	long string_offset = 0;
 
 	while (string != NULL && *string != 0 && last_widget < _special_widget_last_button_key)
 	{
@@ -800,6 +800,7 @@ void c_screen_widget::build_button_key_widgets()
 	text_widget->set_visible(!visible);
 
 	c_user_interface_widget *previous = NULL;
+	rectangle2d previous_bounds;
 
 	if (last_widget >= _special_widget_first_button_key)
 	{
@@ -811,7 +812,6 @@ void c_screen_widget::build_button_key_widgets()
 
 			if (previous != NULL)
 			{
-				rectangle2d previous_bounds;
 				previous->get_unprojected_bounds(&previous_bounds);
 				current->get_unprojected_bounds(&bounds);
 				long width = bounds.x1 - bounds.x0;
@@ -1242,17 +1242,17 @@ void c_screen_widget::update_button_key_widgets()
 
 	for (long i = _special_widget_first_button_key; i <= _special_widget_last_button_key; i++)
 	{
-		c_user_interface_widget *widget = m_special_widgets[i];
-
-		if (widget != NULL)
+		if (m_special_widgets[i] != NULL)
 		{
+			c_user_interface_widget *widget = m_special_widgets[i];
+
 			if (m_button_key_widgets_disabled[i - _special_widget_first_button_key])
 			{
 				set_button_key_widget_highlighted(widget, false);
 			}
 			else
 			{
-				set_button_key_widget_highlighted(m_special_widgets[i], topmost && m_special_widgets[i]->point_in_unprojected_bounds(&cursor));
+				set_button_key_widget_highlighted(widget, topmost && widget->point_in_unprojected_bounds(&cursor));
 			}
 		}
 	}

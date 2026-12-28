@@ -25,7 +25,6 @@
 
 struct s_mcc_game_variant;
 
-long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant, s_mcc_game_variant *mcc_variant);
 
 /* ---------- public code */
 

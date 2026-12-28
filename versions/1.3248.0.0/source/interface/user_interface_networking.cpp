@@ -6,7 +6,6 @@
 #include "shell/halo_guid.h"
 #define user_interface_reset_networking_to_pregame user_interface_reset_networking_to_pregame_legacy_unused
 #define levels_get_default_multiplayer_map_id levels_get_default_multiplayer_map_id_legacy_unused
-#define global_preferences_get_last_used_custom_game_map global_preferences_get_last_used_custom_game_map_legacy_unused
 #include "bink/bink_playback.h"
 #include "cseries/cseries_errors.h"
 #include "data_mining/data_mining.h"
@@ -72,7 +71,6 @@
 
 #undef user_interface_reset_networking_to_pregame
 #undef levels_get_default_multiplayer_map_id
-#undef global_preferences_get_last_used_custom_game_map
 #undef memset
 
 /* ---------- constants */
@@ -140,9 +138,6 @@ char const *levels_get_path(s_halo_guid const &campaign_id, s_halo_guid const &m
 s_campaign_level_id levels_get_default_multiplayer_map_id();
 bool levels_get_multiplayer_team_count(s_halo_guid const &map_id, long game_engine_index, long *out_maximum_teams);
 s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
-void global_preferences_set_last_used_custom_game_map(s_campaign_level_id const &map_id);
-s_campaign_level_id global_preferences_get_last_used_custom_game_map();
-long global_preferences_get_last_used_custom_game_variant(s_game_variant *variant, s_mcc_game_variant *mcc_variant);
 void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
 extern void (*h2a2_on_disconect)(long reason);
 extern bool (*g_shell_player_booted)(e_controller_index controller_index);
@@ -2288,7 +2283,6 @@ bool user_interface_squad_are_player_stats_available(long player_index)
 	return valid;
 }
 
-void global_preferences_set_last_used_custom_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
 
 bool user_interface_game_settings_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant)
 {

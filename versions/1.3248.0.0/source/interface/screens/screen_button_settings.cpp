@@ -53,6 +53,37 @@ c_button_settings_edit_list::c_button_settings_edit_list(short controller_mask) 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_screen_button_settings_menu::update()
+{
+	e_controller_index controller = get_first_responding_controller();
+	if (controller != k_no_controller)
+	{
+		e_gamepad_type gamepad_type = input_get_gamepad_type(controller);
+		if (gamepad_type != m_last_gamepad_type)
+		{
+			switch (gamepad_type)
+			{
+			case _gamepad_type_s:
+				set_flavor_pane_offset(10);
+				break;
+			default:
+				set_flavor_pane_offset(0);
+				break;
+			}
+			long focused_index = m_edit_list.get_focused_item_index();
+			update_flavor_items_for_list_item_index(focused_index);
+			m_last_gamepad_type = gamepad_type;
+		}
+
+		if (m_in_game)
+		{
+			set_tab_widgets(try_and_get_nth_bitmap_widget(6), try_and_get_nth_bitmap_widget(7));
+		}
+	}
+
+	c_user_interface_widget::update();
+}
+
 void c_screen_button_settings_menu::post_initialize()
 {
 	if (m_in_game)
