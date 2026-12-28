@@ -1017,13 +1017,6 @@ void rasterizer_stencilshadow_shadows_model_section_draw(void)
 	long part_index;
 	byte alpha = UNSIGNED_CHAR_MAX;
 
-	/* Reserve a second frame register like the original build. */
-	static __declspec(align(16)) long align_frame_guard = 0;
-	if (false)
-	{
-		align_frame_guard++;
-	}
-
 	profile_attribute_enter_private(_profile_system_render, _profile_render_subsystem_shadow);
 
 	{

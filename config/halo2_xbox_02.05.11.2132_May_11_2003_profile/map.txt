@@ -2285,7 +2285,7 @@ base 00010ba0
 00079d50 f none blamlibXboxCache_Profile:render_visibility.obj ?object_get_bounding_sphere@@YIXJPATreal_point3d@@PAM@Z
 00079d90 f code blamlibXboxCache_Profile:render_visibility.obj ?debug_pvs@@YIX_N@Z
 00079da0 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visible_clusters_iterate@@YIXP6IXJJ@ZJ@Z
-00079dd0 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visible_objects_iterate@@YIXP6IXJE@ZJ@Z
+00079dd0 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visible_objects_iterate@@YIJP6IXJE@ZJ@Z
 00079e20 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visible_lights_iterate@@YIXP6IXJ@Z@Z
 00079e50 f ref blamlibXboxCache_Profile:render_visibility.obj ?render_lit_objects_iterate@@YIJP6IXJ_N00@Z@Z
 00079eb0 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visibility_get_visible_light_count@@YIJXZ

@@ -1446,28 +1446,55 @@ static long rasterizer_shader_get_vertex_shader_index(long layer_index, long lig
 			break;
 
 		case 3:
-		{
-			long vertex_shader_indices[] = { 102, 100, 101, 102, 102, 102, 102 };
+			switch (lighting_model)
+			{
+			case _shader_lighting_model_bump:
+			{
+				long vertex_shader_indices[] = { 102, 100, 101, 102, 102, 102, 102 };
 
-			result = vertex_shader_indices[vertex_shader_class];
+				result = vertex_shader_indices[vertex_shader_class];
+				break;
+			}
+
+			default:
+				match_unreachable(THIS_FILE, 0);
+				break;
+			}
 			break;
-		}
 
 		case 4:
-		{
-			long vertex_shader_indices[] = { 105, 103, 104, 105, 105, 105, 105 };
+			switch (lighting_model)
+			{
+			case _shader_lighting_model_bump:
+			{
+				long vertex_shader_indices[] = { 105, 103, 104, 105, 105, 105, 105 };
 
-			result = vertex_shader_indices[vertex_shader_class];
+				result = vertex_shader_indices[vertex_shader_class];
+				break;
+			}
+
+			default:
+				match_unreachable(THIS_FILE, 0);
+				break;
+			}
 			break;
-		}
 
 		case 5:
-		{
-			long vertex_shader_indices[] = { 99, 93, 94, 95, 96, 97, 98 };
+			switch (lighting_model)
+			{
+			case _shader_lighting_model_bump:
+			{
+				long vertex_shader_indices[] = { 99, 93, 94, 95, 96, 97, 98 };
 
-			result = vertex_shader_indices[vertex_shader_class];
+				result = vertex_shader_indices[vertex_shader_class];
+				break;
+			}
+
+			default:
+				match_unreachable(THIS_FILE, 0);
+				break;
+			}
 			break;
-		}
 
 		default:
 			match_unreachable(THIS_FILE, 0);
