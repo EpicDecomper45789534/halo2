@@ -46,11 +46,13 @@ public:
 	virtual bool initialize_for_new_map() const;
 	virtual bool initialize_for_new_round() const;
 	virtual void player_added(long player_index) const;
+	virtual void player_activated(long player_index) const;
 	virtual void player_left(long player_index) const;
 	virtual void player_changed_indices(long player_old_index, long player_new_index) const;
 	virtual void game_starting() const;
 	virtual void render(long player_index) const;
 	virtual void render_nav_points(long user_index) const;
+	virtual void player_update(long player_index) const;
 	virtual void update() const;
 	virtual real get_desired_player_speed(long player_index) const;
 	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
@@ -103,6 +105,32 @@ bool c_medic_engine::initialize_for_new_round() const
 	game_set_round_end_delay(0);
 
 	return true;
+}
+
+void c_medic_engine::player_activated(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_medic, _game_engine_medic_event_game_start, &event_data);
+		event_data.audience_player_index = player_index;
+		game_engine_send_event(&event_data);
+	}
+}
+
+/* a medic close by shortens the time until the shield recharges */
+void c_medic_engine::player_update(long player_index) const
+{
+	if (player_is_near_medic(player_index))
+	{
+		object_datum *object = object_get(player_get(player_index)->unit_index);
+
+		if (object->object.shield_stun_ticks > 0)
+		{
+			object->object.shield_stun_ticks--;
+		}
+	}
 }
 
 void c_medic_engine::player_left(long player_index) const
@@ -374,6 +402,30 @@ static void player_clear_medic(long player_index)
 static __forceinline bool players_are_close(player_datum const *player, player_datum const *medic_player)
 {
 	bool result = false;
+
+	if (player->configuration.team_index == medic_player->configuration.team_index &&
+		medic_player->unit_index != NONE && player->unit_index != NONE)
+	{
+		real_point3d position;
+		real_point3d medic_position;
+
+		unit_get_body_position(medic_player->unit_index, &medic_position);
+		unit_get_body_position(player->unit_index, &position);
+		if (distance_squared3d(&medic_position, &position) < SQR(k_medic_radius))
+		{
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+/* Nobody calls it, and nothing shows its name. */
+bool players_are_near_each_other(long player_index, long medic_player_index)
+{
+	player_datum *player = player_get(player_index);
+	bool result = false;
+	player_datum *medic_player = player_get(medic_player_index);
 
 	if (player->configuration.team_index == medic_player->configuration.team_index &&
 		medic_player->unit_index != NONE && player->unit_index != NONE)

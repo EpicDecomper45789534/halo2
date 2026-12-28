@@ -11,6 +11,7 @@
 #include "game/game_globals.h"
 #include "game/multiplayer_definitions.h"
 #include "game/players.h"
+#include "interface/new_hud_waypoints.h"
 #include "math/color_math.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
@@ -55,6 +56,7 @@ public:
 	virtual void player_changed_indices(long player_old_index, long player_new_index) const;
 	virtual void game_starting() const;
 	virtual void render(long player_index) const;
+	virtual void render_nav_points(long user_index) const;
 	virtual void player_update(long player_index) const;
 	virtual void update() const;
 	virtual real get_desired_player_speed(long player_index) const;
@@ -124,6 +126,65 @@ void c_vip_engine::player_changed_indices(long player_old_index, long player_new
 	{
 		player_clear_vip(player_old_index);
 		player_set_vip(player_new_index);
+	}
+}
+
+void c_vip_engine::render_nav_points(long user_index) const
+{
+	long player_index = player_index_from_user_index(user_index);
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			c_player_in_game_iterator iterator;
+
+			iterator.begin();
+			while (iterator.next())
+			{
+				player_datum *other_player = iterator.get_datum();
+				long other_player_index = iterator.get_index();
+
+				if (other_player_index != player_index)
+				{
+					s_waypoint_arrow_draw_data arrow_data;
+
+					if (vip_player_is_vip(other_player_index) && other_player->unit_index != NONE)
+					{
+						if (game_engine_build_player_nav_point(iterator.get_index(), &arrow_data))
+						{
+							arrow_data.force_full_alpha = true;
+
+							if (!game_engine_team_is_enemy(other_player->configuration.team_index, player->configuration.team_index))
+							{
+								arrow_data.secondary_color = *global_real_rgb_green;
+							}
+							else
+							{
+								arrow_data.secondary_color = *global_real_rgb_red;
+								arrow_data.icons[0].waypoint_index = _waypoint_icon_ctf_goal;
+								arrow_data.icons[0].primary_color = *global_real_rgb_black;
+								arrow_data.icons[0].secondary_color = *global_real_rgb_black;
+								arrow_data.icons[0].theta = 0.0f;
+								arrow_data.icons[0].player_index = NONE;
+							}
+
+							if (!game_engine_team_is_enemy(other_player->configuration.team_index, player->configuration.team_index) ||
+								TEST_BIT(current_game_variant()->game_engine_variant.vip.flags, _vip_variant_unknown4_bit))
+							{
+								draw_waypoint_group(&arrow_data);
+							}
+						}
+					}
+					else if (other_player->configuration.team_index == player->configuration.team_index && game_engine_build_player_nav_point(iterator.get_index(), &arrow_data))
+					{
+						draw_waypoint_group(&arrow_data);
+					}
+				}
+			}
+		}
 	}
 }
 

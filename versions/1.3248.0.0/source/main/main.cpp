@@ -249,7 +249,7 @@ void game_state_unknown_180cf80f0(void);
 void h2a2_sub_180cd6d50(void);
 void ice_cream_flavor_update(void);
 void collision_log_end_frame(void);
-void main_unknown_180cf9af0(void);
+bool game_incidents_update_statistics(void);
 void game_time_set_rally_point(void);
 void input_on_resume(void);
 void online_on_resume(void);
@@ -737,7 +737,7 @@ void main_loop_body(void)
 
 		if (simulation_in_progress())
 		{
-			main_unknown_180cf9af0();
+			game_incidents_update_statistics();
 		}
 
 		if (!main_time_is_throttled())
