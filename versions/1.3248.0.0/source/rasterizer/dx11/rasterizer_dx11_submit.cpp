@@ -6,6 +6,8 @@
 #include "cache/cache_files.h"
 #include "rasterizer_dx11_vertex_shaders.h"
 #include "rasterizer_dx11_constants.h"
+#include "rasterizer_dx11_textures.h"
+#include "rasterizer_dx11_compiler.h"
 #include "geometry/geometry_definitions_new.h"
 #include "cseries/cseries_errors.h"
 #include "game/game_globals.h"
@@ -594,7 +596,7 @@ enum D3D_SRV_DIMENSION
 	D3D_SRV_DIMENSION_BUFFEREX
 };
 
-char const *rasterizer_get_shader_resource_view_dimension_name(D3D_SRV_DIMENSION dimension)
+static char const *rasterizer_get_shader_resource_view_dimension_name(D3D_SRV_DIMENSION dimension)
 {
 	switch (dimension)
 	{
@@ -612,6 +614,27 @@ char const *rasterizer_get_shader_resource_view_dimension_name(D3D_SRV_DIMENSION
 	case D3D_SRV_DIMENSION_BUFFEREX: return "D3D_SRV_DIMENSION_BUFFEREX";
 	default: return "unknown";
 	}
+}
+
+/* Nothing calls these two; the second name is a guess. */
+bool rasterizer_submit_pixel_shader(struct pixel_shader *pixel_shader)
+{
+	return true;
+}
+
+bool rasterizer_submit_pushbuffer(void)
+{
+	return true;
+}
+
+void *rasterizer_get_current_render_target(void)
+{
+	return (void *)submit_globals.last_target;
+}
+
+void *rasterizer_get_current_depth_stencil(void)
+{
+	return (void *)submit_globals.last_z_stencil;
 }
 
 void profile_enter(wchar_t const *name);
@@ -881,7 +904,11 @@ void rasterizer_submit_reset(void)
 	memset(submit_globals.last_textures, 0, sizeof(submit_globals.last_textures));
 }
 
-void rasterizer_report_shader_code(void const *code, long length);
+void rasterizer_report_shader_code(void const *code, size_t size);
+
+template bool c_hash_table<ID3D11InputLayout *, s_submitted_declaration>::created();
+template void c_hash_table<ID3D11InputLayout *, s_submitted_declaration>::for_each(void (*function)(s_submitted_declaration const *key, ID3D11InputLayout **data));
+template s_submitted_declaration const *c_hash_table<ID3D11InputLayout *, s_submitted_declaration>::find(s_submitted_declaration const *key, ID3D11InputLayout **data);
 
 __declspec(noinline) void c_gpu_frontend::resolve(void)
 {
@@ -900,7 +927,7 @@ __declspec(noinline) void c_gpu_frontend::resolve(void)
 				{
 					error(_error_silent, "rasterizer: c_gpu_frontend::resolve: CreateVertexDeclaration failed with hr == 0x%08x", hr);
 					error(_error_silent, "=== Vertex Shader (0x%08X)", m_shader_hash);
-					rasterizer_report_shader_code(m_shader_code, m_shader_code_length);
+					rasterizer_report_shader_code(m_shader_code, (UINT)m_shader_code_length);
 					handle = NULL;
 				}
 				else if (handle)
@@ -1130,4 +1157,297 @@ void rasterizer_submit_reset_device(void)
 	for (long stream_index = 0; stream_index < 8; stream_index++)
 		frontend.m_shader_input_declarations[stream_index] = NULL;
 	memset(&frontend.m_submitted_decl_fast, 0, sizeof(frontend.m_submitted_decl_fast));
+}
+
+/* ---------- reports */
+
+enum D3D11_RESOURCE_DIMENSION
+{
+	D3D11_RESOURCE_DIMENSION_UNKNOWN = 0,
+	D3D11_RESOURCE_DIMENSION_BUFFER,
+	D3D11_RESOURCE_DIMENSION_TEXTURE1D,
+	D3D11_RESOURCE_DIMENSION_TEXTURE2D,
+	D3D11_RESOURCE_DIMENSION_TEXTURE3D
+};
+
+enum D3D_SHADER_INPUT_TYPE
+{
+	D3D_SIT_CBUFFER = 0,
+	D3D_SIT_TBUFFER,
+	D3D_SIT_TEXTURE,
+	D3D_SIT_SAMPLER,
+	D3D_SIT_UAV_RWTYPED,
+	D3D_SIT_STRUCTURED,
+	D3D_SIT_UAV_RWSTRUCTURED,
+	D3D_SIT_BYTEADDRESS,
+	D3D_SIT_UAV_RWBYTEADDRESS,
+	D3D_SIT_UAV_APPEND_STRUCTURED,
+	D3D_SIT_UAV_CONSUME_STRUCTURED,
+	D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER
+};
+
+struct D3D11_SHADER_DESC
+{
+	UINT Version;
+	LPCSTR Creator;
+	UINT Flags;
+	UINT ConstantBuffers;
+	UINT BoundResources;
+	UINT InputParameters;
+	UINT OutputParameters;
+	UINT unused24, unused28, unused2C, unused30, unused34, unused38, unused3C, unused40,
+		unused44, unused48, unused4C, unused50, unused54, unused58, unused5C, unused60,
+		unused64, unused68, unused6C, unused70, unused74, unused78, unused7C, unused80,
+		unused84, unused88, unused8C, unused90, unused94, unused98, unused9C;
+};
+
+struct D3D11_SHADER_INPUT_BIND_DESC
+{
+	LPCSTR Name;
+	D3D_SHADER_INPUT_TYPE Type;
+	UINT BindPoint;
+	UINT BindCount;
+	UINT uFlags;
+	UINT ReturnType;
+	D3D_SRV_DIMENSION Dimension;
+	UINT NumSamples;
+};
+
+struct D3D11_SIGNATURE_PARAMETER_DESC
+{
+	LPCSTR SemanticName;
+	UINT SemanticIndex;
+	UINT Register;
+	UINT SystemValueType;
+	UINT ComponentType;
+	BYTE Mask;
+	BYTE ReadWriteMask;
+	UINT Stream;
+	UINT MinPrecision;
+};
+
+struct ID3D11ShaderReflection : IUnknown
+{
+	virtual HRESULT __stdcall GetDesc(D3D11_SHADER_DESC *) = 0;
+	virtual void *__stdcall GetConstantBufferByIndex(UINT) = 0;
+	virtual void *__stdcall GetConstantBufferByName(LPCSTR) = 0;
+	virtual HRESULT __stdcall GetResourceBindingDesc(UINT, D3D11_SHADER_INPUT_BIND_DESC *) = 0;
+	virtual HRESULT __stdcall GetInputParameterDesc(UINT, D3D11_SIGNATURE_PARAMETER_DESC *) = 0;
+	virtual HRESULT __stdcall GetOutputParameterDesc(UINT, D3D11_SIGNATURE_PARAMETER_DESC *) = 0;
+};
+
+static GUID const IID_ID3D11ShaderReflection= { 0x8d536ca1, 0x0cca, 0x4956, { 0xa8, 0x37, 0x78, 0x69, 0x63, 0x75, 0x55, 0x84 } };
+
+typedef HRESULT (WINAPI *d3d_reflect_proc)(void const *data, size_t size, GUID const &interface_id, void **reflector);
+
+static HRESULT WINAPI D3DReflect_missing(void const *data, size_t size, GUID const &interface_id, void **reflector)
+{
+	return D3D11_ERROR_FILE_NOT_FOUND;
+}
+
+static d3d_reflect_proc d3d_compiler_get_D3DReflect(void)
+{
+	static d3d_reflect_proc proc= (d3d_reflect_proc)GetProcAddress(d3d_compiler_get_module(), "D3DReflect");
+
+	return proc ? proc : D3DReflect_missing;
+}
+
+static char shader_input_type_characters[]= { 'c', '?', 't', 's' };
+
+static char rasterizer_get_shader_input_type_character(D3D_SHADER_INPUT_TYPE type)
+{
+	return type >= 0 && type < NUMBEROF(shader_input_type_characters) ? shader_input_type_characters[type] : '?';
+}
+
+static char const *rasterizer_get_shader_input_type_name(D3D_SHADER_INPUT_TYPE type)
+{
+	switch (type)
+	{
+	case D3D_SIT_CBUFFER: return "D3D_SIT_CBUFFER";
+	case D3D_SIT_TBUFFER: return "D3D_SIT_TBUFFER";
+	case D3D_SIT_TEXTURE: return "D3D_SIT_TEXTURE";
+	case D3D_SIT_SAMPLER: return "D3D_SIT_SAMPLER";
+	case D3D_SIT_UAV_RWTYPED: return "D3D_SIT_UAV_RWTYPED";
+	case D3D_SIT_STRUCTURED: return "D3D_SIT_STRUCTURED";
+	case D3D_SIT_UAV_RWSTRUCTURED: return "D3D_SIT_UAV_RWSTRUCTURED";
+	case D3D_SIT_BYTEADDRESS: return "D3D_SIT_BYTEADDRESS";
+	case D3D_SIT_UAV_RWBYTEADDRESS: return "D3D_SIT_UAV_RWBYTEADDRESS";
+	case D3D_SIT_UAV_APPEND_STRUCTURED: return "D3D_SIT_UAV_APPEND_STRUCTURED";
+	case D3D_SIT_UAV_CONSUME_STRUCTURED: return "D3D_SIT_UAV_CONSUME_STRUCTURED";
+	case D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER: return "D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER";
+	default: return "unknown";
+	}
+}
+
+static char const *rasterizer_get_resource_dimension_name(D3D11_RESOURCE_DIMENSION dimension)
+{
+	switch (dimension)
+	{
+	case D3D11_RESOURCE_DIMENSION_UNKNOWN: return "D3D11_RESOURCE_DIMENSION_UNKNOWN";
+	case D3D11_RESOURCE_DIMENSION_BUFFER: return "D3D11_RESOURCE_DIMENSION_BUFFER";
+	case D3D11_RESOURCE_DIMENSION_TEXTURE1D: return "D3D11_RESOURCE_DIMENSION_TEXTURE1D";
+	case D3D11_RESOURCE_DIMENSION_TEXTURE2D: return "D3D11_RESOURCE_DIMENSION_TEXTURE2D";
+	case D3D11_RESOURCE_DIMENSION_TEXTURE3D: return "D3D11_RESOURCE_DIMENSION_TEXTURE3D";
+	default: return "unknown";
+	}
+}
+
+#define RASTERIZER_DX11_CALL_STRING(call, string) \
+	{ \
+		HRESULT hr= call; \
+		success= success && SUCCEEDED(hr); \
+		if (!success) \
+		{ \
+			rasterizer_dx11_error(hr, string); \
+		} \
+	}
+
+#define RASTERIZER_DX11_CALL(call) RASTERIZER_DX11_CALL_STRING(call, #call)
+
+#define DELAYED_CALL(function) d3d_compiler_get_##function()
+
+void rasterizer_report_shader_code(void const *code_ptr, size_t code_size)
+{
+	if (!code_ptr || !code_size)
+	{
+		error(_error_silent, "ERROR: Cannot reflect NULL shader code");
+		return;
+	}
+
+	bool success= true;
+	ID3D11ShaderReflection *pReflector= NULL;
+
+	RASTERIZER_DX11_CALL(DELAYED_CALL(D3DReflect)(code_ptr, code_size, IID_ID3D11ShaderReflection, (void**)&pReflector));
+
+	if (!pReflector)
+	{
+		error(_error_silent, "ERROR: Unable to obtain shader reflection");
+		return;
+	}
+
+	D3D11_SHADER_DESC sd;
+	D3D11_SHADER_INPUT_BIND_DESC bd;
+	D3D11_SIGNATURE_PARAMETER_DESC pd;
+
+	RASTERIZER_DX11_CALL(pReflector->GetDesc(&sd));
+
+	if (success)
+	{
+		error(_error_silent, "RESOURCES (%u):", sd.BoundResources);
+
+		for (UINT i= 0; success && i < sd.BoundResources; i++)
+		{
+			RASTERIZER_DX11_CALL(pReflector->GetResourceBindingDesc(i, &bd));
+
+			if (success)
+			{
+				error(_error_silent, "[%02i] %c%02i : %-15s [%u], I%02i, R%02i, D%02i (%s, %s)", i, rasterizer_get_shader_input_type_character(bd.Type), bd.BindPoint, bd.Name, bd.BindCount, bd.Type, bd.ReturnType, bd.Dimension,
+					rasterizer_get_shader_input_type_name(bd.Type), rasterizer_get_shader_resource_view_dimension_name(bd.Dimension));
+			}
+		}
+
+		if (success)
+		{
+			error(_error_silent, "INPUTS (%u):", sd.InputParameters);
+
+			for (UINT i= 0; success && i < sd.InputParameters; i++)
+			{
+				RASTERIZER_DX11_CALL(pReflector->GetInputParameterDesc(i, &pd));
+
+				if (success)
+				{
+					error(_error_silent, "[%02i] v%02i : %-15s (%u), SV %i, mask 0x%02X, 0x%02X", i, pd.Register, pd.SemanticName, pd.SemanticIndex, pd.SystemValueType, pd.Mask, pd.ReadWriteMask);
+				}
+			}
+
+			if (success)
+			{
+				error(_error_silent, "OUTPUTS (%u):", sd.OutputParameters);
+
+				for (UINT i= 0; success && i < sd.OutputParameters; i++)
+				{
+					RASTERIZER_DX11_CALL(pReflector->GetOutputParameterDesc(i, &pd));
+
+					if (success)
+					{
+						error(_error_silent, "[%02i] o%02i : %-15s (%u), SV %i, mask 0x%02X, 0x%02X", i, pd.Register, pd.SemanticName, pd.SemanticIndex, pd.SystemValueType, pd.Mask, pd.ReadWriteMask);
+					}
+				}
+
+				if (success)
+				{
+					return;
+				}
+			}
+		}
+	}
+
+	error(_error_silent, "ERROR: Shader reflection failed");
+}
+
+/* Lists the textures of a shader stage. Nothing calls it; the name is a guess. */
+void rasterizer_report_bound_resources(void (ID3D11DeviceContext::*get_shader_resources)(UINT, UINT, ID3D11ShaderResourceView **))
+{
+	enum { k_reported_resource_count = 8 };
+	ID3D11ShaderResourceView *views[k_reported_resource_count]= { 0 };
+
+	(rasterizer_get_context()->*get_shader_resources)(0, k_reported_resource_count, views);
+
+	UINT count= 0;
+
+	for (UINT i= 0; i < k_reported_resource_count; i++)
+	{
+		if (views[i])
+		{
+			count= i + 1;
+		}
+	}
+
+	error(_error_silent, "BOUND (%u):", count);
+
+	for (UINT i= 0; i < count; i++)
+	{
+		ID3D11Resource *resource= NULL;
+		D3D11_SHADER_RESOURCE_VIEW_DESC view_desc;
+
+		if (views[i])
+		{
+			views[i]->GetDesc(&view_desc);
+			views[i]->GetResource(&resource);
+		}
+
+		error(_error_silent, "[%02i] : %s 0x%08X for 0x%08X", i, views[i] ? rasterizer_get_shader_resource_view_dimension_name(view_desc.ViewDimension) : "NULL", views[i], resource);
+
+		if (resource)
+		{
+			D3D11_RESOURCE_DIMENSION dimension= D3D11_RESOURCE_DIMENSION_UNKNOWN;
+
+			resource->GetType((UINT *)&dimension);
+
+			char const *dimension_name= rasterizer_get_resource_dimension_name(dimension);
+
+			switch (dimension)
+			{
+			case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
+			{
+				D3D11_TEXTURE2D_DESC desc;
+
+				((ID3D11Texture2D *)resource)->GetDesc(&desc);
+				error(_error_silent, "       %s %u x %u x %u [%u] fmt %u, use 0x%08X, bind 0x%08X, cpu 0x%08X, misc 0x%08X", dimension_name, desc.Width, desc.Height, desc.ArraySize, desc.MipLevels, desc.Format, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags);
+				break;
+			}
+			case D3D11_RESOURCE_DIMENSION_TEXTURE3D:
+			{
+				D3D11_TEXTURE3D_DESC desc;
+
+				((ID3D11Texture3D *)resource)->GetDesc(&desc);
+				error(_error_silent, "       %s %u x %u x %u [%u] fmt %u, use 0x%08X, bind 0x%08X, cpu 0x%08X, misc 0x%08X", dimension_name, desc.Width, desc.Height, desc.Depth, desc.MipLevels, desc.Format, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags);
+				break;
+			}
+			default:
+				error(_error_silent, "       %s", dimension_name);
+				break;
+			}
+		}
+	}
 }

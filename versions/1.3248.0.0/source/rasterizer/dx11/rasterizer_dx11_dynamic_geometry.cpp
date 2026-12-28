@@ -268,3 +268,17 @@ void rasterizer_dynamic_geometry_submit_shaders(
 	rasterizer_shader_submit(resolved_shader_index, level_of_detail, layer_index, pass_index, implementation_index, 640.0f);
 	rasterizer_submit_geometry_vertex_shader(vertex_shader_index, 0, 0);
 }
+
+bool rasterizer_dynamic_geometry_draw_indexed_submit(
+	long geometry_index,
+	long index_count,
+	unsigned short *indices)
+{
+	return false;
+}
+
+bool rasterizer_dynamic_geometry_delete(
+	long geometry_index)
+{
+	return false;
+}

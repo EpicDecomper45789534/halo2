@@ -2610,6 +2610,8 @@
 # 1811f0580 ?rasterizer_ui_end by its place in front of rasterizer_unset_hack_palette: the functions of rasterizer_dx11_main.cpp stand in alphabetical order
 # 1811f0650 ?rasterizer_vblank_callback by its place in front of rasterizer_window_begin: the functions of rasterizer_dx11_main.cpp stand in alphabetical order
 # 1811f0660 ?rasterizer_wait_complete by its place in front of rasterizer_window_begin: the functions of rasterizer_dx11_main.cpp stand in alphabetical order
+# 1811f21e0 ?rasterizer_shader_submit_invalidate by the caller at 180f9f830; the name is a guess
+# 1811f2490 ?rasterizer_shader_submit_get_pixel_shader_code by the members that build_pixel_shader fills; the name is a guess
 # 1811f3430 ?signal_extern_shader_has_changed by reset and signal_light_has_changed neighbors and inlined store to g_shader_submit_interface+8 at 1811f29a0
 # 1811fa7c0 ?rasterizer_settings_set_default_height by g_default_video_settings.height; the name is a guess
 # 1811fa7d0 ?rasterizer_settings_set_default_width by g_default_video_settings.width; the name is a guess
@@ -2648,7 +2650,15 @@
 # 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
 # 181200ec0 ?rasterizer_interface_draw by render_frame_pregame at 180f23750
 # 1812011e0 ?rasterizer_screen_box_end by game_engine_render_ui and game_engine_rasterize_in_game_score
+# 181201c30 ?rasterizer_dynamic_geometry_delete by the order of the names between rasterizer_dynamic_geometry_build_vertices_default and rasterizer_dynamic_geometry_draw
+# 181201d30 ?rasterizer_dynamic_geometry_draw_indexed_submit by the order of the names between rasterizer_dynamic_geometry_draw_indexed and rasterizer_dynamic_geometry_draw_subset
 # 181202650 ?add by its place among the members of rasterizer_dx11_submit.cpp
+# 181202df0 ?created by its place within the members of c_gpu_frontend
+# 181202e00 ?for_each by its place within the members of c_gpu_frontend
+# 181202e10 ?find by its place within the members of c_gpu_frontend
+# 181203e10 ?rasterizer_submit_pixel_shader by the order of the names between rasterizer_submit_initialize and rasterizer_submit_primitive
+# 1812045c0 ?rasterizer_submit_pushbuffer by its place between rasterizer_submit_primitive_up and rasterizer_submit_render_target; the name is a guess
+# 181205800 ?D3DReflect_missing by rasterizer_report_shader_code
 # 181206150 ?rasterizer_debug_cached_type_begin by render_debug_cache_draw at 180f1d820
 # 181206160 ?rasterizer_debug_cached_type_end by render_debug_cache_draw at 180f1d820
 # 181208030 ?rasterizer_cinematics_dispose_from_old_map by rasterizer_dispose_from_old_map at 181200b50
@@ -2663,6 +2673,8 @@
 # 181209f20 ?rasterizer_profile_query_gpu_shader_time by the order of the names between rasterizer_profile_pushbuffer_check and rasterizer_profile_query_gpu_time
 # 181209f30 ?rasterizer_profile_query_gpu_shader_times by the order of the names between rasterizer_profile_pushbuffer_check and rasterizer_profile_query_gpu_time
 # 18120a6e0 ?rasterizer_profile_set_shader_dirty_flag by rasterizer_profile_globals.shaders_dirty
+# 18120b1f0 ?rasterizer_decal_vertices_unlock by the call in decal_new_reference_data_create and the order of the names
+# 18120c100 ?rasterizer_decals_initialize_for_new_map by the call in decals_initialize_for_new_map
 # 18120ea00 ?rasterizer_fog_amazing_incredible_shit by its place in front of rasterizer_fog_dispose
 # 1812103f0 ?bitmap_byte_swap_pixels by the alphabetical order of the functions of its object
 # 1812155a0 ?add by its place in front of compare_transparent_nodes
@@ -2679,6 +2691,7 @@
 # 18121d310 ?$particle_vertex_write by entry 3 of the table of the vertex writers at 181cea470
 # 18121d3c0 ?$particle_vertex_write by entry 4 of the table of the vertex writers at 181cea470
 # 18121d470 ?$particle_vertex_write by entry 5 of the table of the vertex writers at 181cea470
+# 18121d820 ?rasterizer_particle_group_add_directionless by the order of the names between rasterizer_particle_group_add_directed and rasterizer_particle_group_begin
 # 1812201b0 ?rasterizer_memory_flush_cache by rasterizer_transparent_geometry_nodes_begin at 181241760
 # 181220d70 ?rasterizer_occlusion_get_count by g_rasterizer_occlusion_globals.occlusion_count
 # 181221380 ?rasterizer_occlusion_is_first_person by rasterizer_lens_flare_draw_func, which compares it with global_rasterizer_state.first_person
@@ -5786,9 +5799,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -23617,8 +23630,9 @@
 1811f2040    7 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_debug_crap_pixel_shader@@YAX_N@Z
 1811f2050   87 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_xbox_setup_window_level_of_detail_constants@@YAXXZ
 1811f20b0  303 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_get_shader_level_of_detail@@YA_NJMJPEAJ@Z
-1811f21e0    - f ?rasterizer_shader_submit_invalidate@@YAXXZ
+1811f21e0    8 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_submit_invalidate@@YAXXZ
 1811f21f0    - f ?rasterizer_shader_submit_unused1@@YAXXZ
+1811f2490   19 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_submit_get_pixel_shader_code@@YAXPEAPEAXPEAJ@Z
 1811f24b0    - f ?rasterizer_shader_preload@@YA_NJ@Z
 1811f2930  112 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_signal_new_extern_info@@YAXPEBUshader_extern_info@@@Z
 1811f29a0    7 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_signal_new_extern_shader@@YAXJ@Z
@@ -23644,6 +23658,7 @@
 1811f55e0  584 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?submit_pass_render_states@c_shader_submission_interface_new@@AEAAXAEBUs_tag_block_index@@@Z
 1811f5830  643 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?submit_pass_texture_states@c_shader_submission_interface_new@@AEAAXAEBUs_tag_block_index@@@Z
 1811f5ac0  343 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?submit_pass_vertex_constants@c_shader_submission_interface_new@@AEAAXAEBUs_tag_block_index@@@Z
+1811f5c20  502 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?submit_pixel_constants@c_shader_submission_interface_new@@AEAAXAEBUs_tag_block_index@@@Z
 1811f5e20   72 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?submit_pixel_shader@c_shader_submission_interface_new@@AEAAXXZ
 1811f5e70  230 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?submit_render_states@c_shader_submission_interface_new@@AEAAXAEBUs_tag_block_index@@@Z
 1811f5f60  536 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?submit_shader_volatile_bitmap_state@c_shader_submission_interface_new@@AEAAXJJJJ@Z
@@ -23840,9 +23855,11 @@
 181201960   41 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_end@@YAXXZ
 181201990  475 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_initialize@@YAXXZ
 181201b70  177 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_build_vertices_default@@YA_NPEAXK0@Z
+181201c30    3 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_delete@@YA_NJ@Z
 181201c40   76 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_dispose@@YAXXZ
 181201c90   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw@@YA_NJ@Z
 181201ce0   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw_indexed@@YA_NJPEAGJJ_N@Z
+181201d30    3 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw_indexed_submit@@YA_NJJPEAG@Z
 181201d40   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw_subset@@YA_NJJJ@Z
 181201d90   69 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_frame_begin@@YAXXZ
 181201de0   41 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_frame_end@@YAXXZ
@@ -23858,11 +23875,14 @@
 181202650    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?add@?$c_hash_table@PEAUID3D11InputLayout@@Us_submitted_declaration@@@@QEAA_NPEBUs_submitted_declaration@@PEBQEAUID3D11InputLayout@@@Z
 1812027a0 1278 rasterizer/dx11/rasterizer_dx11_submit.cpp ?build_declaration@c_gpu_frontend@@AEAAXPEAUs_vertex_elements@@@Z
 181202ca0  334 rasterizer/dx11/rasterizer_dx11_submit.cpp ?clear_streams@c_gpu_frontend@@AEAAXXZ
+181202df0    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?created@?$c_hash_table@PEAUID3D11InputLayout@@Us_submitted_declaration@@@@QEAA_NXZ
+181202e00    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?for_each@?$c_hash_table@PEAUID3D11InputLayout@@Us_submitted_declaration@@@@QEAAXP6AXPEBUs_submitted_declaration@@PEAPEAUID3D11InputLayout@@@Z@Z
+181202e10    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?find@?$c_hash_table@PEAUID3D11InputLayout@@Us_submitted_declaration@@@@QEAAPEBUs_submitted_declaration@@PEBU2@PEAPEAUID3D11InputLayout@@@Z
 181202e20    - f ?get_shader_bytecode@c_gpu_frontend@@AEAAXJKPEAPEBXPEAJ1@Z
 181203020  137 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_disable_volume_and_cube_textures@@YA_NXZ
 1812030b0  297 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_clear_render_target@@YAXXZ
-1812031e0    - f ?rasterizer_get_current_depth_stencil@@YAPEAXXZ
-1812031f0    - f ?rasterizer_get_current_render_target@@YAPEAXXZ
+1812031e0    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_get_current_depth_stencil@@YAPEAXXZ
+1812031f0    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_get_current_render_target@@YAPEAXXZ
 181203200  387 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_get_vertex_shader_class@@YAJJJJ@Z
 181203390  131 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_reset@@YAXXZ
 181203420  128 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_set_vertex_shader_and_streams@@YA_NJPEBUgeometry_section_info@@PEBUgeometry_section@@PEBUgeometry_part@@PEBUrasterizer_vertex_buffer@@33@Z
@@ -23878,10 +23898,14 @@
 181203ac0   20 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_hardcoded_vertex_shader@@YAXJ@Z
 181203ae0  506 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_indices@@YA_NKJJJJJJ@Z
 181203ce0  300 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_initialize@@YAXXZ
+181203e10    3 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_pixel_shader@@YA_NPEAUpixel_shader@@@Z
 181203e20  460 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_primitive@@YA_NKFJ@Z
 181203ff0  712 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_primitive_up@@YA_NKKPEBXIPEAUID3D11Buffer@@@Z
 1812042c0  756 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_primitive_up@@YA_NKKPEBXIPEAUID3D11Buffer@@AEAI@Z
+1812045c0    3 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_pushbuffer@@YA_NXZ
 1812045d0  199 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_render_target@@YA_NPEBX0_N@Z
+1812046a0  811 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_report_bound_resources@@YAXP8ID3D11DeviceContext@@EAAXIIPEAPEAUID3D11ShaderResourceView@@@Z@Z
+1812049d0 1188 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_report_shader_code@@YAXPEBX_K@Z
 1812049d0    - f ?rasterizer_report_shader_code@@YAXPEBXJ@Z
 181204e80   37 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_stream_and_declaration@@YA_NPEAUID3D11Buffer@@KKPEBUrasterizer_vertex_declaration@@@Z
 181204eb0   12 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_stream_and_declaration_flush@@YAXXZ
@@ -23896,6 +23920,7 @@
 181205320  230 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_refresh@@YAXXZ
 181205410  218 rasterizer/dx11/rasterizer_dx11_submit.cpp ?rasterizer_submit_reset_device@@YAXXZ
 1812054f0  783 rasterizer/dx11/rasterizer_dx11_submit.cpp ?resolve@c_gpu_frontend@@QEAAXXZ
+181205800    6 rasterizer/dx11/rasterizer_dx11_submit.cpp ?D3DReflect_missing@@YAJPEBX_KAEBU_GUID@@PEAPEAX@Z
 181205810  621 rasterizer/dx11/rasterizer_dx11_submit.cpp ?set_shader_code@c_gpu_frontend@@QEAAXJJ@Z
 181205a80  370 rasterizer/dx11/rasterizer_dx11_submit.cpp ?set_stream_and_declaration@c_gpu_frontend@@QEAAXPEAUID3D11Buffer@@KKPEBUrasterizer_vertex_declaration@@@Z
 181205c00   34 rasterizer/dx11/rasterizer_dx11_submit.cpp ?vertex_declaration_delete@@YAXPEBUs_submitted_declaration@@PEAPEAUID3D11InputLayout@@@Z
@@ -24032,7 +24057,7 @@
 18120afc0  115 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decal_vertices_locked_proc@@YA_NJ@Z
 18120b040  159 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decal_vertices_new@@YAJJ@Z
 18120b0e0  260 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decal_vertices_purge_proc@@YAXJ@Z
-18120b1f0    - f ?rasterizer_decal_vertices_unlock@@YAXXZ
+18120b1f0    3 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decal_vertices_unlock@@YAXXZ
 18120b200 1576 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_begin@@YAXJ@Z
 18120b830  424 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_dispose@@YAXXZ
 18120b9e0  109 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_dispose_from_old_map@@YAXXZ
@@ -24040,7 +24065,7 @@
 18120bd30  161 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_end@@YAXXZ
 18120bde0  100 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_flush@@YAXXZ
 18120be50  681 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_initialize@@YAXXZ
-18120c100    - f ?rasterizer_decals_initialize_for_new_map@@YAXXZ
+18120c100    3 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_initialize_for_new_map@@YAXXZ
 18120c520  112 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_update_function_pointers@@YAXJ@Z
 18120c590  116 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_release_vertex_buffer@@YAXXZ
 18120c610  219 rasterizer/dx11/rasterizer_dx11_decals.cpp ?rasterizer_decals_allocate_vertex_buffer@@YAXXZ
@@ -24246,6 +24271,7 @@
 18121d470  166 rasterizer/dx11/rasterizer_dx11_particles.cpp ??$particle_vertex_write@$04@@YAXPEBTreal_point3d@@PEBTreal_vector3d@@MMKMKPEBTreal_vector4d@@22KPEAUs_particle_vertex@@@Z
 18121d520   38 rasterizer/dx11/rasterizer_dx11_particles.cpp ?rasterizer_particles_dispose@@YAXXZ
 18121d550  716 rasterizer/dx11/rasterizer_dx11_particles.cpp ?rasterizer_particle_group_add_directed@@YAXPEBTreal_point3d@@PEBTreal_vector3d@@MMKMKPEBTreal_vector4d@@22@Z
+18121d820    3 rasterizer/dx11/rasterizer_dx11_particles.cpp ?rasterizer_particle_group_add_directionless@@YAXPEBTreal_point3d@@MMKPEBTreal_rectangle2d@@@Z
 18121d830 1203 rasterizer/dx11/rasterizer_dx11_particles.cpp ?rasterizer_particle_group_begin@@YA_NJJJJJPEBUreal_matrix4x3@@@Z
 18121dcf0  181 rasterizer/dx11/rasterizer_dx11_particles.cpp ?rasterizer_particle_group_end@@YAXXZ
 18121ddb0  147 rasterizer/dx11/rasterizer_dx11_particles.cpp ?rasterizer_particle_group_setup@@YAXXZ
@@ -26747,6 +26773,7 @@
 18168e9b0    - d __xmm@0000000000000000bf80000000000000
 18168ee10    - d __xmm@00000000000000003f80000000000000
 18168fd40    - d ?WKPDID_D3DDebugObjectName@@3U_GUID@@B
+181690120    - d ?IID_ID3D11ShaderReflection@@3U_GUID@@B
 181691c80    - d ??_C@_08KNBLADDJ@keyboard@
 18169269c    - d __real@46ffff00
 181692da0    - d ??_C@_05FKHKFDID@index@
@@ -44674,6 +44701,19 @@
 18190e778    - d ??_C@_0BL@HHDLIIBD@?$DN?$DN?$DN?5Vertex?5Shader?5?$CI0x?$CF08X?$CJ@
 18190e7a0    - d ??_C@_0HJ@KKAIJOJA@m_submitted_decl_fast?4m_submitt@
 18190e820    - d ??_C@_0CH@JODOJBIN@m_stream_inputs_vb?$FLstream_index@
+18190e848    - d ??_C@_0L@LDILGAAG@D3DReflect@
+18190e858    - d ??_C@_0BA@GBPLKDN@D3D_SIT_CBUFFER@
+18190e868    - d ??_C@_0BA@HAGBICAP@D3D_SIT_TBUFFER@
+18190e878    - d ??_C@_0BA@ENDOKCKP@D3D_SIT_TEXTURE@
+18190e888    - d ??_C@_0BA@CENEJDDL@D3D_SIT_SAMPLER@
+18190e898    - d ??_C@_0BE@LNIBKHDM@D3D_SIT_UAV_RWTYPED@
+18190e8b0    - d ??_C@_0BD@GFAHDON@D3D_SIT_STRUCTURED@
+18190e8c8    - d ??_C@_0BJ@KKHCGEDA@D3D_SIT_UAV_RWSTRUCTURED@
+18190e8e8    - d ??_C@_0BE@EGMEOBPL@D3D_SIT_BYTEADDRESS@
+18190e900    - d ??_C@_0BK@LOAKGNIF@D3D_SIT_UAV_RWBYTEADDRESS@
+18190e920    - d ??_C@_0BO@JBJDDGMJ@D3D_SIT_UAV_APPEND_STRUCTURED@
+18190e940    - d ??_C@_0BP@GLJMHIPK@D3D_SIT_UAV_CONSUME_STRUCTURED@
+18190e960    - d ??_C@_0CG@GADGDIPO@D3D_SIT_UAV_RWSTRUCTURED_WITH_C@
 18190e988    - d ??_C@_0BK@PEOOOIJP@D3D_SRV_DIMENSION_UNKNOWN@
 18190e9a8    - d ??_C@_0BJ@CNJFGPFE@D3D_SRV_DIMENSION_BUFFER@
 18190e9c8    - d ??_C@_0BM@IBFCEPA@D3D_SRV_DIMENSION_TEXTURE1D@
@@ -44686,6 +44726,29 @@
 18190eac0    - d ??_C@_0BO@LNBIGMMC@D3D_SRV_DIMENSION_TEXTURECUBE@
 18190eae0    - d ??_C@_0CD@FMIJFCJM@D3D_SRV_DIMENSION_TEXTURECUBEAR@
 18190eb08    - d ??_C@_0BL@HOJFBHL@D3D_SRV_DIMENSION_BUFFEREX@
+18190eb28    - d ??_C@_0CB@DGGADMJP@D3D11_RESOURCE_DIMENSION_UNKNOW@
+18190eb50    - d ??_C@_0CA@HELOMIOI@D3D11_RESOURCE_DIMENSION_BUFFER@
+18190eb70    - d ??_C@_0CD@IJKLPALD@D3D11_RESOURCE_DIMENSION_TEXTUR@
+18190eb98    - d ??_C@_0CD@ILONEOOK@D3D11_RESOURCE_DIMENSION_TEXTUR@
+18190ebc0    - d ??_C@_0CD@IKCPCENN@D3D11_RESOURCE_DIMENSION_TEXTUR@
+18190ebe8    - d ??_C@_0CH@IHAEEIIB@ERROR?3?5Cannot?5reflect?5NULL?5shad@
+18190ec10    - d ??_C@_0FP@BEBOHBBB@DELAYED_CALL?$CID3DReflect?$CJ?$CIcode_p@
+18190ec70    - d ??_C@_0CK@DJMFBEGP@ERROR?3?5Unable?5to?5obtain?5shader?5@
+18190eca0    - d ??_C@_0BJ@DKKFOKNH@pReflector?9?$DOGetDesc?$CI?$CGsd?$CJ@
+18190ecc0    - d ??_C@_0BA@LJMKJMLP@RESOURCES?5?$CI?$CFu?$CJ?3@
+18190ecd0    - d ??_C@_0CL@GLBCCFAG@pReflector?9?$DOGetResourceBindingD@
+18190ed00    - d ??_C@_0DJ@KFKIAGK@?$FL?$CF02i?$FN?5?$CFc?$CF02i?5?3?5?$CF?915s?5?$FL?$CFu?$FN?0?5I?$CF0@
+18190ed40    - d ??_C@_0N@KDOCNPKM@INPUTS?5?$CI?$CFu?$CJ?3@
+18190ed50    - d ??_C@_0CK@OKEFGFJJ@pReflector?9?$DOGetInputParameterDe@
+18190ed80    - d ??_C@_0DG@GBHHIJAN@?$FL?$CF02i?$FN?5v?$CF02i?5?3?5?$CF?915s?5?$CI?$CFu?$CJ?0?5SV?5?$CF@
+18190edb8    - d ??_C@_0O@KCJCLJFC@OUTPUTS?5?$CI?$CFu?$CJ?3@
+18190edc8    - d ??_C@_0CL@BGHLGJPA@pReflector?9?$DOGetOutputParameterD@
+18190edf8    - d ??_C@_0DG@NEABHMNH@?$FL?$CF02i?$FN?5o?$CF02i?5?3?5?$CF?915s?5?$CI?$CFu?$CJ?0?5SV?5?$CF@
+18190ee30    - d ??_C@_0CA@BMLNDPIF@ERROR?3?5Shader?5reflection?5failed@
+18190ee50    - d ??_C@_0M@JKMPEJFD@BOUND?5?$CI?$CFu?$CJ?3@
+18190ee60    - d ??_C@_0BO@GFDPKPLL@?$FL?$CF02i?$FN?5?3?5?$CFs?50x?$CF08X?5for?50x?$CF08X@
+18190ee80    - d ??_C@_0FF@JAJKIHEC@?5?5?5?5?5?5?5?$CFs?5?$CFu?5x?5?$CFu?5x?5?$CFu?5?$FL?$CFu?$FN?5fmt@
+18190eed8    - d ??_C@_09LLNJGGAC@?5?5?5?5?5?5?5?$CFs@
 18190eee8    - d ??_C@_1DE@KPPNAHEB@?$AAr?$AAa?$AAs?$AAt?$AAe?$AAr?$AAi?$AAz?$AAe?$AAr?$AA_?$AAs?$AAu?$AAb?$AAm@
 18190ef20    - d ??_C@_0CI@MJFALMNN@0?5?$DM?5type?5?$CG?$CG?5type?5?$DM?5NUMBEROF?$CIg_t@
 18190ef48    - d ??_C@_0CL@BCMFGOJF@topo?5?$CB?$DN?5D3D11_PRIMITIVE_TOPOLOG@
@@ -45982,6 +46045,7 @@
 181ce9e48    - d ?first_time@?HN@??rasterizer_dynamic_geometry_new@@YAJJJJJJJP6A_NPEAXK0@ZJ10@Z@4_NA
 181ce9e50    - d ?g_topology@@3PAIA
 181ce9e6c    - d ?first_time@?1??rasterizer_submit_initialize@@YAXXZ@4_NA
+181ce9e70    - d ?shader_input_type_characters@@3PADA
 181ce9e78    - d ?rasterizer_debug@@3PAPEBXA
 181ce9e88    - d ?rasterizer_dx11_dynavobgeom_shaders@@3PAPEBXA
 181ce9ea0    - d ?rasterizer_profile_descriptions@@3PAPEBDA
@@ -51599,6 +51663,8 @@
 183e29dd0    - d ?rasterizer_defer_render_targets@@3_NA
 183e29de0    - d ?submit_globals@@3Us_submit_globals@@A
 183e2a010    - d ?multiple_streams_error_count@?1??build_declaration@c_gpu_frontend@@AEAAXPEAUs_vertex_elements@@@Z@4JA
+183e2a018    - d ?proc@?1??d3d_compiler_get_D3DReflect@@YAP6AJPEBX_KAEBU_GUID@@PEAPEAX@ZXZ@4P6AJ0123@ZEA
+183e2a020    - d ?$TSS0@?1??d3d_compiler_get_D3DReflect@@YAP6AJPEBX_KAEBU_GUID@@PEAPEAX@ZXZ@4HA
 183e2a024    - d ?zero_index_error_reported@?1??rasterizer_submit_indices@@YA_NKJJJJJJ@Z@4_NA
 183e2a028    - d ?zero_index_error_delay@?1??rasterizer_submit_indices@@YA_NKJJJJJJ@Z@4JA
 183e2a038    - d ?rasterizer_debug_globals_active@@3_NA

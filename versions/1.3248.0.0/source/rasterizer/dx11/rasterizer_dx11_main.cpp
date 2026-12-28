@@ -23,6 +23,7 @@ struct __declspec(uuid("6f15aaf2-d208-4e89-9ab4-489535d34f9c")) ID3D11Texture2D;
 #include "rasterizer_dx11_textures.h"
 #include "rasterizer_dx11_views.h"
 #include "rasterizer_dx11_window.h"
+#include "rasterizer_dx11_compiler.h"
 #include "bitmaps/bitmaps.h"
 #include "rasterizer/xbox/rasterizer_xbox_bitmaps.h"
 #include "shell/shell_pc.h"
@@ -2873,27 +2874,14 @@ struct ID3DInclude;
 enum
 {
 	D3D11_USAGE_IMMUTABLE = 1,
-	D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY = 0x1000,
-	D3D11_ERROR_FILE_NOT_FOUND = 0x887C0002
+	D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY = 0x1000
 };
 
 typedef HRESULT (WINAPI *d3d_compile_proc)(void const *data, size_t size, LPCSTR source_name, D3D_SHADER_MACRO const *defines, ID3DInclude *include, LPCSTR entry_point, LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code, ID3DBlob **errors);
 
-typedef __int64 (WINAPI *FARPROC)(void);
-
-extern "C" __declspec(dllimport) HMODULE WINAPI LoadLibraryA(LPCSTR file_name);
-extern "C" __declspec(dllimport) FARPROC WINAPI GetProcAddress(HMODULE module, LPCSTR name);
-
 static HRESULT WINAPI D3DCompile_missing(void const *data, size_t size, LPCSTR source_name, D3D_SHADER_MACRO const *defines, ID3DInclude *include, LPCSTR entry_point, LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code, ID3DBlob **errors)
 {
 	return D3D11_ERROR_FILE_NOT_FOUND;
-}
-
-inline HMODULE d3d_compiler_get_module(void)
-{
-	static HMODULE module= LoadLibraryA("D3DCompiler_47.dll");
-
-	return module;
 }
 
 inline d3d_compile_proc d3d_compiler_get_compile_proc(void)
