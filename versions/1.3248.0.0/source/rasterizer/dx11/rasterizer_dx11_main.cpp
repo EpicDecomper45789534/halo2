@@ -63,7 +63,7 @@ struct __declspec(uuid("6f15aaf2-d208-4e89-9ab4-489535d34f9c")) ID3D11Texture2D;
 #undef profile_exit
 
 #define RASTERIZER_DX11_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11.h"
-#include "rasterizer_dx11_constants.inl"
+#include "rasterizer_dx11_set_constants.inl"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_main.cpp"
 
@@ -1081,16 +1081,18 @@ enum
 
 void rasterizer_restore_screen_projection(void)
 {
-	real_vector4d vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT];
+	short viewport_width= global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
+	short viewport_height= global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
+	real_vector4d vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT]=
+	{
+		{ 2.0f / viewport_width, 0.0f, 0.0f, -1.0f - 1.0f / viewport_width - (real)(2 * global_window_parameters.camera.viewport_bounds.x0) / viewport_width },
+		{ 0.0f, -2.0f / viewport_height, 0.0f, 1.0f + 1.0f / viewport_height + (real)(2 * global_window_parameters.camera.viewport_bounds.y0) / viewport_height },
+		{ 0.0f, 0.0f, 0.0f, 1.0f },
+		{ 0.0f, 0.0f, 0.0f, 1.0f },
+		{ 0.0f, 0.0f, 0.0f, 1.0f }
+	};
 
-	real viewport_width= (real)(short)(global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0);
-	set_real_vector4d(&vsh_constants__screenproj[0], 2.0f / viewport_width, 0.0f, 0.0f, -1.0f - 1.0f / viewport_width - (real)(2 * global_window_parameters.camera.viewport_bounds.x0) / viewport_width);
-	real viewport_height= (real)(short)(global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0);
-	set_real_vector4d(&vsh_constants__screenproj[1], 0.0f, -2.0f / viewport_height, 0.0f, 1.0f + 1.0f / viewport_height + (real)(2 * global_window_parameters.camera.viewport_bounds.y0) / viewport_height);
-	set_real_vector4d(&vsh_constants__screenproj[2], 0.0f, 0.0f, 0.0f, 1.0f);
-	set_real_vector4d(&vsh_constants__screenproj[3], 0.0f, 0.0f, 0.0f, 1.0f);
-	set_real_vector4d(&vsh_constants__screenproj[4], 0.0f, 0.0f, 0.0f, 1.0f);
-	rasterizer_submit_vertex_shader_constants(VSH_CONSTANTS__SCREENPROJ_START_INDEX, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT);
+	rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__SCREENPROJ_START_INDEX, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT, true);
 }
 
 extern bool g_rasterizer_letterbox;
