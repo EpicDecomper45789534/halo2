@@ -316,6 +316,13 @@ e_life_cycle_join_result network_life_cycle_join_result()
 	return life_cycle_globals.state_handler_joining.get_join_result();
 }
 
+/* nothing calls it; the name is ours, after network_life_cycle_create_system_link_server_squad */
+bool network_life_cycle_create_live_server_squad(void)
+{
+	network_session_class_set_active(_network_session_class_xbox_live, true);
+	return network_life_cycle_create_local_squad(_network_session_class_xbox_live, true, NULL, NULL, NULL);
+}
+
 bool network_life_cycle_create_system_link_squad(bool online)
 {
 	network_session_class_set_active(online ? _network_session_class_xbox_live : _network_session_class_system_link, true);

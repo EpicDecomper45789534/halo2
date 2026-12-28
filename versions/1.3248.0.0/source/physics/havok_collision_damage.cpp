@@ -130,6 +130,11 @@ bool c_debug_collision_damage_cache_entry::is_alive()
 		&& game_ticks_to_seconds((real)(game_time_get() - m_game_time)) < k_display_time;
 }
 
+long c_debug_collision_damage_cache_entry::get_game_time()
+{
+	return m_game_time;
+}
+
 void c_debug_collision_damage_cache_entry::clear()
 {
 	m_game_time = NONE;

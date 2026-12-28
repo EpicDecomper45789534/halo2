@@ -217,11 +217,24 @@ public:
 	long finish_file(void);
 	void start_file(void);
 
+	/* puts an initialized chunk behind the others; the name is ours */
+	template<typename t_chunk>
+	t_chunk *append_chunk(void);
+
 private:
 	byte *m_buffer;
 	unsigned long m_buffer_bytes;
 	long m_current_buffer_byte;
 };
+
+template<typename t_chunk>
+t_chunk *c_blf_buffer_writer::append_chunk(void)
+{
+	t_chunk *chunk = new (&m_buffer[m_current_buffer_byte]) t_chunk;
+	m_current_buffer_byte += sizeof(t_chunk);
+
+	return chunk;
+}
 
 /* ---------- prototypes */
 

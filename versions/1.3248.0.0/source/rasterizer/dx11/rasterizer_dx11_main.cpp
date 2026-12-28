@@ -23,6 +23,7 @@ struct __declspec(uuid("6f15aaf2-d208-4e89-9ab4-489535d34f9c")) ID3D11Texture2D;
 #include "rasterizer_dx11_textures.h"
 #include "rasterizer_dx11_views.h"
 #include "rasterizer_dx11_window.h"
+#include "rasterizer_dx11_compiler.h"
 #include "bitmaps/bitmaps.h"
 #include "rasterizer/xbox/rasterizer_xbox_bitmaps.h"
 #include "shell/shell_pc.h"
@@ -2103,7 +2104,39 @@ DWORD rasterizer_get_window_style(long display_mode, DWORD *extended_style)
 	}
 }
 
+/* The most recently used first. */
+int __cdecl compare_textures_by_last_use(void const *a, void const *b)
+{
+	bitmap_data const *bitmap_a= *(bitmap_data const *const *)a;
+	bitmap_data const *bitmap_b= *(bitmap_data const *const *)b;
+
+	if (!bitmap_a)
+	{
+		return 1;
+	}
+
+	if (!bitmap_b)
+	{
+		return -1;
+	}
+
+	return (int)((long)bitmap_b->frame_indices.last_used - bitmap_a->frame_indices.last_used);
+}
+
 void rasterizer_preload_created_textures(void)
+{
+}
+
+/* nothing is left of the preloading */
+void rasterizer_preload_shaders_dispose(void)
+{
+}
+
+void rasterizer_preload_shaders_initialize(void)
+{
+}
+
+void rasterizer_preload_textures_end(void)
 {
 }
 
@@ -2873,27 +2906,14 @@ struct ID3DInclude;
 enum
 {
 	D3D11_USAGE_IMMUTABLE = 1,
-	D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY = 0x1000,
-	D3D11_ERROR_FILE_NOT_FOUND = 0x887C0002
+	D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY = 0x1000
 };
 
 typedef HRESULT (WINAPI *d3d_compile_proc)(void const *data, size_t size, LPCSTR source_name, D3D_SHADER_MACRO const *defines, ID3DInclude *include, LPCSTR entry_point, LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code, ID3DBlob **errors);
 
-typedef __int64 (WINAPI *FARPROC)(void);
-
-extern "C" __declspec(dllimport) HMODULE WINAPI LoadLibraryA(LPCSTR file_name);
-extern "C" __declspec(dllimport) FARPROC WINAPI GetProcAddress(HMODULE module, LPCSTR name);
-
 static HRESULT WINAPI D3DCompile_missing(void const *data, size_t size, LPCSTR source_name, D3D_SHADER_MACRO const *defines, ID3DInclude *include, LPCSTR entry_point, LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code, ID3DBlob **errors)
 {
 	return D3D11_ERROR_FILE_NOT_FOUND;
-}
-
-inline HMODULE d3d_compiler_get_module(void)
-{
-	static HMODULE module= LoadLibraryA("D3DCompiler_47.dll");
-
-	return module;
 }
 
 inline d3d_compile_proc d3d_compiler_get_compile_proc(void)
@@ -4657,4 +4677,124 @@ bool rasterizer_device_initialize(rasterizer_device_parameters const *parameters
 	rasterizer_globals.unknownE1= true;
 
 	return success;
+}
+
+#define SAVED_DISPLAY_SETTINGS (*(DEVMODEA *)rasterizer_globals.saved_display_settings)
+
+long rasterizer_settings_get_refresh_rate(void);
+
+HWND rasterizer_window_initialize(void)
+{
+	bool success= true;
+
+	if (!window_globals.hWnd)
+	{
+		short width= rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
+		short height= rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
+		HWND hwnd;
+		WNDCLASSEXW window_class;
+		HICON icon= LoadIconA(GetModuleHandleA(NULL), MAKEINTRESOURCEA(101));
+
+		if (!icon)
+		{
+			icon= LoadIconA(NULL, IDI_APPLICATION);
+		}
+
+		memset(&window_class, 0, sizeof(window_class));
+		window_class.cbSize= sizeof(window_class);
+		window_class.style= CS_CLASSDC | CS_HREDRAW | CS_VREDRAW;
+		window_class.lpfnWndProc= (WNDPROC)window_globals.MainWndProc;
+		window_class.cbClsExtra= 0;
+		window_class.cbWndExtra= 0;
+		window_class.hInstance= window_globals.hInstance;
+		window_class.hIcon= icon;
+		window_class.hCursor= LoadCursorA(NULL, IDC_ARROW);
+		window_class.hbrBackground= NULL;
+		window_class.lpszMenuName= NULL;
+		window_class.lpszClassName= window_globals.class_name;
+		window_class.hIconSm= NULL;
+
+		if (success)
+		{
+			success= RegisterClassExW(&window_class)>0;
+		}
+
+		if (success)
+		{
+			rasterizer_globals.display_settings_changed= false;
+			memset(&SAVED_DISPLAY_SETTINGS, 0, sizeof(SAVED_DISPLAY_SETTINGS));
+			SAVED_DISPLAY_SETTINGS.dmSize= sizeof(SAVED_DISPLAY_SETTINGS);
+			SAVED_DISPLAY_SETTINGS.dmDriverExtra= 0;
+			SAVED_DISPLAY_SETTINGS.dmFields= DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY;
+			rasterizer_globals.saved_display_settings_valid= EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &SAVED_DISPLAY_SETTINGS) != 0;
+
+			if (rasterizer_globals.display_mode == _rasterizer_display_mode_borderless)
+			{
+				DEVMODEA dev_mode;
+				LONG result;
+
+				rasterizer_globals.display_settings_changed= true;
+				memset(&dev_mode, 0, sizeof(dev_mode));
+				dev_mode.dmSize= sizeof(dev_mode);
+				dev_mode.dmDriverExtra= 0;
+				dev_mode.dmBitsPerPel= 32;
+				dev_mode.dmPelsWidth= width;
+				dev_mode.dmPelsHeight= height;
+				dev_mode.dmDisplayFrequency= rasterizer_settings_get_refresh_rate();
+				dev_mode.dmFields= DM_BITSPERPEL | DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY;
+				result= ChangeDisplaySettingsA(&dev_mode, 0);
+				if (result != DISP_CHANGE_SUCCESSFUL)
+				{
+					error(_error_silent, "ChangeDisplaySettings failed: 0x%8x", result);
+					rasterizer_globals.display_mode= _rasterizer_display_mode_windowed;
+				}
+			}
+
+			DWORD style= rasterizer_get_window_style(rasterizer_globals.display_mode, NULL);
+
+			hwnd= CreateWindowExW(0, window_globals.class_name, window_globals.window_title, style, 0, 0, width, height, GetDesktopWindow(), NULL, window_class.hInstance, NULL);
+			if (!hwnd)
+			{
+				success= false;
+			}
+			window_globals.hWnd= hwnd;
+		}
+
+		if (success)
+		{
+			RECT client_rect;
+			RECT window_rect;
+			long client_width;
+			long client_height;
+			long window_width;
+			long window_height;
+
+			shell_application_type();
+			GetClientRect(hwnd, &client_rect);
+			GetWindowRect(hwnd, &window_rect);
+			client_width= client_rect.right - client_rect.left;
+			client_height= client_rect.bottom - client_rect.top;
+			window_width= window_rect.right - window_rect.left;
+			window_height= window_rect.bottom - window_rect.top;
+			success= SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, width + window_width - client_width, height + window_height - client_height, SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOMOVE)>0;
+		}
+
+		if (success)
+		{
+			ShowWindow(hwnd, window_globals.nCmdShow);
+			SetForegroundWindow(window_globals.hWnd);
+			SetFocus(window_globals.hWnd);
+		}
+		else
+		{
+			LPSTR lpMsgBuf;
+
+			FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, GetLastError(), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPSTR)&lpMsgBuf, 0, NULL);
+			MessageBoxA(NULL, lpMsgBuf, "ERROR - failed to create window", MB_OK | MB_ICONINFORMATION);
+			LocalFree(lpMsgBuf);
+			error(_error_silent, "### ERROR failed to create a window");
+		}
+	}
+
+	return success ? window_globals.hWnd : NULL;
 }

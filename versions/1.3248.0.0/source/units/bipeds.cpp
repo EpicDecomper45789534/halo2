@@ -4566,7 +4566,7 @@ static void biped_initialize_character_physics_update_input(long biped_index, s_
 
 	if (biped->unit.player_index != NONE && current_game_engine())
 	{
-		current_game_engine()->unknown128(biped_index, &gravity);
+		current_game_engine()->adjust_player_gravity(biped_index, &gravity);
 	}
 
 	character_physics_update_input_datum_initialize(

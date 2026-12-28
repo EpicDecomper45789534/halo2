@@ -90,3 +90,20 @@ void achievement_sound_on_level::handle_event(s_achievement_event const *event)
 		}
 	}
 }
+
+void achievement_sound_earned::handle_event(s_achievement_event const *event)
+{
+	if (event->get_type() == (e_achievement_event_type)23 && is_possible())
+	{
+		achieved();
+	}
+}
+
+void game_sound_notify_impulse_achievement(long definition_index)
+{
+	s_achievement_event_mcc_index event;
+
+	event.type = (e_achievement_event_type)22;
+	event.index = definition_index;
+	achievement_manager::get()->handle_event(&event);
+}

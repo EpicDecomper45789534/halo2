@@ -83,6 +83,7 @@ public:
 	void register_session_manager(c_network_session_manager *session_manager);
 	void register_observer(c_network_observer *observer);
 	void destroy_handler();
+	static void h2a2_query_session(transport_address const *outgoing_address);
 	static void h2a2_send_session(transport_address const *incoming_address);
 	void handle_out_of_band_message(transport_address const *incoming_address, long message_type, long message_storage_size, void const *message_storage);
 	void handle_channel_message(long channel_index, long message_type, long message_storage_size, void const *message_storage);

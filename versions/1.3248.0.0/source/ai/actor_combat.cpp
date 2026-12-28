@@ -1358,9 +1358,12 @@ void actor_combat_update(
 		{
 			actor->control.grenade_request_ticks--;
 
-			if (ai_debug.naimad_spew && actor->control.grenade_request_ticks == 0)
+			if (ai_debug.naimad_spew)
 			{
-				error(_error_silent, "AI WARNING: Ran out of time for grenade throw!");
+				if (actor->control.grenade_request_ticks == 0)
+				{
+					error(_error_silent, "AI WARNING: Ran out of time for grenade throw!");
+				}
 			}
 		}
 	}
@@ -2021,7 +2024,8 @@ void actor_combat_update(
 					primary_trigger = true;
 					analog_trigger = 1.0f;
 					actor_debug->shooting_rof = rate_of_fire;
-					short ticks_between_shots = (short)game_seconds_to_ticks_round(1.0f / rate_of_fire);
+					real seconds_between_shots = 1.0f / rate_of_fire;
+					short ticks_between_shots = (short)game_seconds_to_ticks_round(seconds_between_shots);
 					short min_ticks = (short)game_ticks_to_scaled_ticks(2);
 					actor->control.trigger_delay_timer = MAX(min_ticks, ticks_between_shots);
 				}
@@ -2087,6 +2091,81 @@ static bool actor_combat_enable_special_fire_situation(
 	}
 
 	return enable_special_firing;
+}
+
+bool character_firing_pattern_calculate(
+	long actor_index,
+	real accuracy,
+	character_firing_pattern *firing_pattern)
+{
+	bool result = false;
+	character_firing_pattern_properties *firing_properties = actor_firing_pattern_properties_get(actor_index);
+
+	if (firing_properties != NULL)
+	{
+		if (firing_properties->firing_patterns.count > 0)
+		{
+			character_firing_pattern *pattern0 = TAG_BLOCK_GET_ELEMENT(&firing_properties->firing_patterns, 0, character_firing_pattern);
+			if (firing_properties->firing_patterns.count < 2)
+			{
+				*firing_pattern = *pattern0;
+				result = true;
+			}
+			else
+			{
+				character_firing_pattern *pattern1 = TAG_BLOCK_GET_ELEMENT(&firing_properties->firing_patterns, 1, character_firing_pattern);
+
+				firing_pattern->rate_of_fire = (1.0f - accuracy) * pattern0->rate_of_fire + pattern1->rate_of_fire * accuracy;
+				firing_pattern->target_track_fraction = (1.0f - accuracy) * pattern0->target_track_fraction + pattern1->target_track_fraction * accuracy;
+				firing_pattern->target_lead_fraction = (1.0f - accuracy) * pattern0->target_lead_fraction + pattern1->target_lead_fraction * accuracy;
+				result = true;
+
+				firing_pattern->burst_origin_radius = (1.0f - accuracy) * pattern0->burst_origin_radius + pattern1->burst_origin_radius * accuracy;
+				firing_pattern->burst_origin_angle = (1.0f - accuracy) * pattern0->burst_origin_angle + pattern1->burst_origin_angle * accuracy;
+				firing_pattern->burst_return_length_lower_bound = (1.0f - accuracy) * pattern0->burst_return_length_lower_bound + pattern1->burst_return_length_lower_bound * accuracy;
+				firing_pattern->burst_return_length_upper_bound = (1.0f - accuracy) * pattern0->burst_return_length_upper_bound + pattern1->burst_return_length_upper_bound * accuracy;
+				firing_pattern->burst_return_angle = (1.0f - accuracy) * pattern0->burst_return_angle + pattern1->burst_return_angle * accuracy;
+				firing_pattern->burst_duration_lower_bound = (1.0f - accuracy) * pattern0->burst_duration_lower_bound + pattern1->burst_duration_lower_bound * accuracy;
+				firing_pattern->burst_duration_upper_bound = (1.0f - accuracy) * pattern0->burst_duration_upper_bound + pattern1->burst_duration_upper_bound * accuracy;
+				firing_pattern->burst_separation_lower_bound = (1.0f - accuracy) * pattern0->burst_separation_lower_bound + pattern1->burst_separation_lower_bound * accuracy;
+				firing_pattern->burst_separation_upper_bound = (1.0f - accuracy) * pattern0->burst_separation_upper_bound + pattern1->burst_separation_upper_bound * accuracy;
+				firing_pattern->weapon_damage_modifier = (1.0f - accuracy) * pattern0->weapon_damage_modifier + pattern1->weapon_damage_modifier * accuracy;
+				firing_pattern->projectile_error_angle = (1.0f - accuracy) * pattern0->projectile_error_angle + pattern1->projectile_error_angle * accuracy;
+				firing_pattern->burst_maximum_angular_velocity = (1.0f - accuracy) * pattern0->burst_maximum_angular_velocity + pattern1->burst_maximum_angular_velocity * accuracy;
+				firing_pattern->burst_maximum_error_angle = (1.0f - accuracy) * pattern0->burst_maximum_error_angle + pattern1->burst_maximum_error_angle * accuracy;
+			}
+		}
+		else
+		{
+			long weapon_index = actor_get_weapon(actor_index);
+			if (weapon_index != NONE)
+			{
+				actor_datum *actor = actor_get(actor_index);
+				weapon_datum *weapon = weapon_get(weapon_index);
+				long weapon_definition_index = weapon->definition_index;
+
+				error(_error_silent, "AI WARNING: empty firing pattern block for weapon %s for character %s",
+					tag_get_name(weapon_definition_index),
+					tag_get_name(actor->meta.character_definition_index));
+			}
+		}
+	}
+	else
+	{
+		long weapon_index = actor_get_weapon(actor_index);
+		if (weapon_index != NONE)
+		{
+			actor_datum *actor = actor_get(actor_index);
+			weapon_datum *weapon = weapon_get(weapon_index);
+			long weapon_definition_index = weapon->definition_index;
+
+			error(_error_silent, "AI WARNING: No firing pattern found for weapon %s for character %s",
+				tag_get_name(weapon_definition_index),
+				tag_get_name(actor->meta.character_definition_index));
+		}
+	}
+
+	return result;
 }
 
 static void actor_start_burst(

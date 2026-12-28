@@ -101,7 +101,7 @@ void weapon_trigger_begin_locked(long weapon_index, short trigger_index);
 void weapon_trigger_begin_locking(long weapon_index, short trigger_index);
 void weapon_trigger_begin_charging(long weapon_index, short trigger_index);
 void weapon_barrel_idle(long weapon_index, short barrel_index);
-void weapon_barrel_finish_recover(long weapon_index, short barrel_index);
+__declspec(noinline) void weapon_barrel_finish_recover(long weapon_index, short barrel_index);
 static void weapon_barrel_set_fire_bit(long weapon_index, short barrel_index, bool fire);
 void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, long a2, bool a3);
 void weapon_fire_barrels(long weapon_index, long a2, bool a3);
@@ -2828,4 +2828,66 @@ bool weapon_barrel_check_for_reload(long weapon_index, long barrel_index)
 	}
 
 	return require_reload;
+}
+
+/* MCC has one state more, for the part of the recovery that a new shot may cut short */
+
+static inline bool weapon_barrel_is_locked_recovering(long weapon_index, short barrel_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel const *barrel = weapon_barrel_get(weapon, barrel_index);
+
+	return barrel->state == _barrel_state_locked_recovering || barrel->state == _barrel_state_recovering;
+}
+
+static inline bool weapon_barrel_is_recovering(long weapon_index, short barrel_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel const *barrel = weapon_barrel_get(weapon, barrel_index);
+
+	return barrel->state == _barrel_state_locked_recovering || barrel->state == _barrel_state_recovering || barrel->state == k_barrel_state_count;
+}
+
+/* the names of the next two are ours: the simulation calls them for the shots of others */
+
+void weapon_barrel_make_ready(long weapon_index, short barrel_index)
+{
+	if (weapon_barrel_is_locked_recovering(weapon_index, barrel_index) || weapon_barrel_is_recovering(weapon_index, barrel_index))
+	{
+		weapon_barrel_finish_recover(weapon_index, barrel_index);
+		weapon_barrel_idle(weapon_index, barrel_index);
+	}
+}
+
+void weapon_barrel_expect_next_shot(long weapon_index, short barrel_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
+
+	long ticks = game_seconds_to_ticks_round(0.5f);
+
+	barrel->unknown2f = (byte)MIN(ticks, UNSIGNED_CHAR_MAX);
+}
+
+/* the names are guesses: a period between two shots that is a whole number of ticks of the original game */
+
+real weapon_compute_effective_rate_of_fire(real rounds_per_second)
+{
+	if (rounds_per_second > k_real_epsilon)
+	{
+		rounds_per_second = 30.0f / ceilf(30.0f / rounds_per_second);
+	}
+
+	return rounds_per_second;
+}
+
+bool cache_file_suppresses_weather_callback(void);
+extern void (*g_h2a2_weapon_fire)(long weapon_index, long projectile_index, real_point3d const *position, real_vector3d const *direction, long user_index);
+
+void h2a2_weapon_fire(long weapon_index, long projectile_index, real_point3d const *position, real_vector3d const *direction, long user_index)
+{
+	if (g_h2a2_weapon_fire && !cache_file_suppresses_weather_callback())
+	{
+		g_h2a2_weapon_fire(weapon_index, projectile_index, position, direction, user_index);
+	}
 }

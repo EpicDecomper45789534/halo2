@@ -604,6 +604,10 @@ void first_person_weapons_initialize_for_new_map(void)
 	}
 }
 
+void first_person_weapons_dispose(void)
+{
+}
+
 void first_person_weapons_dispose_from_old_map(void)
 {
 	first_person_weapons_reset();

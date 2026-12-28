@@ -24,6 +24,7 @@
 #include "simulation/game_interface/simulation_game_statborg.h"
 #include "text/unicode.h"
 #include "units/units.h"
+#include "units/vehicles.h"
 
 #undef memset
 #undef csmemset
@@ -71,6 +72,11 @@ class c_game_engine;
 /* ---------- prototypes */
 
 void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+
+bool game_incidents_notify_05(long player_index, long unused, byte damage_info, long victim_object_index);
+bool game_incidents_notify_43(long killer_object_index, long victim_object_index, long player_index, byte damage_info);
+bool game_incidents_notify_kills(long killer_player_index, long victim_player_index, byte damage_info);
+void game_campaign_results_stat_increment_player_count(long player_index);
 
 /* ---------- globals */
 
@@ -811,5 +817,82 @@ void c_game_statborg::record_player_friendly_assist(long dead_player_index, long
 		}
 		game_engine_respond_to_betrayal(dead_player_index, assisting_player_index);
 		adjust_player_stat(assisting_player_index, _statborg_entry_friendly_assists, 1, NONE, false);
+	}
+}
+
+/* the names are guesses */
+
+static bool game_campaign_kill_is_betrayal(long killing_player_index, long dead_player_index, long dead_object_index)
+{
+	bool result = false;
+
+	if (dead_player_index != NONE)
+	{
+		if (dead_player_index != killing_player_index)
+		{
+			result = true;
+		}
+	}
+	else if (dead_object_index != NONE)
+	{
+		unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(dead_object_index, _object_mask_unit);
+		player_datum *player = player_get(killing_player_index);
+
+		if (object_get_type(dead_object_index) != _object_type_vehicle)
+		{
+			result = unit && game_team_is_ally(unit->unit.team_index, player->configuration.team_index);
+		}
+		else
+		{
+			short team_index = player->configuration.team_index;
+
+			if (game_is_campaign())
+			{
+				vehicle_datum *vehicle = (vehicle_datum *)object_try_and_get_and_verify_type(dead_object_index, _object_mask_vehicle);
+
+				if (vehicle && vehicle->vehicle.last_passenger_team_index)
+				{
+					result = game_team_is_ally(team_index, (byte)vehicle->vehicle.last_passenger_team_index);
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+void game_campaign_record_kill(long dead_object_index, long killing_player_index, long killing_object_index, short killing_team_index, byte damage_reporting_info)
+{
+	if (game_is_campaign())
+	{
+		long dead_player_index = player_index_from_unit_index(dead_object_index);
+		long killing_unit_index = NONE;
+
+		if (dead_player_index != NONE)
+		{
+			if (killing_player_index == NONE)
+			{
+				object_datum *object = (object_datum *)object_try_and_get_and_verify_type(killing_object_index, NONE);
+
+				if (object && TEST_FLAG(_object_mask_unit, object->object.object_identifier.get_type()))
+				{
+					killing_unit_index = killing_object_index;
+				}
+			}
+			game_incidents_notify_43(killing_player_index, killing_unit_index, dead_player_index, damage_reporting_info);
+			game_campaign_results_stat_increment_player_count(dead_player_index);
+		}
+
+		if (killing_player_index != NONE)
+		{
+			if (dead_player_index != NONE && dead_player_index != killing_player_index)
+			{
+				game_incidents_notify_kills(killing_player_index, dead_player_index, damage_reporting_info);
+			}
+			if (game_campaign_kill_is_betrayal(killing_player_index, dead_player_index, dead_object_index))
+			{
+				game_incidents_notify_05(killing_player_index, dead_player_index, damage_reporting_info, dead_object_index);
+			}
+		}
 	}
 }

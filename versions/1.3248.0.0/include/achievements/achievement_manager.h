@@ -54,8 +54,8 @@ public:
 	void update_local_player_indices(void);
 	bool is_loading_checkpoint(void) const;
 
-	/* the achievement of a user of this machine; the name is ours */
-	template<typename t_achievement> t_achievement *get_achievement(long achievement_index, long player_index)
+	/* the users of this machine; the names are ours */
+	long get_user_index(long player_index) const
 	{
 		long user_index;
 		for (user_index = 0; user_index < 4; user_index++)
@@ -66,13 +66,10 @@ public:
 			}
 		}
 
-		if (user_index >= 4)
-		{
-			return NULL;
-		}
-
-		return (t_achievement *)m_achievements[user_index * k_achievement_count + achievement_index];
+		return user_index;
 	}
+
+	template<typename t_achievement> t_achievement *get_achievement(long achievement_index, long player_index);
 
 private:
 	void set_state(void);
@@ -95,6 +92,21 @@ private:
 
 	static achievement_manager *m_singleton;
 };
+
+/* ---------- inline code */
+
+template<typename t_achievement>
+t_achievement *achievement_manager::get_achievement(long achievement_index, long player_index)
+{
+	long user_index = get_user_index(player_index);
+
+	if (user_index >= 4)
+	{
+		return NULL;
+	}
+
+	return (t_achievement *)m_achievements[user_index * k_achievement_count + achievement_index];
+}
 
 #endif // __ACHIEVEMENT_MANAGER_H__
 

@@ -22,14 +22,33 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\models\\models.cpp"
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 /* ---------- types */
+
+class c_mcc_profile_section_scoped
+{
+public:
+	c_mcc_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_mcc_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
 
 struct s_model_permutation_possibility
 {
 	long region_permutation_index;
 	long variant_permutation_index;
 	long state;
-	unsigned long state_property_flags;
+	long state_property_flags;
 	long looping_effect_definition_index;
 	string_id looping_effect_marker_name;
 	real probability;
@@ -155,6 +174,116 @@ void model_set_region_permutation_direct(long model_index, long region_index, lo
 	region_information[region_index].region_state = _model_state_default;
 	region_information[region_index].region_state_properties = 0;
 	region_information[region_index].looping_effect_index = NONE;
+}
+
+void model_select_initial_permutation(long model_index, long variant_index, long region_count, char *region_permutation_indices, object_region_information *region_information, long disabled_regions)
+{
+	s_model_definition const *model = model_definition_get(model_index);
+	long region_index;
+
+	match_assert(THIS_FILE, 195, model);
+	match_assert(THIS_FILE, 199, region_information);
+
+	for (region_index = 0; region_index < model->runtime_regions.count; region_index++)
+	{
+		if (region_index >= region_count)
+		{
+			match_assert(THIS_FILE, 206, false);
+			break;
+		}
+
+		region_permutation_indices[region_index] = NONE;
+		region_information[region_index].variant_permutation_index = NONE;
+		region_information[region_index].region_state = _model_state_default;
+		region_information[region_index].region_state_properties = 0;
+		region_information[region_index].looping_effect_index = NONE;
+	}
+
+	for (region_index = 0; region_index < model->runtime_regions.count; region_index++)
+	{
+		if (region_index >= region_count)
+		{
+			match_assert(THIS_FILE, 221, false);
+			break;
+		}
+
+		s_model_region const *region = TAG_BLOCK_GET_ELEMENT(&model->runtime_regions, region_index, s_model_region const);
+		s_model_permutation_possibility possibilities[MAXIMUM_PERMUTATIONS_PER_MODEL_REGION];
+		long possibility_count = 0;
+
+		if (variant_index != NONE)
+		{
+			s_model_variant const *variant = TAG_BLOCK_GET_ELEMENT(&model->variants, variant_index, s_model_variant const);
+			long variant_region_index = model_find_variant_region_by_region_index(model_index, variant_index, region_index);
+
+			if (variant_region_index != NONE)
+			{
+				s_model_variant_region const *variant_region = TAG_BLOCK_GET_ELEMENT(&variant->regions, variant_region_index, s_model_variant_region const);
+
+				model_find_permutation_possibilities(variant_region, NONE, _model_state_default, 0, true, &possibility_count, NUMBEROF(possibilities), possibilities);
+			}
+		}
+
+		if (possibility_count == 0)
+		{
+			long permutation_index;
+
+			for (permutation_index = 0; permutation_index < region->permutations.count; permutation_index++)
+			{
+				s_model_permutation const *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permutation_index, s_model_permutation const);
+
+				if (!TEST_BIT(permutation->flags, _model_permutation_cannot_be_chosen_randomly_bit))
+				{
+					match_assert(THIS_FILE, 255, possibility_count<NUMBEROF(possibilities));
+
+					s_model_permutation_possibility *possibility = &possibilities[possibility_count];
+					possibility->region_permutation_index = permutation_index;
+					possibility->variant_permutation_index = NONE;
+					possibility->state = _model_state_default;
+					possibility->state_property_flags = 0;
+					possibility->looping_effect_definition_index = NONE;
+					possibility->looping_effect_marker_name = _string_id_empty_string;
+					possibility->probability = 1.0f;
+					possibility_count++;
+				}
+			}
+
+			if (possibility_count == 0 && region->permutations.count > 0)
+			{
+				match_assert(THIS_FILE, 270, possibility_count<NUMBEROF(possibilities));
+
+				s_model_permutation_possibility *possibility = &possibilities[possibility_count];
+				possibility->region_permutation_index = 0;
+				possibility->variant_permutation_index = NONE;
+				possibility->state = _model_state_default;
+				possibility->state_property_flags = 0;
+				possibility->looping_effect_definition_index = NONE;
+				possibility->looping_effect_marker_name = _string_id_empty_string;
+				possibility->probability = 1.0f;
+				possibility_count++;
+			}
+		}
+
+		if (!TEST_BIT(disabled_regions, region_index))
+		{
+			long possibility_index = model_select_permutation_possibility(possibility_count, possibilities);
+
+			if (possibility_index != NONE)
+			{
+				s_model_permutation_possibility const *possibility = &possibilities[possibility_index];
+
+				match_assert(THIS_FILE, 291, possibility_index>=0 && possibility_index<possibility_count);
+
+				region_permutation_indices[region_index] = (char)possibility->region_permutation_index;
+
+				match_assert(THIS_FILE, 294, region_permutation_indices[region_index]==NONE || (region_permutation_indices[region_index]>=0 && region_permutation_indices[region_index]<region->permutations.count));
+
+				region_information[region_index].variant_permutation_index = (char)possibility->variant_permutation_index;
+				region_information[region_index].region_state_properties = (byte)possibility->state_property_flags;
+				region_information[region_index].region_state = (char)possibility->state;
+			}
+		}
+	}
 }
 
 bool model_set_state_or_property_per_region(long object_index, long model_index, long variant_index, long specified_region_index, long model_state, bool force_new_state, long property_flag_index, short region_property_flag_value_bit_vector, long region_count, char *region_permutation_indices, object_region_information *region_information)
@@ -298,6 +427,25 @@ void model_adjust_node_matrices_children_recursive(render_model_definition const
 		}
 
 		node_index = child_node->next_sibling_node_index;
+	}
+}
+
+void model_get_node_orientations(render_model_definition const *render_model, long node_orientation_count, real_orientation *node_orientations)
+{
+	c_mcc_profile_section_scoped profile_scope_model_get_node_orientations(L"model_get_node_orientations");
+	long node_index;
+
+	match_assert(THIS_FILE, 489, render_model);
+	match_assert(THIS_FILE, 490, node_orientations);
+	match_assert(THIS_FILE, 491, node_orientation_count>=render_model->nodes.count);
+
+	for (node_index = 0; node_index < render_model->nodes.count; node_index++)
+	{
+		render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node const);
+
+		node_orientations[node_index].rotation = node->default_rotation;
+		node_orientations[node_index].translation = node->default_translation;
+		node_orientations[node_index].scale = 1.0f;
 	}
 }
 

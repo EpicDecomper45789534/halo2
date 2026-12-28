@@ -621,3 +621,20 @@ done:
 	}
 	profile_exit();
 }
+
+void debug_nondirectional_flying_turn_info(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short movement_mode = actor->control.flying_turn.movement_mode;
+
+	if (movement_mode >= 0 && movement_mode < k_nondirectional_flying_mode_count)
+	{
+		csnzprintf(temporary, sizeof(temporary), "Yaw: %f", actor->control.flying_turn.last_yaw_angle);
+		render_debug_string_at_point(ai_debug_drawstack(), temporary, global_real_argb_green);
+		csnzprintf(temporary, sizeof(temporary), "Urgency: %f", actor->control.flying_turn.urgency);
+		render_debug_string_at_point(ai_debug_drawstack(), temporary, global_real_argb_green);
+		render_debug_string_at_point(ai_debug_drawstack(), g_nondirectional_flying_movement_mode_names[movement_mode], global_real_argb_green);
+	}
+
+	debug_nondirectional_flying_vector_avoidance(actor_index);
+}

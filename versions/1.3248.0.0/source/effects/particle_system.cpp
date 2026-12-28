@@ -1257,3 +1257,10 @@ void c_particle_system::update_tint_color(bool lightmap_lit, bool tint_from_diff
 		}
 	}
 }
+
+bool c_particle_system::validate()
+{
+	bool result = true;
+
+	return result;
+}

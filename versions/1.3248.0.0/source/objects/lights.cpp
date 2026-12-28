@@ -2249,6 +2249,14 @@ void render_debug_light(long debug_light_type, long light_index, light_state con
 	}
 }
 
+/* nothing calls it; the name is ours */
+long game_tick_rate_scalar(void);
+
+long lights_tick_rate_scalar(void)
+{
+	return game_tick_rate_scalar();
+}
+
 long light_index_from_name_index(short name_index)
 {
 	long light_index = NONE;

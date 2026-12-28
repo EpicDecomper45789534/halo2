@@ -87,7 +87,10 @@ enum
 {
 	k_cache_file_header_signature = 'head',
 	k_cache_file_footer_signature = 'foot',
-	k_cache_file_version = 13
+	k_cache_file_version = 13,
+	k_cache_file_tags_header_signature = 'tags',
+
+	FIRST_SHARED_TAG_INSTANCE_INDEX = 17000
 };
 
 #define BIPED_DEFINITION_TAG 'bipd'
@@ -96,10 +99,12 @@ enum
 #define CREATURE_DEFINITION_TAG 'crea'
 #define DECORATORS_DEFINITION_TAG 'DECP'
 #define DECORATOR_SET_DEFINITION_TAG 'DECR'
+#define GAME_GLOBALS_DEFINITION_TAG 'matg'
 #define PARTICLE_MODEL_DEFINITION_TAG 'PRTM'
 #define PHYSICS_MODEL_DEFINITION_TAG 'phmo'
 #define RENDER_MODEL_DEFINITION_TAG 'mode'
 #define SOUND_CACHE_FILE_GESTALT_TAG 'ugh!'
+#define SCENARIO_GROUP_TAG 'scnr'
 #define SOUND_DEFINITION_TAG 'snd!'
 #define STRUCTURE_BSP_TAG 'sbsp'
 #define STRUCTURE_LIGHTMAP_TAG 'ltmp'
@@ -125,6 +130,7 @@ struct cache_file_tag_instance
 };
 
 void *cache_pointers_get(long index);
+long cache_pointers_store(void *pointer);
 
 template<typename t_type>
 struct c_cache_pointer
@@ -140,13 +146,46 @@ struct c_cache_pointer
 
 		return (t_type *)cache_pointers_get(index);
 	}
+
+	void set(t_type *pointer)
+	{
+		index = cache_pointers_store(pointer);
+	}
 };
+
+/* of networking/network_event.h, which needs the headers of Vista */
+enum e_network_event_level
+{
+	_network_event_level_error = 4
+};
+
+class c_network_event
+{
+public:
+	c_network_event(void);
+	bool query(e_network_event_level event_level);
+	void generate(char *format, ...);
+
+private:
+	e_network_event_level m_event_level;
+	bool m_category_initialized;
+	long m_event_category_index;
+};
+
+#define NETWORK_EVENT(level, format_and_arguments) \
+{ \
+	static c_network_event event; \
+	if (event.query(level)) \
+	{ \
+		event.generate format_and_arguments; \
+	} \
+}
 
 struct cache_file_tags_header
 {
 	c_cache_pointer<s_cache_file_tag_group> tag_groups;
 	long tag_group_count;
-	long tag_instances;
+	c_cache_pointer<cache_file_tag_instance> tag_instances;
 	long scenario_tag_index;
 	long game_globals_tag_index;
 	unsigned long tags_checksum;
@@ -781,6 +820,268 @@ extern c_normal_allocation *g_normal_allocation;
 void debug_free(void *pointer, char const *file, long line);
 void cache_file_close(void);
 void cache_file_sound_definitions_dispose_from_old_map(void);
+
+void *debug_malloc(size_t size, long alignment_bits, char const *file, long line, char const *type, char const *subtype, char const *name);
+bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer);
+bool shared_cache_file_blocking_read(e_shared_resource_database_type database_type, long tag_index, long offset, long size, void *buffer, bool blocking);
+long cache_file_round_up_read_size(long size);
+void cache_pointers_clear(void);
+void tag_address_set_base(void *address, long size);
+void global_preferences_invalidate_maps(void);
+bool string_id_load_strings(s_cache_file_header *header);
+long tag_absolute_index_from_shared_index(long absolute_shared_index);
+bool tag_absolute_index_is_shared(long absolute_tag_index);
+void cache_file_sound_definitions_initialize_for_new_map(void);
+
+struct scenario;
+struct s_game_globals;
+extern long global_scenario_index;
+extern scenario *global_scenario;
+extern s_game_globals *global_game_globals;
+
+/* ---------- loading the tags */
+
+static inline void *offset_pointer(void *pointer, size_t offset)
+{
+	return (byte *)pointer + offset;
+}
+
+/* The tags of the shared map go in front of those of this one. */
+static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_header, long maximum_size)
+{
+	bool success = false;
+	s_cache_file_header header;
+
+	if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, 0, sizeof(header), &header, false))
+	{
+		error(_error_log, "failed to read the shared cache file header");
+	}
+	else
+	{
+		long tag_data_read_size = cache_file_round_up_read_size(header.total_tags_size);
+
+		if (tag_data_read_size > maximum_size)
+		{
+			error(_error_log, "shared tag area too small, i guess you won't be enjoying this multiplayer map");
+		}
+		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_offset,
+			cache_file_round_up_read_size(header.tags_header_size), shared_tags_header, false))
+		{
+			error(_error_log, "failed to read shared tag instance header and index");
+		}
+		else if (shared_tags_header->tag_count < FIRST_SHARED_TAG_INSTANCE_INDEX)
+		{
+			error(_error_log, "oh no!!! shared tags are missing!! YOU SHALL NOT PLAY!!!");
+		}
+		else if (!shared_cache_file_blocking_read(_shared_resource_database_type_multiplayer, NONE, header.tags_header_size + header.tags_offset,
+			cache_file_round_up_read_size(header.tag_data_size), (byte *)shared_tags_header + (tag_data_read_size - header.tag_data_size), false))
+		{
+			error(_error_log, "failed to read shared tag data");
+		}
+		else
+		{
+			shared_tags_header->tag_groups.set((s_cache_file_tag_group *)(shared_tags_header + 1));
+			shared_tags_header->tag_instances.set((cache_file_tag_instance *)offset_pointer(shared_tags_header->tag_groups.get(), shared_tags_header->tag_group_count * sizeof(s_cache_file_tag_group)));
+
+			if (g_cache_file_memory_globals.tags_header->tag_count >= FIRST_SHARED_TAG_INSTANCE_INDEX)
+			{
+				cache_file_tag_instance *tag_instances = g_cache_file_memory_globals.tags_header->tag_instances.get();
+				cache_file_tag_instance *shared_tag_instances = shared_tags_header->tag_instances.get();
+				long i;
+
+				for (i = tag_absolute_index_from_shared_index(0); i < g_cache_file_memory_globals.tags_header->tag_count; i++)
+				{
+					if (tag_instances[i].tag_index != NONE)
+					{
+						long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_instances[i].tag_index);
+
+						match_assert(THIS_FILE, 621, absolute_index==i);
+						match_vassert(THIS_FILE, 622, tag_absolute_index_is_shared(absolute_index), "tags_absolute_index_is_shared_tag(absolute_index)");
+
+						tag_instances[i].offset_from_base_address = shared_tag_instances[absolute_index].offset_from_base_address;
+						tag_instances[i].size = shared_tag_instances[absolute_index].size;
+					}
+				}
+			}
+
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+bool cache_file_load_tags(char const *name)
+{
+	long tag_index = NONE;
+	long tags_virtual_base = 0;
+	bool success = cache_file_header_verify_and_version(g_cache_file_memory_globals.header, name, g_cache_file_memory_globals.custom_map, false);
+
+	if (success)
+	{
+		cache_pointers_clear();
+
+		g_cache_file_memory_globals.header->total_tags_size = cache_file_round_up_read_size(g_cache_file_memory_globals.header->total_tags_size);
+		match_assert(THIS_FILE, 662, g_cache_file_memory_globals.header->total_tags_size>0);
+		match_vassert(THIS_FILE, 663, g_cache_file_memory_globals.header->tags_virtual_base>=0, "g_cache_file_memory_globals.header->tags_virtual_base>=0");
+
+		tags_virtual_base = g_cache_file_memory_globals.header->tags_virtual_base;
+
+		long tag_cache_size = tags_virtual_base + g_cache_file_memory_globals.header->total_tags_size;
+
+		g_cache_file_memory_globals.tag_cache_base_address = debug_malloc(tag_cache_size, 12, THIS_FILE, 672, "physical memory", "_memory_stage_level_initialize", "tag cache");
+		success = g_cache_file_memory_globals.tag_cache_base_address != NULL;
+
+		if (success)
+		{
+			memset(g_cache_file_memory_globals.tag_cache_base_address, 0, tag_cache_size);
+			tag_address_set_base(g_cache_file_memory_globals.tag_cache_base_address, tag_cache_size);
+		}
+		else
+		{
+			error(_error_log, "failed to allocate the physical memory for the tags");
+		}
+	}
+
+	if (success)
+	{
+		success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header->tags_offset,
+			cache_file_round_up_read_size(g_cache_file_memory_globals.header->tags_header_size),
+			(byte *)g_cache_file_memory_globals.tag_cache_base_address + tags_virtual_base);
+
+		if (!success)
+		{
+			global_preferences_invalidate_maps();
+			error(_error_log, "failed to read the tags header, instances, and names section");
+
+			NETWORK_EVENT(_network_event_level_error, ("failed to read the tags header, instances, and names section [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		long tag_data_offset = g_cache_file_memory_globals.header->total_tags_size - g_cache_file_memory_globals.header->tag_data_size;
+
+		success = cache_file_blocking_read(NONE,
+			g_cache_file_memory_globals.header->tags_offset + g_cache_file_memory_globals.header->tags_header_size,
+			cache_file_round_up_read_size(g_cache_file_memory_globals.header->tag_data_size),
+			(byte *)g_cache_file_memory_globals.tag_cache_base_address + (tags_virtual_base + tag_data_offset));
+
+		if (!success)
+		{
+			global_preferences_invalidate_maps();
+			error(_error_log, "failed to read the tag data section");
+
+			NETWORK_EVENT(_network_event_level_error, ("failed to read the tag data section [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		cache_file_tags_header *tags_header = (cache_file_tags_header *)((byte *)g_cache_file_memory_globals.tag_cache_base_address + tags_virtual_base);
+
+		success = success && tags_header->tag_instances.index != 0;
+		success = success && tags_header->tag_count > 0;
+		success = success && tags_header->signature == k_cache_file_tags_header_signature;
+
+		if (success)
+		{
+			g_cache_file_memory_globals.tags_header = tags_header;
+		}
+		else
+		{
+			global_preferences_invalidate_maps();
+			error(_error_log, "tag header is invalid");
+
+			NETWORK_EVENT(_network_event_level_error, ("tag header is invalid [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		success = string_id_load_strings(g_cache_file_memory_globals.header);
+
+		if (!success)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("failed to load the string ids [%s]", name));
+		}
+	}
+
+	if (success)
+	{
+		long aligned_tag_name_read_size = cache_file_round_up_read_size(g_cache_file_memory_globals.header->debug_tag_name_data_size);
+		char *buffer = (char *)g_normal_allocation->c_normal_allocation::allocate(aligned_tag_name_read_size, THIS_FILE, 774, "debug tag name buffer", NULL, NULL);
+
+		g_cache_file_memory_globals.debug_tag_name_strings_buffer = c_wrapped_array<char>(buffer, g_cache_file_memory_globals.header->debug_tag_name_data_size);
+		success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header->debug_tag_name_data_offset, aligned_tag_name_read_size, buffer);
+	}
+
+	if (success)
+	{
+		long aligned_tag_name_offset_read_size = cache_file_round_up_read_size(g_cache_file_memory_globals.header->debug_tag_name_count * sizeof(long));
+		long *offsets = (long *)g_normal_allocation->c_normal_allocation::allocate(aligned_tag_name_offset_read_size, THIS_FILE, 793, "debug tag name offsets", NULL, NULL);
+
+		g_cache_file_memory_globals.debug_tag_name_offsets = c_wrapped_array<long>(offsets, g_cache_file_memory_globals.header->debug_tag_name_count);
+		success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header->debug_tag_name_index_offset, aligned_tag_name_offset_read_size, offsets);
+	}
+
+	if (success)
+	{
+		g_cache_file_memory_globals.tags_header->tag_groups.set((s_cache_file_tag_group *)(g_cache_file_memory_globals.tags_header + 1));
+		g_cache_file_memory_globals.tags_header->tag_instances.set((cache_file_tag_instance *)((s_cache_file_tag_group *)(g_cache_file_memory_globals.tags_header + 1) + g_cache_file_memory_globals.tags_header->tag_group_count));
+
+		global_tag_instances = g_cache_file_memory_globals.tags_header->tag_instances.get();
+		void *base_address = g_cache_file_memory_globals.tag_cache_base_address;
+		global_tag_cache_base_address = base_address;
+
+		if (g_cache_file_memory_globals.tags_header->tag_count >= FIRST_SHARED_TAG_INSTANCE_INDEX)
+		{
+			long shared_tags_buffer_size = tags_virtual_base;
+
+			match_assert(THIS_FILE, 822, shared_tags_buffer_size>=0);
+
+			if (!cache_file_load_shared_tags((cache_file_tags_header *)base_address, shared_tags_buffer_size))
+			{
+				error(_error_log, "failed to load shared tag instances");
+				success = false;
+			}
+		}
+
+		g_cache_file_memory_globals.tags_loaded = true;
+		tag_index = g_cache_file_memory_globals.tags_header->scenario_tag_index;
+	}
+	else
+	{
+		error(_error_log, "cache file header is invalid");
+	}
+
+	if (!success)
+	{
+		error(_error_log, "failed to load tags for cache file");
+
+		if (g_cache_file_memory_globals.tag_cache_base_address != NULL)
+		{
+			debug_free(g_cache_file_memory_globals.tag_cache_base_address, THIS_FILE, 848);
+			g_cache_file_memory_globals.tag_cache_base_address = NULL;
+		}
+
+		cache_file_close();
+
+		match_assert(THIS_FILE, 854, tag_index == NONE);
+	}
+
+	global_scenario_index = tag_index;
+
+	if (global_scenario_index != NONE)
+	{
+		global_scenario = (scenario *)tag_get(SCENARIO_GROUP_TAG, global_scenario_index);
+		global_game_globals = (s_game_globals *)tag_get(GAME_GLOBALS_DEFINITION_TAG, g_cache_file_memory_globals.tags_header->game_globals_tag_index);
+		cache_file_sound_definitions_initialize_for_new_map();
+		success = true;
+	}
+
+	return success;
+}
 
 void scenario_tags_unload(void)
 {

@@ -54,24 +54,35 @@ static_assert(offsetof(s_hk_shape_base, reference_count) == 0xA);
 static_assert(offsetof(s_hk_shape_base, m_userData) == 0x10);
 static_assert(sizeof(s_hk_shape_base) == 0x18);
 
-inline long hkShape::getUserData() const
-{
-	return reinterpret_cast<s_hk_shape_base const *>(this)->m_userData;
-}
-
 inline void hkShape::setUserData(long data)
 {
 	reinterpret_cast<s_hk_shape_base *>(this)->m_userData = data;
 }
 
-class c_sphere_shape : public s_hk_shape_base
+class hkConvexShape : public s_hk_shape_base
 {
 public:
-	c_sphere_shape(bool finish) : s_hk_shape_base(finish)
+	hkConvexShape(bool finish) : s_hk_shape_base(finish) {}
+	hkConvexShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
+	virtual ~hkConvexShape() {}
+};
+
+class hkSphereShape : public hkConvexShape
+{
+public:
+	hkSphereShape(bool finish) : hkConvexShape(finish) {}
+	hkSphereShape(bool finish, void *user_data) : hkConvexShape(finish, user_data) {}
+	virtual ~hkSphereShape() {}
+};
+
+class c_sphere_shape : public hkSphereShape
+{
+public:
+	c_sphere_shape(bool finish) : hkSphereShape(finish)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	c_sphere_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	c_sphere_shape(bool finish, void *user_data) : hkSphereShape(finish, user_data)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
@@ -125,11 +136,19 @@ public:
 };
 static_assert(sizeof(c_transform_shape) == 0x60);
 
-class hkMultiSphereShape : public s_hk_shape_base
+class hkSphereRepShape : public s_hk_shape_base
 {
 public:
-	hkMultiSphereShape(bool finish) : s_hk_shape_base(finish) {}
-	hkMultiSphereShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
+	hkSphereRepShape(bool finish) : s_hk_shape_base(finish) {}
+	hkSphereRepShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
+	virtual ~hkSphereRepShape() {}
+};
+
+class hkMultiSphereShape : public hkSphereRepShape
+{
+public:
+	hkMultiSphereShape(bool finish) : hkSphereRepShape(finish) {}
+	hkMultiSphereShape(bool finish, void *user_data) : hkSphereRepShape(finish, user_data) {}
 	virtual ~hkMultiSphereShape() {}
 
 	long m_numSpheres;
@@ -156,14 +175,22 @@ public:
 	}
 };
 
-class c_capsule_shape : public s_hk_shape_base
+class hkCapsuleShape : public hkConvexShape
 {
 public:
-	c_capsule_shape(bool finish) : s_hk_shape_base(finish)
+	hkCapsuleShape(bool finish) : hkConvexShape(finish) {}
+	hkCapsuleShape(bool finish, void *user_data) : hkConvexShape(finish, user_data) {}
+	virtual ~hkCapsuleShape() {}
+};
+
+class c_capsule_shape : public hkCapsuleShape
+{
+public:
+	c_capsule_shape(bool finish) : hkCapsuleShape(finish)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	c_capsule_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	c_capsule_shape(bool finish, void *user_data) : hkCapsuleShape(finish, user_data)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
@@ -176,13 +203,21 @@ public:
 };
 static_assert(sizeof(c_capsule_shape) == 0x40);
 
-class c_box_shape : public s_hk_shape_base
+class hkBoxShape : public hkConvexShape
 {
 public:
-	c_box_shape(bool finish) : s_hk_shape_base(finish)
+	hkBoxShape(bool finish) : hkConvexShape(finish) {}
+	hkBoxShape(bool finish, void *user_data) : hkConvexShape(finish, user_data) {}
+	virtual ~hkBoxShape() {}
+};
+
+class c_box_shape : public hkBoxShape
+{
+public:
+	c_box_shape(bool finish) : hkBoxShape(finish)
 	{
 	}
-	c_box_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	c_box_shape(bool finish, void *user_data) : hkBoxShape(finish, user_data)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
@@ -195,14 +230,22 @@ public:
 };
 static_assert(sizeof(c_box_shape) == 0x30);
 
-class c_triangle_shape : public s_hk_shape_base
+class hkTriangleShape : public hkConvexShape
 {
 public:
-	c_triangle_shape(bool finish) : s_hk_shape_base(finish)
+	hkTriangleShape(bool finish) : hkConvexShape(finish) {}
+	hkTriangleShape(bool finish, void *user_data) : hkConvexShape(finish, user_data) {}
+	virtual ~hkTriangleShape() {}
+};
+
+class c_triangle_shape : public hkTriangleShape
+{
+public:
+	c_triangle_shape(bool finish) : hkTriangleShape(finish)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
-	c_triangle_shape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data)
+	c_triangle_shape(bool finish, void *user_data) : hkTriangleShape(finish, user_data)
 	{
 		update_physics_referenced_object_to_minimum_reference_count(this);
 	}
@@ -215,7 +258,7 @@ public:
 };
 static_assert(sizeof(c_triangle_shape) == 0x50);
 
-class hkConvexVerticesShape : public s_hk_shape_base
+class hkConvexVerticesShape : public hkConvexShape
 {
 public:
 	struct FourVectors
@@ -259,9 +302,9 @@ public:
 		long m_capacityAndFlags;
 	};
 
-	hkConvexVerticesShape(bool finish) : s_hk_shape_base(finish), m_rotatedVertices(finish), m_planeEquations(finish) {}
+	hkConvexVerticesShape(bool finish) : hkConvexShape(finish), m_rotatedVertices(finish), m_planeEquations(finish) {}
 	hkConvexVerticesShape(bool finish, void *user_data, FourVectors *rotated_vertices, hkVector4 *plane_equations) :
-		s_hk_shape_base(finish, user_data),
+		hkConvexShape(finish, user_data),
 		m_rotatedVertices(finish, rotated_vertices),
 		m_planeEquations(finish, plane_equations)
 	{

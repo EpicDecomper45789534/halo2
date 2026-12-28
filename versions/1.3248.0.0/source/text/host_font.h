@@ -44,10 +44,10 @@ struct s_text_game_engine
 	TEXT_ENGINE_SLOT(58);
 	TEXT_ENGINE_SLOT(59);
 	TEXT_ENGINE_SLOT(60);
-	TEXT_ENGINE_SLOT(61);
+	virtual bool precache_string(wchar_t const *string, long size, real scale, char const *name) = 0;
 	virtual bool get_font_character(wchar_t character, s_host_font_character *metrics, long size, real scale, char const *name) = 0;
 	virtual ID3D11ShaderResourceView *get_font_texture(long index) = 0;
-	TEXT_ENGINE_SLOT(64);
+	virtual bool has_font_character(wchar_t character, long size, real scale, char const *name) = 0;
 	virtual long get_kerning_pair_offset(wchar_t previous, wchar_t character, long size, real scale, char const *name) = 0;
 	TEXT_ENGINE_SLOT(66);
 	virtual void get_font_metrics(long size, real scale, char const *name, short *ascending, short *descending) = 0;

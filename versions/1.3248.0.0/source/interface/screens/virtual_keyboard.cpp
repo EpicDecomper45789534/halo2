@@ -1782,6 +1782,16 @@ void c_screen_virtual_keyboard::accents_selected()
 	set_characters_according_to_modifiers();
 }
 
+void c_screen_virtual_keyboard::message_verification_update(c_screen_xbox_live_task_progress_dialog *dialog)
+{
+}
+
+/* the name is a guess */
+
+void string_verification_finished(void)
+{
+}
+
 void c_screen_virtual_keyboard::symbols_selected()
 {
 	if (TEST_FLAG(m_modifiers, _modifier_symbols_bit))

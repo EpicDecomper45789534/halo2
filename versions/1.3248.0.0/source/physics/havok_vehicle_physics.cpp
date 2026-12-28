@@ -4,11 +4,14 @@
 
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
+#include "game/game_time.h"
 #include "game/materials.h"
 #include "math/color_math.h"
+#include "math/periodic_functions.h"
 #include "math/real_math.h"
 __declspec(noinline) real normalize3d(real_vector3d *v);
 #include "memory/data.h"
+#include "memory/static_arrays.h"
 #include "models/models.h"
 #include "models/render_models.h"
 #include "objects/objects.h"
@@ -18,7 +21,9 @@ __declspec(noinline) real normalize3d(real_vector3d *v);
 #include "physics/havok_vehicle_physics.h"
 #include "physics/havok_vehicle_physics_definitions.h"
 #include "physics/impacts.h"
+#include "physics/physics_constants.h"
 #include "render/render_debug.h"
+#include "render/render_objects.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 #include "units/vehicle_definitions.h"
@@ -31,62 +36,99 @@ __declspec(noinline) real normalize3d(real_vector3d *v);
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_vehicle_physics.cpp"
 
-void havok_vehicle_physics_render_debug(s_havok_vehicle_physics_instance *instance)
+/* ---------- prototypes */
+
+bool havok_vehicle_physics_compute(s_havok_vehicle_physics_instance *instance, real_vector3d *total_force, real_vector3d *total_torque);
+static long havok_vehicle_physics_update_contact_description(s_havok_vehicle_physics_instance *instance, c_impact::s_contact_description const *contact_description, real_vector3d const *effect_direction, real grinding_magnitude, bool breaking);
+void havok_vehicle_physics_remove_impacts_for_friction_point_index(s_havok_vehicle_physics_instance const *instance, long friction_point_index, bool sound_only_impacts);
+
+/* ---------- globals */
+
+static real const k_magic_linear_stop_acceleration_limit = 270.0f;
+static real const k_magic_angular_stop_acceleration_limit = 18.0f;
+
+/* ---------- code */
+
+void havok_vehicle_physics_update(long vehicle_index, s_havok_vehicle_physics_instance *instance, real stopping_force_fraction, real_vector3d const *magic_force, real_vector3d const *magic_torque)
 {
-	match_assert(THIS_FILE, 883, instance != NULL);
+	real dt = game_tick_length();
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	c_havok_component *havok_component = havok_component_get(vehicle->object.havok_component_index);
+	real_vector3d total_force;
+	real_vector3d total_torque;
 
-	vehicle_datum *vehicle = vehicle_get(instance->vehicle_index);
-	match_assert(THIS_FILE, 886, vehicle);
-	vehicle_definition const *vehicle_definition = (::vehicle_definition const *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
-
-	if (vehicle->object.havok_component_index != NONE)
+	if (!havok_vehicle_physics_compute(instance, &total_force, &total_torque))
 	{
-		match_assert(THIS_FILE, 891, vehicle_definition);
+		stopping_force_fraction = 0.0f;
+	}
 
-		s_havok_vehicle_physics_definition const *physics = &vehicle_definition->vehicle.physics;
-		match_assert(THIS_FILE, 894, physics);
-		s_havok_sphere_test spheres[k_maximum_friction_points_per_vehicle_physics_definition];
+	if (magic_force != NULL)
+	{
+		match_assert_valid_real_vector3d(THIS_FILE, 71, magic_force);
+		add_vectors3d(&total_force, magic_force, &total_force);
+	}
 
-		match_assert(THIS_FILE, 898, physics->friction_points.count<=k_maximum_friction_points_per_vehicle_physics_definition);
+	if (magic_torque != NULL)
+	{
+		match_assert_valid_real_vector3d(THIS_FILE, 77, magic_torque);
+		add_vectors3d(&total_torque, magic_torque, &total_torque);
+	}
 
-		if (physics->friction_points.count > 0)
+	{
+		real_vector3d linear_acceleration;
+		real_vector3d linear_velocity;
+		real_vector3d angular_acceleration;
+		real_vector3d angular_velocity;
+
+		object_get_velocities(vehicle_index, &linear_velocity, &angular_velocity);
+
+		match_assert(THIS_FILE, 92, instance->mass>0.0f);
+
+		scale_vector3d(&total_force, 1.0f / instance->mass, &linear_acceleration);
+
 		{
-			havok_calculate_features_in_simple_shape_phantom(vehicle->object.havok_component_index, physics->ground_maximum_slope1, spheres, physics->friction_points.count);
+			real_matrix3x3 rotation;
+			real_matrix3x3 inertial_matrix_inverse;
+
+			havok_component->get_rigid_body_inverse_inertia_tensor(0, &inertial_matrix_inverse);
+			rotation = instance->world_matrix.matrix3x3;
+			matrix3x3_multiply(&rotation, &inertial_matrix_inverse, &inertial_matrix_inverse);
+			matrix3x3_multiply(&inertial_matrix_inverse, matrix3x3_transpose(&rotation, &rotation), &inertial_matrix_inverse);
+			matrix3x3_transform_vector(&inertial_matrix_inverse, &total_torque, &angular_acceleration);
 		}
 
-		for (long friction_point_index = 0; friction_point_index < instance->physics->friction_points.count; friction_point_index++)
+		match_assert_valid_real_vector3d(THIS_FILE, 109, &linear_acceleration);
+		point_from_line3d((real_point3d *)&linear_velocity, &linear_acceleration, dt, (real_point3d *)&linear_velocity);
+
+		match_assert_valid_real_vector3d(THIS_FILE, 113, &angular_acceleration);
+		point_from_line3d((real_point3d *)&angular_velocity, &angular_acceleration, dt, (real_point3d *)&angular_velocity);
+
+		if (stopping_force_fraction > 0.0f)
 		{
-			s_friction_vehicle_physics_point_datum const *friction_point = &instance->friction_points[friction_point_index];
+			real_vector3d magic_linear_stop_acceleration;
+			real_vector3d magic_angular_stop_acceleration;
 
-			if (!friction_point->disabled)
-			{
-				s_friction_point_definition const *friction_point_definition = TAG_BLOCK_GET_ELEMENT(&instance->physics->friction_points, friction_point_index, s_friction_point_definition const);
+			scale_vector3d(&linear_velocity, -stopping_force_fraction / dt, &magic_linear_stop_acceleration);
+			magic_linear_stop_acceleration.k = 0.0f;
+			limit3d(&magic_linear_stop_acceleration, k_magic_linear_stop_acceleration_limit);
 
-				bool const slipping = TEST_BIT(vehicle->vehicle.slipping_wheels_bit_vector, friction_point_index);
+			scale_vector3d(&angular_velocity, -stopping_force_fraction / dt, &magic_angular_stop_acceleration);
+			limit3d(&magic_angular_stop_acceleration, k_magic_angular_stop_acceleration_limit);
 
-				render_debug_sphere(true, &friction_point->position, friction_point_definition->radius, slipping ? global_real_argb_red : global_real_argb_blue);
-
-				if (spheres[friction_point_index].hit)
-				{
-					render_debug_vector(true, &spheres[friction_point_index].collision_point, &spheres[friction_point_index].collision_normal, 0.35f, global_real_argb_red);
-					render_debug_circle(true, &spheres[friction_point_index].collision_point, &spheres[friction_point_index].collision_normal, 0.3f, global_real_argb_darkgreen);
-				}
-			}
+			point_from_line3d((real_point3d *)&linear_velocity, &magic_linear_stop_acceleration, dt, (real_point3d *)&linear_velocity);
+			point_from_line3d((real_point3d *)&angular_velocity, &magic_angular_stop_acceleration, dt, (real_point3d *)&angular_velocity);
 		}
 
-		for (long anti_gravity_point_index = 0; anti_gravity_point_index < instance->physics->anti_gravity_points.count; anti_gravity_point_index++)
-		{
-			collision_result collision;
-			s_anti_gravity_vehicle_physics_point_datum const *anti_gravity_point = &instance->anti_gravity_points[anti_gravity_point_index];
-			s_anti_gravity_point_definition const *anti_gravity_point_definition = TAG_BLOCK_GET_ELEMENT(&instance->physics->anti_gravity_points, anti_gravity_point_index, s_anti_gravity_point_definition const);
-			real_vector3d vector = *global_down3d;
+		object_set_velocities(vehicle_index, &linear_velocity, &angular_velocity);
+	}
 
-			scale_vector3d(&vector, (anti_gravity_point_definition->radius + anti_gravity_point_definition->antigrav_height) * -1.0f, &vector);
+	vehicle->vehicle.slipping_wheels_bit_vector = 0;
 
-			bool const collides = collision_test_vector(_collision_test_for_vehicles_flags, &anti_gravity_point->position, &vector, instance->vehicle_index, NONE, &collision);
+	for (long friction_point_index = 0; friction_point_index < instance->physics->friction_points.count && friction_point_index < 0x10000; friction_point_index++)
+	{
+		s_friction_vehicle_physics_point_datum const *friction_point = &instance->friction_points[friction_point_index];
 
-			render_debug_vector(true, &anti_gravity_point->position, &vector, 1.0f, collides ? global_real_argb_yellow : global_real_argb_blue);
-		}
+		SET_BIT(vehicle->vehicle.slipping_wheels_bit_vector, friction_point_index, friction_point->sliding || !friction_point->on_ground);
 	}
 }
 
@@ -200,6 +242,52 @@ bool havok_vehicle_physics_instance_new(s_havok_vehicle_physics_instance *instan
 	return result;
 }
 
+static long havok_vehicle_physics_update_contact_description(s_havok_vehicle_physics_instance *instance, c_impact::s_contact_description const *contact_description, real_vector3d const *effect_direction, real grinding_magnitude, bool breaking)
+{
+	object_datum *object = object_get(instance->vehicle_index);
+	c_havok_component *havok_component = havok_component_get(object->object.havok_component_index);
+	long impact_datum_index = NONE;
+
+	match_assert(THIS_FILE, 704, contact_description!=NULL);
+	match_assert(THIS_FILE, 705, effect_direction!=NULL);
+
+	impact_datum_index = havok_component->find_impact_which_includes_contact(contact_description, false);
+
+	if (impact_datum_index == NONE)
+	{
+		c_impact::e_states const state = c_impact::_state_contact;
+		real const score = c_impact::calculate_score(&contact_description->world_space_position, state);
+
+		match_assert(THIS_FILE, 713, contact_description->vehicle_friction_point_index!=NONE);
+
+		havok_vehicle_physics_remove_impacts_for_friction_point_index(instance, contact_description->vehicle_friction_point_index, contact_description->vehicle_friction_point_sound_only);
+
+		if (havok_component->make_space_for_new_impact(score, NONE))
+		{
+			c_impact *impact;
+
+			impact_datum_index = impact_new(contact_description, state);
+			impact = impact_get(impact_datum_index);
+			havok_component->add_impact(impact_datum_index);
+			impact->add_reference(impact_datum_index);
+
+			match_assert(THIS_FILE, 724, impact->get_reference_count()==1);
+		}
+	}
+
+	if (impact_datum_index != NONE)
+	{
+		c_impact *impact = impact_get(impact_datum_index);
+
+		if (!contact_description->vehicle_friction_point_sound_only)
+		{
+			impact->update_vehicle_impact(impact_datum_index, contact_description, effect_direction, grinding_magnitude, breaking);
+		}
+	}
+
+	return impact_datum_index;
+}
+
 void havok_vehicle_physics_remove_impacts_for_friction_point_index(s_havok_vehicle_physics_instance const *instance, long friction_point_index, bool sound_only_impacts)
 {
 	vehicle_datum *vehicle = vehicle_get(instance->vehicle_index);
@@ -216,6 +304,65 @@ void havok_vehicle_physics_remove_impacts_for_friction_point_index(s_havok_vehic
 			{
 				impact->remove_reference(impact_datum_index);
 			}
+		}
+	}
+}
+
+void havok_vehicle_physics_render_debug(s_havok_vehicle_physics_instance *instance)
+{
+	match_assert(THIS_FILE, 883, instance != NULL);
+
+	vehicle_datum *vehicle = vehicle_get(instance->vehicle_index);
+	match_assert(THIS_FILE, 886, vehicle);
+	vehicle_definition const *vehicle_definition = (::vehicle_definition const *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
+
+	if (vehicle->object.havok_component_index != NONE)
+	{
+		match_assert(THIS_FILE, 891, vehicle_definition);
+
+		s_havok_vehicle_physics_definition const *physics = &vehicle_definition->vehicle.physics;
+		match_assert(THIS_FILE, 894, physics);
+		s_havok_sphere_test spheres[k_maximum_friction_points_per_vehicle_physics_definition];
+
+		match_assert(THIS_FILE, 898, physics->friction_points.count<=k_maximum_friction_points_per_vehicle_physics_definition);
+
+		if (physics->friction_points.count > 0)
+		{
+			havok_calculate_features_in_simple_shape_phantom(vehicle->object.havok_component_index, physics->ground_maximum_slope1, spheres, physics->friction_points.count);
+		}
+
+		for (long friction_point_index = 0; friction_point_index < instance->physics->friction_points.count; friction_point_index++)
+		{
+			s_friction_vehicle_physics_point_datum const *friction_point = &instance->friction_points[friction_point_index];
+
+			if (!friction_point->disabled)
+			{
+				s_friction_point_definition const *friction_point_definition = TAG_BLOCK_GET_ELEMENT(&instance->physics->friction_points, friction_point_index, s_friction_point_definition const);
+
+				bool const slipping = TEST_BIT(vehicle->vehicle.slipping_wheels_bit_vector, friction_point_index);
+
+				render_debug_sphere(true, &friction_point->position, friction_point_definition->radius, slipping ? global_real_argb_red : global_real_argb_blue);
+
+				if (spheres[friction_point_index].hit)
+				{
+					render_debug_vector(true, &spheres[friction_point_index].collision_point, &spheres[friction_point_index].collision_normal, 0.35f, global_real_argb_red);
+					render_debug_circle(true, &spheres[friction_point_index].collision_point, &spheres[friction_point_index].collision_normal, 0.3f, global_real_argb_darkgreen);
+				}
+			}
+		}
+
+		for (long anti_gravity_point_index = 0; anti_gravity_point_index < instance->physics->anti_gravity_points.count; anti_gravity_point_index++)
+		{
+			collision_result collision;
+			s_anti_gravity_vehicle_physics_point_datum const *anti_gravity_point = &instance->anti_gravity_points[anti_gravity_point_index];
+			s_anti_gravity_point_definition const *anti_gravity_point_definition = TAG_BLOCK_GET_ELEMENT(&instance->physics->anti_gravity_points, anti_gravity_point_index, s_anti_gravity_point_definition const);
+			real_vector3d vector = *global_down3d;
+
+			scale_vector3d(&vector, (anti_gravity_point_definition->radius + anti_gravity_point_definition->antigrav_height) * -1.0f, &vector);
+
+			bool const collides = collision_test_vector(_collision_test_for_vehicles_flags, &anti_gravity_point->position, &vector, instance->vehicle_index, NONE, &collision);
+
+			render_debug_vector(true, &anti_gravity_point->position, &vector, 1.0f, collides ? global_real_argb_yellow : global_real_argb_blue);
 		}
 	}
 }

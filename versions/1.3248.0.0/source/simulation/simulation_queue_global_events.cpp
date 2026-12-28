@@ -263,7 +263,7 @@ void simulation_queue_gamestates_delete_apply(s_simulation_queue_element const *
 	packet.begin_reading();
 	for (long index = 0; index < 64; index++)
 	{
-		const_cast<unsigned long *>(gamestate_clear_data.get_bits_direct())[index] = packet.read_integer("clear-data", 32);
+		gamestate_clear_data.get_writable_bits_direct()[index] = packet.read_integer("clear-data", 32);
 	}
 	if (packet.error_occurred())
 	{

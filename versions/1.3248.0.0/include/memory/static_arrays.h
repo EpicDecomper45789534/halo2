@@ -454,10 +454,13 @@ public:
 		csmemset(m_flags, value, BIT_VECTOR_SIZE_IN_LONGS(count) * sizeof(unsigned long));
 	}
 
+#pragma push_macro("memset")
+#undef memset
 	void clear()
 	{
-		csmemset(m_flags, 0, sizeof(m_flags));
+		memset(m_flags, 0, sizeof(m_flags));
 	}
+#pragma pop_macro("memset")
 
 	void set_all()
 	{

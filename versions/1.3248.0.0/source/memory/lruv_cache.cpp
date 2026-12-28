@@ -1069,6 +1069,7 @@ void draw_string_set_color(real_argb_color const *color);
 void draw_string_set_font(e_font_id font);
 void draw_string_set_draw_mode(e_font_id font, e_text_style style, e_text_justification justification, unsigned long flags, real_argb_color const *color, real_argb_color const *shadow_color, bool truncate_text = false);
 long font_get_line_height(e_font_id font);
+long font_get_scaled_line_height(e_font_id font);
 void rasterizer_get_frame_bounds(rectangle2d *bounds);
 void rasterizer_draw_string(rectangle2d const *bounds, rectangle2d const *clip_bounds, point2d *cursor, short height_adjust, char const *string);
 void rasterizer_debug_begin(bool depth_test);
@@ -1089,7 +1090,7 @@ void lruv_render_page_usage(s_lruv_cache *cache, char const *header, lruv_page_u
 	{
 		e_font_id font = _terminal_font;
 		rectangle2d bounds;
-		long line_height = font_get_line_height(font);
+		long line_height = font_get_scaled_line_height(font);
 
 		draw_string_set_draw_mode(font, _text_style_plain, _text_justification_left, 0, global_real_argb_white, global_real_argb_black);
 

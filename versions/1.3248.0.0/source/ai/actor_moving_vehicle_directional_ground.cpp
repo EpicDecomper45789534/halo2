@@ -1011,7 +1011,7 @@ static void rate_turn(
 	{
 		rating *= 0.8f;
 	}
-	rating = rating / (fabs(turn->angle) / 5.0f + 1.0f);
+	rating = rating / ((real)fabs((double)turn->angle) / 5.0f + 1.0f);
 	if (desired_alignment != NULL)
 	{
 		rating = (dot_product2d(&turn->expected_facing, desired_alignment) + 3.0f) / 4.0f * rating;
@@ -1089,7 +1089,7 @@ void debug_warthog_turn_info(long actor_index)
 		point_from_line2d((real_point2d *)&center, &left, 1.0f, (real_point2d *)&prev_point);
 		prev_point.z = center.z;
 
-		num_segments = (short)ceil((double)(fabs(turn->angle) / (_pi / 18.0)));
+		num_segments = (short)ceil((double)((real)fabs(turn->angle) / (_pi / 18.0)));
 		real_point3d next_point;
 		for (short segment_index = 1; segment_index <= num_segments; segment_index++)
 		{

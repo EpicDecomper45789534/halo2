@@ -787,6 +787,15 @@ void hs_position_predict(real x, real y, real z)
 	}
 }
 
+/* the names are guesses: every projectile that hits something causes this damage instead of its own */
+
+extern long projectile_damage_effect_override;
+
+void hs_projectile_set_damage_effect_override(long damage_effect_index)
+{
+	projectile_damage_effect_override = damage_effect_index;
+}
+
 void hs_shader_predict(long shader_index)
 {
 	if (shader_index != NONE)

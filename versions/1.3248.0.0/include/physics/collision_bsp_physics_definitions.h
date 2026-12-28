@@ -16,21 +16,25 @@ struct collision_bsp;
 /* ---------- classes */
 
 class c_convex_welder_shape :
-	public hkShape
+	public hkConvexWelderShape
 {
 public:
-	virtual hkShapeType getType() const;
-	virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const;
-	virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const;
-
-private:
-	hkShape const *m_bv_tree_shape;
+	c_convex_welder_shape(bool finish_loaded_object, hkShape const *bv_tree_shape) :
+		hkConvexWelderShape(bv_tree_shape)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
 };
-static_assert(sizeof(c_convex_welder_shape) == 0x20);
 
 class c_mopp_bv_tree_shape :
 	public hkMoppBvTreeShape
 {
+public:
+	c_mopp_bv_tree_shape(bool finish_loaded_object, void *user_data, hkShapeCollection const *shape_collection, hkMoppCode const *mopp_code) :
+		hkMoppBvTreeShape(finish_loaded_object, user_data, shape_collection, mopp_code)
+	{
+		update_physics_referenced_object_to_minimum_reference_count(this);
+	}
 };
 
 /* ---------- types */

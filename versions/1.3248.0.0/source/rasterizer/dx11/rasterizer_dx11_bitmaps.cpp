@@ -48,11 +48,28 @@ inline long align_up(short value, long alignment_bits)
 
 /* ---------- code */
 
+/* What this and the next two would do with the pixels of a bitmap that brings its size along is only there for another platform. The names are ours. */
+void rasterizer_bitmap_allocate_native_pixels(bitmap_data *bitmap, long size)
+{
+	match_unreachable(THIS_FILE, 1487);
+}
+
+void rasterizer_bitmap_deallocate_native_pixels(bitmap_data *bitmap)
+{
+	match_assert(THIS_FILE, 1492, false);
+}
+
+void *rasterizer_bitmap_get_native_pixels(bitmap_data const *bitmap)
+{
+	match_assert(THIS_FILE, 1504, false);
+	return NULL;
+}
+
 void rasterizer_bitmap_free_pixels(bitmap_data *bitmap)
 {
 	if (TEST_BIT(bitmap->flags, _bitmap_explicit_pixel_data_size_bit))
 	{
-		match_assert(THIS_FILE, 1492, false);
+		rasterizer_bitmap_deallocate_native_pixels(bitmap);
 	}
 	else
 	{
@@ -173,7 +190,7 @@ bool rasterizer_bitmap_allocate_pixels(bitmap_data *bitmap, long size)
 {
 	if (TEST_BIT(bitmap->flags, _bitmap_explicit_pixel_data_size_bit))
 	{
-		match_unreachable(THIS_FILE, 1487);
+		rasterizer_bitmap_allocate_native_pixels(bitmap, size);
 	}
 	else
 	{
@@ -642,12 +659,12 @@ static void rasterizer_get_bitmap_type_from_texture_format(long texture_format, 
 
 bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_data *bitmap)
 {
-	bool success = true;
 	ID3D11ShaderResourceView *source_texture = (ID3D11ShaderResourceView *)void_texture;
 	ID3D11Texture2D *weak_tex = NULL;
 	D3D11_TEXTURE2D_DESC desc;
 	long format;
 	bool is_linear;
+	bool success;
 
 	match_assert(THIS_FILE, 1070, void_texture);
 	match_assert(THIS_FILE, 1071, bitmap);
@@ -672,8 +689,9 @@ bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_
 	else
 	{
 		D3D11_MAPPED_SUBRESOURCE rect;
+		c_enum<e_bitmap_format, short, _bitmap_format_a8, k_bitmap_format_count> &bf = *(c_enum<e_bitmap_format, short, _bitmap_format_a8, k_bitmap_format_count> *)&bitmap->format;
 
-		bitmap->format = (short)format;
+		bf = (e_bitmap_format)format;
 		if (!is_linear)
 		{
 			bitmap->flags |= FLAG(_bitmap_has_power_of_two_dimensions_bit);
@@ -688,7 +706,7 @@ bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_
 			bitmap->flags |= FLAG(_bitmap_compressed_bit);
 		}
 
-		if (bitmap->format == _bitmap_format_p8)
+		if (bf == _bitmap_format_p8)
 		{
 			bitmap->flags |= FLAG(_bitmap_palettized_bit);
 		}
@@ -696,6 +714,7 @@ bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_
 		bitmap->mipmap_count = 1;
 
 		HRESULT result = rasterizer_get_context()->Map(weak_tex, 0, D3D11_MAP_READ, 0, &rect);
+		success = true;
 		if (FAILED(result))
 		{
 			success = false;

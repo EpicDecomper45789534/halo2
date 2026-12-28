@@ -375,13 +375,13 @@ static s_memory_pool_block *memory_pool_block_initialize(s_memory_pool *pool, vo
 	return new_block;
 }
 
-static inline s_memory_pool_block *memory_pool_block_from_offset(s_memory_pool *pool, long offset)
+static inline s_memory_pool_block *memory_pool_find_last(s_memory_pool *pool)
 {
 	s_memory_pool_block *block = NULL;
 
-	if (offset != NONE)
+	if (pool->last_block_offset != NONE)
 	{
-		block = (s_memory_pool_block *)(memory_pool_base_address(pool) + offset);
+		block = (s_memory_pool_block *)(memory_pool_base_address(pool) + pool->last_block_offset);
 	}
 
 	return block;
@@ -398,7 +398,7 @@ static s_memory_pool_block *memory_pool_block_new_from_end_of_pool(s_memory_pool
 	}
 	else
 	{
-		end_of_last_block = memory_pool_block_get_end_of_block(pool, memory_pool_block_from_offset(pool, pool->last_block_offset));
+		end_of_last_block = memory_pool_block_get_end_of_block(pool, memory_pool_find_last(pool));
 	}
 
 	if ((byte *)end_of_last_block + size <= (byte *)memory_pool_base_address(pool) + pool->size)

@@ -989,7 +989,7 @@ void cinematic_start_movie(char const *movie_name)
 		"deltacontrol_2"
 	};
 
-	for (unsigned long i = 0; i < NUMBEROF(stop_movies); i++)
+	for (long i = 0; i < NUMBEROF(stop_movies); i++)
 	{
 		if (strcmp(movie_name, stop_movies[i]) == 0)
 		{
@@ -1019,7 +1019,7 @@ void cinematic_start_movie(char const *movie_name)
 		"highcharity_1"
 	};
 
-	for (unsigned long j = 0; j < NUMBEROF(prerendered_movies); j++)
+	for (long j = 0; j < NUMBEROF(prerendered_movies); j++)
 	{
 		if (strcmp(movie_name, prerendered_movies[j]) == 0)
 		{

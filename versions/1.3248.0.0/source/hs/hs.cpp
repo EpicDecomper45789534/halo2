@@ -244,6 +244,11 @@ void hs_initialize_for_new_map(void)
 	hs_runtime_initialize_for_new_map();
 }
 
+void hs_reset_time(long previous_time)
+{
+	hs_runtime_reset_time(previous_time);
+}
+
 void hs_recompile(void)
 {
 	recompile = true;

@@ -249,9 +249,9 @@ static bool map_download_overwrite_confirmed(e_controller_index controller_index
 bool map_missing_confirmed(e_controller_index controller_index);
 static bool map_download_error_confirmed(e_controller_index controller_index);
 void clear_game_variant_validation();
-static void clear_custom_map_validation();
+void clear_custom_map_validation();
 static bool update_game_variant_validation();
-static bool update_custom_map_validation();
+bool update_custom_map_validation();
 static bool set_default_map_and_game();
 static bool can_change_teams(s_game_variant const *variant);
 
@@ -2288,6 +2288,12 @@ c_user_interface_widget *c_screen_multiplayer_pregame_lobby::get_focused_widget(
 	return default_widget;
 }
 
+/* the name is a guess */
+
+void update_background(void)
+{
+}
+
 void c_screen_multiplayer_pregame_lobby::update_buttons()
 {
 	if (!get_current_animation_transitioning_out())
@@ -2993,7 +2999,7 @@ void clear_game_variant_validation()
 	g_name_validation_globals.game_variant_state = _name_validation_none;
 }
 
-static void clear_custom_map_validation()
+void clear_custom_map_validation()
 {
 	g_name_validation_globals.custom_map_valid = false;
 	g_name_validation_globals.custom_map_id = NULL;
@@ -3023,22 +3029,26 @@ static bool update_game_variant_validation()
 	return done;
 }
 
-static bool update_custom_map_validation()
+bool update_custom_map_validation()
 {
-	if (g_name_validation_globals.custom_map_state != _name_validation_in_progress)
+	bool done = true;
+
+	if (g_name_validation_globals.custom_map_state == _name_validation_in_progress)
 	{
-		return true;
+		bool valid = false;
+
+		if (online_string_verify(g_name_validation_globals.custom_map_id->map_name, &valid))
+		{
+			g_name_validation_globals.custom_map_valid = valid;
+			g_name_validation_globals.custom_map_state = _name_validation_done;
+		}
+		else
+		{
+			done = false;
+		}
 	}
 
-	bool valid = false;
-	if (online_string_verify(g_name_validation_globals.custom_map_id->map_name, &valid))
-	{
-		g_name_validation_globals.custom_map_valid = valid;
-		g_name_validation_globals.custom_map_state = _name_validation_done;
-		return true;
-	}
-
-	return false;
+	return done;
 }
 
 void c_screen_multiplayer_pregame_lobby::set_custom_map(s_map_id const *custom_map_id)

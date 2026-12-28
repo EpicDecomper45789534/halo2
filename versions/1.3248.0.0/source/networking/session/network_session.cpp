@@ -2209,7 +2209,7 @@ bool c_network_session::membership_is_locked() const
 	return locked;
 }
 
-__declspec(noinline) bool c_network_session::session_is_full(long joining_peer_count, long joining_player_count) const
+bool c_network_session::session_is_full(long joining_peer_count, long joining_player_count) const
 {
 	bool session_full = false;
 
@@ -2226,7 +2226,7 @@ __declspec(noinline) bool c_network_session::session_is_full(long joining_peer_c
 	return session_full;
 }
 
-__declspec(noinline) bool c_network_session::player_space_is_available(
+bool c_network_session::player_space_is_available(
 	long player_count,
 	bool create_player_reservations,
 	s_player_identifier const *player_ids) const
@@ -3347,7 +3347,7 @@ bool c_network_session::waiting_for_host_connection(
 	return waiting_for_connection;
 }
 
-__declspec(noinline) void c_network_session::host_connection_refused(transport_address const *incoming_address)
+void c_network_session::host_connection_refused(transport_address const *incoming_address)
 {
 	if (waiting_for_host_connection(incoming_address))
 	{
@@ -5020,7 +5020,7 @@ long c_network_session::get_peer_from_secure_address(
 	return result;
 }
 
-__declspec(noinline) bool c_network_session::host_exists_at_incoming_address(
+bool c_network_session::host_exists_at_incoming_address(
 	transport_address const *incoming_address) const
 {
 	bool result = false;
@@ -7464,7 +7464,7 @@ bool c_network_session::add_player_reservations(
 	return result;
 }
 
-__declspec(noinline) long c_network_session::get_player_space_reserved() const
+long c_network_session::get_player_space_reserved() const
 {
 	s_network_session_player_reservation const *reservation = m_player_reservations;
 	s_network_session_player_reservation const *reservation_end = reservation + NUMBEROF(m_player_reservations);

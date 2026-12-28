@@ -192,6 +192,26 @@ bool game_engine_scoring_update_leaders_is_dirty(void)
 	return TEST_FLAG(game_engine_globals->flags, _game_engine_scoring_update_leaders_dirty_bit);
 }
 
+#pragma push_macro("memcpy")
+#undef memcpy
+
+void game_engine_scoring_update_leaders(void)
+{
+	match_assert(THIS_FILE, 276, !game_is_predicted());
+
+	if (game_engine_in_round() && TEST_FLAG(game_engine_globals->flags, _game_engine_scoring_update_leaders_dirty_bit))
+	{
+		s_game_engine_score_list new_list;
+
+		game_engine_scoring_build_score_list(&new_list, _game_engine_scoring_type_in_round, false);
+		game_engine_scoring_update_leaders_internal(&game_engine_globals->round_scoring_list, &new_list);
+		memcpy(&game_engine_globals->round_scoring_list, &new_list, sizeof(game_engine_globals->round_scoring_list));
+		SET_FLAG(game_engine_globals->flags, _game_engine_scoring_update_leaders_dirty_bit, false);
+	}
+}
+
+#pragma pop_macro("memcpy")
+
 void game_engine_scoring_send_to_data_mine(void)
 {
 	s_game_engine_score_list new_list;

@@ -22,8 +22,11 @@ public:
 	void cancel(void);
 	void clear(void);
 	bool enumeration_pending(void) const;
+	bool achievement_earned(e_achievement achievement) const;
 
 private:
+	void update_replicated_achievements(void);
+
 	s_xlive_achievement_details m_achievements[k_achievement_count];
 	s_xlive_overlapped m_overlapped;
 	void *m_enumerator;

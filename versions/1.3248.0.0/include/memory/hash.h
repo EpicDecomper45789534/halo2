@@ -11,6 +11,10 @@
 #define HASH_ROTATE(x, bits) (((x) >> (32 - (bits))) ^ ((x) << (bits)))
 #define HASH_ADD_MASKED(sum, index) mask_word = mask_words[index]; sum += (value_words[index] & mask_word) | (words[index] & ~mask_word)
 
+/* ---------- prototypes */
+
+unsigned long checksum_buffer(unsigned long initial_checksum, void const *data, long size);
+
 /* ---------- inline code */
 
 /* Bob Jenkins' hash (lookup3) of data whose size is known to the compiler. */

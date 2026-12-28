@@ -379,3 +379,10 @@ void c_screen_filter_select::update()
 {
 	c_user_interface_widget::update();
 }
+
+long c_filter_select_list::get_focused_item_value()
+{
+	s_list_item_datum *item = (s_list_item_datum *)datum_try_and_get(m_list_data, get_focused_item_index());
+
+	return item ? item->value : NONE;
+}

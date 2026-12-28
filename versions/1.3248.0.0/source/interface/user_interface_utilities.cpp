@@ -355,7 +355,7 @@ real_rectangle2d *user_interface_transform_real_rectangle2d(real_rectangle2d *re
 	return rect;
 }
 
-static bool user_interface_get_key_string(string_id id, c_static_wchar_string<512> *text)
+bool user_interface_get_key_string(string_id id, c_static_wchar_string<512> *text)
 {
 	s_key_string key_strings[] =
 	{
@@ -474,6 +474,11 @@ void user_interface_splitscreen_title_safe_calculate_render_offsets(rectangle2d 
 		*horizontal_offset = 0;
 		*vertical_offset = 0;
 	}
+}
+
+bool user_interface_single_player_level_load_render_magic_in_progress(void)
+{
+	return false;
 }
 
 void user_interface_setup_and_launch_campaign_game(void)

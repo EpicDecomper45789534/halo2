@@ -158,7 +158,7 @@ void physics_constants_reset(void)
 	real gravity = k_standard_gravity;
 	if (current_game_engine())
 	{
-		current_game_engine()->unknown130(&gravity);
+		current_game_engine()->adjust_world_gravity(&gravity);
 	}
 	g_physics_constants->gravity = gravity;
 	g_physics_constants->water_density = k_standard_water_density;

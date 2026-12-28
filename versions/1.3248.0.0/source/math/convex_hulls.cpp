@@ -1,4 +1,5 @@
 #define CSERIES_ASSERT_ACTION_LOOP
+#define REAL_MATH_COORDINATES_BY_INDEX
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -329,6 +330,83 @@ static void calculate_vertex(geosphere *sphere, short new_vertex, short parent1,
 		w1 * sphere->vertices[parent1].y + w2 * sphere->vertices[parent2].y,
 		w1 * sphere->vertices[parent1].z + w2 * sphere->vertices[parent2].z);
 	normalize3d((real_vector3d *)&sphere->vertices[new_vertex]);
+}
+
+void build_torus(real_matrix4x3 const *matrix, short *vertex_count_reference, short *triangle_strip_count_reference, real_point3d *points, real_point2d *texture_uvs, short *triangle_strip_vertex_indices, short ring_segment_count, real ring_radius, short cylinder_segment_count, real cylinder_radius)
+{
+	short triangle_strip_count = 0;
+	short vertex_count = 0;
+	short ring_segment_index;
+
+	match_assert(THIS_FILE, 378, ring_segment_count>2);
+	match_assert(THIS_FILE, 379, cylinder_segment_count>2);
+
+	for (ring_segment_index = 0; ring_segment_index <= ring_segment_count; ring_segment_index++)
+	{
+		real v = (real)ring_segment_index / (real)ring_segment_count;
+		real ring_angle = k_full_circle * v;
+
+		real_point3d cylinder_center;
+		set_real_point3d(&cylinder_center, ring_radius * cosine(ring_angle), ring_radius * sine(ring_angle), 0.0f);
+
+		real_point3d cylinder_first_point;
+		real_vector3d cylinder_rotation_axis;
+		cross_product3d((real_vector3d const *)&cylinder_center, global_up3d, &cylinder_rotation_axis);
+		normalize3d(&cylinder_rotation_axis);
+
+		set_real_point3d(&cylinder_first_point, cylinder_radius * cosine(ring_angle), cylinder_radius * sine(ring_angle), 0.0f);
+
+		short cylinder_segment_index;
+		for (cylinder_segment_index = 0; cylinder_segment_index <= cylinder_segment_count; cylinder_segment_index++)
+		{
+			texture_uvs->y = 2.0f * v;
+
+			if (ring_segment_index > 0)
+			{
+				if (cylinder_segment_index == 0)
+				{
+					*triangle_strip_vertex_indices++ = 2 * (cylinder_segment_count + 1);
+					triangle_strip_count += 1;
+				}
+
+				*triangle_strip_vertex_indices++ = vertex_count;
+				*triangle_strip_vertex_indices++ = vertex_count - (cylinder_segment_count + 1);
+			}
+
+			if (ring_segment_index == ring_segment_count)
+			{
+				*points = points[-ring_segment_count * (cylinder_segment_count + 1)];
+				texture_uvs->x = texture_uvs[-ring_segment_count * (cylinder_segment_count + 1)].x;
+			}
+			else
+			{
+				real u = (real)cylinder_segment_index / (real)cylinder_segment_count;
+
+				texture_uvs->x = 2.0f * u;
+
+				if (cylinder_segment_index == cylinder_segment_count)
+				{
+					*points = points[-cylinder_segment_count];
+				}
+				else
+				{
+					real cylinder_angle = k_full_circle * u;
+
+					points[0] = cylinder_first_point;
+					rotate_vector_about_axis((real_vector3d *)points, &cylinder_rotation_axis, sine(cylinder_angle), cosine(cylinder_angle));
+					add_vectors3d((real_vector3d const *)&cylinder_center, (real_vector3d const *)points, (real_vector3d *)points);
+					matrix4x3_transform_point(matrix, points, points);
+				}
+			}
+
+			points++;
+			texture_uvs++;
+			vertex_count += 1;
+		}
+	}
+
+	*vertex_count_reference = vertex_count;
+	*triangle_strip_count_reference = triangle_strip_count;
 }
 
 long convex_hull2d_create_from_points3d(long incoming_point_count, real_point3d const *input_points, real_point2d *output_points)

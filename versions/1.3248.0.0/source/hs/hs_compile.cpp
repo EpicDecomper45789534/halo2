@@ -3114,3 +3114,10 @@ bool hs_parse_unit_seat_mapping(long expression_index)
 
 	return success;
 }
+
+/* the name is a guess */
+
+void set_reference(long *reference, long value)
+{
+	*reference = value;
+}

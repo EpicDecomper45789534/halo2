@@ -152,22 +152,19 @@ static bool new_hud_are_huds_cached(long user_index, s_new_hud_temporary_user_st
 void new_hud_draw_huds(long user_index, s_new_hud_temporary_user_state *temporary_user_state);
 bool new_hud_hud_is_cached(long user_index, long hud_definition_index, s_new_hud_temporary_user_state *temporary_user_state, long hud_role);
 void new_hud_draw_hud(long user_index, long hud_definition_index, s_new_hud_temporary_user_state *temporary_user_state, long hud_role);
-void new_hud_prepare_hud(long user_index, long hud_definition_index, s_new_hud_temporary_user_state *temporary_user_state, long hud_role, s_new_hud_temporary_weapon_state **out_weapon_state, word *out_unit_flags, word *out_extra_flags, word *out_weapon_flags, word *out_game_engine_flags);
-bool new_hud_should_draw_widget(long user_index, s_new_hud_temporary_weapon_state *weapon_state, s_hud_widget_state_definition *state, word unit_flags, word extra_flags, word weapon_flags, word game_engine_flags);
+static void new_hud_prepare_hud(long user_index, long hud_definition_index, s_new_hud_temporary_user_state *temporary_user_state, long hud_role, s_new_hud_temporary_weapon_state **out_weapon_state, word *out_unit_flags, word *out_extra_flags, word *out_weapon_flags, word *out_game_engine_flags);
+static bool new_hud_should_draw_widget(long user_index, s_new_hud_temporary_weapon_state *weapon_state, s_hud_widget_state_definition *state, word unit_flags, word extra_flags, word weapon_flags, word game_engine_flags);
 static void new_hud_get_inputs(long user_index, s_new_hud_temporary_user_state *temporary_user_state, s_new_hud_temporary_weapon_state *weapon_state, s_hud_widget_state_definition *state, s_hud_widget_inputs_definition *widget_inputs, real *out_inputs, c_static_flags<4> *out_infinite_flags);
 void set_global_hud_fade(long user_index, real fade);
 void new_hud_get_anchor_position_ex(long anchor, long user_index, real_point2d *position, bool unknown);
-bool new_hud_draw_initialize(void);
-void new_hud_draw_text_widget_ex(long user_index, s_new_hud_temporary_user_state *temporary_user_state, s_hud_text_widget_definition const *widget, real *inputs, c_static_flags<4> infinite_flags);
-bool new_hud_is_text_widget_cached_ex(long user_index, s_new_hud_temporary_user_state *temporary_user_state, s_hud_text_widget_definition const *widget, real *inputs, c_static_flags<4> infinite_flags);
-bool new_hud_should_draw_widget_for_hud_mode(long user_index, long anchor, s_new_hud_temporary_weapon_state *weapon_state, s_hud_widget_state_definition *state, word unit_flags, word extra_flags, word weapon_flags, word game_engine_flags);
+static bool ice_cream_flavor_should_draw_widget(long user_index, long anchor, s_new_hud_temporary_weapon_state *weapon_state, s_hud_widget_state_definition *state, word unit_flags, word extra_flags, word weapon_flags, word game_engine_flags);
+long ice_cream_flavor_get_random_value(void);
 extern bool ice_cream_flavor_available(long flavor);
 extern bool shell_has_external_host(void);
 extern void *shell_get_game_engine(void);
 extern bool mcc_camera_use_centered_crosshair(long user_index);
 extern real new_hud_scale;
 static void new_hud_build_text_chat_state(s_new_hud_temporary_user_state *temp_state);
-static void new_hud_build_temporary_weapon_state(long weapon_index, long *hud_definition_index, s_new_hud_temporary_weapon_state *temporary_weapon_state);
 static void new_hud_build_temporary_weapon_state(long weapon_index, long *hud_definition_index, s_new_hud_temporary_weapon_state *temporary_weapon_state);
 static void new_hud_study_autoaim(long unit_index, s_new_hud_temporary_user_state *temporary_user_state);
 
@@ -200,6 +197,11 @@ void new_hud_initialize(void)
 	memset(&new_hud_global_shader_data, 0, sizeof(new_hud_global_shader_data));
 	new_hud_clear_all_last_known_good();
 	new_hud_draw_initialize();
+}
+
+void new_hud_dispose(void)
+{
+	new_hud_draw_dispose();
 }
 
 void new_hud_initialize_for_new_map(void)
@@ -528,29 +530,63 @@ void new_hud_get_anchor_position(long anchor, real_point2d *position, bool ignor
 	new_hud_get_anchor_position_ex(anchor, 0, position, ignore_crosshair_offset);
 }
 
-struct s_mcc_hud_anchor_override
+/* the program that hosts the game, as far as this file needs it; the names are ours */
+
+#define HOST_SLOT(index) virtual void unknown_##index() = 0
+#define HOST_SLOTS(tens) \
+	HOST_SLOT(tens##0); HOST_SLOT(tens##1); HOST_SLOT(tens##2); HOST_SLOT(tens##3); HOST_SLOT(tens##4); \
+	HOST_SLOT(tens##5); HOST_SLOT(tens##6); HOST_SLOT(tens##7); HOST_SLOT(tens##8); HOST_SLOT(tens##9)
+
+struct s_new_hud_layout_host
 {
-	long anchor;
-	real scale;
-	real_point2d offset;
+	HOST_SLOTS(0); HOST_SLOTS(1); HOST_SLOTS(2); HOST_SLOTS(3); HOST_SLOTS(4);
+	HOST_SLOTS(5); HOST_SLOTS(6); HOST_SLOTS(7); HOST_SLOTS(8);
+	HOST_SLOT(90); HOST_SLOT(91); HOST_SLOT(92); HOST_SLOT(93);
+	virtual bool uses_own_layout() = 0;
+	virtual bool get_element_anchor(long element_index, long *out_anchor) = 0;
+	virtual bool get_element_transform(long element_index, real *out_x, real *out_y, real *out_scale) = 0;
 };
 
-static bool new_hud_get_anchor_override(long element_id, s_mcc_hud_anchor_override *out_override)
+#undef HOST_SLOTS
+#undef HOST_SLOT
+
+/* nothing calls it, its name is a guess */
+
+bool new_hud_host_uses_own_layout(void)
 {
-	void *engine = shell_get_game_engine();
-	if (engine == NULL)
+	bool result = false;
+
+	if (shell_get_game_engine() != NULL)
 	{
-		return false;
+		s_new_hud_layout_host *host = (s_new_hud_layout_host *)shell_get_game_engine();
+
+		result = host->uses_own_layout();
 	}
 
-	typedef bool (__fastcall *t_get_anchor)(void *, long, long *);
-	typedef bool (__fastcall *t_get_transform)(void *, long, real *, real *, real *);
-	void **vtable = *(void ***)engine;
-	t_get_anchor get_anchor = (t_get_anchor)vtable[0x2f8 / 8];
-	t_get_transform get_transform = (t_get_transform)vtable[0x300 / 8];
+	return result;
+}
 
-	return get_anchor(engine, element_id, &out_override->anchor) &&
-		get_transform(engine, element_id, &out_override->offset.x, &out_override->offset.y, &out_override->scale);
+bool new_hud_get_anchor_override_ex(long element_index, s_new_hud_anchor_override *out_override)
+{
+	bool result = false;
+	void *engine = shell_get_game_engine();
+
+	if (engine != NULL)
+	{
+		s_new_hud_layout_host *host = (s_new_hud_layout_host *)engine;
+
+		result = host->get_element_anchor(element_index, &out_override->anchor);
+		result &= result && host->get_element_transform(element_index, &out_override->offset.x, &out_override->offset.y, &out_override->scale);
+	}
+
+	return result;
+}
+
+bool new_hud_get_anchor_override(long anchor, s_new_hud_anchor_override *out_override)
+{
+	long const anchor_to_element[11] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
+
+	return new_hud_get_anchor_override_ex(anchor_to_element[anchor], out_override);
 }
 
 void new_hud_get_anchor_position_ex(long anchor, long element_id, real_point2d *position, bool ignore_crosshair_offset)
@@ -561,8 +597,8 @@ void new_hud_get_anchor_position_ex(long anchor, long element_id, real_point2d *
 		element_id = anchor_to_element[anchor];
 	}
 
-	s_mcc_hud_anchor_override anchor_override;
-	bool has_override = new_hud_get_anchor_override(element_id, &anchor_override);
+	s_new_hud_anchor_override anchor_override;
+	bool has_override = new_hud_get_anchor_override_ex(element_id, &anchor_override);
 
 	if (has_override)
 	{
@@ -688,6 +724,10 @@ apply_override:
 		position->x += anchor_override.offset.x * scale;
 		position->y += anchor_override.offset.y * scale;
 	}
+}
+
+void new_hud_build_temporary_user_state_flags(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
+{
 }
 
 void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
@@ -1121,7 +1161,7 @@ void new_hud_draw_huds(long user_index, s_new_hud_temporary_user_state *temporar
 	}
 }
 
-void new_hud_prepare_hud(
+static void new_hud_prepare_hud(
 	long user_index,
 	long hud_definition_index,
 	s_new_hud_temporary_user_state *temporary_user_state,
@@ -1273,9 +1313,9 @@ bool new_hud_hud_is_cached(long user_index, long hud_definition_index, s_new_hud
 			{
 				real inputs[k_hud_widget_input_count];
 				c_static_flags<4> infinite_flags;
-				*infinite_flags.get_writable_bits_direct() = 0;
+				infinite_flags.clear();
 				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, &infinite_flags);
-				if (!new_hud_is_text_widget_cached_ex(user_index, temporary_user_state, widget, inputs, infinite_flags))
+				if (!new_hud_is_text_widget_cached(user_index, temporary_user_state, widget, inputs, infinite_flags))
 				{
 					is_cached = false;
 				}
@@ -1284,6 +1324,69 @@ bool new_hud_hud_is_cached(long user_index, long hud_definition_index, s_new_hud
 	}
 
 	return is_cached;
+}
+
+/* One of the flavors takes away a part of the hud, which part depends on its random value. The name is ours. */
+static bool ice_cream_flavor_should_draw_widget(
+	long user_index,
+	long anchor,
+	s_new_hud_temporary_weapon_state *weapon_state,
+	s_hud_widget_state_definition *state,
+	word unit_flags,
+	word extra_flags,
+	word weapon_flags,
+	word game_engine_flags)
+{
+	word new_game_engine_flags = game_engine_flags;
+	bool grenade_widget = anchor == _hud_widget_anchor_weapon_hud &&
+		(state->unit_flags_yes & (FLAG(_hud_widget_unit_grenade_type_none_bit) | FLAG(_hud_widget_unit_grenade_type_frag_bit) | FLAG(_hud_widget_unit_grenade_type_plasma_bit))) != 0;
+	word new_unit_flags = unit_flags;
+	word new_weapon_flags = weapon_flags;
+
+	switch (ice_cream_flavor_get_random_value())
+	{
+	case 0:
+		new_unit_flags &= ~FLAG(_hud_widget_unit_shield_enabled_bit);
+		break;
+	case 1:
+		if (anchor != _hud_widget_anchor_crosshair)
+		{
+			new_unit_flags &= ~FLAG(_hud_widget_unit_single_wielding_bit);
+			new_weapon_flags &= ~(FLAG(_hud_widget_weapon_primary_bit) | FLAG(_hud_widget_weapon_backpack_bit));
+
+			if (!grenade_widget)
+			{
+				new_unit_flags &= ~FLAG(_hud_widget_unit_dual_wielding_bit);
+			}
+
+			if (state->game_engine_flags_yes & (FLAG(_hud_widget_game_engine_campaign_solo_bit) | FLAG(_hud_widget_game_engine_campaign_coop_bit)))
+			{
+				new_game_engine_flags &= ~(FLAG(_hud_widget_game_engine_campaign_solo_bit) | FLAG(_hud_widget_game_engine_campaign_coop_bit));
+			}
+
+			if (state->game_engine_flags_yes & (FLAG(_hud_widget_game_engine_free_for_all_bit) | FLAG(_hud_widget_game_engine_team_game_bit)))
+			{
+				new_game_engine_flags &= ~(FLAG(_hud_widget_game_engine_free_for_all_bit) | FLAG(_hud_widget_game_engine_team_game_bit));
+			}
+		}
+		break;
+	case 2:
+		if (anchor != _hud_widget_anchor_crosshair)
+		{
+			new_unit_flags &= ~FLAG(_hud_widget_unit_dual_wielding_bit);
+			new_unit_flags |= FLAG(_hud_widget_unit_grenade_type_none_bit) | FLAG(_hud_widget_unit_grenades_disabled_bit);
+			new_weapon_flags &= ~FLAG(_hud_widget_weapon_secondary_bit);
+		}
+		break;
+	case 3:
+		if (anchor == _hud_widget_anchor_crosshair)
+		{
+			return false;
+		}
+		break;
+	}
+
+	return new_hud_should_draw_widget(user_index, weapon_state, state, new_unit_flags, extra_flags, new_weapon_flags, new_game_engine_flags);
 }
 
 void new_hud_draw_hud(long user_index, long hud_definition_index, s_new_hud_temporary_user_state *temporary_user_state, long hud_role)
@@ -1308,7 +1411,7 @@ void new_hud_draw_hud(long user_index, long hud_definition_index, s_new_hud_temp
 			bool should_draw;
 			if (ice_cream_flavor_available(23))
 			{
-				should_draw = new_hud_should_draw_widget_for_hud_mode(user_index, (short)widget->anchor, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags);
+				should_draw = ice_cream_flavor_should_draw_widget(user_index, widget->anchor, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags);
 			}
 			else
 			{
@@ -1330,7 +1433,7 @@ void new_hud_draw_hud(long user_index, long hud_definition_index, s_new_hud_temp
 			bool should_draw;
 			if (ice_cream_flavor_available(23))
 			{
-				should_draw = new_hud_should_draw_widget_for_hud_mode(user_index, (short)widget->anchor, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags);
+				should_draw = ice_cream_flavor_should_draw_widget(user_index, widget->anchor, weapon_state, &widget->state, unit_state_flags, extra_flags, weapon_state_flags, game_engine_state_flags);
 			}
 			else
 			{
@@ -1340,9 +1443,9 @@ void new_hud_draw_hud(long user_index, long hud_definition_index, s_new_hud_temp
 			{
 				real inputs[k_hud_widget_input_count];
 				c_static_flags<4> infinite_flags;
-				*infinite_flags.get_writable_bits_direct() = 0;
+				infinite_flags.clear();
 				new_hud_get_inputs(user_index, temporary_user_state, weapon_state, &widget->state, &widget->inputs, inputs, &infinite_flags);
-				new_hud_draw_text_widget_ex(user_index, temporary_user_state, widget, inputs, infinite_flags);
+				new_hud_draw_text_widget(user_index, temporary_user_state, widget, inputs, infinite_flags);
 			}
 		}
 	}
@@ -1619,7 +1722,7 @@ void hud_tick_shield(long player_index, real amount)
 	}
 }
 
-bool new_hud_should_draw_widget(
+static bool new_hud_should_draw_widget(
 	long user_index,
 	s_new_hud_temporary_weapon_state *weapon_state,
 	s_hud_widget_state_definition *state,
@@ -1731,7 +1834,7 @@ static void new_hud_get_inputs(
 			if (weapon_state != NULL)
 			{
 				value = 100.0f - 100.0f * weapon_state->age;
-				if (*((bool const *)weapon_state + 5) && out_infinite_flags != NULL)
+				if (weapon_state->infinite_ammo && out_infinite_flags != NULL)
 				{
 					out_infinite_flags->set(i, true);
 				}
@@ -1745,7 +1848,7 @@ static void new_hud_get_inputs(
 			if (weapon_state != NULL)
 			{
 				value = (real)weapon_state->rounds_inventory;
-				if (*((bool const *)weapon_state + 5) && out_infinite_flags != NULL)
+				if (weapon_state->infinite_ammo && out_infinite_flags != NULL)
 				{
 					out_infinite_flags->set(i, true);
 				}
@@ -1949,6 +2052,16 @@ static void new_hud_render_text_chat(s_new_hud_persistent_user_state *user_state
 
 			widget->render(NULL);
 		}
+	}
+}
+
+void new_hud_text_chat_handle_event(s_event_record *event)
+{
+	c_text_entry_widget_in_game *widget = new_hud_globals->user_states[0].text_chat.widget;
+
+	if (widget != NULL)
+	{
+		widget->handle_event(event);
 	}
 }
 

@@ -375,9 +375,7 @@ void antenna_update(antenna_datum *antenna, antenna_definition *antenna_definiti
 				new_position.x = (1.0f - spring_coefficient) * p_parent.x + spring_coefficient * next_desired_point.x;
 				new_position.y = (1.0f - spring_coefficient) * p_parent.y + spring_coefficient * next_desired_point.y;
 				new_position.z = (1.0f - spring_coefficient) * p_parent.z + spring_coefficient * next_desired_point.z;
-				last_vector.i = new_position.x - last_point.x;
-				last_vector.j = new_position.y - last_point.y;
-				last_vector.k = new_position.z - last_point.z;
+				vector_from_points3d(&last_point, &new_position, &last_vector);
 			}
 
 			{

@@ -39,7 +39,6 @@ public:
 
 /* ---------- prototypes */
 
-unsigned long checksum_buffer(unsigned long initial_checksum, void const *data, long size);
 void *determinism_debug_manager_get_item_buffer(void);
 long determinism_debug_manager_get_item_buffer_size(void);
 

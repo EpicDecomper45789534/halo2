@@ -386,7 +386,7 @@ void unknown17_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_flags - (char *)&variant;
-	conversion_factor->flag_bit = _game_engine_unknown17_bit;
+	conversion_factor->flag_bit = _game_engine_regenerating_grenades_bit;
 }
 
 void bottomless_clip_type_and_offset_function(

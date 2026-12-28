@@ -43,6 +43,12 @@ struct s_constant_pool
 	s_memory_pool *memory_pool;
 };
 
+/* nothing calls the members below, all uses of them are inlined */
+template bool c_hash_table<long, void>::add(void const *, long const *);
+template bool c_hash_table<long, void>::created();
+template void const *c_hash_table<long, void>::find(void const *, long *);
+template void c_hash_table<long, void>::reset();
+
 /* ---------- public code */
 
 s_constant_pool *constant_pool_new(char const *name, long max_items, long max_size, constant_pool_size_function size_function, constant_pool_hash_function hash_function, constant_pool_simplify_function simplify_function, constant_pool_compare_function compare_function, constant_pool_copy_function copy_function, c_allocation_base *allocation)

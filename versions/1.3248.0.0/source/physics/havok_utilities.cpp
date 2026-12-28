@@ -120,6 +120,7 @@ class __declspec(align(16)) hkVector4_layout
 public:
 	hkVector4_layout() {}
 	hkVector4_layout(real x, real y, real z) : m_x(x), m_y(y), m_z(z), m_w(0.0f) {}
+	hkVector4_layout(hkVector4_layout const &v) : m_x(v.m_x), m_y(v.m_y), m_z(v.m_z), m_w(v.m_w) {}
 	hkVector4_layout &operator=(hkVector4_layout const &v)
 	{
 		m_x = v.m_x;
@@ -127,6 +128,46 @@ public:
 		m_z = v.m_z;
 		m_w = v.m_w;
 		return *this;
+	}
+	real &operator()(long index)
+	{
+		return (&m_x)[index];
+	}
+	real const &operator()(long index) const
+	{
+		return (&m_x)[index];
+	}
+	void setMin4(hkVector4_layout const &a, hkVector4_layout const &b)
+	{
+		m_x = a.m_x < b.m_x ? a.m_x : b.m_x;
+		m_y = a.m_y < b.m_y ? a.m_y : b.m_y;
+		m_z = a.m_z < b.m_z ? a.m_z : b.m_z;
+		m_w = a.m_w < b.m_w ? a.m_w : b.m_w;
+	}
+	void setMax4(hkVector4_layout const &a, hkVector4_layout const &b)
+	{
+		m_x = MAX(a.m_x, b.m_x);
+		m_y = MAX(a.m_y, b.m_y);
+		m_z = MAX(a.m_z, b.m_z);
+		m_w = MAX(a.m_w, b.m_w);
+	}
+	void setZero4()
+	{
+		m_x = m_y = m_z = m_w = 0.0f;
+	}
+	void setSub4(hkVector4_layout const &a, hkVector4_layout const &b)
+	{
+		m_x = a.m_x - b.m_x;
+		m_y = a.m_y - b.m_y;
+		m_z = a.m_z - b.m_z;
+		m_w = a.m_w - b.m_w;
+	}
+	void add4(hkVector4_layout const &v)
+	{
+		m_x += v.m_x;
+		m_y += v.m_y;
+		m_z += v.m_z;
+		m_w += v.m_w;
 	}
 	real length3() const
 	{
@@ -144,6 +185,27 @@ public:
 	hkVector4_layout c0;
 	hkVector4_layout c1;
 	hkVector4_layout c2;
+
+	hkVector4_layout &getColumn(long column)
+	{
+		return (&c0)[column];
+	}
+
+	real &operator()(long row, long column)
+	{
+		return getColumn(column)(row);
+	}
+
+	void setIdentity()
+	{
+		getColumn(0).setZero4();
+		getColumn(1).setZero4();
+		getColumn(2).setZero4();
+		real const one = 1.0f;
+		(*this)(0, 0) = one;
+		(*this)(1, 1) = one;
+		(*this)(2, 2) = one;
+	}
 };
 
 class __declspec(align(16)) hkTransform_layout
@@ -151,6 +213,12 @@ class __declspec(align(16)) hkTransform_layout
 public:
 	hkRotation m_rotation;
 	hkVector4_layout m_translation;
+
+	void setIdentity()
+	{
+		m_rotation.setIdentity();
+		m_translation.setZero4();
+	}
 
 	void setTranslation(hkVector4_layout const &translation)
 	{
@@ -285,13 +353,18 @@ struct hkCdBody_layout
 {
 	hkShape const *shape;
 	unsigned int shape_key;
-	byte opaque0c[4];
 	byte const *motion;
 	hkCdBody_layout const *parent;
-	byte opaque20[0x2C - 0x20];
+	void *unknown20;
+	long unknown28;
 	long type;
-	byte opaque30[0x38 - 0x30];
+	void *unknown30;
 	hkRigidBody *rigid_body;
+
+	hkShape const *getShape() const
+	{
+		return shape;
+	}
 
 	hkCdBody_layout const *getRootCollidable() const
 	{
@@ -308,6 +381,21 @@ struct hkContactPoint_layout
 {
 	hkVector4_layout position;
 	hkVector4_layout normal;
+
+	hkVector4_layout const &getPosition() const
+	{
+		return position;
+	}
+
+	hkVector4_layout const &getNormal() const
+	{
+		return normal;
+	}
+
+	real getDistance() const
+	{
+		return position.m_w;
+	}
 };
 
 struct hkCdPoint_layout
@@ -328,8 +416,11 @@ struct hkShapeRayCastOutput_layout
 
 struct hkWorldRayCastInput_layout
 {
+	hkWorldRayCastInput_layout() : m_enableShapeCollectionFilter(false) {}
+
 	hkVector4_layout m_from;
 	hkVector4_layout m_to;
+	hkBool m_enableShapeCollectionFilter;
 };
 
 class hkCdPointCollector
@@ -352,28 +443,47 @@ public:
 	real m_earlyOutHitFraction;
 };
 
-class hkSimpleShapePhantom
+struct hkSimpleShapePhantomCinfo;
+class hkSimpleShapePhantom : public hkReferencedObject
 {
 public:
-	virtual void unknown_slot_00() = 0;
-	virtual void unknown_slot_08() = 0;
-	virtual void unknown_slot_10() = 0;
-	virtual void unknown_slot_18() = 0;
-	virtual void unknown_slot_20() = 0;
-	virtual void unknown_slot_28() = 0;
-	virtual void unknown_slot_30() = 0;
-	virtual void unknown_slot_38() = 0;
-	virtual void unknown_slot_40() = 0;
-	virtual void unknown_slot_48() = 0;
-	virtual void unknown_slot_50() = 0;
-	virtual void getClosestPoints(hkCdPointCollector &collector) = 0;
+	hkSimpleShapePhantom(hkSimpleShapePhantomCinfo const &construction_info);
+	virtual ~hkSimpleShapePhantom();
+
+	virtual void unknown_slot_08() const;
+	virtual void unknown_slot_10() const;
+	virtual void unknown_slot_18() const;
+	virtual void unknown_slot_20() const;
+	virtual void unknown_slot_28() const;
+	virtual void unknown_slot_30() const;
+	virtual void unknown_slot_38() const;
+	virtual void unknown_slot_40() const;
+	virtual void unknown_slot_48() const;
+	virtual void unknown_slot_50() const;
+	virtual void getClosestPoints(hkCdPointCollector &collector);
+
+	hkCdBody_layout *getCollidable()
+	{
+		return &m_collidable;
+	}
+
+private:
+	hkWorld *m_world;
+	hkCdBody_layout m_collidable;
+	void *unknown58[21];
 };
+static_assert(sizeof(hkSimpleShapePhantom) == 0x100);
 
 class hkAabbPhantom
 {
 public:
 	byte opaque00[0x90];
 	hkAabb_layout m_aabb;
+
+	hkAabb_layout const &getAabb() const
+	{
+		return m_aabb;
+	}
 
 	void castRay(hkWorldRayCastInput_layout const &input, hkRayHitCollector &collector) const;
 };
@@ -384,19 +494,24 @@ hkAabbPhantom *havok_component_get_aabb_phantom(c_havok_component *component);
 
 static inline hkRigidBody *hkGetRigidBody_layout(hkCdBody_layout const *collidable)
 {
-	return collidable && collidable->type == 1 ? collidable->rigid_body : NULL;
+	if (collidable->type == 1)
+	{
+		return collidable->rigid_body;
+	}
+
+	return NULL;
 }
 
-struct hkRootCdPoint_layout
+struct hkRootCdPoint
 {
-	hkRootCdPoint_layout() {}
+	hkRootCdPoint() {}
 	hkContactPoint_layout m_contact;
 	hkCdBody_layout const *m_rootCollidableA;
 	unsigned int m_shapeKeyA;
 	hkCdBody_layout const *m_rootCollidableB;
 	unsigned int m_shapeKeyB;
 };
-static_assert(sizeof(hkRootCdPoint_layout) == 0x40);
+static_assert(sizeof(hkRootCdPoint) == 0x40);
 
 class hkAllCdPointCollector : public hkCdPointCollector
 {
@@ -418,13 +533,13 @@ public:
 		m_earlyOutDistance = k_real_max;
 	}
 
-	hkArray<hkRootCdPoint_layout> const &getHits() const
+	hkArray<hkRootCdPoint> const &getHits() const
 	{
 		return m_hits;
 	}
 
 private:
-	hkInplaceArray<hkRootCdPoint_layout, 8> m_hits;
+	hkInplaceArray<hkRootCdPoint, 8> m_hits;
 };
 static_assert(sizeof(hkAllCdPointCollector) == 0x220);
 
@@ -434,8 +549,12 @@ struct hkCollisionInput_layout
 	hkCollisionDispatcher_layout *m_dispatcher;
 	void const *unknown08;
 	real m_tolerance;
-	long unknown14;
 	void const *unknown18;
+
+	void setTolerance(real tolerance)
+	{
+		m_tolerance = tolerance;
+	}
 };
 static_assert(sizeof(hkCollisionInput_layout) == 0x20);
 
@@ -462,66 +581,44 @@ struct hkWorld_collision_layout
 {
 	byte opaque00[0x120];
 	hkCollisionInput_layout const *m_collisionInput;
-};
 
-struct hkReferencedObject_inline
-{
-	void setName(char const *name);
-	virtual ~hkReferencedObject_inline()
+	hkCollisionInput_layout const *getCollisionInput() const
 	{
-		if (m_memSizeAndFlags & 0x8000)
-		{
-			m_memSizeAndFlags &= 0x7FFF;
-			setName(NULL);
-		}
+		return m_collisionInput;
 	}
-	unsigned short m_memSizeAndFlags;
-	short m_referenceCount;
 };
 
-class hkSphereShape_ctor_layout : public hkReferencedObject_inline
+/* a sphere with its own destructor: only what a sphere as a local variable needs */
+class hkSphereShape : public hkReferencedObject
 {
 public:
-	hkSphereShape_ctor_layout(real radius);
-	byte opaque10[0x20 - 0x10];
-};
-static_assert(sizeof(hkSphereShape_ctor_layout) == 0x20);
+	hkSphereShape(real radius);
 
-struct hkSimpleShapePhantomCinfo_layout
+private:
+	unsigned long m_user_data;
+	__declspec(align(8)) real m_radius;
+};
+static_assert(sizeof(hkSphereShape) == 0x20);
+
+struct s_havok_property
 {
-	hkSimpleShapePhantomCinfo_layout();
-	~hkSimpleShapePhantomCinfo_layout()
-	{
-		if (m_propertiesCapacity >= 0)
-		{
-			long cap = m_propertiesCapacity & 0x7FFFFFFF;
-			g_visibility_query_memory->chunkFree(m_properties, cap * 8, 0x12);
-		}
-	}
-	byte opaque00[8];
+	unsigned long key;
+	long value;
+};
+
+struct hkSimpleShapePhantomCinfo
+{
+	hkSimpleShapePhantomCinfo();
+
+	unsigned long unknown00;
 	hkShape const *m_shape;
-	byte opaque10[8];
-	void *m_properties;
-	long m_propertiesSize;
-	long m_propertiesCapacity;
-	byte opaque28[8];
+	void *unknown10;
+	hkArray<s_havok_property> m_properties;
 	hkTransform_layout m_transform;
 };
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_shape) == 0x08);
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_properties) == 0x18);
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_propertiesCapacity) == 0x24);
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_transform) == 0x30);
-
-class hkSimpleShapePhantom_ctor_layout
-{
-public:
-	hkSimpleShapePhantom_ctor_layout(hkSimpleShapePhantomCinfo_layout const &cinfo);
-	~hkSimpleShapePhantom_ctor_layout();
-
-	byte opaque00[0x18];
-	hkCdBody_layout m_collidable;
-	byte opaque58[0x100 - 0x58];
-};
+static_assert(offsetof(hkSimpleShapePhantomCinfo, m_shape) == 0x08);
+static_assert(offsetof(hkSimpleShapePhantomCinfo, m_properties) == 0x18);
+static_assert(offsetof(hkSimpleShapePhantomCinfo, m_transform) == 0x30);
 
 static real calculate_bounding_sphere_recursive(hkShape const *shape, real current_radius, hkTransform_layout const &transform, real *minimum_dimension, real *mimimum_dimension_of_largest_shape);
 
@@ -1222,7 +1319,7 @@ void havok_calculate_features_in_simple_shape_phantom(long havok_component_index
 					}
 
 					if (!skip && !phantom &&
-						body_a.shape->getType() == HK_SHAPE_SPHERE &&
+						body_a.getShape()->getType() == HK_SHAPE_SPHERE &&
 						(m_havok_component_to_ignore == NONE || m_havok_component_to_ignore != havok_component_index))
 					{
 						long sphere_index = body_a.shape_key;
@@ -1374,7 +1471,7 @@ bool havok_ray_cast_in_aabb_phantom(long havok_component_index, s_havok_ray_test
 
 bool havok_ray_cast_in_aabb_phantom(hkAabbPhantom *aabb_phantom, s_havok_ray_test *ray_test, long havok_component_to_ignore)
 {
-	hkAabb_layout const &phantom_aabb = aabb_phantom->m_aabb;
+	hkAabb_layout const &phantom_aabb = aabb_phantom->getAabb();
 	real_point3d end_point;
 	hkWorldRayCastInput_layout input;
 
@@ -1405,8 +1502,7 @@ bool havok_ray_cast_in_aabb_phantom(hkAabbPhantom *aabb_phantom, s_havok_ray_tes
 
 				if (t < m_ray_test->t)
 				{
-					hkCdBody_layout const *root = m_havok_component_to_ignore != NONE ? body.getRootCollidable() : NULL;
-					hkRigidBody const *rigid_body = root ? hkGetRigidBody_layout(root) : NULL;
+					hkRigidBody const *rigid_body = m_havok_component_to_ignore != NONE ? hkGetRigidBody_layout(body.getRootCollidable()) : NULL;
 					if (rigid_body == NULL || havok_entity_get_havok_component_index(rigid_body) != m_havok_component_to_ignore)
 					{
 						real_vector3d collision_normal;
@@ -1434,27 +1530,17 @@ bool havok_ray_cast_in_aabb_phantom(hkAabbPhantom *aabb_phantom, s_havok_ray_tes
 	hkVector4_from_real_point3d(reinterpret_cast<hkVector4 *>(&input.m_from), &ray_test->start_point);
 	hkVector4_from_real_point3d(reinterpret_cast<hkVector4 *>(&input.m_to), &end_point);
 
-	real *from_arr = &input.m_from.m_x;
-	real *to_arr = &input.m_to.m_x;
-	real const *min_arr = &phantom_aabb.m_min.m_x;
-	real const *max_arr = &phantom_aabb.m_max.m_x;
 	for (long dimension = 0; dimension < 3; dimension++)
 	{
-		from_arr[dimension] = PIN(from_arr[dimension], min_arr[dimension], max_arr[dimension]);
-		to_arr[dimension] = PIN(to_arr[dimension], min_arr[dimension], max_arr[dimension]);
+		input.m_from(dimension) = PIN(input.m_from(dimension), phantom_aabb.m_min(dimension), phantom_aabb.m_max(dimension));
+		input.m_to(dimension) = PIN(input.m_to(dimension), phantom_aabb.m_min(dimension), phantom_aabb.m_max(dimension));
 	}
 
 	hkAabb_layout test_aabb;
-	test_aabb.m_min.m_x = MIN(input.m_from.m_x, input.m_to.m_x);
-	test_aabb.m_min.m_y = MIN(input.m_from.m_y, input.m_to.m_y);
-	test_aabb.m_min.m_z = MIN(input.m_from.m_z, input.m_to.m_z);
-	test_aabb.m_min.m_w = MIN(input.m_from.m_w, input.m_to.m_w);
-	test_aabb.m_max.m_x = MAX(input.m_from.m_x, input.m_to.m_x);
-	test_aabb.m_max.m_y = MAX(input.m_from.m_y, input.m_to.m_y);
-	test_aabb.m_max.m_z = MAX(input.m_from.m_z, input.m_to.m_z);
-	test_aabb.m_max.m_w = MAX(input.m_from.m_w, input.m_to.m_w);
+	test_aabb.m_min.setMin4(input.m_from, input.m_to);
+	test_aabb.m_max.setMax4(input.m_from, input.m_to);
 
-	match_assert(THIS_FILE, 999, aabb_phantom->m_aabb.contains(test_aabb).value != 0);
+	match_assert(THIS_FILE, 999, aabb_phantom->getAabb().contains(test_aabb));
 
 	havok_prepare_fpu_for_update();
 	aabb_phantom->castRay(input, collector);
@@ -1532,12 +1618,20 @@ static real calculate_bounding_sphere_recursive(hkShape const *shape, real curre
 			result_radius = calculate_bounding_sphere_recursive(child_shape, result_radius, current_transform, minimum_dimension, mimimum_dimension_of_largest_shape);
 		}
 	}
-	else if (shape->getType() == HK_SHAPE_MOPP ||
-		shape->getType() == HK_SHAPE_BV ||
-		shape->getType() == static_cast<hkShapeType>(20))
+	else if (shape->getType() == HK_SHAPE_MOPP)
 	{
-		s_havok_child_shape_layout const *child_layout = static_cast<s_havok_child_shape_layout const *>(shape);
-		result_radius = calculate_bounding_sphere_recursive(child_layout->child, result_radius, current_transform, minimum_dimension, mimimum_dimension_of_largest_shape);
+		s_havok_child_shape_layout const *mopp_shape = static_cast<s_havok_child_shape_layout const *>(shape);
+		result_radius = calculate_bounding_sphere_recursive(mopp_shape->child, result_radius, current_transform, minimum_dimension, mimimum_dimension_of_largest_shape);
+	}
+	else if (shape->getType() == HK_SHAPE_BV)
+	{
+		s_havok_child_shape_layout const *bv_shape = static_cast<s_havok_child_shape_layout const *>(shape);
+		result_radius = calculate_bounding_sphere_recursive(bv_shape->child, result_radius, current_transform, minimum_dimension, mimimum_dimension_of_largest_shape);
+	}
+	else if (shape->getType() == static_cast<hkShapeType>(20))
+	{
+		s_havok_child_shape_layout const *convex_welder_shape = static_cast<s_havok_child_shape_layout const *>(shape);
+		result_radius = calculate_bounding_sphere_recursive(convex_welder_shape->child, result_radius, current_transform, minimum_dimension, mimimum_dimension_of_largest_shape);
 	}
 	else if (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
 	{
@@ -1593,9 +1687,7 @@ static real calculate_bounding_sphere_recursive(hkShape const *shape, real curre
 			real capsule_radius = capsule_shape->radius;
 			hkVector4_layout distance_vector;
 
-			distance_vector.m_x = capsule_shape->vertex_a.m_x - capsule_shape->vertex_b.m_x;
-			distance_vector.m_y = capsule_shape->vertex_a.m_y - capsule_shape->vertex_b.m_y;
-			distance_vector.m_z = capsule_shape->vertex_a.m_z - capsule_shape->vertex_b.m_z;
+			distance_vector.setSub4(capsule_shape->vertex_a, capsule_shape->vertex_b);
 			real length = distance_vector.length3();
 
 			result_radius = length * 0.5f + capsule_radius + current_transform.m_translation.length3();
@@ -1607,12 +1699,11 @@ static real calculate_bounding_sphere_recursive(hkShape const *shape, real curre
 		{
 			hkConvexVerticesShape_layout const *convex_vertices_shape = static_cast<hkConvexVerticesShape_layout const *>(shape);
 			hkVector4_layout center(convex_vertices_shape->aabb_center);
-			real min_extents_dimension = 2.0f * MIN(convex_vertices_shape->aabb_half_extents.m_x, MIN(convex_vertices_shape->aabb_half_extents.m_y, convex_vertices_shape->aabb_half_extents.m_z));
-			real length = convex_vertices_shape->aabb_half_extents.length3();
+			hkVector4_layout half_extents(convex_vertices_shape->aabb_half_extents);
+			real min_extents_dimension = 2.0f * MIN(half_extents.m_x, MIN(half_extents.m_y, half_extents.m_z));
+			real length = half_extents.length3();
 
-			center.m_x += current_transform.m_translation.m_x;
-			center.m_y += current_transform.m_translation.m_y;
-			center.m_z += current_transform.m_translation.m_z;
+			center.add4(current_transform.m_translation);
 			result_radius = length + center.length3();
 			*minimum_dimension = MIN(*minimum_dimension, min_extents_dimension);
 			*mimimum_dimension_of_largest_shape = MAX(*mimimum_dimension_of_largest_shape, min_extents_dimension);
@@ -1625,14 +1716,9 @@ static real calculate_bounding_sphere_recursive(hkShape const *shape, real curre
 			hkAabb_layout aabb;
 			hkVector4_layout extents;
 
-			identity_transform.m_rotation.c0 = hkVector4_layout(1.0f, 0.0f, 0.0f);
-			identity_transform.m_rotation.c1 = hkVector4_layout(0.0f, 1.0f, 0.0f);
-			identity_transform.m_rotation.c2 = hkVector4_layout(0.0f, 0.0f, 1.0f);
-			identity_transform.m_translation = hkVector4_layout(0.0f, 0.0f, 0.0f);
+			identity_transform.setIdentity();
 			surface->getAabb(identity_transform, 0.0f, aabb);
-			extents.m_x = aabb.m_max.m_x - aabb.m_min.m_x;
-			extents.m_y = aabb.m_max.m_y - aabb.m_min.m_y;
-			extents.m_z = aabb.m_max.m_z - aabb.m_min.m_z;
+			extents.setSub4(aabb.m_max, aabb.m_min);
 
 			real surface_dimension = MAX(extents.m_x, MAX(extents.m_y, extents.m_z));
 
@@ -1668,10 +1754,10 @@ bool calculate_closest_points_between_havok_components(long havok_component_inde
 
 		if (havok_component_a->is_connected_to_world() && havok_component_b->is_connected_to_world())
 		{
-			hkCollisionInput_layout query_input = *reinterpret_cast<hkWorld_collision_layout const *>(g_havok_world)->m_collisionInput;
+			hkCollisionInput_layout query_input = *reinterpret_cast<hkWorld_collision_layout const *>(g_havok_world)->getCollisionInput();
 
 			havok_prepare_fpu_for_update();
-			query_input.m_tolerance = k_real_max;
+			query_input.setTolerance(k_real_max);
 			*distance = k_real_max;
 
 			for (long rigid_body_index_a = 0; rigid_body_index_a < havok_component_a->get_rigid_body_count(); rigid_body_index_a++)
@@ -1685,8 +1771,8 @@ bool calculate_closest_points_between_havok_components(long havok_component_inde
 					match_assert(THIS_FILE, 1375, collidable_a!=NULL);
 					match_assert(THIS_FILE, 1376, collidable_b!=NULL);
 
-					hkShape const *shape_a = collidable_a->shape;
-					hkShape const *shape_b = collidable_b->shape;
+					hkShape const *shape_a = collidable_a->getShape();
+					hkShape const *shape_b = collidable_b->getShape();
 
 					match_assert(THIS_FILE, 1381, shape_a!=NULL);
 					match_assert(THIS_FILE, 1382, shape_b!=NULL);
@@ -1697,13 +1783,13 @@ bool calculate_closest_points_between_havok_components(long havok_component_inde
 					for (long contact_point_index = 0; contact_point_index < point_collector.getHits().getSize(); contact_point_index++)
 					{
 						hkContactPoint_layout const &contact_point = point_collector.getHits()[contact_point_index].m_contact;
-						if (contact_point.position.m_w < *distance)
+						if (contact_point.getDistance() < *distance)
 						{
 							real_vector3d vector;
 
-							*distance = contact_point.position.m_w;
-							real_point3d_from_hkVector4(point_in_b, reinterpret_cast<hkVector4 const *>(&contact_point.position));
-							real_vector3d_from_hkVector4(&vector, reinterpret_cast<hkVector4 const *>(&contact_point.normal));
+							*distance = contact_point.getDistance();
+							real_point3d_from_hkVector4(point_in_b, reinterpret_cast<hkVector4 const *>(&contact_point.getPosition()));
+							real_vector3d_from_hkVector4(&vector, reinterpret_cast<hkVector4 const *>(&contact_point.getNormal()));
 							point_from_line3d(point_in_b, &vector, *distance, point_in_a);
 							found = true;
 						}
@@ -1727,7 +1813,7 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 	match_assert(THIS_FILE, 1424, g_havok_world!=NULL);
 	match_assert(THIS_FILE, 1425, origin!=NULL);
 
-	hkCollisionInput_layout query_input = *reinterpret_cast<hkWorld_collision_layout const *>(g_havok_world)->m_collisionInput;
+	hkCollisionInput_layout query_input = *reinterpret_cast<hkWorld_collision_layout const *>(g_havok_world)->getCollisionInput();
 	c_havok_component *havok_component = havok_component_get(havok_component_index);
 	bool found = false;
 
@@ -1735,21 +1821,19 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 	{
 		havok_prepare_fpu_for_update();
 
-		hkSphereShape_ctor_layout sphere(0.05f);
-		hkSimpleShapePhantomCinfo_layout construction_info;
+		hkSphereShape sphere(0.05f);
+		hkSimpleShapePhantomCinfo construction_info;
 
-		construction_info.m_transform.m_rotation.c0 = hkVector4_layout(1.0f, 0.0f, 0.0f);
-		construction_info.m_transform.m_rotation.c1 = hkVector4_layout(0.0f, 1.0f, 0.0f);
-		construction_info.m_transform.m_rotation.c2 = hkVector4_layout(0.0f, 0.0f, 1.0f);
+		construction_info.m_transform.m_rotation.setIdentity();
 		hkVector4_from_real_point3d(reinterpret_cast<hkVector4 *>(&construction_info.m_transform.m_translation), origin);
 		construction_info.m_shape = reinterpret_cast<hkShape const *>(&sphere);
 
-		hkSimpleShapePhantom_ctor_layout phantom(construction_info);
-		hkCdBody_layout *origin_collidable = &phantom.m_collidable;
-		hkShape const *origin_shape = origin_collidable->shape;
+		hkSimpleShapePhantom phantom(construction_info);
+		hkCdBody_layout *origin_collidable = phantom.getCollidable();
+		hkShape const *origin_shape = origin_collidable->getShape();
 		real distance = k_real_max;
 
-		query_input.m_tolerance = k_real_max;
+		query_input.setTolerance(k_real_max);
 
 		for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
 		{
@@ -1760,7 +1844,7 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 
 				match_assert(THIS_FILE, 1459, collidable!=NULL);
 
-				hkShape const *rigid_body_shape = collidable->shape;
+				hkShape const *rigid_body_shape = collidable->getShape();
 
 				match_assert(THIS_FILE, 1463, rigid_body_shape!=NULL);
 
@@ -1770,11 +1854,11 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 				for (long contact_point_index = 0; contact_point_index < point_collector.getHits().getSize(); contact_point_index++)
 				{
 					hkContactPoint_layout const &contact_point = point_collector.getHits()[contact_point_index].m_contact;
-					if (contact_point.position.m_w < distance)
+					if (contact_point.getDistance() < distance)
 					{
-						distance = contact_point.position.m_w;
-						real_point3d_from_hkVector4(closest_point, reinterpret_cast<hkVector4 const *>(&contact_point.position));
-						real_vector3d_from_hkVector4(closest_normal, reinterpret_cast<hkVector4 const *>(&contact_point.normal));
+						distance = contact_point.getDistance();
+						real_point3d_from_hkVector4(closest_point, reinterpret_cast<hkVector4 const *>(&contact_point.getPosition()));
+						real_vector3d_from_hkVector4(closest_normal, reinterpret_cast<hkVector4 const *>(&contact_point.getNormal()));
 						found = true;
 					}
 				}

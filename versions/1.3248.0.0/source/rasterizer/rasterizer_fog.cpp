@@ -27,6 +27,12 @@ static ID3D11PixelShader *local_fog_pixel_shaders[_NUM_rasterizer_fog_shaders];
 
 /* ---------- public code */
 
+/* Nobody calls it, and nothing of it is left. */
+bool rasterizer_fog_amazing_incredible_shit(void const *data, real zmin, real zmax, long mode, bool centered_adjustment, bool zmin_adjustment_allowed, bool zmax_adjustment_allowed, real *distance)
+{
+	return true;
+}
+
 bool rasterizer_fog_initialize(void)
 {
 	if (!*rasterizer_get_device_address())

@@ -178,6 +178,7 @@ public:
 	void signal_view_has_changed();
 	void signal_extern_shader_has_changed(long extern_shader_index);
 	void reset();
+	void get_pixel_shader_code(void **code, long *code_size) const { *code = m_unknown1A80; *code_size = m_unknown1A88; }
 
 private:
 	void submit_bitmaps(s_tag_block_index const &bitmaps);
@@ -506,7 +507,8 @@ void c_shader_submission_interface_new::submit_pixel_constants(s_tag_block_index
 				if (game_engine != NULL)
 				{
 					typedef unsigned long (*t_override)(void *, long, unsigned long);
-					constant = ((t_override)(*(void ***)game_engine)[0x308 / sizeof(void *)])(game_engine, render.user_index, constant);
+					long user_index = render.user_index;
+					constant = ((t_override)(*(void ***)game_engine)[0x308 / sizeof(void *)])(game_engine, user_index, constant);
 				}
 			}
 
@@ -1659,6 +1661,18 @@ void rasterizer_shader_submit_reset(void)
 
 		shader_submit_shaders_created = true;
 	}
+}
+
+/* The new HUD calls this after it has drawn with shaders of its own; the name is a guess. */
+void rasterizer_shader_submit_invalidate(void)
+{
+	shader_submit_initialize_pending = true;
+}
+
+/* Nothing calls this; the name is a guess. */
+void rasterizer_shader_submit_get_pixel_shader_code(void **code, long *code_size)
+{
+	g_shader_submit_interface.get_pixel_shader_code(code, code_size);
 }
 
 void rasterizer_shader_submit_dispose(void)

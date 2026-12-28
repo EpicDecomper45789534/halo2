@@ -124,6 +124,17 @@ public:
 		m_data[index] = m_data[m_size];
 	}
 
+	void clearAndDeallocate()
+	{
+		if (m_capacity_and_flags >= 0)
+		{
+			hkDeallocateChunk(m_data, getCapacity(), k_havok_memory_class_array);
+		}
+		m_data = NULL;
+		m_size = 0;
+		m_capacity_and_flags = k_dont_deallocate_flag;
+	}
+
 	void removeAtAndCopy(long index)
 	{
 		m_size--;

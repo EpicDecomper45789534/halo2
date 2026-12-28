@@ -6,18 +6,22 @@
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cseries/cseries_errors.h"
+#include "game/game_globals.h"
 #include "math/random_math.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer/rasterizer_fog.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/xbox/rasterizer_xbox_fog.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "render/render.h"
 #include "scenario/fog_definitions.h"
 #include "scenario/scenario_fog.h"
 #include "tag_files/tag_group_tags.h"
-#include "rasterizer_dx11_constants.h"
+#include "rasterizer_dx11_set_constants.inl"
+#include "rasterizer_dx11_states.h"
 #include "rasterizer_dx11_targets.h"
 #undef memset
 
@@ -90,12 +94,49 @@ struct s_patchy_fog_globals
 	bool separate_layers;
 };
 
+struct real_rgba_constant
+{
+	real_rgba_constant(real_rgb_color const &color, real color_alpha)
+	{
+		rgb= color;
+		alpha= color_alpha;
+	}
+
+	real_rgba_constant(real red, real green, real blue, real color_alpha)
+	{
+		alpha= color_alpha;
+		rgb.red= red;
+		rgb.green= green;
+		rgb.blue= blue;
+	}
+
+	real_rgb_color rgb;
+	real alpha;
+};
+
+/* ---------- prototypes */
+
+void rasterizer_submit_renderstate(unsigned long state, unsigned long value);
+void rasterizer_fullscreen_quad_set_viewport_texture(real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output);
+
+static bool rasterizer_fog_apply_setup(void *data);
+static bool rasterizer_fog_apply_sky_only_setup(void *data);
+static bool rasterizer_fog_apply_sky_only_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
+static bool rasterizer_fog_apply_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
+static bool rasterizer_patchy_fog_composite_setup(void *data);
+static bool rasterizer_patchy_fog_composite_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
+static bool rasterizer_patchy_fog_apply_setup(void *data);
+static bool rasterizer_patchy_fog_apply_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
+static bool rasterizer_patchy_fog_apply_from_stencil_setup(void *data);
+static bool rasterizer_patchy_fog_apply_from_stencil_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
 static void rasterizer_patchy_fog_begin(void);
 static real rasterizer_patchy_fog_wind_update(long patchy_fog_definition_index, real time, real_vector3d *wind_vector);
 
 static s_patchy_fog_globals patchy_fog_globals;
+static bool patchy_fog_composite;
+static bool patchy_fog_from_stencil;
 
-void rasterizer_submit_renderstate(unsigned long state, unsigned long value);
+extern bool g_rasterizer_stencil_in_use;
 
 /* the name is a guess */
 extern real patchy_fog_strafing_scale;
@@ -148,7 +189,7 @@ void rasterizer_fog_scene_begin(s_render_fog const *fog, real_point3d const *cam
 		}
 	};
 
-	g_vertex_shader_constants.set(VSH_CONSTANTS__FOG_START_INDEX, fog_data, VSH_CONSTANTS__FOG_COUNT);
+	rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__FOG_START_INDEX, fog_data, VSH_CONSTANTS__FOG_COUNT, true);
 
 	rasterizer_submit_renderstate(D3DRS_FOGCOLOR, real_rgb_color_to_pixel32(&fog->atmospheric_color));
 	rasterizer_patchy_fog_begin();
@@ -165,10 +206,174 @@ void rasterizer_planar_fog_setup(bool enabled)
 		enabled ? render.fog.planar_max_density : 0.0f
 	};
 
-	g_vertex_shader_constants.set(VSH_CONSTANTS__FOG_START_INDEX+3, fog_data, 1);
+	rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__FOG_START_INDEX+3, fog_data, 1, true);
 }
 
-bool rasterizer_fog_apply_sky_only_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+void rasterizer_fog_draw_fullscreen_atmospheric_fog(void)
+{
+	if (global_rasterizer_state.rendering_active_camo)
+	{
+		return;
+	}
+
+	rasterizer_profile_begin(_rasterizer_profile_atmospheric_fog);
+	rasterizer_profile_insert_section_begin("atmospheric fog", NULL);
+
+	if (global_window_parameters.fog.mode == _render_fog_mode_atmospheric ||
+		global_window_parameters.fog.mode == _render_fog_mode_planar_immersed ||
+		global_window_parameters.fog.mode == _render_fog_mode_planar_immersed_secondary ||
+		global_window_parameters.fog.planar_separate_mode)
+	{
+		rasterizer_fullscreen_quad_draw(NULL, rasterizer_fog_apply_setup, rasterizer_fog_apply_get_register, NULL, NULL, 4, true);
+	}
+	else if (global_window_parameters.fog.mode == _render_fog_mode_sky_only ||
+		global_window_parameters.fog.mode == _render_fog_mode_planar ||
+		false)
+	{
+		rasterizer_fullscreen_quad_draw(NULL, rasterizer_fog_apply_sky_only_setup, rasterizer_fog_apply_sky_only_get_register, NULL, NULL, 0, true);
+	}
+
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_atmospheric_fog);
+}
+
+void rasterizer_fog_draw_fullscreen_patchy_fog(bool composite, bool from_stencil)
+{
+	rasterizer_profile_begin(_rasterizer_profile_patchy_fog);
+	rasterizer_profile_insert_section_begin("patchy fog", NULL);
+
+	if (global_window_parameters.fog.patchy_fog_definition_index != NONE &&
+		global_window_parameters.fog.patchy_fog_definition_index != 0 &&
+		global_window_parameters.fog.patchy_max_density > 0.0f)
+	{
+		patchy_fog_composite= composite;
+		patchy_fog_from_stencil= from_stencil;
+
+		if (composite)
+		{
+			rasterizer_fullscreen_quad_draw(NULL, rasterizer_patchy_fog_composite_setup, rasterizer_patchy_fog_composite_get_register, NULL, NULL, 4, true);
+			rasterizer_fullscreen_quad_draw(NULL, rasterizer_patchy_fog_apply_setup, rasterizer_patchy_fog_apply_get_register, NULL, NULL, 3, true);
+		}
+		else if (from_stencil)
+		{
+			rasterizer_fullscreen_quad_draw(NULL, rasterizer_patchy_fog_apply_from_stencil_setup, rasterizer_patchy_fog_apply_from_stencil_get_register, NULL, NULL, 1, true);
+		}
+	}
+
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_patchy_fog);
+}
+
+static bool rasterizer_fog_apply_setup(void *data)
+{
+	s_render_fog const *fog= &global_window_parameters.fog;
+
+	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
+
+	rasterizer_set_target_as_texture(0, _rasterizer_target_z, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+
+	rasterizer_set_texture_direct(2, global_rasterizer_data->gradients.index, 0, 0.0f);
+	rasterizer_submit_sampler_state(2, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(2, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(2, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MAXANISOTROPY, 1);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MAXMIPLEVEL, 0);
+
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_BLENDFACTOR);
+	rasterizer_submit_renderstate(D3DRS_BLENDFACTOR, 0x00ffffff);
+	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+	if (!g_rasterizer_stencil_in_use)
+	{
+		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+	}
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, 0);
+
+	real_rgba_constant color_constants[3]=
+	{
+		real_rgba_constant(
+			PIN(fog->atmospheric_max_density * fog->atmospheric_color.red, 0.0f, 1.0f),
+			PIN(fog->atmospheric_max_density * fog->atmospheric_color.green, 0.0f, 1.0f),
+			PIN(fog->atmospheric_max_density * fog->atmospheric_color.blue, 0.0f, 1.0f),
+			PIN(fog->atmospheric_max_density, 0.0f, 1.0f)),
+		real_rgba_constant(
+			PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.red, 0.0f, 1.0f),
+			PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.green, 0.0f, 1.0f),
+			PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.blue, 0.0f, 1.0f),
+			PIN(fog->atmospheric_secondary_max_density, 0.0f, 1.0f)),
+		real_rgba_constant(
+			PIN(fog->sky_fog_color_adjusted.red, 0.0f, 1.0f),
+			PIN(fog->sky_fog_color_adjusted.green, 0.0f, 1.0f),
+			PIN(fog->sky_fog_color_adjusted.blue, 0.0f, 1.0f),
+			PIN(fog->sky_fog_alpha, 0.0f, 1.0f))
+	};
+
+	rasterizer_set_pixel_shader_constants(0, color_constants, NUMBEROF(color_constants), true);
+	rasterizer_fog_set_pixel_shader(_rasterizer_dx9_fog_shader_atmospheric);
+	rasterizer_submit_stream_and_declaration_flush();
+
+	return true;
+}
+
+static bool rasterizer_fog_apply_sky_only_setup(void *data)
+{
+	s_render_fog const *fog= &global_window_parameters.fog;
+
+	if (fog->sky_fog_alpha > 0.0f)
+	{
+		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
+
+		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_BLENDFACTOR);
+		rasterizer_submit_renderstate(D3DRS_BLENDFACTOR, 0x00ffffff);
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+		if (!g_rasterizer_stencil_in_use)
+		{
+			rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		}
+		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
+		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+
+		real_rgba_constant color_constant(global_window_parameters.fog.sky_fog_color_adjusted, global_window_parameters.fog.sky_fog_alpha);
+
+		rasterizer_set_pixel_shader_constants(0, &color_constant, 1, true);
+		rasterizer_fog_set_pixel_shader(_rasterizer_dx9_fog_shader_sky_only);
+		rasterizer_submit_stream_and_declaration_flush();
+
+		return true;
+	}
+
+	return false;
+}
+
+static bool rasterizer_fog_apply_sky_only_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
 {
 	switch (register_index)
 	{
@@ -189,7 +394,105 @@ bool rasterizer_fog_apply_sky_only_get_register(long register_index, real_rectan
 	return true;
 }
 
-bool rasterizer_patchy_fog_composite_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+static bool rasterizer_fog_apply_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+{
+	switch (register_index)
+	{
+	case _fullscreen_quad_position_register:
+		rasterizer_fullscreen_quad_set_position(bounds, location, 1.0f, output);
+		break;
+	case _fullscreen_quad_texture0_register:
+		rasterizer_fullscreen_quad_set_viewport_texture(bounds, location, output);
+		break;
+	case _fog_quad_texture1_register:
+		{
+			real atmospheric_scale= 1.0f / MAX(0.0001f, global_window_parameters.fog.atmospheric_max_distance - global_window_parameters.fog.atmospheric_min_distance);
+
+			output->i= atmospheric_scale * global_window_parameters.camera.z_far;
+			output->j= 0.0f;
+			output->k= -atmospheric_scale * global_window_parameters.fog.atmospheric_min_distance;
+			output->l= 0.0f;
+		}
+		break;
+	case _fog_quad_texture2_register:
+		{
+			real secondary_scale= 1.0f / MAX(0.0001f, global_window_parameters.fog.secondary_max_distance - global_window_parameters.fog.secondary_min_distance);
+
+			output->i= secondary_scale * global_window_parameters.camera.z_far;
+			output->j= 0.0f;
+			output->k= -secondary_scale * global_window_parameters.fog.secondary_min_distance;
+			output->l= 0.0f;
+		}
+		break;
+	case _fog_quad_texture3_register:
+		rasterizer_fullscreen_quad_set_fullscreen_texture(bounds, location, output);
+		break;
+	case _fog_quad_texture3_register + 1:
+		{
+			pixel32 color= NONE;
+
+			output->i= *(real *)&color;
+		}
+		break;
+	default:
+		return false;
+	}
+
+	return true;
+}
+
+static bool rasterizer_patchy_fog_composite_setup(void *data)
+{
+	rasterizer_set_target(_rasterizer_target_active_camo, 0, false);
+
+	s_patchy_fog_definition const *definition= (s_patchy_fog_definition const *)tag_get(PATCHY_FOG_DEFINITION_TAG, global_window_parameters.fog.patchy_fog_definition_index);
+	for (long stage_index= 0; stage_index < k_patchy_fog_layer_count; stage_index++)
+	{
+		rasterizer_set_texture_direct((short)stage_index, definition->noise_map.index, patchy_fog_globals.layers[stage_index].frame_index, 0.0f);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_ADDRESSW, D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_MAXANISOTROPY, 1);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_MIPMAPLODBIAS, 0);
+		rasterizer_submit_sampler_state(stage_index, D3DSAMP_MAXMIPLEVEL, 0);
+	}
+
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, 0);
+
+	real_vector4d layer_animations[k_patchy_fog_layer_count]=
+	{
+		patchy_fog_globals.layers[0].color,
+		patchy_fog_globals.layers[1].color,
+		patchy_fog_globals.layers[2].color,
+		patchy_fog_globals.layers[3].color
+	};
+
+	rasterizer_set_pixel_shader_constants(0, layer_animations, k_patchy_fog_layer_count, true);
+	if (!patchy_fog_globals.separate_layers)
+	{
+		rasterizer_fog_set_pixel_shader(_rasterizer_dx9_fog_shader_patchy_composite);
+	}
+	else
+	{
+		rasterizer_fog_set_pixel_shader(_rasterizer_dx9_fog_shader_patchy_composite_separate_layers);
+	}
+	rasterizer_submit_stream_and_declaration_flush();
+
+	return true;
+}
+
+static bool rasterizer_patchy_fog_composite_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
 {
 	s_patchy_fog_layer const *layer= &patchy_fog_globals.layers[register_index - 1];
 
@@ -211,6 +514,181 @@ bool rasterizer_patchy_fog_composite_get_register(long register_index, real_rect
 		output->l= 1.0f;
 		break;
 	case _fog_quad_texture3_register + 1:
+		{
+			pixel32 color= NONE;
+
+			output->i= *(real *)&color;
+		}
+		break;
+	default:
+		return false;
+	}
+
+	return true;
+}
+
+static bool rasterizer_patchy_fog_apply_setup(void *data)
+{
+	s_render_fog const *fog= &global_window_parameters.fog;
+	bool separate= !patchy_fog_from_stencil;
+
+	rasterizer_set_target(separate ? _rasterizer_target_texture_accumulate : global_rasterizer_state.rasterizer_target, 0, false);
+
+	rasterizer_set_target_as_texture(0, _rasterizer_target_z, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+
+	rasterizer_set_target_as_texture(2, _rasterizer_target_active_camo, 0);
+	rasterizer_submit_sampler_state(2, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(2, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(2, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MAXANISOTROPY, 1);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(2, D3DSAMP_MAXMIPLEVEL, 0);
+
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_BLENDFACTOR);
+	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	rasterizer_submit_renderstate(D3DRS_BLENDFACTOR, 0x00ffffff);
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, 0);
+
+	real_rgba_constant color_constants[4]=
+	{
+		real_rgba_constant(
+			PIN(patchy_fog_globals.layers[0].color.l, 0.0f, 1.0f),
+			PIN(patchy_fog_globals.layers[1].color.l, 0.0f, 1.0f),
+			PIN(patchy_fog_globals.layers[2].color.l, 0.0f, 1.0f),
+			PIN(patchy_fog_globals.layers[3].color.l, 0.0f, 1.0f)),
+		real_rgba_constant(fog->patchy_color0.red, fog->patchy_color0.green, fog->patchy_color0.blue, 1.0f),
+		real_rgba_constant(PIN(fog->patchy_min_density, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f),
+		real_rgba_constant(PIN(fog->patchy_max_density, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f)
+	};
+
+	rasterizer_set_pixel_shader_constants(0, color_constants, NUMBEROF(color_constants), true);
+	if (separate)
+	{
+		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_BLUE);
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+		rasterizer_fog_set_pixel_shader(patchy_fog_globals.separate_layers ? _rasterizer_dx9_fog_shader_patchy_apply_separate_layers_separate_target : _rasterizer_dx9_fog_shader_patchy_apply_separate_target);
+	}
+	else
+	{
+		rasterizer_fog_set_pixel_shader(patchy_fog_globals.separate_layers ? _rasterizer_dx9_fog_shader_patchy_apply_separate_layers : _rasterizer_dx9_fog_shader_patchy_apply);
+	}
+	rasterizer_submit_stream_and_declaration_flush();
+
+	return true;
+}
+
+static bool rasterizer_patchy_fog_apply_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+{
+	s_render_fog const *fog= &global_window_parameters.fog;
+
+	switch (register_index)
+	{
+	case _fullscreen_quad_position_register:
+		rasterizer_fullscreen_quad_set_position(bounds, location, 1.0f, output);
+		break;
+	case _fullscreen_quad_texture0_register:
+		rasterizer_fullscreen_quad_set_viewport_texture(bounds, location, output);
+		break;
+	case _fog_quad_texture1_register:
+		{
+			real patchy_scale= 1.0f / MAX(0.0001f, fog->patchy_max_distance - fog->patchy_min_distance);
+
+			output->i= patchy_scale * global_window_parameters.camera.z_far;
+			output->j= 0.0f;
+			output->k= -patchy_scale * fog->patchy_min_distance;
+			output->l= 0.0f;
+		}
+		break;
+	case _fog_quad_texture2_register:
+		rasterizer_fullscreen_quad_set_fullscreen_texture(bounds, location, output);
+		output->i*= patchy_fog_globals.position_scale;
+		output->j*= patchy_fog_globals.position_scale;
+		break;
+	case _fog_quad_texture2_register + 1:
+		{
+			pixel32 color= NONE;
+
+			output->i= *(real *)&color;
+		}
+		break;
+	default:
+		return false;
+	}
+
+	return true;
+}
+
+static bool rasterizer_patchy_fog_apply_from_stencil_setup(void *data)
+{
+	s_render_fog const *fog= &global_window_parameters.fog;
+
+	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, false);
+
+	rasterizer_set_target_as_texture(0, _rasterizer_target_texture_accumulate, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_BLENDFACTOR);
+	rasterizer_submit_renderstate(D3DRS_BLENDFACTOR, 0x00ffffff);
+	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+	if (!g_rasterizer_stencil_in_use)
+	{
+		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+	}
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+
+	rasterizer_set_pixel_shader_constants(0, &fog->patchy_color0, 1, true);
+	rasterizer_fog_set_pixel_shader(_rasterizer_dx9_fog_shader_patchy_apply_from_stencil);
+	rasterizer_submit_stream_and_declaration_flush();
+
+	return true;
+}
+
+static bool rasterizer_patchy_fog_apply_from_stencil_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+{
+	switch (register_index)
+	{
+	case _fullscreen_quad_position_register:
+		rasterizer_fullscreen_quad_set_position(bounds, location, 1.0f, output);
+		break;
+	case _fullscreen_quad_texture0_register:
+		rasterizer_fullscreen_quad_set_viewport_texture(bounds, location, output);
+		break;
+	case _fullscreen_quad_texture0_register + 1:
 		{
 			pixel32 color= NONE;
 

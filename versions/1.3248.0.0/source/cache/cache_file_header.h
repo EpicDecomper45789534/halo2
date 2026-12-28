@@ -34,13 +34,16 @@ struct s_cache_file_header
 	long version;
 	long size;
 	byte engine;
-	byte unknown0D[7];
+	byte unknown0D[3];
+	long tags_offset;
 	long total_tags_size;
 	short scenario_type;
 	byte unknown1A[2];
 	byte flags[4];
 	long debug_tag_name_count;
-	byte unknown24[12];
+	long debug_tag_name_data_offset;
+	long debug_tag_name_data_size;
+	long debug_tag_name_index_offset;
 	long string_id_count;
 	long string_id_data_offset;
 	long string_id_data_count;
@@ -50,9 +53,11 @@ struct s_cache_file_header
 	byte unknown48[0x48];
 	char build_number[32];
 	char name[32];
-	byte unknownD0[0x204];
+	byte unknownD0[0x200];
+	long tags_virtual_base;
 	long tags_header_size;
-	byte unknown2D8[0xC];
+	long tag_data_size;
+	byte unknown2DC[8];
 	long language_packs_offset;
 	long language_packs_size;
 	long custom_sound_gestalt_index;
@@ -64,6 +69,14 @@ struct s_cache_file_header
 	s_cache_file_compression_info compression_info;
 	byte unknown320[0x5C];
 	long footer_signature;
+
+	s_cache_file_header()
+	{
+		build_number[0] = 0;
+		name[0] = 0;
+		unknownD0[0] = 0;
+		unknownD0[0x100] = 0;
+	}
 
 	bool is_compressed() const
 	{

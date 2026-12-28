@@ -90,6 +90,12 @@ long wdp_compress_bitmap(bitmap_data *bitmap, long buffer_size, void *buffer, lo
 	return E_FAIL;
 }
 
+/* Nothing calls it; its name is ours. */
+long wdp_unused0(void)
+{
+	return E_FAIL;
+}
+
 long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels)
 {
 	HRESULT hr = S_OK;

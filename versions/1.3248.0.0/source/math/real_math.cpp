@@ -589,6 +589,25 @@ void quaternion_from_angle_and_vector(real_quaternion *q, real a, real_vector3d 
 	q->v.k = sine_half_angle * v->k;
 }
 
+void quaternion_from_unit_vectors(real_quaternion *q, real_vector3d const *a, real_vector3d const *b)
+{
+	real scale = square_root(MAX(2.0f * (1.0f + dot_product3d(a, b)), 0.0f));
+	if (scale >= _valid_real_epsilon)
+	{
+		cross_product3d(a, b, &q->v);
+		real inverse_scale = 1.0f / scale;
+		q->v.i *= inverse_scale;
+		q->v.j *= inverse_scale;
+		q->v.k *= inverse_scale;
+		q->w = scale / 2.0f;
+	}
+	else
+	{
+		perpendicular3d(a, &q->v);
+		q->w = 0.0f;
+	}
+}
+
 void quaternion_to_angle_and_vector(real_quaternion const *q, real *a, real_vector3d *v)
 {
 	*v = q->v;
@@ -1812,6 +1831,80 @@ bool pill_intersects_rectangle3d(real_point3d const *base, real_vector3d const *
 	return false;
 }
 
+bool pill_intersects_triangle3d(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2)
+{
+	bool outside = false;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d e2;
+	real_vector3d v;
+	real_vector3d n;
+	real t;
+	real pinned_t;
+	real_point3d p;
+	real vn;
+
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p1, p2, &e1);
+	vector_from_points3d(base, p0, &v);
+	cross_product3d(&e0, &e1, &n);
+
+	t = dot_product3d(&v, &n) / dot_product3d(height, &n);
+	pinned_t = PIN(t, 0.0f, 1.0f);
+	point_from_line3d(base, height, pinned_t, &p);
+
+	vector_from_points3d(p0, &p, &v);
+
+	if (triple_product3d(&e0, &v, &n) < 0.0f)
+	{
+		if (vector_intersects_pill3d(p0, &e0, base, height, width))
+		{
+			return true;
+		}
+
+		outside = true;
+	}
+
+	vector_from_points3d(p1, &p, &v);
+
+	if (triple_product3d(&e1, &v, &n) < 0.0f)
+	{
+		if (vector_intersects_pill3d(p1, &e1, base, height, width))
+		{
+			return true;
+		}
+
+		outside = true;
+	}
+
+	vector_from_points3d(p2, p0, &e2);
+	vector_from_points3d(p2, &p, &v);
+
+	if (triple_product3d(&e2, &v, &n) < 0.0f)
+	{
+		if (vector_intersects_pill3d(p2, &e2, base, height, width))
+		{
+			return true;
+		}
+
+		outside = true;
+	}
+
+	if (outside)
+	{
+		return false;
+	}
+
+	if (t > 0.0f && t < 1.0f)
+	{
+		return true;
+	}
+
+	vn = dot_product3d(&v, &n);
+
+	return vn * vn <= width * width * magnitude_squared3d(&n);
+}
+
 bool point_from_lines2d(real_point2d const *p0, real_vector2d const *v0, real_point2d const *p1, real_vector2d const *v1, real *s, real *t)
 {
 	real s_numerator = (p0->y - p1->y) * v1->i - (p0->x - p1->x) * v1->j;
@@ -2883,6 +2976,91 @@ bool pill_intersects_triangle2d(real_point2d const *base, real_vector2d const *h
 	}
 
 	return in;
+}
+
+void angular_accelerate_to_position(real_vector3d *position, real_vector3d const *position_desired, real dt, real_vector3d *angular_velocity, real angular_velocity_magnitude_maximum, real angular_acceleration_magnitude_maximum)
+{
+	if (angular_acceleration_magnitude_maximum <= 0.0f && angular_velocity_magnitude_maximum <= 0.0f)
+	{
+		*angular_velocity = *global_zero_vector3d;
+		*position = *position_desired;
+	}
+	else
+	{
+		real angular_velocity_magnitude_desired_squared;
+		real angular_velocity_magnitude_desired;
+		real instantaneous_acceleration_magnitude_maximum;
+		real instantaneous_acceleration_magnitude_desired_squared;
+		real instantaneous_acceleration_magnitude_desired;
+		real_vector3d angular_velocity_desired;
+		real_vector3d instantaneous_acceleration_desired;
+		real angle;
+		bool exact = false;
+
+		match_assert(THIS_FILE, 3223, angular_acceleration_magnitude_maximum>0.0f);
+		match_assert(THIS_FILE, 3224, angular_velocity_magnitude_maximum>0.0f);
+		match_assert(THIS_FILE, 3225, dt>0.0f);
+
+		{
+			real dot_product = dot_product3d(position, position_desired);
+
+			if (dot_product < -1.0f)
+			{
+				dot_product = -1.0f;
+			}
+
+			if (dot_product > 1.0f)
+			{
+				dot_product = 1.0f;
+			}
+
+			angle = arccosine(dot_product);
+		}
+
+		angular_velocity_magnitude_desired_squared = 2.0f * angular_acceleration_magnitude_maximum * angle;
+		angular_velocity_magnitude_desired = angular_velocity_magnitude_desired_squared >= angular_velocity_magnitude_maximum * angular_velocity_magnitude_maximum ? angular_velocity_magnitude_maximum : square_root(angular_velocity_magnitude_desired_squared);
+
+		cross_product3d(position, position_desired, &angular_velocity_desired);
+		normalize3d(&angular_velocity_desired);
+		scale_vector3d(&angular_velocity_desired, angular_velocity_magnitude_desired, &angular_velocity_desired);
+
+		instantaneous_acceleration_desired.i = angular_velocity_desired.i - angular_velocity->i;
+		instantaneous_acceleration_desired.j = angular_velocity_desired.j - angular_velocity->j;
+		instantaneous_acceleration_desired.k = angular_velocity_desired.k - angular_velocity->k;
+		instantaneous_acceleration_magnitude_desired_squared = magnitude_squared3d(&instantaneous_acceleration_desired);
+		instantaneous_acceleration_magnitude_maximum = angular_acceleration_magnitude_maximum * dt;
+
+		if (instantaneous_acceleration_magnitude_desired_squared < instantaneous_acceleration_magnitude_maximum * instantaneous_acceleration_magnitude_maximum * 5.0f)
+		{
+			if (angular_velocity_magnitude_desired < dt * angular_acceleration_magnitude_maximum)
+			{
+				*angular_velocity = *global_zero_vector3d;
+				*position = *position_desired;
+				exact = true;
+			}
+			else
+			{
+				*angular_velocity = angular_velocity_desired;
+			}
+		}
+		else
+		{
+			instantaneous_acceleration_magnitude_desired = square_root(instantaneous_acceleration_magnitude_desired_squared);
+			point_from_line3d((real_point3d *)angular_velocity, &instantaneous_acceleration_desired, instantaneous_acceleration_magnitude_maximum / instantaneous_acceleration_magnitude_desired, (real_point3d *)angular_velocity);
+		}
+
+		if (!exact)
+		{
+			real_vector3d velocity_axis = *angular_velocity;
+			real velocity_angle = normalize3d(&velocity_axis) * dt;
+
+			if (velocity_angle != 0.0f)
+			{
+				rotate_vector_about_axis(position, &velocity_axis, sine(velocity_angle), cosine(velocity_angle));
+				normalize3d(position);
+			}
+		}
+	}
 }
 
 bool accelerate_to_velocity3d(real_vector3d *velocity, real_vector3d const *velocity_desired, real acceleration_maximum)

@@ -32,6 +32,8 @@
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+#include "physics_model_layout.h"
+#include "physics_model_constraint_layout.h"
 
 /* ---------- constants */
 
@@ -40,10 +42,13 @@ real normalize3d(real_vector3d *v);
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\impacts.cpp"
 
 static real const g_maximum_impact_score = 25000000.0f;
+static real const g_impact_maximum_time_unreferenced = 0.2f;
+static real const g_maximum_impacts_merging_radius = 2.0f;
 static real const g_maximum_contact_point_distance_in_impact_squared = 16.0f;
 static real const g_maximum_contact_point_distance_in_impact_without_checking_normal_squared = 0.25f;
 static real const g_minimum_contact_point_dot_normal_in_impact = cosine(45.0f);
 
+static real const g_orphaned_impacts_score_scale = 1.1f;
 static real const g_impacts_playing_effects_score_scale = 1.5f;
 static real const g_minimum_time_in_looping_effect_state = 0.5f;
 static real const g_minimum_time_desiring_looping_effect_state = 0.3f;
@@ -64,6 +69,11 @@ enum e_impact_sound_scale_type
 	_impact_sound_scale_type_character = 0,
 	_impact_sound_scale_type_dynamic_on_dynamic,
 	_impact_sound_scale_type_default
+};
+
+enum
+{
+	k_maximum_havok_components_per_update = 32
 };
 
 /* ---------- macros */
@@ -92,12 +102,23 @@ struct s_impact_globls
 
 /* ---------- globals */
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+extern bool g_havok_skip_game_state_procs;
 extern long g_impact_effect_object_index;
 s_impact_globls g_impact_globals;
 s_data_array *g_impact_array_data;
 s_data_array *g_impact_data;
 
 bool impacts_score_compare(long impact_index_a, long impact_index_b, void *ignored);
+static void impacts_create_orphaned_impacts();
+static void impacts_merge();
+void impacts_quicksort();
+static bool impact_has_valid_reference_count(long impact_datum_index);
+s_physics_model_constraint_bodies *physics_model_constraint_reference_get_constraint_bodies(s_physics_model_definition *physics_model_definition, s_physics_model_constraint_reference const *reference);
 
 /* ---------- code */
 
@@ -248,7 +269,7 @@ c_global_material_type c_impact::get_global_material_index_b() const
 	return m_global_material_index_b;
 }
 
-__declspec(noinline) void c_impact::queue_collision(real scale)
+void c_impact::queue_collision(real scale)
 {
 	if (!m_queued_collision || scale > m_queued_collision_scale)
 	{
@@ -305,6 +326,342 @@ bool c_impact::is_managing_effect() const
 bool c_impact::recently_played_impulse_effect() const
 {
 	return m_last_collision_effect_game_time != NONE && game_time_get() - m_last_collision_effect_game_time <= game_seconds_to_ticks_round(g_minimum_time_between_collision_effects);
+}
+
+void impact_delete(long impact_datum_index)
+{
+	c_impact *impact = impact_get(impact_datum_index);
+	c_havok_component *havok_component = havok_component_get(impact->m_havok_component_index_a);
+
+	match_assert(THIS_FILE, 293, impact_has_valid_reference_count(impact_datum_index));
+
+	if (impact->m_score_sorted_order != NONE)
+	{
+		match_assert(THIS_FILE, 297, IN_RANGE(impact->m_score_sorted_order, 0, c_impact::k_maximum_impact_count-1));
+		g_impact_globals.sorted_indexes[impact->m_score_sorted_order] = NONE;
+	}
+
+	impact->halt_managed_effects(true, true);
+
+	if (impact->get_reference_count() != 0)
+	{
+		if (impact->get_vehicle_friction_point_index() != NONE)
+		{
+			impact->remove_reference(impact_datum_index);
+		}
+		else
+		{
+			for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+			{
+				c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
+				if (contact_point->get_impact_datum_index() == impact_datum_index)
+				{
+					impact->remove_reference(impact_datum_index);
+					contact_point->set_impact_datum_index(NONE);
+				}
+			}
+
+			for (long constraint_index = 0; constraint_index < havok_component->get_constraint_count(); constraint_index++)
+			{
+				if (havok_component->get_constraint_impact_datum_index(constraint_index) == impact_datum_index)
+				{
+					impact->remove_reference(impact_datum_index);
+					havok_component->set_constraint_impact_datum_index(constraint_index, NONE);
+				}
+			}
+		}
+	}
+
+	match_assert(THIS_FILE, 334, impact_has_valid_reference_count(impact_datum_index));
+	match_assert(THIS_FILE, 335, impact->get_reference_count()==0);
+
+	havok_component->remove_impact(impact_datum_index);
+	datum_delete(g_impact_data, impact_datum_index);
+}
+
+void impacts_update()
+{
+	if (g_havok_skip_game_state_procs)
+	{
+		return;
+	}
+
+	profile_enter(L"impacts");
+
+	impacts_create_orphaned_impacts();
+
+	c_data_iterator<c_impact> iterator;
+	iterator.begin(g_impact_data);
+	while (iterator.next())
+	{
+		c_impact *impact = iterator.get_datum();
+		c_havok_component *havok_component_a = havok_component_get(impact->get_havok_component_index_a());
+		/* the original has this assignment */
+		havok_component_a = havok_component_a;
+		bool delete_impact = false;
+
+		match_assert(THIS_FILE, 452, impact_has_valid_reference_count(iterator.get_index()));
+
+		if (impact->get_reference_count() != 0 && havok_component_a->is_active())
+		{
+			impact->m_ticks_unreferenced = 0;
+			impact->update(iterator.get_index());
+		}
+		else
+		{
+			impact->m_ticks_unreferenced = MIN(impact->m_ticks_unreferenced + 1, CHAR_MAX - 1);
+			delete_impact = !impact->is_managing_effect() && !impact->recently_played_impulse_effect() || game_ticks_to_seconds(impact->m_ticks_unreferenced) >= g_impact_maximum_time_unreferenced;
+		}
+
+		if (delete_impact)
+		{
+			match_assert(THIS_FILE, 468, impact->get_reference_count()==0 || !havok_component_a->is_active());
+			impact_delete(iterator.get_index());
+		}
+		else
+		{
+			impact->update_score();
+		}
+	}
+
+	impacts_merge();
+	impacts_quicksort();
+
+	profile_exit();
+}
+
+void impacts_create_constraint_impacts_for_havok_component(long havok_component_index)
+{
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+
+	if (havok_component->is_physics_model_havok_component() && havok_component->is_active())
+	{
+		object_datum *object = object_get(havok_component->get_object_index());
+		object_definition *object_definition = object_definition_get(object->definition_index);
+		s_model_definition *model = model_definition_get(object_definition->object.model.index);
+		s_physics_model_definition *physics_model = physics_model_definition_get(model->physics_model.index);
+
+		for (long constraint_index = 0; constraint_index < havok_component->get_constraint_count(); constraint_index++)
+		{
+			if (havok_component->get_constraint_impact_datum_index(constraint_index) == NONE)
+			{
+				s_physics_model_constraint_reference reference = havok_component->get_physics_model_constraint_reference(constraint_index);
+				s_physics_model_constraint_bodies *bodies = physics_model_constraint_reference_get_constraint_bodies(physics_model, &reference);
+
+				if (bodies->node_edge_index != NONE)
+				{
+					s_physics_model_node_constraint_edge *edge = TAG_BLOCK_GET_ELEMENT(&physics_model->node_constraint_edges, bodies->node_edge_index, s_physics_model_node_constraint_edge);
+					bool plays_effects = true;
+
+					for (long edge_constraint_index = 0; edge_constraint_index < edge->constraint_references.count; edge_constraint_index++)
+					{
+						s_physics_model_node_constraint_edge_constraint *constraint_edge_constraint = TAG_BLOCK_GET_ELEMENT(&edge->constraint_references, edge_constraint_index, s_physics_model_node_constraint_edge_constraint);
+						if (constraint_edge_constraint->constraint_reference.constraint_type == reference.constraint_type && constraint_edge_constraint->constraint_reference.constraint_type_index == reference.constraint_type_index)
+						{
+							if (TEST_BIT(constraint_edge_constraint->flags, _physics_model_rigid_body_constraint_edge_constraint_does_not_generate_impacts_bit))
+							{
+								plays_effects = false;
+							}
+							break;
+						}
+					}
+
+					if (plays_effects)
+					{
+						c_impact::s_contact_description contact_description;
+						long impact_datum_index;
+						long rigid_body_index_a;
+						long rigid_body_index_b;
+						real_matrix4x3 matrix;
+
+						havok_component->get_constraint_rigid_bodies(constraint_index, &rigid_body_index_a, &rigid_body_index_b);
+						havok_component->get_rigid_body_transform(rigid_body_index_a, &matrix);
+
+						c_impact::initialize_contact_description(&contact_description, false, havok_component_index, rigid_body_index_a, edge->runtime_material_type_a, rigid_body_index_b != NONE ? havok_component_index : NONE, rigid_body_index_b, edge->runtime_material_type_b, &matrix.position, &matrix.forward, NONE, &reference);
+
+						impact_datum_index = havok_component->find_impact_which_includes_contact(&contact_description, false);
+						if (impact_datum_index == NONE)
+						{
+							c_impact::e_states const state = c_impact::_state_contact;
+							real score = c_impact::calculate_score(&contact_description.world_space_position, state) * g_orphaned_impacts_score_scale;
+
+							match_assert(THIS_FILE, 561, impact_datum_index==NONE);
+
+							if (havok_component->make_space_for_new_impact(score, NONE))
+							{
+								impact_datum_index = impact_new(&contact_description, state);
+								havok_component->add_impact(impact_datum_index);
+							}
+						}
+						else
+						{
+							match_assert(THIS_FILE, 572, impact_datum_index == NONE || impact_has_valid_reference_count(impact_datum_index));
+						}
+
+						if (impact_datum_index != NONE)
+						{
+							c_impact *impact = impact_get(impact_datum_index);
+
+							match_assert(THIS_FILE, 579, impact_has_valid_reference_count(impact_datum_index));
+							match_assert(THIS_FILE, 580, havok_component->get_constraint_impact_datum_index(constraint_index)==NONE);
+
+							havok_component->set_constraint_impact_datum_index(constraint_index, impact_datum_index);
+							impact->add_reference(impact_datum_index);
+
+							match_assert(THIS_FILE, 585, impact_has_valid_reference_count(impact_datum_index));
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+static void impacts_create_orphaned_impacts()
+{
+	long havok_components_updated = 0;
+
+	if (!g_impact_globals.havok_component_iterator.next())
+	{
+		g_impact_globals.havok_component_iterator.begin(g_havok_component_data);
+	}
+
+	while (g_impact_globals.havok_component_iterator.next())
+	{
+		c_havok_component *havok_component = g_impact_globals.havok_component_iterator.get_datum();
+
+		if (havok_component->is_active() && havok_component->get_impact_count() < k_maximum_impacts_per_havok_component)
+		{
+			for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+			{
+				c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
+				if (contact_point->get_impact_datum_index() == NONE)
+				{
+					c_impact::s_contact_description contact_description;
+					c_havok_component *havok_component_b = contact_point->get_contact_havok_component_index() != NONE ? havok_component_get(contact_point->get_contact_havok_component_index()) : NULL;
+					long impact_datum_index = NONE;
+
+					c_impact::initialize_contact_description(&contact_description, false, g_impact_globals.havok_component_iterator.get_index(), contact_point->get_rigid_body_index_a(), contact_point->get_global_material_type_a(), contact_point->get_contact_havok_component_index(), contact_point->get_rigid_body_index_b(), contact_point->get_global_material_type_b(), contact_point->get_position(), contact_point->get_normal(), NONE, NULL);
+
+					impact_datum_index = havok_component->find_impact_which_includes_contact(&contact_description, true);
+					if (impact_datum_index == NONE && (havok_component_b == NULL || havok_component_b->find_impact_which_includes_contact(&contact_description, false) == NONE) && c_impact::passes_the_biped_test(contact_description.havok_component_index_a, contact_description.havok_component_index_b, &contact_description.world_space_position, &contact_description.normal))
+					{
+						c_impact::e_states const state = c_impact::_state_contact;
+						real score = c_impact::calculate_score(&contact_description.world_space_position, state) * g_orphaned_impacts_score_scale;
+
+						match_assert(THIS_FILE, 644, impact_datum_index == NONE);
+						match_assert(THIS_FILE, 645, havok_component_b == NULL || havok_component_b->find_impact_which_includes_contact(&contact_description, false) == NONE);
+
+						if (havok_component->make_space_for_new_impact(score, contact_point->get_rigid_body_index_a()))
+						{
+							impact_datum_index = impact_new(&contact_description, state);
+							havok_component->add_impact(impact_datum_index);
+						}
+					}
+					else
+					{
+						match_assert(THIS_FILE, 656, impact_datum_index == NONE || impact_has_valid_reference_count(impact_datum_index));
+					}
+
+					if (impact_datum_index != NONE)
+					{
+						c_impact *impact = impact_get(impact_datum_index);
+
+						match_assert(THIS_FILE, 663, impact_has_valid_reference_count(impact_datum_index));
+						match_assert(THIS_FILE, 665, contact_point->get_impact_datum_index() == NONE);
+
+						contact_point->set_impact_datum_index(impact_datum_index);
+						impact->add_reference(impact_datum_index);
+
+						match_assert(THIS_FILE, 669, impact_has_valid_reference_count(impact_datum_index));
+					}
+				}
+			}
+		}
+
+		impacts_create_constraint_impacts_for_havok_component(g_impact_globals.havok_component_iterator.get_index());
+
+		havok_components_updated++;
+		if (havok_components_updated > k_maximum_havok_components_per_update)
+		{
+			break;
+		}
+	}
+}
+
+static void impacts_merge()
+{
+	c_data_iterator<c_impact> iterator;
+	iterator.begin(g_impact_data);
+	while (iterator.next())
+	{
+		c_impact *impact = iterator.get_datum();
+		c_havok_component *havok_component = havok_component_get(impact->get_havok_component_index_a());
+		bool const impact_has_effect = impact->is_managing_effect();
+		bool needs_update = false;
+
+		match_assert(THIS_FILE, 701, impact_has_valid_reference_count(iterator.get_index()));
+
+		for (long impact_index = 0; impact_index < havok_component->get_impact_count(); impact_index++)
+		{
+			long impact_datum_index = havok_component->get_impact_datum_index(impact_index);
+			if (impact_datum_index != iterator.get_index())
+			{
+				c_impact *impact_test = impact_get(impact_datum_index);
+				bool const test_impact_has_effect = impact_test->is_managing_effect();
+
+				if (impact_test->get_reference_count() != 0)
+				{
+					if (distance_squared3d(impact->get_world_space_position(), impact_test->get_world_space_position()) < g_maximum_impacts_merging_radius * g_maximum_impacts_merging_radius &&
+						(impact_has_effect && !test_impact_has_effect || impact_has_effect == test_impact_has_effect))
+					{
+						bool test_needs_update = false;
+
+						match_assert(THIS_FILE, 719, impact_test->get_havok_component_index_a() == impact->get_havok_component_index_a());
+
+						for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+						{
+							c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
+							if (contact_point->get_impact_datum_index() == impact_datum_index)
+							{
+								c_impact::s_contact_description contact_description;
+								c_impact::initialize_contact_description(&contact_description, false, impact_test->get_havok_component_index_a(), contact_point->get_rigid_body_index_a(), impact_test->get_global_material_index_a(), impact_test->get_havok_component_index_b(), contact_point->get_rigid_body_index_b(), impact_test->get_global_material_index_b(), contact_point->get_position(), contact_point->get_normal(), NONE, NULL);
+
+								if (impact->includes_point(&contact_description, true))
+								{
+									match_assert(THIS_FILE, 745, impact_get(contact_point->get_impact_datum_index()) == impact_test);
+
+									impact_test->remove_reference(impact_datum_index);
+									impact->add_reference(impact_datum_index);
+									contact_point->set_impact_datum_index(iterator.get_index());
+									needs_update = true;
+									test_needs_update = true;
+
+									match_assert(THIS_FILE, 752, impact_has_valid_reference_count(iterator.get_index()));
+									match_assert(THIS_FILE, 753, impact_has_valid_reference_count(impact_datum_index));
+								}
+							}
+						}
+
+						if (test_needs_update && impact_test->get_reference_count() != 0)
+						{
+							match_assert(THIS_FILE, 760, impact_has_valid_reference_count(impact_datum_index));
+							impact_test->update(impact_datum_index);
+						}
+					}
+				}
+			}
+		}
+
+		if (needs_update)
+		{
+			match_assert(THIS_FILE, 769, impact->get_reference_count()!=0);
+			match_assert(THIS_FILE, 770, impact_has_valid_reference_count(iterator.get_index()));
+			impact->update(iterator.get_index());
+		}
+
+		match_assert(THIS_FILE, 774, impact_has_valid_reference_count(iterator.get_index()));
+	}
 }
 
 void impacts_quicksort()
@@ -426,7 +783,7 @@ long c_impact::get_reference_count() const
 	return m_reference_count;
 }
 
-__declspec(noinline) void c_impact::add_reference(long impact_datum_index)
+void c_impact::add_reference(long impact_datum_index)
 {
 	match_assert(THIS_FILE, 1219, m_reference_count >= 0);
 	m_reference_count++;
@@ -557,7 +914,7 @@ long impact_new(c_impact::s_contact_description const *contact_description, c_im
 	return impact_index;
 }
 
-__declspec(noinline) bool c_impact::passes_the_biped_test(long havok_component_index_a, long havok_component_index_b, real_point3d const *position, real_vector3d const *normal)
+bool c_impact::passes_the_biped_test(long havok_component_index_a, long havok_component_index_b, real_point3d const *position, real_vector3d const *normal)
 {
 	bool const a_is_biped = havok_component_index_a != NONE && TEST_BIT(_object_mask_biped, object_get_type(havok_component_get(havok_component_index_a)->get_object_index()));
 	bool const b_is_biped = havok_component_index_b != NONE && TEST_BIT(_object_mask_biped, object_get_type(havok_component_get(havok_component_index_b)->get_object_index()));
@@ -577,7 +934,7 @@ __declspec(noinline) bool c_impact::passes_the_biped_test(long havok_component_i
 	return a_passes && b_passes;
 }
 
-__declspec(noinline) void c_impact::update_rigid_body_space_positions(real_point3d const *world_space_position, long rigid_body_index_a, long rigid_body_index_b)
+void c_impact::update_rigid_body_space_positions(real_point3d const *world_space_position, long rigid_body_index_a, long rigid_body_index_b)
 {
 	match_assert(THIS_FILE, 1579, world_space_position != NULL);
 
@@ -883,7 +1240,7 @@ void c_impact::update_looping_sound(s_sound_location *sound_source, real *scale)
 	{
 		object_marker marker;
 
-		if (object_get_markers_by_string_id(havok_component_a->get_object_index(), static_cast<string_id>(0x060005C9) /* bumper */, &marker, 1) == 1)
+		if (object_get_markers_by_string_id(havok_component_a->get_object_index(), _string_id_bumper, &marker, 1) == 1)
 		{
 			sound_source->position = marker.matrix.position;
 		}
@@ -1206,7 +1563,7 @@ bool c_impact::get_vehicle_friction_point_sound_only() const
 	return m_vehicle_friction_point_sound_only;
 }
 
-__declspec(noinline) void c_impact::remove_reference(long impact_datum_index)
+void c_impact::remove_reference(long impact_datum_index)
 {
 	match_assert(THIS_FILE, 1229, m_reference_count > 0);
 	match_assert(THIS_FILE, 1230, impact_get(impact_datum_index)==this);
@@ -1329,7 +1686,7 @@ void c_impact::update_effects(long impact_datum_index, long rigid_body_index_a, 
 		long impulse_effect_index_b = NONE;
 		s_effect_vector effect_vectors[1];
 
-		effect_vectors[0].name = static_cast<string_id>(0x06000239) /* impact */;
+		effect_vectors[0].name = _string_id_impact;
 		effect_vectors[0].position = *get_world_space_position();
 		effect_vectors[0].forward = *get_normal();
 
@@ -1556,6 +1913,32 @@ void c_impact::update_effects(long impact_datum_index, long rigid_body_index_a, 
 	m_queued_collision = false;
 }
 
+static bool impact_has_valid_reference_count(long impact_datum_index)
+{
+	c_impact *impact = impact_get(impact_datum_index);
+	c_havok_component *havok_component_a = havok_component_get(impact->get_havok_component_index_a());
+	long impact_count = 0;
+
+	for (long contact_point_index = 0; contact_point_index < havok_component_a->get_contact_point_count(); contact_point_index++)
+	{
+		c_havok_contact_point *havok_contact_point = havok_component_a->get_contact_point(contact_point_index);
+		if (havok_contact_point->get_impact_datum_index() == impact_datum_index)
+		{
+			impact_count++;
+		}
+	}
+
+	for (long constraint_index = 0; constraint_index < havok_component_a->get_constraint_count(); constraint_index++)
+	{
+		if (havok_component_a->get_constraint_impact_datum_index(constraint_index) == impact_datum_index)
+		{
+			impact_count++;
+		}
+	}
+
+	return impact->get_vehicle_friction_point_index() != NONE && (impact_count == 0 || impact_count == 1) || impact_count == impact->get_reference_count();
+}
+
 static e_impact_sound_scale_type get_impact_sound_scale_type(long friction_point_index, long havok_component_index_a, long havok_component_index_b)
 {
 	e_impact_sound_scale_type impact_sound_scale_type = _impact_sound_scale_type_default;
@@ -1677,6 +2060,206 @@ static real get_impact_minimum_collision_pre_simulation_angular_velocity_magnitu
 	return scale;
 }
 
+void c_impact::update(long impact_datum_index)
+{
+	c_havok_component *havok_component = havok_component_get(m_havok_component_index_a);
+	long rigid_body_index_a;
+	long rigid_body_index_b;
+
+	match_assert(THIS_FILE, 1780, impact_get(impact_datum_index)==this);
+
+	calculate_rigid_body_indexes(impact_datum_index, &rigid_body_index_a, &rigid_body_index_b);
+
+	if (m_vehicle_friction_point_index != NONE)
+	{
+		update_state(impact_datum_index, rigid_body_index_a, rigid_body_index_b);
+		update_effects(impact_datum_index, rigid_body_index_a, rigid_body_index_b);
+	}
+	else
+	{
+		real_matrix4x3 rigid_body_transform;
+
+		havok_component->get_rigid_body_transform(rigid_body_index_a, &rigid_body_transform);
+		matrix4x3_transform_point(&rigid_body_transform, &m_rigid_body_space_position_a, &m_world_space_position);
+
+		if (is_between_pair_of_dynamic_rigid_bodies())
+		{
+			c_havok_component *havok_component_b = havok_component_get(get_havok_component_index_b());
+			real_point3d world_space_position_b;
+			real_vector3d distance_vector;
+
+			havok_component_b->get_rigid_body_transform(rigid_body_index_b, &rigid_body_transform);
+			matrix4x3_transform_point(&rigid_body_transform, &m_rigid_body_space_position_b, &world_space_position_b);
+
+			vector_from_points3d(&m_world_space_position, &world_space_position_b, &distance_vector);
+			point_from_line3d(&m_world_space_position, &distance_vector, 0.5f, &m_world_space_position);
+		}
+
+		real_vector3d normal_sum = *global_zero_vector3d;
+		long verify_reference_count = 0;
+
+		m_grinding_magnitude = 0.0f;
+		m_collision_magnitude = 0.0f;
+
+		real_point3d average_position = *global_origin3d;
+
+		if (m_constraint_reference.constraint_type != NONE)
+		{
+			for (long constraint_index = 0; constraint_index < havok_component->get_constraint_count(); constraint_index++)
+			{
+				if (havok_component->get_constraint_impact_datum_index(constraint_index) == impact_datum_index)
+				{
+					verify_reference_count++;
+				}
+			}
+		}
+		else
+		{
+			real mass_scale = 1.0f;
+
+			if (is_between_pair_of_dynamic_rigid_bodies() && get_reference_count() != 0)
+			{
+				c_havok_component *havok_component_b = havok_component_get(get_havok_component_index_b());
+				long local_rigid_body_index_a;
+				long local_rigid_body_index_b;
+
+				calculate_rigid_body_indexes(impact_datum_index, &local_rigid_body_index_a, &local_rigid_body_index_b);
+
+				real const mass_a = havok_component->get_rigid_body_mass(local_rigid_body_index_a);
+				real const mass_b = havok_component_b->get_rigid_body_mass(local_rigid_body_index_b);
+
+				if (mass_b < mass_a)
+				{
+					mass_scale = mass_a / mass_b;
+				}
+			}
+
+			for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+			{
+				c_havok_contact_point *havok_contact_point = havok_component->get_contact_point(contact_point_index);
+				if (havok_contact_point->get_impact_datum_index() == impact_datum_index)
+				{
+					real distance_squared;
+
+					if (included_in_impact_space(&m_world_space_position, &m_normal, havok_contact_point->get_position(), havok_contact_point->get_normal(), &distance_squared))
+					{
+						match_assert(THIS_FILE, 1904, havok_contact_point->get_instantaneous_acceleration_applied()>= 0);
+
+						m_collision_magnitude = _tmpl_MAX<real>(havok_contact_point->get_instantaneous_acceleration_applied() * mass_scale, m_collision_magnitude);
+						add_vectors3d(havok_contact_point->get_normal(), &normal_sum, &normal_sum);
+						add_vectors3d((real_vector3d *)&average_position, (real_vector3d const *)havok_contact_point->get_position(), (real_vector3d *)&average_position);
+						verify_reference_count++;
+					}
+					else
+					{
+						match_assert(THIS_FILE, 1913, impact_has_valid_reference_count(impact_datum_index));
+
+						remove_reference(impact_datum_index);
+						havok_contact_point->set_impact_datum_index(NONE);
+
+						match_assert(THIS_FILE, 1916, impact_has_valid_reference_count(impact_datum_index));
+					}
+				}
+			}
+
+			if (havok_component->is_last_velocity_clipping_active())
+			{
+				m_collision_magnitude += havok_component->get_last_velocity_clipped_change_in_speed();
+			}
+		}
+
+		match_assert(THIS_FILE, 1927, verify_reference_count==get_reference_count());
+
+		if (get_reference_count() != 0)
+		{
+			real_vector3d velocity_at_collision_point_a;
+			real_vector3d velocity_at_collision_point_b;
+
+			m_normal = normal_sum;
+			normalize3d_with_default(&m_normal, global_up3d);
+
+			match_assert(THIS_FILE, 1938, !realcmp(magnitude_squared3d(&m_normal), 0.0f));
+
+			havok_component->get_rigid_body_linear_velocity_at_point(rigid_body_index_a, &velocity_at_collision_point_a, &m_world_space_position);
+
+			if (is_between_pair_of_dynamic_rigid_bodies())
+			{
+				c_havok_component *havok_component_b = havok_component_get(get_havok_component_index_b());
+
+				havok_component_b->get_rigid_body_linear_velocity_at_point(rigid_body_index_b, &velocity_at_collision_point_b, &m_world_space_position);
+				real_vector3d velocity_at_collison_point;
+				subtract_vectors3d(&velocity_at_collision_point_a, &velocity_at_collision_point_b, &velocity_at_collison_point);
+			}
+
+			if (m_constraint_reference.constraint_type == NONE)
+			{
+				real_vector3d velocity_at_impact;
+
+				havok_component->get_rigid_body_linear_velocity_at_point(rigid_body_index_a, &velocity_at_impact, &m_world_space_position);
+
+				if (is_between_pair_of_dynamic_rigid_bodies())
+				{
+					c_havok_component *havok_component_b = havok_component_get(get_havok_component_index_b());
+					real_vector3d surface_velocity;
+
+					havok_component_b->get_rigid_body_linear_velocity_at_point(rigid_body_index_b, &surface_velocity, &m_world_space_position);
+					subtract_vectors3d(&velocity_at_impact, &surface_velocity, &velocity_at_impact);
+				}
+
+				real const velocity_dot_normal = dot_product3d(&velocity_at_impact, &m_normal);
+				real_vector3d velocity_normal_component;
+
+				scale_vector3d(&m_normal, velocity_dot_normal, &velocity_normal_component);
+				subtract_vectors3d(&velocity_at_impact, &velocity_normal_component, &m_effect_direction);
+
+				m_grinding_magnitude = normalize3d(&m_effect_direction);
+				if (m_grinding_magnitude == 0.0f)
+				{
+					m_effect_direction = *global_up3d;
+				}
+			}
+
+			scale_vector3d((real_vector3d *)&average_position, 1.0f / get_reference_count(), (real_vector3d *)&average_position);
+			m_world_space_position = average_position;
+			update_rigid_body_space_positions(&m_world_space_position, rigid_body_index_a, rigid_body_index_b);
+
+			{
+				real_vector3d net_linear_velocity = *havok_component->get_rigid_body_pre_simulation_linear_velocity(rigid_body_index_a);
+
+				if (m_havok_component_index_b != NONE)
+				{
+					real_vector3d const *velocity_b = havok_component_get(m_havok_component_index_b)->get_rigid_body_pre_simulation_linear_velocity(rigid_body_index_b);
+					net_linear_velocity.i -= velocity_b->i;
+					net_linear_velocity.j -= velocity_b->j;
+					net_linear_velocity.k -= velocity_b->k;
+				}
+
+				real const current_pre_simulation_linear_velocity_squared_magnitude = magnitude_squared3d(&net_linear_velocity);
+				long const k_maximum_last_pre_simulation_age = 3;
+
+				if (m_last_pre_simulation_velocity_squared_age >= k_maximum_last_pre_simulation_age)
+				{
+					m_last_pre_simulation_velocity_squared_maximum = 0.0f;
+					m_last_pre_simulation_velocity_squared_age = 0;
+				}
+
+				if (current_pre_simulation_linear_velocity_squared_magnitude > m_last_pre_simulation_velocity_squared_maximum)
+				{
+					m_last_pre_simulation_velocity_squared_maximum = current_pre_simulation_linear_velocity_squared_magnitude;
+					m_last_pre_simulation_velocity_squared_age = 0;
+				}
+
+				m_last_pre_simulation_velocity_squared_age++;
+			}
+
+			match_assert(THIS_FILE, 2018, impact_has_valid_reference_count(impact_datum_index));
+
+			update_state(impact_datum_index, rigid_body_index_a, rigid_body_index_b);
+			update_effects(impact_datum_index, rigid_body_index_a, rigid_body_index_b);
+		}
+	}
+}
+
 void c_impact::update_state(long impact_datum_index, long rigid_body_index_a, long rigid_body_index_b)
 {
 	match_assert(THIS_FILE, 2030, IN_RANGE(m_state, 0, k_state_count-1));
@@ -1688,14 +2271,16 @@ void c_impact::update_state(long impact_datum_index, long rigid_body_index_a, lo
 	real const minimum_collision_magnitude = get_impact_minimum_collision_magnitude(impact_sound_scale_type);
 	real const minimum_collision_pre_simulation_linear_velocity_magnitude = get_impact_minimum_collision_pre_simulation_linear_velocity_magnitude(impact_sound_scale_type);
 	real const minimum_collision_pre_simulation_angular_velocity_magnitude = get_impact_minimum_collision_pre_simulation_angular_velocity_magnitude(impact_sound_scale_type);
-	real_vector3d net_angular_velocity;
 	real const pre_simulation_linear_velocity_squared_magnitude = m_last_pre_simulation_velocity_squared_maximum;
 	real collision_scale = 0.0f;
 
-	net_angular_velocity = *havok_component_a->get_rigid_body_pre_simulation_angular_velocity(rigid_body_index_a);
+	real_vector3d net_angular_velocity = *havok_component_a->get_rigid_body_pre_simulation_angular_velocity(rigid_body_index_a);
 	if (m_havok_component_index_b != NONE)
 	{
-		subtract_vectors3d(&net_angular_velocity, havok_component_get(m_havok_component_index_b)->get_rigid_body_pre_simulation_angular_velocity(rigid_body_index_b), &net_angular_velocity);
+		real_vector3d const *velocity_b = havok_component_get(m_havok_component_index_b)->get_rigid_body_pre_simulation_angular_velocity(rigid_body_index_b);
+		net_angular_velocity.i = net_angular_velocity.i - velocity_b->i;
+		net_angular_velocity.j = net_angular_velocity.j - velocity_b->j;
+		net_angular_velocity.k = net_angular_velocity.k - velocity_b->k;
 	}
 
 	real const pre_simulation_angular_velocity_squared_magnitude = magnitude_squared3d(&net_angular_velocity);
@@ -1777,7 +2362,9 @@ void c_impact::update_state(long impact_datum_index, long rigid_body_index_a, lo
 				real_vector3d linear_velocity_b;
 
 				havok_component_b->get_rigid_body_linear_velocity(rigid_body_index_b, &linear_velocity_b);
-				subtract_vectors3d(&linear_velocity, &linear_velocity_b, &linear_velocity);
+				linear_velocity.i = linear_velocity.i - linear_velocity_b.i;
+				linear_velocity.j = linear_velocity.j - linear_velocity_b.j;
+				linear_velocity.k = linear_velocity.k - linear_velocity_b.k;
 			}
 
 			real const velocity_magnitude = magnitude3d(&linear_velocity);

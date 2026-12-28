@@ -85,6 +85,12 @@ bool transparent_plane_hash_table_compare_function(void const *key_a, void const
 static s_rasterizer_transparent_globals rasterizer_transparent_globals;
 static c_hash_table<real_plane3d, s_transparent_plane> transparent_plane_hash_table;
 
+/* nothing calls the members below, all uses of them are inlined */
+template bool c_hash_table<real_plane3d, s_transparent_plane>::add(s_transparent_plane const *, real_plane3d const *);
+template bool c_hash_table<real_plane3d, s_transparent_plane>::created();
+template s_transparent_plane const *c_hash_table<real_plane3d, s_transparent_plane>::find(s_transparent_plane const *, real_plane3d *);
+template void c_hash_table<real_plane3d, s_transparent_plane>::reset();
+
 /* ---------- code */
 
 bool rasterizer_transparent_geometry_initialize(void)

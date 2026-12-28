@@ -35,6 +35,7 @@ public:
 	virtual void player_activated(long player_index) const;
 	virtual void player_changed_indices(long player_old_index, long player_new_index) const;
 	virtual void game_starting() const;
+	virtual void update() const;
 	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
 	virtual bool test_flag(long flag) const;
 	virtual long get_simulation_entity_type() const;
@@ -44,12 +45,16 @@ public:
 	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
 
 private:
-	mutable bool m_unknown8;
+	mutable bool m_waiting_for_players_ended;        /* the name is a guess */
 };
 
 /* ---------- prototypes */
 
 void update_speed_for_score(long dead_player_index, long killing_player_index);
+bool game_engine_unknown_180c9d050(void);
+bool game_engine_round_just_started(void);
+short game_engine_get_side_count(void);
+long shell_launch_option(void);
 
 /* ---------- globals */
 
@@ -75,6 +80,36 @@ void c_slayer_engine::player_activated(long player_index) const
 		game_engine_initialize_event(_game_engine_event_type_slayer, _game_engine_slayer_event_game_start, &event_data);
 		event_data.audience_player_index = player_index;
 		game_engine_send_event(&event_data);
+	}
+}
+
+void c_slayer_engine::update() const
+{
+	c_game_engine::update();
+
+	if (game_is_authoritative() && game_engine_unknown_180c9d050())
+	{
+		bool round_just_started = game_engine_round_just_started();
+		bool enough_sides = game_engine_get_side_count() >= shell_launch_option();
+
+		if (enough_sides && round_just_started)
+		{
+			m_waiting_for_players_ended = true;
+		}
+		else if (!m_waiting_for_players_ended && !round_just_started && enough_sides)
+		{
+			if (game_engine_get_statborg() != NULL)
+			{
+				game_engine_get_statborg()->stats_reset_for_round_switch();
+				game_engine_get_statborg()->stats_pause();
+			}
+
+			s_game_engine_event_data event_data;
+
+			game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_pre_game_over, &event_data);
+			game_engine_send_event(&event_data);
+			m_waiting_for_players_ended = true;
+		}
 	}
 }
 
@@ -281,7 +316,7 @@ bool c_slayer_engine::initialize_for_new_map() const
 	slayer_globals = &game_engine_globals->slayer_globals;
 	memset(slayer_globals, 0, sizeof(s_slayer_globals));
 
-	m_unknown8 = false;
+	m_waiting_for_players_ended = false;
 	return true;
 }
 

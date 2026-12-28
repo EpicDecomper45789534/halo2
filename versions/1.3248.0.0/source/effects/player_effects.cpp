@@ -457,6 +457,37 @@ void scripted_player_effect_screen_fade_out(real red, real green, real blue, sho
 	player_effect_globals->screen_fade.start_time = game_time_get();
 }
 
+/* fades to black if the screen has a bright color now; the name is ours */
+void scripted_player_effect_screen_fade_out_from_color(short hs_ticks)
+{
+	if (!player_effect_globals->screen_fade.fading_out)
+	{
+		if (screen_fade_color.red != 0.0f && screen_fade_color.green != 0.0f && screen_fade_color.blue != 0.0f)
+		{
+			scripted_player_effect_screen_fade_out(0.0f, 0.0f, 0.0f, hs_ticks);
+		}
+	}
+}
+
+/* cuts to black when a fade to white is over; the name is ours */
+void scripted_player_effect_screen_fade_out_from_white(void)
+{
+	bool const fading_out = player_effect_globals->screen_fade.fading_out && player_effect_globals->screen_fade.ticks != NONE;
+	bool const white = screen_fade_color.red == 1.0f && screen_fade_color.green == 1.0f && screen_fade_color.blue == 1.0f;
+	bool const over = game_time_get() - player_effect_globals->screen_fade.start_time > player_effect_globals->screen_fade.ticks;
+
+	if (fading_out && white && over)
+	{
+		scripted_player_effect_screen_fade_out(0.0f, 0.0f, 0.0f, 0);
+	}
+}
+
+/* the name is ours */
+void set_screen_fade_forced_to_black(bool forced_to_black)
+{
+	screen_fade_forced_to_black = forced_to_black;
+}
+
 void player_effect_clear_initial_screen_fade(void)
 {
 	screen_fade_is_initial = false;

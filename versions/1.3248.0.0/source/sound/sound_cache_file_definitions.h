@@ -238,7 +238,14 @@ struct s_sound_definition_scale_modifiers
 };
 
 struct s_platform_sound_playback_definition { byte data[0x34]; };
-struct s_sound_reflection_parameters { byte data[16]; };
+/* the names of the members are ours */
+struct s_sound_reflection_parameters
+{
+	long environment_reflection_type;
+	unsigned long sound_group_tag;
+	long sound_definition_index;
+	long delay;
+};
 struct s_remastered_sound_reference { byte data[8]; };
 struct s_sound_permutation_chunk
 {

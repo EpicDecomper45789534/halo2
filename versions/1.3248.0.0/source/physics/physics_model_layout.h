@@ -136,7 +136,13 @@ struct s_physics_model_primitive
 static_assert(sizeof(s_physics_model_primitive) == 0x20);
 
 #define PHYSICS_MODEL_DEFINITIONS_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\physics_model_definitions.h"
-s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape);
+/* The shape of a physics model follows its primitive directly in the tag. */
+inline s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape)
+{
+	s_physics_model_primitive const *primitive = reinterpret_cast<s_physics_model_primitive const *>(shape) - 1;
+	match_assert(PHYSICS_MODEL_DEFINITIONS_H, 836, (dword)address_from_pointer(primitive+1)==(dword)address_from_pointer(shape));
+	return primitive;
+}
 
 enum e_physics_model_phantom_flags
 {

@@ -36,7 +36,7 @@ public:
 	virtual void handle_event(s_achievement_event const *event);
 
 private:
-	long m_count;
+	long m_projectile_index;
 };
 
 class achievement_rex_sword : public achievement_only_for_this_level
@@ -61,9 +61,10 @@ class achievement_hi_ben : public achievement_only_for_this_level
 public:
 	achievement_hi_ben(void);
 	virtual void handle_event(s_achievement_event const *event);
+	static void update_player(long player_index);
 
 private:
-	long m_count;
+	long m_look_start_time;
 };
 
 class achievement_10_minutes : public achievement_base
@@ -126,9 +127,10 @@ public:
 	achievement_why_am_i_here(void);
 	virtual void initialize_for_level(game_options const *options, bool from_scratch);
 	virtual void handle_event(s_achievement_event const *event);
+	static void update_player(long player_index);
 
 private:
-	long m_count;
+	long m_look_start_time;
 };
 
 class achievement_flying_heretic : public achievement_base
@@ -142,9 +144,10 @@ class achievement_e_e_e : public achievement_only_for_this_level
 public:
 	achievement_e_e_e(void);
 	virtual void handle_event(s_achievement_event const *event);
+	static void update_player(long player_index);
 
 private:
-	long m_count;
+	long m_look_start_time;
 };
 
 class achievement_sid_graffiti : public achievement_base
@@ -153,9 +156,10 @@ public:
 	achievement_sid_graffiti(void);
 	virtual void initialize_for_level(game_options const *options, bool from_scratch);
 	virtual void handle_event(s_achievement_event const *event);
+	static void update_player(long player_index);
 
 private:
-	long m_count;
+	long m_look_start_time;
 };
 
 class achievement_smiling_face : public achievement_base
@@ -164,9 +168,10 @@ public:
 	achievement_smiling_face(void);
 	virtual void initialize_for_level(game_options const *options, bool from_scratch);
 	virtual void handle_event(s_achievement_event const *event);
+	static void update_player(long player_index);
 
 private:
-	long m_count;
+	long m_look_start_time;
 };
 
 class achievement_hippo : public achievement_base
@@ -175,9 +180,10 @@ public:
 	achievement_hippo(void);
 	virtual void initialize_for_level(game_options const *options, bool from_scratch);
 	virtual void handle_event(s_achievement_event const *event);
+	static void update_player(long player_index);
 
 private:
-	long m_count;
+	long m_look_start_time;
 };
 
 class achievement_like_peanut_butter_and_chocolate : public achievement_level_complete_with_difficulty
@@ -197,4 +203,23 @@ public:
 struct s_achievement_event_mcc_index : s_achievement_event
 {
 	long index;
+};
+
+struct s_achievement_event_vehicle_entry : s_achievement_event
+{
+	s_achievement_event_vehicle_entry(long vehicle_index, long player_index) :
+		s_achievement_event((e_achievement_event_type)16),
+		vehicle_index(vehicle_index),
+		player_index(player_index)
+	{
+	}
+
+	long vehicle_index;
+	long player_index;
+};
+
+struct s_achievement_event_projectile_attached : s_achievement_event
+{
+	long projectile_index;
+	long parent_index;
 };

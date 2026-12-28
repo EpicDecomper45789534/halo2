@@ -70,6 +70,14 @@ struct s_physics_model_prismatic_constraint
 	real max_friction_force;
 };
 
+enum e_physics_model_rigid_body_constraint_edge_constraint_flag
+{
+	_physics_model_rigid_body_constraint_edge_constraint_is_rigid_bit = 0,
+	_physics_model_rigid_body_constraint_edge_constraint_does_not_generate_impacts_bit,
+
+	k_physics_model_rigid_body_constraint_edge_constraint_flag_count
+};
+
 struct s_physics_model_node_constraint_edge
 {
 	c_global_material_type runtime_material_type_a;

@@ -1826,7 +1826,7 @@ void c_network_squad_list::sort_by_column(s_event_record *event, long column)
 	}
 }
 
-inline void c_network_squad_list::set_active(bool active)
+void c_network_squad_list::set_active(bool active)
 {
 	m_active = active;
 }

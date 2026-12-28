@@ -327,7 +327,7 @@ void objects_process_pending_deletions(void);
 void object_store_frame_interpolation_data(long object_index);
 void object_disconnect_from_map(long object_index);
 void object_reconnect_to_map(long object_index, location const *location);
-void object_render_debug_internal(long object_index);
+static void object_render_debug_internal(long object_index);
 #ifdef DEBUG
 static void cluster_verify_object_payload(long object_index, s_object_cluster_payload const *payload);
 #else
@@ -344,7 +344,7 @@ bool object_function_get_function_value(long object_index, s_object_function_def
 static long object_name_list_lookup(short name_index);
 __declspec(noinline) void object_name_list_delete(long object_index);
 void object_connect_lights_recursive(long object_index, bool disconnect, bool reconnect, bool connect_siblings, bool child_of_unhidden_parent);
-void object_compute_node_matrices_non_recursive(long object_index);
+static void object_compute_node_matrices_non_recursive(long object_index);
 long object_new_from_scenario_internal(e_object_type object_type, long scenario_datum_index, s_scenario_object *scenario_object, tag_block *palette, bool test_simulation_object_placement, bool force_physically_simulated_objects_at_rest);
 bool object_predict(long object_index, bool predict_low);
 void recursive_wake_children_awoken_by_movement(long object_index);
@@ -380,7 +380,7 @@ static void object_name_list_new(long object_index, short name_index);
 static long object_header_new(short size);
 static void object_header_delete(long object_index);
 static bool object_update(long object_index);
-void object_move(long object_index);
+static void object_move(long object_index);
 static void object_respond_to_physics(long object_index);
 static bool object_compute_change_colors(long object_index);
 static real compute_electrical_power(long object_index);
@@ -430,12 +430,12 @@ extern bool g_shell_menu_option_b;
 static s_damage_owner const k_damage_owner_unknown = { NONE, NONE, NONE };
 s_damage_owner const *global_damage_owner_unknown = &k_damage_owner_unknown;
 
-bool debug_objects_bounding_spheres = true;
-bool debug_objects_render_models = true;
-bool debug_objects_collision_models = true;
-bool debug_objects_early_movers = true;
-bool debug_objects_physics_models = true;
-bool debug_objects_sound_spheres = true;
+bool debug_objects_bounding_spheres;
+bool debug_objects_render_models;
+bool debug_objects_collision_models;
+bool debug_objects_early_movers;
+bool debug_objects_physics_models;
+bool debug_objects_sound_spheres;
 
 long debug_last_out_of_memory_dump_game_time;
 void (*g_object_new_callback)(long object_index);
@@ -3167,6 +3167,80 @@ void object_store_frame_interpolation_data(long object_index)
 	}
 }
 
+static void object_move(long object_index)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+	object_datum *object = object_header_get_datum(object_header);
+	long child_object_index;
+	bool bounding_sphere_moved;
+	c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_move);
+
+	if (object->object.havok_component_index != NONE)
+	{
+		profile_enter(L"object_move_respond_to_physics");
+		object_respond_to_physics(object_index);
+		profile_exit();
+	}
+
+	if (!TEST_BIT(_object_mask_machine, object_header->type))
+	{
+		profile_enter(L"object_move_compute_node_matrices");
+		object_compute_node_matrices_non_recursive(object_index);
+		profile_exit();
+	}
+	else if (object->object.havok_component_index != NONE && object->object.physics_flags.test(_object_connected_to_physics_bit))
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+
+		if (havok_component->has_dynamic_rigid_bodies())
+		{
+			c_static_flags<MAXIMUM_NODES_PER_MODEL> simulation_controlled_nodes_bit_vector;
+			long node_matrices_count;
+
+			OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
+			simulation_controlled_nodes_bit_vector.clear_range(node_matrices_count);
+			havok_component->body_slam_object_node_matrices(&simulation_controlled_nodes_bit_vector, 0.0f);
+		}
+	}
+
+	profile_enter(L"object_move_type_move");
+	object_type_move(object_index);
+	profile_exit();
+
+	object->object.physics_flags.set(_object_was_in_local_physics_bit, object->object.physics_flags.test(_object_in_local_physics_bit));
+	object->object.physics_flags.set(_object_in_local_physics_bit, false);
+
+	profile_enter(L"object_move_bounding_sphere");
+	bounding_sphere_moved = object_compute_bounding_sphere(object_index);
+	profile_exit();
+
+	if (TEST_BIT(object_header->flags, _object_header_connected_to_map_bit) && !bounding_sphere_moved)
+	{
+		profile_enter(L"object_move_connect_lights");
+		object_connect_lights(object_index, true, true);
+		profile_exit();
+	}
+
+	child_object_index = object->object.first_child_object_index;
+
+	while (child_object_index != NONE)
+	{
+		object_definition_update_watch_keep_unique.hold();
+		profile_enter(L"object_move_object_move");
+		object_move(child_object_index);
+		profile_exit();
+		object_definition_update_watch_keep_unique.resume();
+
+		child_object_index = object_get(child_object_index)->object.next_object_index;
+	}
+
+	profile_enter(L"object_move_postprocess_matrices");
+	object_postprocess_node_matrices(object_index);
+	profile_exit();
+
+	object_store_frame_interpolation_data(object_index);
+}
+
 static void object_respond_to_physics(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -4194,6 +4268,366 @@ void object_render_debug(long object_index)
 	}
 }
 
+static void object_render_debug_internal(long object_index)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+	object_datum *object = object_get(object_index);
+	object_definition const *object_definition = object_definition_get(object->definition_index);
+	match_assert(THIS_FILE, 8282, object_definition);
+	s_model_definition *model_definition = object_definition->object.model.index != NONE ? model_definition_get(object_definition->object.model.index) : NULL;
+	char debug_object_text[1024];
+
+	debug_object_text[0] = '\0';
+
+	if (debug_objects_indices)
+	{
+		csnzappendf(debug_object_text, sizeof(debug_object_text), "%i (%#x)|n", object_index, object_index);
+	}
+
+	if (debug_objects_garbage)
+	{
+		if (TEST_FLAG(object->object.flags, _object_cannot_be_garbage_bit))
+		{
+			csnzappendf(debug_object_text, sizeof(debug_object_text), "never-garbage|n");
+		}
+		else if (TEST_FLAG(object->object.flags, _object_garbage_bit))
+		{
+			if (game_time_get() < object->object.recycling_time)
+			{
+				csnzappendf(debug_object_text, sizeof(debug_object_text), "garbage in %d|n", object->object.recycling_time - game_time_get());
+			}
+			else
+			{
+				csnzappendf(debug_object_text, sizeof(debug_object_text), "garbage|n");
+			}
+		}
+	}
+
+	if (debug_objects_names)
+	{
+		if (debug_objects_full_names)
+		{
+			csnzappendf(debug_object_text, sizeof(debug_object_text), "%s|n", tag_get_name(object->definition_index));
+		}
+		else
+		{
+			csnzappendf(debug_object_text, sizeof(debug_object_text), "%s|n", tag_name_strip_path(tag_get_name(object->definition_index)));
+		}
+
+		csnzappendf(debug_object_text, sizeof(debug_object_text), "%ld|n", object_index);
+
+		if (object->object.name_index != NONE)
+		{
+			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 8328, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
+
+			csnzappendf(debug_object_text, sizeof(debug_object_text), "%s|n", object_name->name);
+		}
+	}
+
+	if (debug_objects_active_nodes && object_has_animation_manager(object_index))
+	{
+		long ultimate_parent_object_index = object_get_ultimate_parent(object_index);
+		object_header_datum *ultimate_parent_header = object_header_get(ultimate_parent_object_index);
+
+		if (TEST_BIT(ultimate_parent_header->flags, _object_header_requires_motion_bit))
+		{
+			long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+			real_argb_color const *color;
+			char active_node_text[1024];
+
+			match_assert(THIS_FILE, 8344, object_absolute_index>=0 && object_absolute_index<k_maximum_objects_per_map);
+
+			color = global_real_argb_white;
+
+			if (object_node_orientations_frozen(object_index))
+			{
+				color = global_real_argb_blue;
+			}
+			else if (g_object_render_debug_data[object_absolute_index].calls_to_compute_render_only_nodes > 1)
+			{
+				color = global_real_argb_violet;
+			}
+			else if (g_object_render_debug_data[object_absolute_index].calls_to_compute_simulation_nodes > 1)
+			{
+				color = global_real_argb_red;
+			}
+			else if (g_object_render_debug_data[object_absolute_index].calls_to_compute_render_only_nodes > 0)
+			{
+				color = global_real_argb_yellow;
+			}
+
+			csnzprintf(active_node_text, sizeof(active_node_text), "%d: %d/%.3f %d/%.3f",
+				g_object_render_debug_data[object_absolute_index].total_nodes_solved,
+				g_object_render_debug_data[object_absolute_index].calls_to_compute_simulation_nodes,
+				g_object_render_debug_data[object_absolute_index].time_to_compute_simulation_nodes,
+				g_object_render_debug_data[object_absolute_index].calls_to_compute_render_only_nodes,
+				g_object_render_debug_data[object_absolute_index].time_to_compute_render_only_nodes);
+
+			if (debug_objects_animation_times)
+			{
+				long animation_record_count = 0;
+				s_object_instance_animation_record const *animation_records = object_profile_get_object_animation_timing(object_index, &animation_record_count);
+
+				if (animation_record_count > 0 && animation_records != NULL)
+				{
+					for (long animation_record_index = 0; animation_record_index < animation_record_count; animation_record_index++)
+					{
+						s_object_instance_animation_record const *animation_record = &animation_records[animation_record_index];
+
+						csnzappendf(active_node_text, sizeof(active_node_text), "|n%s: %d/%d %d/%.3f",
+							string_id_get_string_const(animation_record->animation_name),
+							animation_record->compression_type,
+							animation_record->data_size,
+							animation_record->node_count,
+							animation_record->weight);
+					}
+				}
+			}
+
+			real_point3d *draw_point = &object_get_node_matrix(object_index, 0)->position;
+			render_debug_string_at_point(draw_point, active_node_text, color);
+		}
+	}
+
+	if (debug_objects_functions)
+	{
+		for (long function_index = 0; function_index < object_definition->object.functions.count; function_index++)
+		{
+			s_object_function_definition *function = TAG_BLOCK_GET_ELEMENT(&object_definition->object.functions, function_index, s_object_function_definition);
+			bool active;
+			real magnitude;
+
+			active = object_get_function_value(object_index, function->import_name, &magnitude);
+			csnzappendf(debug_object_text, sizeof(debug_object_text), "%s: %s %.2f->",
+				string_id_get_string_const(function->import_name),
+				active ? "ON" : "OFF",
+				magnitude);
+
+			active = object_function_get_function_value(object_index, function, &magnitude);
+			csnzappendf(debug_object_text, sizeof(debug_object_text), "%s: %s %.2f\r",
+				string_id_get_string_const(function->export_name),
+				active ? "ON" : "OFF",
+				magnitude);
+		}
+	}
+
+	if (debug_objects_position_velocity)
+	{
+		real_matrix4x3 matrix;
+		real_vector3d velocity;
+
+		object_get_world_matrix(object_index, &matrix);
+		object_get_velocities(object_index, &velocity, NULL);
+
+		render_debug_matrix(true, &matrix, object->object.bounding_sphere_radius);
+		render_debug_vector(true, &matrix.position, &velocity, 1.0f, global_real_argb_yellow);
+	}
+
+	if (debug_objects_origin)
+	{
+		real_point3d origin;
+		real radius_lower = 0.1f;
+		real radius_delta = 0.4f;
+		real seconds = game_ticks_to_seconds((real)game_time_get());
+		real cosine_argument = (seconds * k_2pi) / 3.0f;
+		real pulse = cosf(cosine_argument);
+		real radius = (pulse + 1.0f) * radius_delta * 0.5f + radius_lower;
+
+		object_get_origin(object_index, &origin);
+		render_debug_sphere(true, &origin, radius, global_real_argb_purple);
+	}
+
+	if (debug_objects_root_node)
+	{
+		render_debug_matrix(true, object_get_node_matrix(object_index, 0), object->object.bounding_sphere_radius);
+	}
+
+	if (debug_objects_bounding_spheres)
+	{
+		long parent_object_index = object_get_ultimate_parent(object_index);
+		object_header_datum *parent_object_header = object_header_get(parent_object_index);
+		object_datum *parent_object = object_get(parent_object_index);
+		real_argb_color const *color;
+
+		if (TEST_BIT(parent_object_header->flags, _object_header_active_bit))
+		{
+			if (TEST_BIT(parent_object_header->flags, _object_header_requires_motion_bit))
+			{
+				if (TEST_BIT(object_header->flags, _object_header_awake_bit))
+				{
+					color = global_real_argb_red;
+				}
+				else
+				{
+					color = global_real_argb_orange;
+				}
+			}
+			else
+			{
+				if (TEST_BIT(object_header->flags, _object_header_awake_bit))
+				{
+					color = global_real_argb_yellow;
+				}
+				else
+				{
+					color = global_real_argb_blue;
+				}
+			}
+		}
+		else
+		{
+			if (TEST_FLAG(parent_object->object.flags, _object_outside_of_map_bit))
+			{
+				color = global_real_argb_lightblue;
+			}
+			else
+			{
+				color = global_real_argb_grey;
+			}
+		}
+
+		render_debug_sphere(
+			true,
+			&object->object.bounding_sphere_center,
+			object->object.bounding_sphere_radius > 0.0f ? object->object.bounding_sphere_radius : 0.25f,
+			color);
+		render_debug_point(true, &object->object.attached_bounds_center, 0.1f, color);
+
+		if (object->object.attached_bounds_radius != object->object.bounding_sphere_radius)
+		{
+			render_debug_sphere(true, &object->object.attached_bounds_center, object->object.attached_bounds_radius, color);
+		}
+	}
+
+	if (debug_objects_dynamic_render_bounding_spheres && object_definition->object.dynamic_light_bounding_sphere_radius > 0.0f)
+	{
+		real_point3d center;
+
+		point_from_line3d(&object->object.bounding_sphere_center, (real_vector3d *)&object_definition->object.dynamic_light_bounding_sphere_offset, 1.0f, &center);
+		render_debug_sphere(true, &center, object_definition->object.dynamic_light_bounding_sphere_radius * object->object.scale, global_real_argb_black);
+	}
+
+	if (debug_objects_model_targets && model_definition != NULL)
+	{
+		for (long target_index = 0; target_index < model_definition->targets.count; target_index++)
+		{
+			s_model_target *target = TAG_BLOCK_GET_ELEMENT(&model_definition->targets, target_index, s_model_target);
+			object_marker target_markers[2];
+			long marker_count = object_get_markers_by_string_id(object_index, target->marker_name, target_markers, NUMBEROF(target_markers));
+
+			if (marker_count == 1)
+			{
+				render_debug_vector(true, &target_markers[0].matrix.position, &target_markers[0].matrix.forward, target->size, global_real_argb_darkgreen);
+
+				if (target->cone_angle > _pi - _real_epsilon)
+				{
+					render_debug_sphere(true, &target_markers[0].matrix.position, target->size, global_real_argb_darkgreen);
+				}
+				else
+				{
+					render_debug_cone_outline(
+						true,
+						&target_markers[0].matrix.position,
+						&target_markers[0].matrix.forward,
+						target->size,
+						target->cone_angle,
+						global_real_argb_darkgreen);
+				}
+			}
+			else if (marker_count == 2)
+			{
+				real_vector3d height;
+
+				vector_from_points3d(&target_markers[0].matrix.position, &target_markers[1].matrix.position, &height);
+				render_debug_pill(true, &target_markers[0].matrix.position, &height, target->size, global_real_argb_darkgreen);
+			}
+		}
+	}
+
+	if (debug_objects_collision_models)
+	{
+		collision_model_instance instance;
+
+		if (collision_model_instance_new(&instance, object_index))
+		{
+			render_debug_collision_model(&instance);
+		}
+	}
+
+	if (debug_objects_early_movers && TEST_FLAG(object_definition->object.flags, _object_early_mover_bit))
+	{
+		real_point3d *draw_point = &object_get_node_matrix(object_index, 0)->position;
+
+		if (TEST_FLAG(object_definition->object.flags, _object_early_mover_localized_physics_bit))
+		{
+			render_debug_string_at_point(draw_point, "early mover + localized physics", global_real_argb_darkgreen);
+		}
+		else
+		{
+			render_debug_string_at_point(draw_point, "early mover", global_real_argb_darkgreen);
+		}
+	}
+
+	if (debug_objects_profile_times)
+	{
+		real cpu_times_msec[k_object_profile_sections_count];
+
+		if (object_profile_query_object_instance_cpu_times(object_index, cpu_times_msec))
+		{
+			char draw_buffer[256];
+			real_point3d draw_point;
+
+			point_from_line3d(&object->object.bounding_sphere_center, global_up3d, object->object.bounding_sphere_radius + 0.1f, &draw_point);
+
+			if (cpu_times_msec[_object_profile_section_move] > 0.0f)
+			{
+				render_debug_string_at_point(&draw_point, csnzprintf(draw_buffer, sizeof(draw_buffer), "%.3f/%.3fms", cpu_times_msec[_object_profile_section_update], cpu_times_msec[_object_profile_section_move]), global_real_argb_orange);
+			}
+			else if (cpu_times_msec[_object_profile_section_update] > 0.0f)
+			{
+				render_debug_string_at_point(&draw_point, csnzprintf(draw_buffer, sizeof(draw_buffer), "%.3fms", cpu_times_msec[_object_profile_section_update]), global_real_argb_yellow);
+			}
+		}
+	}
+
+#ifndef TAG_BUILD
+	if (debug_objects_pathfinding)
+	{
+		sector_debug_object_pathfinding(object_index);
+	}
+#endif
+
+	if (debug_object_text[0] != '\0')
+	{
+		render_debug_string_at_point(&object_get_node_matrix(object_index, 0)->position, debug_object_text, global_real_argb_green);
+	}
+
+	if (debug_objects_node_bounds && object_has_animation_manager(object_index))
+	{
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 2985, object)->object.animation_manager);
+
+		if (animation_manager->valid_graph())
+		{
+			long node_count;
+			real_matrix4x3 *node_matrices = object_get_node_matrices(object_index, &node_count);
+			c_model_animation_graph const *graph = animation_manager->get_graph();
+
+			for (long node_index = 0; node_index < node_count; node_index++)
+			{
+				s_additional_node_data const *node_data = graph->get_additional_node_data(node_index);
+
+				if (node_data != NULL)
+				{
+					real_rectangle3d bounds;
+
+					set_real_rectangle3d(&bounds, node_data->min_corner.x, node_data->max_corner.x, node_data->min_corner.y, node_data->max_corner.y, node_data->min_corner.z, node_data->max_corner.z);
+					render_debug_box_oriented(true, &bounds, &node_matrices[node_index], global_real_argb_green);
+				}
+			}
+		}
+	}
+}
+
 static void attachments_new(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -4292,6 +4726,408 @@ static void attachments_new(long object_index)
 static void object_connect_lights(long object_index, bool disconnect, bool reconnect)
 {
 	object_connect_lights_recursive(object_index, disconnect, reconnect, false, false);
+}
+
+long object_new(object_placement_data *data)
+{
+	long object_index = NONE;
+	bool out_of_memory = false;
+
+	match_assert_valid_real_point3d(THIS_FILE, 1865, &data->position);
+	match_assert_valid_real_vector3d_axes2(THIS_FILE, 1866, &data->forward, &data->up);
+	match_assert_valid_real_vector3d(THIS_FILE, 1867, &data->angular_velocity);
+	match_assert_valid_real_vector3d(THIS_FILE, 1868, &data->translational_velocity);
+	match_assert(THIS_FILE, 1869, data->scale>0.0f);
+
+	if (!TEST_BIT(data->flags, _new_object_exact_placement_bit) && data->definition_index != NONE)
+	{
+		object_type_adjust_placement(data);
+	}
+
+	if (data->definition_index != NONE)
+	{
+		object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, data->definition_index);
+		s_model_definition *model_definition = NULL;
+		object_type_definition *type_definition = object_type_definition_get((e_object_type)object_definition->object.type);
+
+		if (object_definition->object.model.index != NONE)
+		{
+			model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+		}
+
+#ifdef DEBUG
+		if (data->object_identifier.is_scenario_object())
+		{
+			long old_object_index = data->object_identifier.find_object_index();
+
+			match_vassert(THIS_FILE, 1895, old_object_index == NONE, g_temporary_string.print("object_new creating duplicate of 0x%x", old_object_index));
+		}
+#endif
+
+		if (TEST_BIT(_object_mask_physically_simulated, object_definition->object.type))
+		{
+			havok_memory_garbage_collect();
+		}
+
+		object_index = object_header_new(type_definition->game_datum_size);
+
+		if (object_index == NONE)
+		{
+			out_of_memory = true;
+		}
+		else
+		{
+			halo_frame_interpolator_invalidate_object(object_index);
+
+			object_header_datum *object_header = object_header_get(object_index);
+			object_datum *object = object_get(object_index);
+			bool object_blocks_initialized = false;
+			bool object_type_initialized = false;
+			bool success = true;
+			bool has_animation = false;
+
+			SET_BIT(object_header->flags, _object_header_post_update_bit, true);
+			object_header->type = (byte)object_definition->object.type;
+			object->definition_index = data->definition_index;
+
+			if (data->creator_object_index != NONE)
+			{
+				object_datum const *creator_object = object_get(data->creator_object_index);
+
+				if (creator_object != NULL)
+				{
+					object->object.creator_model_variant_index = creator_object->object.model_variant_index;
+				}
+			}
+
+			if (data->object_identifier.get_source() == _object_source_none)
+			{
+				object->object.object_identifier.create_dynamic((e_object_type)object_definition->object.type);
+				object->object.scenario_datum_index = NONE;
+				object->object.structure_bsp_index = (char)global_structure_bsp_index_get();
+			}
+			else
+			{
+				if (object->object.object_identifier.is_scenario_object())
+				{
+					match_assert(THIS_FILE, 1953, data->scenario_datum_index!=NONE);
+				}
+
+				match_assert(THIS_FILE, 1956, data->object_identifier.get_type() == object_definition->object.type);
+
+				object->object.object_identifier = data->object_identifier;
+				object->object.scenario_datum_index = (short)data->scenario_datum_index;
+				object->object.structure_bsp_index = (char)object->object.object_identifier.get_origin_bsp();
+			}
+
+			object->object.relative_position = data->position;
+			object->object.forward = data->forward;
+			object->object.up = data->up;
+			object->object.translational_velocity = data->translational_velocity;
+			object->object.angular_velocity = data->angular_velocity;
+			object->object.scale = data->scale;
+
+			bool mirrored = TEST_BIT(data->flags, _new_object_mirrored_bit);
+
+			if (mirrored)
+			{
+				object->object.flags.set_unsafe(object->object.flags.get_unsafe() | FLAG(_object_mirrored_bit));
+			}
+			else
+			{
+				object->object.flags.set_unsafe(object->object.flags.get_unsafe() & ~FLAG(_object_mirrored_bit));
+			}
+
+			object->object.flags.set(_object_uses_collidable_list_bit, model_definition != NULL && model_definition->collision_model.index != NONE);
+
+			{
+				long render_model_index;
+				long collision_model_index;
+
+				object->object.flags.set(_object_is_prt_and_lightmapped_bit, object_is_prt_and_lightmapped(object_index, &render_model_index, &collision_model_index));
+			}
+
+			object_header->cluster_index = NONE;
+			scenario_location_clear(&object->object.location);
+			object->object.first_cluster_reference_index = NONE;
+			object->object.bsp_placement_policy = data->bsp_placement_policy;
+			object->object.parent_object_index = NONE;
+			object->object.next_object_index = NONE;
+			object->object.first_child_object_index = NONE;
+			object->object.name_index = NONE;
+			object->object.multiplayer_spawn_monitor_index = NONE;
+			object->object.shield_damage_decay_timer = NONE;
+			object->object.body_damage_decay_timer = NONE;
+			object->object.shield_overloaded_time = 0;
+
+			if (TEST_FLAG(object_definition->object.flags, _object_does_not_cast_shadow_bit))
+			{
+				object->object.flags.set(_object_shadowless_bit, true);
+			}
+
+			object_set_hidden(object_index, false);
+
+			object->object.owner_team_index = data->damage_owner.damage_owner_team_index;
+			object->object.owner_player_index = data->damage_owner.damage_owner_player_index;
+			object->object.owner_object_index = data->damage_owner.damage_owner_object_index;
+			object->object.model_variant_index = NONE;
+			object->object.cached_render_state_index = NONE;
+			object->object.structure_bsp_fake_lightprobe_block_index = NONE;
+			object->object.physics_flags.clear();
+			object->object.physics_flags.set(_object_at_rest_bit, TEST_BIT(data->flags, _new_object_at_rest_bit));
+			object->object.havok_component_index = NONE;
+			object->object.simulation_entity_index = NONE;
+			object->object.simulation_flags.clear();
+			object->object.destroyed_constraints = data->destroyed_constraints;
+			object->object.loosened_constraints = data->loosened_constraints;
+
+			{
+				long node_count = 1;
+				long region_count = 1;
+				long damage_section_count = 0;
+				bool can_interpolate = false;
+
+				if (model_definition != NULL)
+				{
+					if (model_definition->runtime_nodes.count >= 1)
+					{
+						node_count = model_definition->runtime_nodes.count;
+					}
+					else
+					{
+						error(_error_category_objects, _error_silent, "object '%s' model '%s' has invalid node count %d!",
+							tag_get_name(data->definition_index),
+							tag_get_name(object_definition->object.model.index),
+							model_definition->runtime_nodes.count);
+					}
+
+					if (model_definition->runtime_regions.count >= 1)
+					{
+						region_count = model_definition->runtime_regions.count;
+					}
+					else
+					{
+						error(_error_category_objects, _error_silent, "object '%s' model '%s' has invalid region count %d!",
+							tag_get_name(data->definition_index),
+							tag_get_name(object_definition->object.model.index),
+							model_definition->runtime_regions.count);
+					}
+
+					if (model_definition->damage_info.count > 0)
+					{
+						s_model_damage_info *damage_info = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info);
+
+						damage_section_count = damage_info->damage_sections.count;
+					}
+
+					if (model_definition->animation_graph.index != NONE)
+					{
+						c_animation_manager temp_manager;
+
+						if (temp_manager.reset_graph(model_definition->animation_graph.index, object_definition->object.model.index, true))
+						{
+							has_animation = true;
+							can_interpolate = !TEST_BIT(_object_mask_cannot_interpolate, object_definition->object.type);
+
+							if (TEST_BIT(_object_mask_device, object_definition->object.type))
+							{
+								device_definition *device_definition = (struct device_definition *)tag_get(DEVICE_DEFINITION_TAG, data->definition_index);
+
+								if (TEST_BIT(device_definition->device.flags, _device_allow_interpolation_bit))
+								{
+									can_interpolate = true;
+								}
+							}
+						}
+						else
+						{
+							error(_error_category_animation, _error_silent, "graph '%s' is not compatible with model '%s'",
+								tag_name_strip_path(tag_get_name(model_definition->animation_graph.index)),
+								tag_name_strip_path(tag_get_name(object_definition->object.model.index)));
+						}
+					}
+				}
+
+				match_vassert(THIS_FILE, 2117, object_definition->object.attachments.count <= SHORT_MAX/sizeof(s_object_attachment), "object_definition->object.attachments.count <= SHORT_MAX/sizeof(struct object_attachment)");
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.attachments), object_definition->object.attachments.count * sizeof(s_object_attachment), 0);
+				match_assert(THIS_FILE, 2120, damage_section_count <= SHORT_MAX/sizeof(struct object_damage_section));
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.damage_sections), damage_section_count * sizeof(object_damage_section), 0);
+				match_assert(THIS_FILE, 2123, object_definition->object.change_colors.count <= SHORT_MAX/(2*sizeof(real_rgb_color)));
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.change_colors), 2 * object_definition->object.change_colors.count * sizeof(real_rgb_color), 0);
+				match_assert(THIS_FILE, 2126, node_count <= SHORT_MAX/(sizeof(real_matrix4x3)));
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.node_matrices), node_count * sizeof(real_matrix4x3), 0);
+				match_assert(THIS_FILE, 2129, region_count <= SHORT_MAX/(2*sizeof(char)+sizeof(struct object_region_information)));
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.region_information), region_count * (2 * sizeof(char) + sizeof(object_region_information)), 0);
+				match_assert(THIS_FILE, 2132, !can_interpolate || node_count <= SHORT_MAX/(sizeof(real_orientation)));
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.node_orientations), can_interpolate ? node_count * sizeof(real_orientation) : 0, 4);
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.original_node_orientations), can_interpolate ? node_count * sizeof(real_orientation) : 0, 4);
+				success = success && object_header_block_allocate(object_index, offsetof(object_datum, object.animation_manager), has_animation ? sizeof(c_animation_manager) : 0, 0);
+				success = success && havok_can_allocate_space_for_instance_of_object_definition(data->definition_index);
+			}
+
+			if (!success)
+			{
+				out_of_memory = true;
+			}
+
+			object = object_get(object_index);
+
+			if (success)
+			{
+				if (has_animation)
+				{
+					match_assert(THIS_FILE, 2154, model_definition);
+					match_assert(THIS_FILE, 2155, model_definition->animation_graph.index!=NONE);
+
+					c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 2157, object)->object.animation_manager);
+
+					animation_manager->initialize();
+
+					bool graph_reset = animation_manager->reset_graph(model_definition->animation_graph.index, object_definition->object.model.index, true);
+
+					match_assert(THIS_FILE, 2165, graph_reset);
+					object->object.flags.set(_object_dynamic_lighting_recompute_bit, graph_reset);
+				}
+
+				if (object_definition->object.attachments.count > 0)
+				{
+					long attachment_count;
+					s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 2181, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+					memset(attachments, NONE, attachment_count * sizeof(s_object_attachment));
+				}
+
+				object_blocks_initialized = true;
+			}
+
+			if (success)
+			{
+				success = success && object_type_new(object_index, data, &out_of_memory);
+				object_type_initialized = true;
+				object = object_get(object_index);
+			}
+
+			if (success)
+			{
+				bool automatically_deleted = TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit);
+
+				if (TEST_BIT(data->flags, _new_object_disable_automatic_deletion_bit)
+					|| TEST_BIT(data->flags, _new_object_disable_automatic_deletion_outside_map_bit))
+				{
+					object->object.flags.set(_object_deleted_when_deactivated_bit, false);
+				}
+
+				object_choose_variant(object_index, data->variant_name);
+				object_choose_initial_permutation(object_index, data->disabled_regions);
+				object_initialize_vitality(object_index, NULL, NULL);
+				object->object.emblem_info = data->emblem_info;
+
+				if (object_has_animation_manager(object_index))
+				{
+					object_reset_interpolation(object_index);
+				}
+
+				object_compute_node_matrices(object_index);
+
+				if (objects_can_connect_to_map())
+				{
+					if (!data->location_valid)
+					{
+						data->location_valid = object_find_initial_location(object_index, &data->location);
+					}
+
+					object_reconnect_to_map(object_index, data->location_valid ? &data->location : NULL);
+				}
+
+				object_postprocess_node_matrices(object_index);
+				object_store_frame_interpolation_data(object_index);
+				object_wake(object_index);
+				object->object.physics_flags.set(_object_was_in_local_physics_bit, TEST_BIT(data->flags, _new_object_in_local_physics_bit));
+				object_reconnect_to_physics(object_index);
+
+				if (g_object_new_callback && g_shell_menu_option_b && !cache_file_suppresses_weather_callback())
+				{
+					g_object_new_callback(object_index);
+				}
+
+				object_set_initial_change_colors(object_index, data->change_color_override_mask, data->change_color_overrides);
+				object_compute_change_colors(object_index);
+				object_create_attachments(object_index);
+				object_type_create_children(object_index);
+
+				if (object_definition->object.creation_effect.index != NONE)
+				{
+					effect_new_from_object(object_definition->object.creation_effect.index, &data->damage_owner, object_index, 0.0f, 0.0f, NULL, NULL);
+				}
+
+				rasterizer_lens_flares_clear_for_object(object_index);
+				object->object.flags.set(_object_deleted_when_deactivated_bit, automatically_deleted);
+				object_early_mover_new(object_index);
+
+				if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit)
+					&& !TEST_BIT(object_header->flags, _object_header_active_bit)
+					&& objects_can_connect_to_map())
+				{
+					if (TEST_BIT(data->flags, _new_object_disable_automatic_deletion_bit))
+					{
+					}
+					else if (TEST_BIT(data->flags, _new_object_disable_automatic_deletion_outside_map_bit))
+					{
+						if (object->object.location.cluster_index != NONE)
+						{
+							object_delete(object_index);
+						}
+					}
+					else
+					{
+						object_delete(object_index);
+					}
+				}
+			}
+
+			if (!success)
+			{
+				if (object_type_initialized)
+				{
+					object_type_delete(object_index);
+				}
+
+				object_header_delete(object_index);
+				object_index = NONE;
+			}
+		}
+	}
+
+	if (object_index == NONE && data->definition_index != NONE)
+	{
+		error(_error_category_objects, _error_log, "%s: cannot create %s",
+			out_of_memory ? "OUT OF OBJECTS" : "OBJECT CREATION FAILED",
+			tag_name_strip_path(tag_get_name(data->definition_index)));
+
+		if (debug_last_out_of_memory_dump_game_time == NONE
+			|| game_seconds_integer_to_ticks(5) + debug_last_out_of_memory_dump_game_time >= game_time_get())
+		{
+			objects_dump_memory();
+			debug_last_out_of_memory_dump_game_time = game_time_get();
+		}
+	}
+
+	return object_index;
+}
+
+void object_reinitialize_from_placement(long object_index, object_placement_data *data)
+{
+	match_assert(THIS_FILE, 2336, data);
+
+	object_header_datum *object_header = object_header_get(object_index);
+	object_datum *object = object_header_get_datum(object_header);
+
+	object->object.bsp_placement_policy = data->bsp_placement_policy;
+	object->object.physics_flags.set(_object_at_rest_bit, TEST_BIT(data->flags, _new_object_at_rest_bit));
+	object_choose_variant(object_index, data->variant_name);
+	object_choose_initial_permutation(object_index, data->disabled_regions);
+	object_set_initial_change_colors(object_index, data->change_color_override_mask, data->change_color_overrides);
+	object->object.emblem_info = data->emblem_info;
 }
 
 void object_delete(long object_index)
@@ -5799,6 +6635,408 @@ void object_detach_simulation_entity(long object_index, long gamestate_index)
 	object_type_detach_simulation_entity(object_index);
 	object->object.gamestate_index = NONE;
 	object->object.simulation_flags.clear();
+}
+
+static void object_compute_node_matrices_non_recursive(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 6905, object_definition);
+	long node_matrices_count;
+	c_static_flags<MAXIMUM_NODES_PER_MODEL> simulation_controlled_nodes_bit_vector;
+	real_matrix4x3 *node_matrices = (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.node_matrices, sizeof(real_matrix4x3), &node_matrices_count);
+	real_orientation *node_orientations;
+	bool matrices_computed = false;
+	bool animate_nodes = true;
+	static bool const skip_render_only_nodes = false;
+	real_orientation scratch_node_orientations[MAXIMUM_NODES_PER_MODEL];
+
+	object->object.flags.set(_object_render_only_orientations_needed_bit, false);
+
+	if (TEST_MASK(FLAG(object_definition->object.type), _object_mask_biped))
+	{
+		biped_datum const *biped = biped_get(object_index);
+
+		if (biped->biped.relaxation_state == _biped_relaxation_state_finished)
+		{
+			return;
+		}
+
+		animate_nodes = biped->biped.relaxation_state == _biped_relaxation_state_none;
+	}
+
+	simulation_controlled_nodes_bit_vector.clear_range(node_matrices_count);
+
+	profile_enter(L"compute_node_matrices_havok_slam");
+	if (object->object.havok_component_index != NONE && object->object.physics_flags.test(_object_connected_to_physics_bit))
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+
+		havok_component->body_slam_object_node_matrices(&simulation_controlled_nodes_bit_vector,
+			TEST_MASK(FLAG(object_definition->object.type), _object_mask_biped) ? biped_get_physics_model_node_matrix_z_offset(object_index) : 0.0f);
+	}
+	profile_exit();
+
+	if (object_can_interpolate(object_index))
+	{
+		long node_orientations_count;
+
+		node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
+		match_assert(THIS_FILE, 6956, node_orientations_count==node_matrices_count);
+	}
+	else
+	{
+		node_orientations = scratch_node_orientations;
+	}
+
+	if (object_definition->object.model.index != NONE)
+	{
+		s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+		match_assert(THIS_FILE, 6974, node_matrices_count==model->runtime_nodes.count || (node_matrices_count==1 && model->runtime_nodes.count==0));
+
+		if (model->render_model.index != NONE)
+		{
+			render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, model->render_model.index);
+			real_matrix4x3 const *parent_node_matrix = NULL;
+			bool parent_mirrored = false;
+			bool world_relative = false;
+
+			match_assert(THIS_FILE, 6984, node_matrices_count==render_model->nodes.count || (node_matrices_count==1 && render_model->nodes.count==0));
+
+			if (object->object.parent_object_index != NONE)
+			{
+				parent_node_matrix = object_get_node_matrix(object->object.parent_object_index, object->object.parent_node_index);
+				parent_mirrored = object_get(object->object.parent_object_index)->object.flags.test(_object_mirrored_bit);
+			}
+
+			if (!object_node_orientations_frozen(object_index) && animate_nodes)
+			{
+				model_get_node_orientations(render_model, node_matrices_count, node_orientations);
+
+				if (object_has_animation_manager(object_index))
+				{
+					c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
+
+					if (animation_manager->valid_graph())
+					{
+						static c_static_flags<MAXIMUM_NODES_PER_MODEL> deterministic_node_mask;
+						c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask_to_apply = NULL;
+
+						if (skip_render_only_nodes && !model->render_only_node_flags.is_clear())
+						{
+							deterministic_node_mask.copy(&model->render_only_node_flags);
+							deterministic_node_mask.invert_bits();
+							deterministic_node_mask.keep_range(node_matrices_count);
+							node_mask_to_apply = &deterministic_node_mask;
+						}
+
+						if (debug_objects_ignore_node_masks)
+						{
+							node_mask_to_apply = NULL;
+						}
+
+
+						{
+							c_stop_watch animation_timer;
+
+							internal_object_compute_animated_node_orientations(object_index, render_model, animation_manager, node_mask_to_apply, node_matrices_count, node_orientations);
+							object_debug_record_node_orientations_computed(object_index, false, node_matrices_count, node_mask_to_apply, animation_timer.total_elapsed_time_in_seconds() * 1000.0f);
+							object->object.flags.set(_object_render_only_orientations_needed_bit, node_mask_to_apply != NULL);
+						}
+
+						if (animation_manager->valid_graph() && animation_manager->valid_impulse())
+						{
+							c_model_animation const *animation = animation_manager->get_current_state_animation();
+
+							world_relative = animation->animation_is_world_relative();
+						}
+					}
+				}
+			}
+
+			if (!world_relative)
+			{
+				match_vassert(THIS_FILE, 7069, valid_real_point3d(&object->object.relative_position), csnzprintf(temporary, sizeof(temporary),
+					"%s had a bad position before compute_node_matrices (%f,%f,%f)", tag_get_name(object->definition_index),
+					object->object.relative_position.x, object->object.relative_position.y, object->object.relative_position.z));
+				match_vassert(THIS_FILE, 7070, point_in_bounds(&object->object.relative_position, k_maximum_scenario_dimension), csnzprintf(temporary, sizeof(temporary),
+					"%s is outside scenario before compute_node_matrices (%f,%f,%f)", tag_get_name(object->definition_index),
+					object->object.relative_position.x, object->object.relative_position.y, object->object.relative_position.z));
+				match_vassert(THIS_FILE, 7071, valid_real_vector3d_axes2(&object->object.forward, &object->object.up), csnzprintf(temporary, sizeof(temporary),
+					"%s had a bad forward and up before compute_node_matrices (%f,%f,%f)x(%f,%f,%f)", tag_get_name(object->definition_index),
+					object->object.forward.i, object->object.forward.j, object->object.forward.k,
+					object->object.up.i, object->object.up.j, object->object.up.k));
+			}
+
+			if (render_model->nodes.count == 0)
+			{
+				*node_orientations = *global_identity_orientation;
+			}
+
+			profile_enter(L"compute_node_matrices_root");
+			if (!simulation_controlled_nodes_bit_vector.test(MODEL_ROOT_NODE_INDEX))
+			{
+				short root_node_index = MODEL_ROOT_NODE_INDEX;
+
+				if (world_relative)
+				{
+					matrix4x3_from_orientation(&node_matrices[root_node_index], &node_orientations[root_node_index]);
+				}
+				else
+				{
+					real_matrix4x3 origin_matrix;
+					real_matrix4x3 node_matrix;
+					real_point3d origin_matrix_relative_position = object->object.relative_position;
+					real_vector3d origin_matrix_forward = object->object.forward;
+					real_vector3d origin_matrix_up = object->object.up;
+
+#ifndef TAG_BUILD
+					if (object->object.simulation_entity_index != NONE && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+					{
+						real_point3d interpolated_relative_position;
+						real_vector3d interpolated_forward;
+						real_vector3d interpolated_up;
+
+						if (simulation_get_object_interpolated_position(object_index, &interpolated_relative_position))
+						{
+							origin_matrix_relative_position = interpolated_relative_position;
+						}
+
+						if (simulation_get_object_interpolated_orientation(object_index, &interpolated_forward, &interpolated_up))
+						{
+							origin_matrix_forward = interpolated_forward;
+							origin_matrix_up = interpolated_up;
+						}
+					}
+#endif
+
+					object_compute_origin_matrix(object_index, &origin_matrix_relative_position, &origin_matrix_forward, &origin_matrix_up, object->object.scale,
+						object->object.flags.test(_object_mirrored_bit), parent_node_matrix, parent_mirrored, &origin_matrix);
+					matrix4x3_from_orientation(&node_matrix, &node_orientations[root_node_index]);
+					matrix4x3_multiply(&origin_matrix, &node_matrix, &node_matrices[root_node_index]);
+				}
+
+				object_type_preprocess_root_node_matrix(object_index, &node_matrices[root_node_index]);
+
+#ifdef DEBUG
+				if (!valid_real_matrix4x3(&node_matrices[root_node_index]))
+				{
+					error(_error_silent, "object_compute_node_matrices FAILURE on root node of %s", tag_get_name(object->definition_index));
+					error(_error_silent, "  object: pos %f %f %f, fwd %f %f %f, up %f %f %f, scale %f",
+						object->object.relative_position.x, object->object.relative_position.y, object->object.relative_position.z,
+						object->object.forward.i, object->object.forward.j, object->object.forward.k,
+						object->object.up.i, object->object.up.j, object->object.up.k,
+						object->object.scale);
+
+					if (parent_node_matrix)
+					{
+						error(_error_silent, "  parent-node matrix fwd  %f %f %f",
+							parent_node_matrix->forward.i, parent_node_matrix->forward.j, parent_node_matrix->forward.k);
+						error(_error_silent, "                     left %f %f %f",
+							parent_node_matrix->left.i, parent_node_matrix->left.j, parent_node_matrix->left.k);
+						error(_error_silent, "                     up   %f %f %f",
+							parent_node_matrix->up.i, parent_node_matrix->up.j, parent_node_matrix->up.k);
+						error(_error_silent, "                     posn %f %f %f",
+							parent_node_matrix->position.x, parent_node_matrix->position.y, parent_node_matrix->position.z);
+						error(_error_silent, "                     scale (jason's ugly secret) %f", parent_node_matrix->scale);
+					}
+					else
+					{
+						error(_error_silent, "  no parent node");
+					}
+
+					error(_error_silent, "");
+					error(_error_silent, "computed matrix fwd  %f %f %f",
+						node_matrices[root_node_index].forward.i, node_matrices[root_node_index].forward.j, node_matrices[root_node_index].forward.k);
+					error(_error_silent, "                left %f %f %f",
+						node_matrices[root_node_index].left.i, node_matrices[root_node_index].left.j, node_matrices[root_node_index].left.k);
+					error(_error_silent, "                up   %f %f %f",
+						node_matrices[root_node_index].up.i, node_matrices[root_node_index].up.j, node_matrices[root_node_index].up.k);
+					error(_error_silent, "                posn %f %f %f",
+						node_matrices[root_node_index].position.x, node_matrices[root_node_index].position.y, node_matrices[root_node_index].position.z);
+					error(_error_silent, "                scale %f", node_matrices[root_node_index].scale);
+
+					match_assert_valid_real_matrix4x3_products(THIS_FILE, 7170, &node_matrices[root_node_index], "object_compute_node_matrices root node matrix",
+						dot_product3d(&node_matrices[root_node_index].left, &node_matrices[root_node_index].up));
+				}
+#endif
+			}
+			profile_exit();
+
+			profile_enter(L"compute_node_matrices_orientations_to_matrices");
+			if (render_model->nodes.count > 0)
+			{
+				for (long node_index = 1; node_index < render_model->nodes.count; node_index++)
+				{
+					render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
+
+					if (!simulation_controlled_nodes_bit_vector.test(node_index))
+					{
+						matrix4x3_from_orientation(&node_matrices[node_index], &node_orientations[node_index]);
+						match_assert(THIS_FILE, 7190, node->parent_node_index>=0 && node->parent_node_index<node_index);
+						matrix4x3_multiply(&node_matrices[node->parent_node_index], &node_matrices[node_index], &node_matrices[node_index]);
+					}
+				}
+			}
+			profile_exit();
+
+			matrices_computed = true;
+		}
+	}
+
+	if (!matrices_computed)
+	{
+		real_matrix4x3 const *parent_node_matrix = NULL;
+		bool parent_mirrored = false;
+
+		if (object->object.parent_object_index != NONE)
+		{
+			parent_node_matrix = object_get_node_matrix(object->object.parent_object_index, object->object.parent_node_index);
+			parent_mirrored = object_get(object->object.parent_object_index)->object.flags.test(_object_mirrored_bit);
+		}
+
+		object_compute_origin_matrix(object_index, &object->object.relative_position, &object->object.forward, &object->object.up, object->object.scale,
+			object->object.flags.test(_object_mirrored_bit), parent_node_matrix, parent_mirrored, node_matrices);
+	}
+}
+
+real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index, long render_model_index, byte const *region_mesh_indices, real_matrix4x3 const *input_node_matrices, real_matrix4x3 *render_time_node_matrices)
+{
+	match_assert(THIS_FILE, 7242, input_node_matrices);
+	match_assert(THIS_FILE, 7243, object_index != NONE);
+	match_assert(THIS_FILE, 7244, render_model_index != NONE);
+
+	real_matrix4x3 const *result = input_node_matrices;
+	c_mcc_profile_scope profile_scope_object_compute_render_time_node_matrices(L"object_compute_render_time_node_matrices");
+
+	if (object_can_interpolate(object_index))
+	{
+		object_header_datum *object_header = object_header_get(object_index);
+		object_datum *object = object_header_get_datum(object_header);
+		object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 7257, object_definition);
+
+		if (object_definition->object.model.index != NONE)
+		{
+			s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+			match_assert(THIS_FILE, 7263, render_model_index == model->render_model.index);
+
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
+			render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, model->render_model.index);
+			bool render_time_nodes_required = false;
+			long node_orientations_count;
+			real_matrix4x3 *object_node_matrices = (real_matrix4x3 *)input_node_matrices;
+			real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.node_orientations, sizeof(real_orientation), &node_orientations_count);
+
+			match_assert(THIS_FILE, 7272, node_orientations_count <= MAXIMUM_NODES_PER_MODEL);
+			match_assert(THIS_FILE, 7274, node_orientations_count==model->runtime_nodes.count || (node_orientations_count==1 && model->runtime_nodes.count==0));
+
+			c_static_flags<MAXIMUM_NODES_PER_MODEL> adjusted_node_flags = model->render_only_node_flags;
+			real_orientation *adjusted_node_orientations = NULL;
+			real_matrix4x3 *adjusted_node_matrices = NULL;
+			real_matrix4x3 *post_process_matrices = object_node_matrices;
+			real_orientation scratch_node_orientations[MAXIMUM_NODES_PER_MODEL];
+
+			if (object->object.flags.test(_object_render_only_orientations_needed_bit))
+			{
+				if (!object_node_orientations_frozen(object_index)
+					&& (!TEST_MASK(FLAG(object_definition->object.type), _object_mask_biped)
+						|| biped_get(object_index)->biped.relaxation_state == _biped_relaxation_state_none))
+				{
+					if (region_mesh_indices == NULL)
+					{
+						render_time_nodes_required = true;
+					}
+					else
+					{
+						for (long region_index = 0; !render_time_nodes_required && region_index < render_model->regions.count; region_index++)
+						{
+							if (region_mesh_indices[region_index] != UNSIGNED_CHAR_MAX)
+							{
+								long section_index = region_mesh_indices[region_index];
+
+								if (model->sections_requiring_render_only_nodes.test(section_index))
+								{
+									render_time_nodes_required = true;
+								}
+							}
+						}
+					}
+
+					if (debug_objects_force_render_time_node_processing)
+					{
+						render_time_nodes_required = true;
+					}
+
+					if (render_time_nodes_required)
+					{
+						c_stop_watch animation_timer;
+
+						object->object.flags.set_unsafe(object->object.flags.get_unsafe() & ~FLAG(_object_render_only_orientations_needed_bit));
+						internal_object_compute_animated_node_orientations(object_index, render_model, animation_manager, &model->render_only_node_flags, node_orientations_count, node_orientations);
+						object_debug_record_node_orientations_computed(object_index, true, node_orientations_count, &model->render_only_node_flags, animation_timer.total_elapsed_time_in_seconds() * 1000.0f);
+
+						adjusted_node_matrices = object_node_matrices;
+						post_process_matrices = object_node_matrices;
+						adjusted_node_orientations = node_orientations;
+					}
+				}
+			}
+
+			if (TEST_MASK(FLAG(object_header->type), _object_mask_unit)
+				&& (unit_requires_facial_animation(object_index) || unit_has_active_emotional_state(object_index)))
+			{
+				match_assert(THIS_FILE, 7348, object_node_matrices != NULL);
+				match_assert(THIS_FILE, 7349, node_orientations_count <= MAXIMUM_NODES_PER_MODEL);
+
+				memcpy(scratch_node_orientations, node_orientations, node_orientations_count * sizeof(real_orientation));
+				memcpy(render_time_node_matrices, object_node_matrices, node_orientations_count * sizeof(real_matrix4x3));
+
+				unit_animation_apply_emotional_state(object_index, animation_manager, render_model, NULL, node_orientations_count, scratch_node_orientations, &adjusted_node_flags);
+				unit_animation_apply_facial_animation(object_index, animation_manager, render_model, NULL, node_orientations_count, scratch_node_orientations, &adjusted_node_flags);
+
+				adjusted_node_matrices = render_time_node_matrices;
+				post_process_matrices = render_time_node_matrices;
+				adjusted_node_orientations = scratch_node_orientations;
+			}
+
+			if (adjusted_node_matrices && adjusted_node_orientations)
+			{
+				for (long node_index = 1; node_index < node_orientations_count; node_index++)
+				{
+					if (adjusted_node_flags.test(node_index))
+					{
+						render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
+
+						matrix4x3_from_orientation(&adjusted_node_matrices[node_index], &adjusted_node_orientations[node_index]);
+						matrix4x3_multiply(&adjusted_node_matrices[node->parent_node_index], &adjusted_node_matrices[node_index], &adjusted_node_matrices[node_index]);
+					}
+				}
+
+				result = adjusted_node_matrices;
+			}
+
+			if (post_process_matrices)
+			{
+				match_assert(THIS_FILE, 7390, post_process_matrices == result);
+
+				if (TEST_MASK(FLAG(object_header->type), _object_mask_unit))
+				{
+					c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags = &model->render_only_node_flags;
+
+#ifdef TAG_BUILD
+					node_flags = NULL;
+#endif
+
+					unit_animation_apply_eye_tracking(object_index, node_flags, node_orientations_count, post_process_matrices);
+				}
+			}
+		}
+	}
+
+	return result;
 }
 
 void object_apply_function_overlay_node_orientations(long function_object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations)

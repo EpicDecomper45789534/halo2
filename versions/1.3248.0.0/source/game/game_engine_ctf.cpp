@@ -952,7 +952,6 @@ void c_ctf_engine::render_nav_points(long user_index) const
 				bool bomb_armed = false;
 				bool draw_nav_point = false;
 				real_rgb_color color;
-				s_waypoint_arrow_draw_data arrow_data;
 
 				game_engine_get_team_color(team_index, &color);
 				if (flag_carried && player_get(flag_tracker->owner_player_index)->configuration.team_index == player->configuration.team_index)
@@ -989,10 +988,7 @@ void c_ctf_engine::render_nav_points(long user_index) const
 							draw_nav_point = true;
 							break;
 						case _ctf_waypoint_to_own_flag_always:
-							if (flag_dropped)
-							{
-								draw_nav_point = true;
-							}
+							draw_nav_point = flag_dropped;
 							break;
 						case _ctf_waypoint_to_own_flag_when_away:
 							draw_nav_point = bomb_armed;
@@ -1023,9 +1019,14 @@ void c_ctf_engine::render_nav_points(long user_index) const
 					}
 				}
 
-				if (draw_nav_point && ctf_engine_build_flag_nav_point(&arrow_data, flag_tracker->weapon_index, &color))
+				if (draw_nav_point)
 				{
-					draw_waypoint_group(&arrow_data);
+					s_waypoint_arrow_draw_data arrow_data;
+
+					if (ctf_engine_build_flag_nav_point(&arrow_data, flag_tracker->weapon_index, &color))
+					{
+						draw_waypoint_group(&arrow_data);
+					}
 				}
 			}
 		}

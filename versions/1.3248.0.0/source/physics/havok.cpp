@@ -761,7 +761,7 @@ void havok_component_notify_havok_object_deactivated(long havok_component_index)
 // Provisional names for the shared game-state guard and the determinism
 // debug callback, which validates a payload, a size and a description.
 extern bool g_havok_skip_game_state_procs;
-void determinism_debug_record_payload(long channel, void const *payload, long size, char const *description);
+void determinism_debug_record_payload(long channel, void const *payload, long size, char const *description, ...);
 
 void havok_dispose_object_rigid_bodies();
 void havok_initialize_object_rigid_bodies();
@@ -1305,13 +1305,8 @@ void havok_notify_static_geometry_deleted()
 	hkBvTreeAgent::setUseAabbCaching(false);
 }
 
-// The MCC shape follows the primitive directly in the tag.
-__declspec(noinline) s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape)
-{
-	s_physics_model_primitive const *primitive = reinterpret_cast<s_physics_model_primitive const *>(shape) - 1;
-	match_assert(PHYSICS_MODEL_DEFINITIONS_H, 836, (dword)address_from_pointer(primitive+1)==(dword)address_from_pointer(shape));
-	return primitive;
-}
+/* a call in this file, unlike in the others */
+__declspec(noinline) s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape);
 
 class hkIslandActivationListener;
 class c_broad_phase_border_listener;
@@ -1693,18 +1688,12 @@ static_assert(sizeof(hkAabbPhantomCinfo) == 0x50);
 
 class hkCdBodyPairCollector;
 
-class hkPhantom : public hkReferencedObject
-{
-public:
-	HAVOK_REFERENCED_OBJECT_ALLOCATOR(0x2C)
-};
-
 class hkAabbPhantom : public hkPhantom
 {
 public:
 	hkAabbPhantom(hkAabbPhantomCinfo const &info);
 
-	byte unknown10[0x90 - 0x10];
+	byte unknown18[0x90 - 0x18];
 	hkAabb m_aabb;
 	hkArray<hkCollidable *> m_overlapping_collidables;
 };
@@ -1738,7 +1727,7 @@ public:
 	virtual void getClosestPoints(class hkCdPointCollector &collector);
 	virtual void getPenetrations(hkCdBodyPairCollector &collector);
 
-	byte unknown10[0x100 - 0x10];
+	byte unknown18[0x100 - 0x18];
 };
 static_assert(sizeof(hkSimpleShapePhantom) == 0x100);
 

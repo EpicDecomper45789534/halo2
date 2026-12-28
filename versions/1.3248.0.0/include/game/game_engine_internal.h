@@ -153,9 +153,9 @@ public:
 	virtual bool static_spawn_zone_is_valid_for_player(long player_index, s_static_spawn_zone const *spawn_zone) const;
 	virtual bool test_flag(long flag) const;
 	virtual bool test_trait(long player_index, long trait) const;
-	virtual void unknown120(long object_index, real_vector3d *value) const;
-	virtual void unknown128(long unit_index, real *value) const;
-	virtual void unknown130(real *value) const;
+	virtual void adjust_object_gravity(long object_index, real_vector3d *gravity) const; // the three names are guesses
+	virtual void adjust_player_gravity(long unit_index, real *gravity) const;
+	virtual void adjust_world_gravity(real *gravity) const;
 	virtual void prepare_for_new_state(long new_state) const;
 	virtual long get_player_state_index(long player_index, bool *state_is_overridable) const;
 	virtual bool should_purge_multiplayer_item(long item_index) const;

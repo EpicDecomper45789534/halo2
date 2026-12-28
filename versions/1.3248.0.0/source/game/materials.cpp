@@ -20,6 +20,7 @@
 
 /* ---------- prototypes */
 
+c_global_material_type global_material_name_resolve_internal(s_game_globals const *game_globals, string_id name);
 s_global_material_definition *global_get_material_internal(s_game_globals const *game_globals, c_global_material_type type);
 
 /* ---------- globals */
@@ -73,6 +74,11 @@ short c_global_material_type::resolve_material_name(s_game_globals const *game_g
 c_global_material_type global_material_name_resolve(string_id name)
 {
 	return c_global_material_type(scenario_get_game_globals(), name);
+}
+
+c_global_material_type global_material_name_resolve_internal(s_game_globals const *game_globals, string_id name)
+{
+	return c_global_material_type(game_globals, name);
 }
 
 s_global_material_definition *global_name_get_material(string_id name)

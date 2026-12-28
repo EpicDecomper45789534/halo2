@@ -105,6 +105,10 @@ void c_user_interface_text_chat_receiver::clear(void)
 
 /* Empty in 2007: what the three arguments were is not known. */
 
+void c_user_interface_text_chat_receiver::unused(long unused0, long unused1, long unused2)
+{
+}
+
 string_id c_user_interface_text_chat_receiver::get_and_clear_notification(void)
 {
 	string_id notification = m_notification;

@@ -375,12 +375,16 @@ static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_rende
 				real radius;
 				real distance;
 
-				centroid.x = (cluster->bounds.x0 + cluster->bounds.x1) * 0.5f;
-				centroid.y = (cluster->bounds.y0 + cluster->bounds.y1) * 0.5f;
-				centroid.z = (cluster->bounds.z0 + cluster->bounds.z1) * 0.5f;
-				radioid.i = (cluster->bounds.x0 - cluster->bounds.x1) * 0.5f;
-				radioid.j = (cluster->bounds.y0 - cluster->bounds.y1) * 0.5f;
-				radioid.k = (cluster->bounds.z0 - cluster->bounds.z1) * 0.5f;
+				set_real_point3d(
+					&centroid,
+					(cluster->bounds.x0 + cluster->bounds.x1) * 0.5f,
+					(cluster->bounds.y0 + cluster->bounds.y1) * 0.5f,
+					(cluster->bounds.z0 + cluster->bounds.z1) * 0.5f);
+				set_real_vector3d(
+					&radioid,
+					(cluster->bounds.x0 - cluster->bounds.x1) * 0.5f,
+					(cluster->bounds.y0 - cluster->bounds.y1) * 0.5f,
+					(cluster->bounds.z0 - cluster->bounds.z1) * 0.5f);
 				radius = magnitude3d(&radioid);
 				distance = MAX(0.0f, magnitude3d(vector_from_points3d(&render.camera.position, &centroid, &offset)) - radius);
 				opacity = CLAMP((distance - render_debug_structure_globals.line_distance_range[1]) / (render_debug_structure_globals.line_distance_range[0] - render_debug_structure_globals.line_distance_range[1]), 0.0f, 1.0f);

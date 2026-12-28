@@ -409,6 +409,16 @@ void input_get_raw_data_string(char *buffer, short size)
 {
 }
 
+void input_vertical_blank_interrupt(void)
+{
+}
+
+/* the name is a guess: main.cpp calls it when it goes on after a suspension */
+
+void input_on_resume(void)
+{
+}
+
 long input_get_memory_units_last_change_time(void)
 {
 	return 0;

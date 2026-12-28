@@ -53,6 +53,7 @@ void c_panorama_achievements::update(void)
 		XCloseHandle(m_enumerator);
 		m_enumerator = INVALID_HANDLE_VALUE;
 		m_op_pending = false;
+		update_replicated_achievements();
 	}
 }
 
@@ -116,9 +117,31 @@ void c_panorama_achievements::clear(void)
 	}
 
 	memset(m_achievements, 0, sizeof(m_achievements));
+	update_replicated_achievements();
 }
 
 bool c_panorama_achievements::enumeration_pending(void) const
 {
 	return m_op_pending;
+}
+
+bool c_panorama_achievements::achievement_earned(e_achievement achievement) const
+{
+	for (long achievement_index = 0; achievement_index < NUMBEROF(m_achievements); achievement_index++)
+	{
+		if (m_achievements[achievement_index].id == (unsigned long)achievement + 1)
+		{
+			return TEST_MASK(m_achievements[achievement_index].flags, _xlive_achievement_details_achieved_online) ||
+				TEST_MASK(m_achievements[achievement_index].flags, _xlive_achievement_details_achieved);
+		}
+	}
+
+	return false;
+}
+
+/* ---------- private code */
+
+/* only Vista tells the other players of the achievements */
+void c_panorama_achievements::update_replicated_achievements(void)
+{
 }

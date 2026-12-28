@@ -16,6 +16,13 @@ static char unknown_error_string[256];
 
 /* ---------- code */
 
+e_ui_error online_error_to_game_error_condition(dword error)
+{
+	e_ui_error result = _ui_error_live_unknown;
+
+	return result;
+}
+
 char const *online_error_get_string(dword hresult)
 {
 	char const *result = NULL;

@@ -223,6 +223,14 @@ void rasterizer_decals_update_function_pointers(long game_state_proc_flags)
 	local_decal_vertices_dirty = true;
 }
 
+void rasterizer_decals_initialize_for_new_map(void)
+{
+}
+
+void rasterizer_decal_vertices_unlock(void)
+{
+}
+
 void rasterizer_decals_dispose_from_old_map(void)
 {
 	if (shell_application_type() == _shell_application_tool)

@@ -7,19 +7,27 @@
 #include "game/game_engine.h"
 #include "game/game_engine_internal.h"
 #include "game/game_engine_util.h"
+#include "game/game_globals.h"
+#include "game/game_time.h"
 #include "game/game_results.h"
 #include "game/players.h"
+#include "interface/hud.h"
 #include "interface/new_hud_waypoints.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
 #include "networking/network_event.h"
+#include "objects/objects.h"
 #include "saved_games/game_variant.h"
+#include "scenario/scenario.h"
+#include "simulation/game_interface/simulation_game_action.h"
 #include "simulation/game_interface/simulation_game_engine_globals.h"
 #include "simulation/game_interface/simulation_game_engine_player.h"
+#include "simulation/game_interface/simulation_game_object_constants.h"
 #include "simulation/simulation.h"
 #include "tag_files/string_ids.h"
+#include "units/units.h"
 
 /* ---------- constants */
 
@@ -30,7 +38,70 @@ enum
 	k_maximum_rounds = 32
 };
 
+/* ---------- prototypes */
+
+bool game_engine_player_has_regenerating_grenades(long player_index);
+
+/* ---------- inline code */
+
+/* The library's overload for a real, which realcmp uses. */
+inline real fabs(real x)
+{
+	return (real)fabs((double)x);
+}
+
 /* ---------- public code */
+
+void c_game_engine::adjust_object_gravity(long object_index, real_vector3d *gravity) const
+{
+	if (game_is_multiplayer() && current_game_variant()->vehicle_traits_movement_gravity)
+	{
+		real modifier = current_game_variant()->vehicle_traits_movement_gravity;
+
+		if (object_header_get(object_index)->type == _object_type_vehicle)
+		{
+			modifier /= 100.0f;
+
+			if (modifier > k_real_epsilon)
+			{
+				scale_vector3d(gravity, modifier, gravity);
+			}
+		}
+	}
+}
+
+void c_game_engine::adjust_player_gravity(long unit_index, real *gravity) const
+{
+	if (game_is_multiplayer() && current_game_variant()->player_traits_movement_gravity)
+	{
+		real modifier = current_game_variant()->player_traits_movement_gravity;
+
+		if (player_index_from_unit_index(unit_index) != NONE)
+		{
+			modifier /= 100.0f;
+
+			if (modifier > k_real_epsilon)
+			{
+				*gravity *= modifier;
+			}
+		}
+	}
+}
+
+void c_game_engine::adjust_world_gravity(real *gravity) const
+{
+	if (game_is_multiplayer() && current_game_variant()->world_gravity_modifier)
+	{
+		real modifier = current_game_variant()->world_gravity_modifier;
+
+		modifier /= 100.0f;
+
+		if (modifier > k_real_epsilon)
+		{
+			*gravity *= modifier;
+		}
+	}
+}
 
 void c_game_engine::render_nav_points(long user_index) const
 {
@@ -88,6 +159,261 @@ void c_game_engine::build_simulation_update(unsigned long *update_mask, long sta
 	match_assert(THIS_FILE, 515, update_mask);
 
 	*update_mask = 0;
+}
+
+void c_game_engine::player_update(long player_index) const
+{
+	if (game_is_authoritative())
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE && game_engine_player_has_regenerating_grenades(player_index))
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+
+			if (unit->unit.grenade_regeneration_timer++ >= game_seconds_to_ticks_round(5.0f))
+			{
+				for (long grenade_index = 0; grenade_index < NUMBEROF(unit->unit.grenade_counts); grenade_index++)
+				{
+					s_game_globals_grenade *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, grenade_index, s_game_globals_grenade);
+
+					if (unit->unit.grenade_counts[grenade_index] < grenade->maximum_count && unit->unit.grenade_counts[grenade_index] < 4)
+					{
+						unit->unit.grenade_counts[grenade_index]++;
+						simulation_action_object_update(player->unit_index, FLAG(_simulation_unit_update_grenade_counts_bit));
+						simulation_action_pickup_equipment(player->unit_index, grenade->item.index);
+						if (player->user_index != NONE)
+						{
+							hud_picked_up_grenade(player->user_index, grenade->item.index);
+						}
+					}
+				}
+				unit->unit.grenade_regeneration_timer = 0;
+			}
+		}
+	}
+}
+
+void c_game_engine::build_player_update(short player_absolute_index, unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, player_absolute_index);
+	s_simulation_game_engine_player_state_data *player_state = static_cast<s_simulation_game_engine_player_state_data *>(state_data);
+	unsigned long actual_update_mask = 0;
+
+	if (player == NULL)
+	{
+	}
+	else
+	{
+		long player_index = player_index_from_absolute_player_index(player_absolute_index);
+		long player_respawn_timer = game_engine_globals->player_waypoint_data[player_absolute_index].total_time_to_respawn_in_ticks;
+		real player_speed_multiplier = player->multiplayer.speed_multiplier;
+		char player_current_waypoint_action = game_engine_globals->player_waypoint_data[player_absolute_index].current_waypoint_action;
+		real_point3d player_last_living_location = game_engine_globals->player_waypoint_data[player_absolute_index].last_living_location;
+		bool blocking_teleporter = player->telefrag_timer > 0;
+		short remaining_lives = player->multiplayer.remaining_lives;
+		long last_betrayer_absolute_index = player->multiplayer.last_betrayer_player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player->multiplayer.last_betrayer_player_index);
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_respawn_timer_and_dead_location_bit))
+		{
+			NETWORK_EVENT(_network_event_level_message, ("h2a2: 0x%x player_state->respawn_timer= player_respawn_timer (%d= %d)", player_index, player_state->respawn_timer, player_respawn_timer));
+			player_state->respawn_timer = player_respawn_timer;
+			player_state->last_living_location = player_last_living_location;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_respawn_timer_and_dead_location_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_speed_multiplier_bit) &&
+			player_state->speed_multiplier != player_speed_multiplier)
+		{
+			player_state->speed_multiplier = player_speed_multiplier;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_speed_multiplier_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_waypoint_action_bit) &&
+			player_state->waypoint_action != player_current_waypoint_action)
+		{
+			player_state->waypoint_action = player_current_waypoint_action;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_waypoint_action_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_blocking_teleporter_bit) &&
+			player_state->blocking_teleporter != blocking_teleporter)
+		{
+			player_state->blocking_teleporter = blocking_teleporter;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_blocking_teleporter_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_network_debug_bit) &&
+			simulation_update_player_netdebug_data(player_index, &player_state->netdebug_data))
+		{
+			game_engine_globals->player_netdebug_data[player_absolute_index] = player_state->netdebug_data;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_network_debug_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_lives_remaining_bit) &&
+			player_state->lives_remaining != remaining_lives)
+		{
+			player_state->lives_remaining = remaining_lives;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_lives_remaining_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_last_betrayer_bit) &&
+			player_state->last_betrayer_absolute_index != last_betrayer_absolute_index)
+		{
+			player_state->last_betrayer_absolute_index = last_betrayer_absolute_index;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_last_betrayer_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_respawn_timer_bit) &&
+			player_state->respawn_timer_seconds != player->respawn_timer_seconds)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("h2a2: 0x%x player_state->respawn_timer_seconds= player->respawn_timer_seconds (%d= %d)", player_index, player_state->respawn_timer_seconds, player->respawn_timer_seconds));
+			player_state->respawn_timer_seconds = (word)player->respawn_timer_seconds;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_respawn_timer_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_vehicle_entrance_ban_bit) &&
+			player_state->vehicle_entrance_ban != TEST_BIT(player->flags, _player_vehicle_entrance_ban_bit))
+		{
+			player_state->vehicle_entrance_ban = TEST_BIT(player->flags, _player_vehicle_entrance_ban_bit);
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_vehicle_entrance_ban_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_active_in_game_bit) &&
+			player_state->active_in_game != TEST_BIT(player->flags, _player_active_in_game_bit))
+		{
+			player_state->active_in_game = TEST_BIT(player->flags, _player_active_in_game_bit);
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_active_in_game_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_sitting_out_bit) &&
+			player_state->sitting_out != TEST_BIT(player->flags, _player_sitting_out_bit))
+		{
+			player_state->sitting_out = TEST_BIT(player->flags, _player_sitting_out_bit);
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_sitting_out_bit, true);
+		}
+
+		if (TEST_BIT(*update_mask, _simulation_game_engine_player_update_changed_team_bit) &&
+			player_state->changed_team != player->configuration.team_index)
+		{
+			player_state->changed_team = player->configuration.team_index;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_changed_team_bit, true);
+		}
+
+		if (get_type() == _game_engine_type_headhunter &&
+			TEST_BIT(*update_mask, _simulation_game_engine_player_update_consecutive_heads_bit) &&
+			player_state->consecutive_heads != player->multiplayer.consecutive_heads)
+		{
+			player_state->consecutive_heads = player->multiplayer.consecutive_heads;
+			SET_BIT(actual_update_mask, _simulation_game_engine_player_update_consecutive_heads_bit, true);
+		}
+	}
+
+	*update_mask = actual_update_mask;
+}
+
+bool c_game_engine::apply_player_update(short player_absolute_index, unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	bool update_success = false;
+	player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, player_absolute_index);
+	s_simulation_game_engine_player_state_data const *player_state = static_cast<s_simulation_game_engine_player_state_data const *>(state_data);
+
+	if (player != NULL)
+	{
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_respawn_timer_and_dead_location_bit))
+		{
+			NETWORK_EVENT(_network_event_level_message, ("h2a2: 0x%x player->respawn_timer= player_state->respawn_timer (%d= %d)", player_absolute_index, player->respawn_timer, player_state->respawn_timer));
+			player->respawn_timer = player_state->respawn_timer;
+			game_engine_globals->player_waypoint_data[player_absolute_index].total_time_to_respawn_in_ticks = (short)player_state->respawn_timer;
+			game_engine_globals->player_waypoint_data[player_absolute_index].current_time_to_respawn_in_ticks = (short)player_state->respawn_timer;
+			game_engine_globals->player_waypoint_data[player_absolute_index].last_living_location = player_state->last_living_location;
+			if (realcmp(game_engine_globals->player_waypoint_data[player_absolute_index].last_living_location.x, global_invalid_dead_point.x) &&
+				realcmp(game_engine_globals->player_waypoint_data[player_absolute_index].last_living_location.y, global_invalid_dead_point.y) &&
+				realcmp(game_engine_globals->player_waypoint_data[player_absolute_index].last_living_location.z, global_invalid_dead_point.z))
+			{
+				game_engine_globals->player_waypoint_data[player_absolute_index].last_living_location_valid = false;
+			}
+			else
+			{
+				game_engine_globals->player_waypoint_data[player_absolute_index].last_living_location_valid = true;
+			}
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_speed_multiplier_bit))
+		{
+			player->multiplayer.speed_multiplier = player_state->speed_multiplier;
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_waypoint_action_bit))
+		{
+			game_engine_globals->player_waypoint_data[player_absolute_index].current_waypoint_action = player_state->waypoint_action;
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_blocking_teleporter_bit))
+		{
+			SET_FLAG(player->flags, _player_blocking_teleporter_bit, player_state->blocking_teleporter);
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_network_debug_bit))
+		{
+			game_engine_globals->player_netdebug_data[player_absolute_index] = player_state->netdebug_data;
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_lives_remaining_bit))
+		{
+			player->multiplayer.remaining_lives = player_state->lives_remaining;
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_last_betrayer_bit))
+		{
+			player_datum *betrayer_player = (player_datum *)datum_try_and_get_absolute(player_data, player_state->last_betrayer_absolute_index);
+			long betrayer_player_index = NONE;
+
+			if (betrayer_player != NULL)
+			{
+				betrayer_player_index = player_index_from_absolute_player_index(player_state->last_betrayer_absolute_index);
+			}
+			player->multiplayer.last_betrayer_player_index = betrayer_player_index;
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_respawn_timer_bit))
+		{
+			NETWORK_EVENT(_network_event_level_message, ("h2a2: 0x%x player->respawn_timer_seconds= player_state->respawn_timer_seconds (%d= %d)", player_absolute_index, player->respawn_timer_seconds, player_state->respawn_timer_seconds));
+			player->respawn_timer_seconds = player_state->respawn_timer_seconds;
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_vehicle_entrance_ban_bit))
+		{
+			SET_FLAG(player->flags, _player_vehicle_entrance_ban_bit, player_state->vehicle_entrance_ban);
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_active_in_game_bit))
+		{
+			SET_FLAG(player->flags, _player_active_in_game_bit, player_state->active_in_game);
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_sitting_out_bit))
+		{
+			SET_FLAG(player->flags, _player_sitting_out_bit, player_state->sitting_out);
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_changed_team_bit))
+		{
+			s_player_configuration configuration = player->configuration;
+
+			configuration.team_index = (char)player_state->changed_team;
+			player_set_configuration(player_index_from_absolute_player_index(player_absolute_index), &configuration);
+		}
+
+		if (TEST_BIT(update_mask, _simulation_game_engine_player_update_consecutive_heads_bit))
+		{
+			player->multiplayer.consecutive_heads = player_state->consecutive_heads;
+		}
+
+		update_success = true;
+	}
+
+	return update_success;
 }
 
 #pragma push_macro("memset")

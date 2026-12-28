@@ -254,7 +254,6 @@ extern short g_debug_display_source_indices[k_number_of_debug_display_lines];
 extern char g_debug_sound_channel_substring[];
 extern GUID g_miles_device_guid;
 extern long const sound_sample_rate_samples_per_second[];
-static real_decibel const k_minimum_sound_gain_db = { -64.0f };
 extern bool debug_sound_channels_filters;
 extern bool debug_sound_channels_type;
 extern bool debug_sound_channels_sound_class;
@@ -989,6 +988,18 @@ struct s_dsound_reverb_effect_description
 	long effect_type;
 	s_dsound_i3dl2_listener I3DL2Reverb;
 };
+
+void reset_reverb(_DSP_IMAGE_halofx_FX_INDICES dsp_effect_index)
+{
+	s_dsound_reverb_effect_description effect_description;
+
+	effect_description.effect_type = k_effect_type_i3dl2_reverb;
+
+	/* the default preset of I3DL2 */
+	s_dsound_i3dl2_listener I3DL2Reverb = { -1000, -100, 0.0f, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 100.0f, 100.0f, 5000.0f };
+
+	effect_description.I3DL2Reverb = I3DL2Reverb;
+}
 
 /* builds the effect of the Xbox and gives it to nobody */
 void update_reverb(_DSP_IMAGE_halofx_FX_INDICES dsp_effect_index, sound_environment const *environment)

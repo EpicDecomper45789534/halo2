@@ -767,6 +767,10 @@ void king_hill_transparent_render_proc(byte *data)
 	render_submit_render_transparent(data, widgets_render_build_default, king_hill_opaque_render_proc);
 }
 
+void c_king_hill::update()
+{
+}
+
 void c_king_hill::render()
 {
 	s_game_globals *game_globals = scenario_get_game_globals();

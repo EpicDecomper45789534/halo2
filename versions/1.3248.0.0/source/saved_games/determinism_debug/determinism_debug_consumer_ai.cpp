@@ -64,6 +64,16 @@ c_game_state_consumer_vocalization_records g_vocalization_records_consumer;
 
 /* ---------- code */
 
+unsigned long c_game_state_consumer_actors::checksum(unsigned long initial_checksum, long index, void *game_state_base_address)
+{
+	actor_datum actor;
+	long size;
+
+	c_game_state_consumer_actors::get_item(index, game_state_base_address, &actor, sizeof(actor), &size);
+
+	return hash_constant_size<sizeof(actor)>(initial_checksum, &actor);
+}
+
 void c_game_state_consumer_actors::get_item(long index, void *game_state_base_address, void *data_out, long max_size, long *size_out)
 {
 	c_mcc_profile_section_scoped profile_scope(L"actors_get_det_item_data");
@@ -105,6 +115,16 @@ void c_game_state_consumer_command_scripts::get_item(long index, void *game_stat
 	{
 		command_script->thread_index = 0;
 	}
+}
+
+unsigned long c_game_state_consumer_hs_threads::checksum(unsigned long initial_checksum, long index, void *game_state_base_address)
+{
+	hs_thread thread;
+	long size = 0;
+
+	c_game_state_consumer_hs_threads::get_item(index, game_state_base_address, &thread, sizeof(thread), &size);
+
+	return checksum_buffer(initial_checksum, &thread, size);
 }
 
 void c_game_state_consumer_hs_threads::get_item(long index, void *game_state_base_address, void *data_out, long max_size, long *size_out)

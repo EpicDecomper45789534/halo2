@@ -75,6 +75,22 @@ static void item_update_collsion_effects(long item_index, real_point3d const *ne
 
 /* ---------- code */
 
+void items_initialize(void)
+{
+}
+
+void items_initialize_for_new_map(void)
+{
+}
+
+void items_dispose_from_old_map(void)
+{
+}
+
+void items_dispose(void)
+{
+}
+
 void item_initialize_for_new_structure_bsp(long item_index)
 {
 	item_datum *item = item_get(item_index);
@@ -652,6 +668,26 @@ static void item_update_collsion_effects(long item_index, real_point3d const *ne
 		location.game_location = item->object.location;
 		unattached_impulse_sound_new(item_definition->item.collision_sound.index, &location, scale);
 	}
+}
+
+/* moves the end of a line to where it hits the structure; only the code of the Anniversary engine calls it, the name is ours */
+long h2a2_clip_line_to_structure(real_point3d const *start, real_point3d *end)
+{
+	collision_result collision;
+
+	if (collision_test_line(
+		FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_ignore_invisible_surfaces_bit),
+		start,
+		end,
+		NONE,
+		NONE,
+		&collision))
+	{
+		*end = collision.point;
+		return true;
+	}
+
+	return false;
 }
 
 bool dangerous_items_near_player(long *dangerous_object_index)

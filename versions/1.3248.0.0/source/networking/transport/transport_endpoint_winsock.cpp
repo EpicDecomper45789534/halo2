@@ -1147,3 +1147,8 @@ bool known_error_code(long error_code)
 
 	return known;
 }
+
+e_network_event_level error_level(long error_code)
+{
+	return _network_event_level_error;
+}
