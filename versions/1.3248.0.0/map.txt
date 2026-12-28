@@ -1556,6 +1556,7 @@
 # 180fdb130 ??1c_choose_color_list by caller 180fdb2d0
 # 180fdb1a0 ??1c_choose_emblem_list by caller 180fdb320
 # 180fdb210 ??1c_choose_model_list by caller 180fdb370
+# 180fdb280 ?1c_screen_player_appearance_base by cleanup of c_screen_choose_emblem constructor 1816011b0, of c_screen_choose_model::load 181601200 and c_screen_choose_color::load_specified 1816012b0
 # 180fdb290 ??_Gc_multiplayer_setting_edit_list by vtable 1818926a0 slot 0
 # 180fdb2d0 ??_Gc_screen_choose_color by vtable 181892a68 slot 0
 # 180fdb320 ??_Gc_screen_choose_emblem by vtable 1818928c8 slot 0
@@ -16943,6 +16944,7 @@
 180fdb130  101 interface/screens/screen_choose_player_color.cpp ??1c_choose_color_list@@UEAA@XZ
 180fdb1a0  101 interface/screens/screen_choose_emblem.cpp ??1c_choose_emblem_list@@UEAA@XZ
 180fdb210  101 interface/screens/screen_choose_player_model.cpp ??1c_choose_model_list@@UEAA@XZ
+180fdb280    5 interface/screens/screen_multiplayer_settings_menu.cpp ??1c_screen_player_appearance_base@@UEAA@XZ
 180fdb290   52 interface/screens/screen_multiplayer_settings_menu.cpp ??_Gc_multiplayer_setting_edit_list@@UEAAPEAXI@Z
 180fdb2d0   67 interface/screens/screen_multiplayer_settings_menu.cpp ??_Gc_screen_choose_color@@UEAAPEAXI@Z
 180fdb320   67 interface/screens/screen_multiplayer_settings_menu.cpp ??_Gc_screen_choose_emblem@@UEAAPEAXI@Z
@@ -24322,7 +24324,11 @@
 1816006d0   40 interface/screens/screen_filter_select.cpp ?dtor$0@?0??load@c_screen_search_option_variant_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 181600700   12 interface/screens/screen_filter_select.cpp ?dtor$1@?0??load@c_screen_search_option_variant_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 181600710   12 interface/screens/screen_variant_settings_new.cpp ?dtor$0@?0???0c_screen_variant_options@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+181600720   12 interface/screens/screen_variant_settings_new.cpp ?dtor$2@?0???0c_screen_variant_options@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+181600730   49 interface/screens/screen_variant_settings_new.cpp ?dtor$3@?0???0c_screen_variant_options@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
 181600770   12 interface/screens/screen_variant_settings_new.cpp ?dtor$0@?0???0c_screen_variant_parameter_setting@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+181600780   12 interface/screens/screen_variant_settings_new.cpp ?dtor$2@?0???0c_screen_variant_parameter_setting@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+181600790   49 interface/screens/screen_variant_settings_new.cpp ?dtor$3@?0???0c_screen_variant_parameter_setting@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
 1816007d0   12 interface/screens/screen_variant_settings_new.cpp ?dtor$0@?0???0c_variant_options_list@@QEAA@F@Z@4HA
 1816007e0   49 interface/screens/screen_variant_settings_new.cpp ?dtor$1@?0???0c_variant_options_list@@QEAA@F@Z@4HA
 181600820   12 interface/screens/screen_variant_settings_new.cpp ?dtor$0@?0???0c_variant_parameter_setting_list_new@@QEAA@F@Z@4HA
@@ -24393,10 +24399,16 @@
 181601140   12 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$0@?0???0c_multiplayer_setting_edit_list@@QEAA@F@Z@4HA
 181601150   49 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$1@?0???0c_multiplayer_setting_edit_list@@QEAA@F@Z@4HA
 181601190   19 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$2@?0???0c_multiplayer_setting_edit_list@@QEAA@F@Z@4HA
+1816011b0   12 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$0@?0???0c_screen_choose_emblem@@QEAA@W4e_emblem_component_type@@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+1816011c0   12 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$2@?0???0c_screen_choose_emblem@@QEAA@W4e_emblem_component_type@@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
 1816011d0   40 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$0@?0??load@c_screen_choose_model@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+181601200   12 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$1@?0??load@c_screen_choose_model@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+181601210   12 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$3@?0??load@c_screen_choose_model@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 181601220   40 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$0@?0??load_background@c_screen_choose_emblem@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 181601250   40 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$0@?0??load_foreground@c_screen_choose_emblem@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 181601280   40 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$0@?0??load_specified@c_screen_choose_color@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@W4e_object_change_color_index@@@Z@4HA
+1816012b0   12 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$1@?0??load_specified@c_screen_choose_color@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@W4e_object_change_color_index@@@Z@4HA
+1816012c0   12 interface/screens/screen_multiplayer_settings_menu.cpp ?dtor$3@?0??load_specified@c_screen_choose_color@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@W4e_object_change_color_index@@@Z@4HA
 1816012d0   12 interface/screens/screen_refresh.cpp ?dtor$0@?0???0c_refresh_edit_list@@QEAA@FJ@Z@4HA
 1816012e0   49 interface/screens/screen_refresh.cpp ?dtor$1@?0???0c_refresh_edit_list@@QEAA@FJ@Z@4HA
 181601320   19 interface/screens/screen_refresh.cpp ?dtor$2@?0???0c_refresh_edit_list@@QEAA@FJ@Z@4HA
@@ -24442,6 +24454,9 @@
 1816021f0   19 networking/network_memory.cpp ?dtor$1@?0???0s_network_base_memory_globals@@QEAA@XZ@4HA
 181602210   19 networking/network_memory.cpp ?dtor$2@?0???0s_network_base_memory_globals@@QEAA@XZ@4HA
 181602230   19 networking/network_memory.cpp ?dtor$3@?0???0s_network_base_memory_globals@@QEAA@XZ@4HA
+181602250   12 networking/network_memory.cpp ?dtor$0@?0??network_channel_delete@@YAXJ@Z@4HA
+181602260   12 networking/network_memory.cpp ?dtor$0@?0??network_channel_new@@YAJPEBDK@Z@4HA
+181602270   12 networking/network_memory.cpp ?dtor$1@?0??network_channel_new@@YAJPEBDK@Z@4HA
 181602280   34 networking/network_memory.cpp ?dtor$0@?0??network_memory_shared_initialize@@YAXW4e_map_memory_configuration@@@Z@4HA
 1816022b0   34 networking/network_memory.cpp ?dtor$1@?0??network_memory_shared_initialize@@YAXW4e_map_memory_configuration@@@Z@4HA
 1816022e0   34 networking/network_memory.cpp ?dtor$2@?0??network_memory_shared_initialize@@YAXW4e_map_memory_configuration@@@Z@4HA
