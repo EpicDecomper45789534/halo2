@@ -593,9 +593,9 @@ static short lookup_key_code(t_code virtual_code)
 	return key_code;
 }
 
-short virtual_code_to_key_code(byte virtual_code)
+short virtual_code_to_key_code(word virtual_code)
 {
-	return lookup_key_code((word)virtual_code);
+	return lookup_key_code((byte)virtual_code);
 }
 
 extern dinput_device_enumerator *dinput_enumerator;

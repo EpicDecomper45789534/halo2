@@ -39,7 +39,7 @@ bool new_hud_is_text_widget_cached(long user_index, s_new_hud_temporary_user_sta
 
 /* ---------- macros */
 
-/* agent 19: please use the name in new_hud.h, then this goes */
+/* the same as in new_hud.h */
 #define g_interface_scale new_hud_screen_scale
 
 #endif // __NEW_HUD_DRAW_H__

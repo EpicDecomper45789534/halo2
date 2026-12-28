@@ -457,9 +457,61 @@ void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_global
 
 void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
 
+/* The name is ours: the tests of the pattern that need no object. */
+static inline bool pattern_match_event(vocalization_pattern const *pattern, short hostility, short damage_type, short subject_actor_type, short cause_actor_type, real *pattern_specificity)
+{
+	if (pattern->hostility == _dialogue_hostility_none)
+	{
+		if (hostility != _dialogue_hostility_none && hostility != NONE)
+		{
+			*pattern_specificity *= 0.8f;
+		}
+	}
+	else if (pattern->hostility != hostility)
+	{
+		return false;
+	}
+
+	if (pattern->damage_type == 0)
+	{
+		if (damage_type != NONE && damage_type != 0)
+		{
+			*pattern_specificity *= 0.8f;
+		}
+	}
+	else if (damage_type != pattern->damage_type)
+	{
+		return false;
+	}
+
+	short pattern_subject_actor_type = pattern->subject_actor_type - 1;
+	short pattern_cause_actor_type = pattern->cause_actor_type - 1;
+
+	if (subject_actor_type != NONE && pattern_subject_actor_type == NONE)
+	{
+		*pattern_specificity *= 0.6f;
+	}
+	else if (subject_actor_type != pattern_subject_actor_type)
+	{
+		return false;
+	}
+
+	if (cause_actor_type != NONE && pattern_cause_actor_type == NONE)
+	{
+		*pattern_specificity *= 0.6f;
+	}
+	else if (cause_actor_type != pattern_cause_actor_type)
+	{
+		return false;
+	}
+
+	return true;
+}
+
 static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
 {
 	long speaker_unit_index = NONE;
+	::vocalization *vocalization = NULL;
 	short chosen_vocalization_index = NONE;
 	long sound_definition_index = NONE;
 	real weight = 0.0f;
@@ -469,13 +521,13 @@ static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue
 	bool match = true;
 	long cause_unit_index = NONE;
 	long listener_object_index = NONE;
+	real *pattern_specificity = &pattern_specificity_factor;
 
 	if (cause_object_index != NONE && TEST_BIT(_object_mask_unit, object_get_type(cause_object_index)))
 	{
 		cause_unit_index = cause_object_index;
 	}
 
-	::vocalization *vocalization = NULL;
 	if (pattern->vocalization_index < 0 || pattern->vocalization_index >= dialogue_globals->vocalizations.count)
 	{
 #ifdef DEBUG
@@ -491,58 +543,9 @@ static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue
 		vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, pattern->vocalization_index, ::vocalization);
 		weight = vocalization->weight;
 
-		if (pattern->hostility == _dialogue_hostility_none)
-		{
-			if (hostility != _dialogue_hostility_none && hostility != NONE)
-			{
-				pattern_specificity_factor *= 0.8f;
-			}
-		}
-		else if (pattern->hostility != hostility)
+		if (!pattern_match_event(pattern, hostility, damage_type, subject_actor_type, cause_actor_type, pattern_specificity))
 		{
 			match = false;
-		}
-
-		if (match)
-		{
-			if (pattern->damage_type == 0)
-			{
-				if (damage_type != NONE && damage_type != 0)
-				{
-					pattern_specificity_factor *= 0.8f;
-				}
-			}
-			else if (damage_type != pattern->damage_type)
-			{
-				match = false;
-			}
-		}
-
-		if (match)
-		{
-			short pattern_subject_actor_type = pattern->subject_actor_type - 1;
-			short pattern_cause_actor_type = pattern->cause_actor_type - 1;
-
-			if (subject_actor_type != NONE && pattern_subject_actor_type == NONE)
-			{
-				pattern_specificity_factor *= 0.6f;
-			}
-			else if (subject_actor_type != pattern_subject_actor_type)
-			{
-				match = false;
-			}
-
-			if (match)
-			{
-				if (cause_actor_type != NONE && pattern_cause_actor_type == NONE)
-				{
-					pattern_specificity_factor *= 0.6f;
-				}
-				else if (cause_actor_type != pattern_cause_actor_type)
-				{
-					match = false;
-				}
-			}
 		}
 
 		if (match)

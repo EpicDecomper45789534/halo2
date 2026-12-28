@@ -83,6 +83,192 @@ void c_player_widget::initialize(void)
 	set_visible(false);
 }
 
+void c_player_widget::set_player_information_direct(c_player_widget_representation const *representation)
+{
+	match_assert(THIS_FILE, 100, representation);
+
+	if (m_tag_block->skin.index != NONE)
+	{
+		s_list_item_skin_definition const *skin_definition = user_interface_list_skin_definition_get(m_tag_block->skin.index);
+		short team_index = representation->get_team_index();
+		wchar_t const *player_name = representation->get_player_name();
+		s_player_appearance const *player_appearance = representation->get_player_appearance();
+		string_id player_name_override = representation->get_player_name_override();
+		wchar_t const *player_custom_name = representation->get_player_custom_name();
+		bool is_fake_player = representation->get_is_fake_player();
+		short rank_index = representation->get_rank_index();
+		bool is_observing_player = representation->get_observer();
+		e_bungienet_user bungienet_user = representation->get_bungienet_user();
+
+		real_rgb_color player_colors[4];
+		if (player_appearance != NULL)
+		{
+			network_get_player_colors(team_index, is_observing_player, player_appearance, player_colors);
+		}
+		else
+		{
+			for (long i = 0; i < 4; i++)
+			{
+				player_colors[i] = *global_real_rgb_white;
+			}
+			if (team_index != NONE)
+			{
+				player_colors[0] = network_get_team_color(team_index);
+			}
+		}
+
+		for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
+		{
+			switch (child->get_type())
+			{
+			case _widget_type_text:
+				{
+					short tag_block_index = (short)child->get_tag_block_index();
+					if (tag_block_index != NONE)
+					{
+						s_text_block_reference *text_block = TAG_BLOCK_GET_ELEMENT(&skin_definition->text_blocks, tag_block_index, s_text_block_reference);
+						match_assert(THIS_FILE, 150, text_block);
+						c_text_widget *text = static_cast<c_text_widget *>(child);
+
+						switch (text_block->text)
+						{
+						case _string_id_player_name:
+							if (player_name_override != _string_id_invalid || player_custom_name != NULL || player_name != NULL)
+							{
+								if (player_name_override != _string_id_invalid)
+								{
+									text->set_string_from_string_id(player_name_override);
+								}
+								else if (player_custom_name != NULL)
+								{
+									text->set_string(player_custom_name);
+								}
+								else
+								{
+									match_assert(THIS_FILE, 168, player_name!=NULL);
+									text->set_string(player_name);
+								}
+
+								/* a scope of its own: without it the override color is also stored to the local */
+								{
+									real_rgb_color tint_color;
+									if (representation->get_text_color_has_override())
+									{
+										tint_color = representation->get_text_override_color();
+									}
+									else
+									{
+										tint_color = player_colors[0];
+										real_hsv_color hsv_color;
+										hsv_color.hue = 0.0f;
+										real_rgb_color_to_real_hsv_color(&tint_color, &hsv_color);
+										hsv_color.saturation = 5.0f / 24.0f;
+										hsv_color.value = 19.0f / 24.0f;
+										real_hsv_color_to_real_rgb_color(&hsv_color, &tint_color);
+									}
+
+									text->set_tint_color(tint_color);
+								}
+
+								text->set_visible(true);
+							}
+							else
+							{
+								text->set_visible(false);
+							}
+							break;
+
+						case _string_id_fake_ui_player:
+							if (is_fake_player)
+							{
+								text->set_visible(true);
+							}
+							else
+							{
+								text->set_visible(false);
+							}
+							break;
+						}
+					}
+				}
+				break;
+
+			case _widget_type_bitmap:
+				{
+					short tag_block_index = (short)child->get_tag_block_index();
+					if (tag_block_index != NONE)
+					{
+						s_bitmap_block_reference *bitmap_block = TAG_BLOCK_GET_ELEMENT(&skin_definition->bitmap_blocks, tag_block_index, s_bitmap_block_reference);
+						match_assert(THIS_FILE, 230, bitmap_block);
+						c_bitmap_widget *bitmap = static_cast<c_bitmap_widget *>(child);
+
+						switch (bitmap_block->name)
+						{
+						case _string_id_primary_change_color:
+							if (player_appearance != NULL || team_index != NONE)
+							{
+								long sprite_index = 0;
+								if (bungienet_user > _bungienet_user_none)
+								{
+									match_assert(THIS_FILE, 240, IN_RANGE(sprite_index, _bungienet_user_unknown, k_bungienet_user_count-1));
+									sprite_index = bungienet_user - 1;
+								}
+
+								bitmap->set_tint_color(player_colors[0]);
+								bitmap->set_visible(true);
+								bitmap->set_current_sprite_frame((short)sprite_index);
+							}
+							else
+							{
+								bitmap->set_visible(false);
+							}
+							break;
+
+						case _string_id_rank_icon:
+							if (rank_index != NONE)
+							{
+								bitmap->set_current_sprite_frame(rank_index);
+								bitmap->set_visible(true);
+							}
+							else
+							{
+								bitmap->set_visible(false);
+							}
+							break;
+
+						case _string_id_fake_ui_player:
+							if (is_fake_player)
+							{
+								bitmap->set_visible(true);
+							}
+							else
+							{
+								bitmap->set_visible(false);
+							}
+							break;
+						}
+					}
+				}
+				break;
+
+			case _widget_type_hud:
+				{
+					c_hud_widget *hud = static_cast<c_hud_widget *>(child);
+					if (player_appearance != NULL)
+					{
+						hud->set_player_appearance(team_index, rank_index, player_appearance);
+					}
+					else
+					{
+						hud->set_visible(false);
+					}
+				}
+				break;
+			}
+		}
+	}
+}
+
 c_player_widget_representation::c_player_widget_representation(void) :
 	m_valid_bits()
 {
