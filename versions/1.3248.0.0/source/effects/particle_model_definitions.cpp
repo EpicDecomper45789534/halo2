@@ -60,7 +60,7 @@ bool rasterizer_submit_indices(unsigned long type, long hardware_format, long st
 
 /* ---------- inline code */
 
-__forceinline s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation_mcc(
+s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation_mcc(
 	long shader_index,
 	long level_of_detail,
 	long render_layer,
@@ -137,7 +137,7 @@ long c_particle_model_definition_interface::get_effect_location_count(void) cons
 	return m_definition->m_locations.count;
 }
 
-__forceinline void *tag_address_from_offset_inline(long offset_from_base_address)
+inline void *tag_address_from_offset_inline(long offset_from_base_address)
 {
 	byte *absolute_address = NULL;
 

@@ -60,12 +60,12 @@ static void memory_pool_verify(s_memory_pool *pool);
 static bool memory_pool_block_valid(s_memory_pool *pool, s_memory_pool_block *block);
 static s_memory_pool_block *memory_pool_block_get(s_memory_pool *pool, long *reference);
 
-static __forceinline void *offset_pointer(void *pointer, __int64 offset)
+static inline void *offset_pointer(void *pointer, __int64 offset)
 {
 	return (byte *)pointer + offset;
 }
 
-static __forceinline byte *memory_pool_base_address(s_memory_pool *pool)
+static inline byte *memory_pool_base_address(s_memory_pool *pool)
 {
 	return (byte *)(((size_t)(pool + 1) + k_memory_pool_block_alignment - 1) & ~(size_t)(k_memory_pool_block_alignment - 1));
 }

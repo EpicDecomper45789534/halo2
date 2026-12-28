@@ -1197,7 +1197,7 @@ bool item_get_ground_point(long item_index, real_point3d *ground_point)
 	return !use_origin;
 }
 
-__declspec(noinline) static void item_adjust_scale(long item_index)
+static void item_adjust_scale(long item_index)
 {
 	item_datum const *item = item_get(item_index);
 	real scale = 1.0f;

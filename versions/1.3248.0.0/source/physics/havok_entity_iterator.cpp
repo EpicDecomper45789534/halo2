@@ -55,7 +55,7 @@ void c_havok_entity_iterator::end()
 	g_num_entity_iterators_in_use--;
 }
 
-__declspec(noinline) hkEntity *c_havok_entity_iterator::get_entity()
+hkEntity *c_havok_entity_iterator::get_entity()
 {
 	match_assert(THIS_FILE, 82, m_iterating);
 	match_assert(THIS_FILE, 83, m_world != NULL);

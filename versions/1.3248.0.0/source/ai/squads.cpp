@@ -613,7 +613,7 @@ void ai_handle_squad_group_placement(long squad_group_index, c_static_flags<k_ma
 }
 
 static bool starting_location_emitter_is_usable(long squad_index, short starting_location_index);
-static __forceinline void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations);
+static inline void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations);
 static void squad_run_placement_script(long actor_index, long squad_index, short starting_location_index);
 static void squad_reset_starting_locations(short squad_index, c_static_flags<k_maximum_starting_locations> *available_flags);
 
@@ -900,7 +900,7 @@ static bool starting_location_emitter_is_usable(long squad_index, short starting
 	return result;
 }
 
-static __forceinline void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations)
+static inline void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations)
 {
 	struct squad_definition *squad_definition = squad_definition_get(squad_index);
 	match_assert(THIS_FILE, 1744, squad_definition);

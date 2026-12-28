@@ -192,7 +192,7 @@ bool c_network_storage_item_interface::get_temp_buffer(s_network_storage_file_he
 	return result;
 }
 
-__declspec(noinline) void c_network_storage_item_interface::dispose_temp_buffer()
+void c_network_storage_item_interface::dispose_temp_buffer()
 {
 	match_assert(THIS_FILE, 252, valid());
 	match_assert(THIS_FILE, 253, m_type == _network_storage_item_temp_buffer);
@@ -726,7 +726,7 @@ char const *c_network_storage_item_interface::get_local_package_directory() cons
 	return m_definition->local_directory;
 }
 
-__declspec(noinline) unsigned long generate_checksum_for_network_storage_file(s_network_storage_file_header const *buffer, long buffer_size)
+unsigned long generate_checksum_for_network_storage_file(s_network_storage_file_header const *buffer, long buffer_size)
 {
 	match_assert(THIS_FILE, 912, buffer_size > sizeof(s_network_storage_file_header));
 	match_assert(THIS_FILE, 913, buffer);

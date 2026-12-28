@@ -54,7 +54,7 @@ static inline bool sector_index_null_local(t_type sector_index)
 
 /* ---------- prototypes */
 
-__forceinline real distance2d(real_point2d const *a, real_point2d const *b);
+inline real distance2d(real_point2d const *a, real_point2d const *b);
 
 void find_tangent_point(real_point2d const *point, real_point2d const *center, real radius, bool clockwise, real_point2d *tangent_point);
 static void find_avoidance_point(real_point2d const *tangent_points, real_point2d const *center, real_point2d const *start_point, real radius, real_point2d *avoidance_point);

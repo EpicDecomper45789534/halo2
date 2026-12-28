@@ -280,7 +280,7 @@ void *rasterizer_current_pushbuffer(void)
 	return NULL;
 }
 
-__declspec(noinline) void rasterizer_set_texture_resolution(long stage_index, long resolution_x, long resolution_y)
+void rasterizer_set_texture_resolution(long stage_index, long resolution_x, long resolution_y)
 {
 	match_assert(THIS_FILE, 3487, stage_index>=0 && stage_index<k_max_texture_stages);
 	rasterizer_globals.texture_widths[stage_index]= resolution_x;
@@ -784,8 +784,8 @@ void rasterizer_restore_d3d_context(void)
 }
 
 void rasterizer_targets_dispose(void);
-__declspec(noinline) void rasterizer_secondary_targets_dispose(void);
-__declspec(noinline) void rasterizer_primary_targets_dispose(void);
+void rasterizer_secondary_targets_dispose(void);
+void rasterizer_primary_targets_dispose(void);
 bool rasterizer_targets_initialize(void);
 bool rasterizer_secondary_targets_initialize(void);
 bool rasterizer_primary_targets_initialize(void);
@@ -1150,7 +1150,7 @@ extern ID3D11RenderTargetView *global_d3d_surface_back_buffer;
 extern ID3D11PixelShader *global_d3d_ps_white;
 extern ID3D11RenderTargetView *global_d3d_surface_render_z_as_target_z;
 
-__declspec(noinline) void rasterizer_primary_targets_dispose(void)
+void rasterizer_primary_targets_dispose(void)
 {
 	if (rasterizer_texture_release_callback)
 		rasterizer_texture_release_callback(global_d3d_surface_render_resolved);
@@ -1224,7 +1224,7 @@ extern ID3D11ShaderResourceView *global_d3d_texture_sun_glow_secondary;
 extern ID3D11RenderTargetView *global_d3d_surface_z_as_target;
 extern ID3D11ShaderResourceView *global_d3d_texture_z_as_target;
 
-__declspec(noinline) void rasterizer_secondary_targets_dispose(void)
+void rasterizer_secondary_targets_dispose(void)
 {
 	if (global_d3d_surface_motion_sensor)
 	{

@@ -614,7 +614,7 @@ void c_saved_game_metadata_updater::get_full_file_path(c_static_wchar_string<256
 	}
 }
 
-__declspec(noinline) c_saved_game_metadata_updater *get_metadata_updater_pointer(s_saved_game_io_completion *completion)
+c_saved_game_metadata_updater *get_metadata_updater_pointer(s_saved_game_io_completion *completion)
 {
 	match_assert(THIS_FILE, 608, completion);
 

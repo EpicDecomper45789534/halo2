@@ -213,7 +213,7 @@ static s_hs_runtime_globals hs_runtime_globals = { 0 };
 
 /* ---------- code */
 
-__declspec(noinline) void hs_runtime_dispose_from_old_map(void)
+void hs_runtime_dispose_from_old_map(void)
 {
 	c_data_iterator<hs_global_runtime> hs_global_runtime_iterator;
 

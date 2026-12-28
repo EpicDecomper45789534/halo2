@@ -365,7 +365,7 @@ bool vip_team_has_vip(long team_index)
 	return has_vip;
 }
 
-static __forceinline bool players_are_close(player_datum const *player, player_datum const *vip_player)
+static inline bool players_are_close(player_datum const *player, player_datum const *vip_player)
 {
 	bool result = false;
 

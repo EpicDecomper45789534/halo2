@@ -73,7 +73,7 @@ public:
 	~c_mcc_pix_event() { pix_end_event(); }
 };
 
-__forceinline real distance3d_mcc(real_point3d const *a, real_point3d const *b)
+inline real distance3d_mcc(real_point3d const *a, real_point3d const *b)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1377, a && b);
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1369, a && b);
@@ -85,14 +85,14 @@ __forceinline real distance3d_mcc(real_point3d const *a, real_point3d const *b)
 	return square_root(result.j * result.j + result.i * result.i + result.k * result.k);
 }
 
-__forceinline real real_random_range_mcc(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound)
+inline real real_random_range_mcc(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 196, seed);
 	random_seed_debug(seed, "real_random_range", purpose, source_file, source_line);
 	return lower_bound + (upper_bound - lower_bound) * ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX));
 }
 
-__forceinline s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation_mcc(
+inline s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation_mcc(
 	long shader_index,
 	long level_of_detail,
 	long render_layer,

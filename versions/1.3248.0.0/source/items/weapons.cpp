@@ -75,9 +75,9 @@ static real const k_weapon_locking_time = 0.5f;
 
 /* ---------- prototypes */
 
-__declspec(noinline) bool weapon_owner_submit_reload_action(long weapon_index, short magazine_index);
-__declspec(noinline) string_id weapon_barrel_get_marker_name(long weapon_index, long barrel_index);
-__declspec(noinline) void weapon_age(long weapon_index, real delta_age);
+bool weapon_owner_submit_reload_action(long weapon_index, short magazine_index);
+string_id weapon_barrel_get_marker_name(long weapon_index, long barrel_index);
+void weapon_age(long weapon_index, real delta_age);
 #ifdef DEBUG
 weapon_barrel *weapon_barrel_get(weapon_datum *weapon, short barrel_index);
 weapon_trigger *weapon_trigger_get(weapon_datum *weapon, short trigger_index);
@@ -104,7 +104,7 @@ void weapon_trigger_begin_locked(long weapon_index, short trigger_index);
 void weapon_trigger_begin_locking(long weapon_index, short trigger_index);
 void weapon_trigger_begin_charging(long weapon_index, short trigger_index);
 void weapon_barrel_idle(long weapon_index, short barrel_index);
-__declspec(noinline) void weapon_barrel_finish_recover(long weapon_index, short barrel_index);
+void weapon_barrel_finish_recover(long weapon_index, short barrel_index);
 static void weapon_barrel_set_fire_bit(long weapon_index, short barrel_index, bool fire);
 void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, long projectile_impact, bool simulated);
 void weapon_fire_barrels(long weapon_index, long a2, bool a3);
@@ -113,7 +113,7 @@ static bool weapon_magazine_state_change_ok(long weapon_index);
 void weapon_detonate(long weapon_index);
 static void weapon_trigger_change_state(long weapon_index, short trigger_index, short new_state, short new_state_timer);
 void weapon_reset(long weapon_index);
-__declspec(noinline) bool weapon_is_dual_wielded(long weapon_index);
+bool weapon_is_dual_wielded(long weapon_index);
 void weapon_barrel_start_ejection_port(long weapon_index, short barrel_index, bool chamber);
 bool weapon_set_state(long weapon_index, long new_state, bool immediate);
 static bool weapon_state_interruptable(long old_state, long new_state);
@@ -122,7 +122,7 @@ static e_unit_messages weapon_magazine_get_reload_unit_message(long weapon_index
 static void weapon_reset_first_person_emulation(long weapon_index);
 bool weapon_has_infinite_ammo(long weapon_index);
 bool weapon_owner_autoaimed_on_lockable_target(long owner_unit_index, long *lockable_object_index, char *lockable_model_target_index);
-__declspec(noinline) bool weapon_is_charged_plasma_pistol(long weapon_index, bool ignore_state);
+bool weapon_is_charged_plasma_pistol(long weapon_index, bool ignore_state);
 
 /* ---------- globals */
 
@@ -1520,7 +1520,7 @@ void emulated_first_person_animation_callback(long user_param, real frame, s_ani
 
 void weapon_send_message_to_unit(long weapon_index, e_unit_messages unit_message);
 
-__declspec(noinline) bool weapon_owner_autoaimed_on_lockable_target(long owner_unit_index, long *lockable_object_index, char *lockable_model_target_index)
+bool weapon_owner_autoaimed_on_lockable_target(long owner_unit_index, long *lockable_object_index, char *lockable_model_target_index)
 {
 	unit_datum *unit = unit_get(owner_unit_index);
 	s_aim_assist_targeting_result const *targeting_result = &unit->unit.aim_assist_data;
@@ -1829,7 +1829,7 @@ bool weapon_is_age_based(long weapon_index)
 }
 
 long game_tick_rate_scalar(void);
-__declspec(noinline) void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery);
+void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery);
 
 bool weapon_handle_potential_inventory_item(long weapon_index, long item_index, long unit_index, long user_index, short *rounds_picked_up)
 {
@@ -2027,7 +2027,7 @@ void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_reco
 bool player_has_bottomless_clip(long player_index);
 bool unit_has_infinite_ammo_modifier(long unit_index);
 
-__declspec(noinline) bool weapon_has_bottomless_clip(long weapon_index)
+bool weapon_has_bottomless_clip(long weapon_index)
 {
 	bool result = false;
 	if (cheat.bottomless_clip)

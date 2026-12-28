@@ -1712,7 +1712,7 @@ done:
 	return success;
 }
 
-static __forceinline void channel_refresh_state(short channel_index)
+static inline void channel_refresh_state(short channel_index)
 {
 	sound_channel_datum *channel = sound_channel_get(channel_index);
 
@@ -2150,7 +2150,7 @@ void sound_stop_all_impulse(void)
 	}
 }
 
-static __forceinline real source_maximum_distance(s_sound_source const *source, long sound_definition_index)
+static inline real source_maximum_distance(s_sound_source const *source, long sound_definition_index)
 {
 	match_assert(SOUND_MANAGER_INTERNALS_H, 348, source);
 	return source->flags.test(_sound_source_overrides_maximum_distance_bit) ? source->override_maximum_distance : sound_definition_get_maximum_distance(sound_definition_index);
@@ -3095,7 +3095,7 @@ void sound_manager_set_sound_environment(s_sound_manager_environment const *new_
 }
 
 void game_sound_notify_impulse_achievement(long definition_index);
-__forceinline real _real_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound);
+inline real _real_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound);
 
 static long sound_travel_milliseconds(real distance)
 {

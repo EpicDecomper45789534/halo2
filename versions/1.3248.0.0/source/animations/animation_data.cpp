@@ -14,7 +14,7 @@
 
 /* ---------- private code */
 
-static __forceinline real_vector3d *animation_data_vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
+static inline real_vector3d *animation_data_vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
 {
 	match_assert(REAL_MATH_H, 1272, a && b && result);
 

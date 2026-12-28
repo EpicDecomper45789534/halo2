@@ -1787,14 +1787,14 @@ static real first_person_angular_difference(real angle1, real angle2)
 }
 
 // Both random_math.h helpers are inlined into the weapon update in MCC.
-static __forceinline real first_person_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line)
+static inline real first_person_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 182, seed);
 	random_seed_debug(seed, "real_random", purpose, source_file, source_line);
 	return ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX));
 }
 
-static __forceinline real first_person_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound)
+static inline real first_person_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 196, seed);
 	random_seed_debug(seed, "real_random_range", purpose, source_file, source_line);

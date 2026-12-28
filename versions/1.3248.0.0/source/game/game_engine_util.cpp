@@ -1391,7 +1391,7 @@ void handle_scenario_default_starting_equipment(long unit_index, long *frag_gren
 }
 
 long random_item(long item_collection_index, string_id *variant_name);
-__declspec(noinline) long find_netpoint(real_point3d *center, real radius, real height, short type, short team_index, short identifier);
+long find_netpoint(real_point3d *center, real radius, real height, short type, short team_index, short identifier);
 long find_netpoints(real_point3d *center, real radius, real height, short type, short team_index, short identifier, long maximum_count, long *netpoint_indices);
 static void netgame_verify_spawn_points(long game_type, short team_index, short minimum_count, char const *message);
 static void netgame_verify_equipment(long game_type, char const *message);

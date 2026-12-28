@@ -95,7 +95,7 @@ struct s_player_status
 	s_player_identifier identifier;
 	s_player_configuration configuration;
 
-	__declspec(noinline) s_player_status() {}
+	s_player_status() {}
 };
 
 struct s_network_session_interface_user

@@ -264,7 +264,7 @@ bool c_user_interface_widget::point_in_unprojected_bounds(point2d const *point)
 }
 
 /* point_from_line3d of real_math.h; the compiler inlined it here, which it does not do with ours */
-static __forceinline real_point3d *animation_point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result)
+static inline real_point3d *animation_point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result)
 {
 	match_assert(REAL_MATH_H, 1258, p && v);
 

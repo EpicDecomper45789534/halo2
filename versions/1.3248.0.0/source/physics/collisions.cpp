@@ -107,7 +107,7 @@ static void clip_velocity_to_line(real_vector3d const *velocity, real_point3d co
 word collision_compute_cull_flags(unsigned long flags);
 
 bool object_test_vector_internal(long object_index, bool early_rejection_success, unsigned long flags, unsigned long bsp_flags, real_point3d const *point, real_vector3d const *vector, long first_ignore_object_index, long second_ignore_object_index, collision_result *collision);
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 
 /* ---------- globals */
 

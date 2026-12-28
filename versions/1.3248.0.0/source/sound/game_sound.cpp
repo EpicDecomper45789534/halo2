@@ -4001,7 +4001,7 @@ void scripting_looping_sound_spam(void)
 }
 
 
-__declspec(noinline) bool sound_is_first_person(long owner_object_index)
+bool sound_is_first_person(long owner_object_index)
 {
 	if (owner_object_index != NONE)
 	{

@@ -108,7 +108,7 @@ static void force_orthogonal(real_vector3d *forward, real_vector3d *up);
 static void render_light_add_parent_biped(c_visibility_collection *collection, long object_index, bool cast_shadows);
 long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_RENDERED_LIGHTMAP_SHADOWS> &shadows, c_index_collection *objects, long depth_range);
 static bool render_lightmap_shadow(long object_index, short unused, real fade);
-static __forceinline bool obb_visible(s_oriented_bounding_box *obb);
+static inline bool obb_visible(s_oriented_bounding_box *obb);
 void render_lightmap_shadow_calculate_radius(long object_index, real_point3d const *position, real_vector3d const *forward, real *frustum_radius, real *projected_radius);
 static bool render_object_simple_lightmap_shadow_setup(void);
 static void render_object_simple_lightmap_shadow(long object_index, real opacity);

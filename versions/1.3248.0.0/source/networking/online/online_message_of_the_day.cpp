@@ -38,7 +38,7 @@ bool message_of_the_day_set_default_callback(c_network_storage_item_interface *i
 bool message_of_the_day_build_local_file(c_network_storage_item_interface *interface_item);
 bool write_message_of_the_day_to_utility_drive(s_message_of_the_day *message_of_the_day);
 void build_motd_file_reference(s_file_reference *file_reference);
-__forceinline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
+inline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
 bool load_message_from_disk(e_message_type message_type, c_static_wchar_string<256> *wchar_string_out);
 
 /* ---------- globals */

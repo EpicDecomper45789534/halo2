@@ -126,7 +126,7 @@ static real const k_hoist_dot_threshold = 0.8660254f;
 
 /* ---------- code */
 
-__declspec(noinline) real normalize2d(real_vector2d *v);
+real normalize2d(real_vector2d *v);
 
 bool actor_advance_path(long actor_index)
 {
@@ -313,7 +313,7 @@ bool actor_move_freeze(long actor_index, short ticks)
 	return true;
 }
 
-static __forceinline real actor_plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point)
+static inline real actor_plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1749, plane && point);
 	return (plane->n.j * point->y + plane->n.i * point->x + plane->n.k * point->z) - plane->d;
@@ -729,7 +729,7 @@ bool actor_move_to_point(
 	return actor_move_to_point(actor_index, &ai_destination, sector_index, ignore_target_object_index, keep_moving);
 }
 
-__declspec(noinline) bool actor_move_to_point(
+bool actor_move_to_point(
 	long actor_index,
 	ai_point3d *destination,
 	long sector_index,

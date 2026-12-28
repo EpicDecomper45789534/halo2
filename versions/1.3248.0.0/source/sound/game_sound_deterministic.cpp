@@ -30,7 +30,7 @@ enum
 
 static real const k_maximum_sound_delay_seconds = 1800.0f;
 
-template __declspec(noinline) void c_static_flags<k_maximum_deterministic_sound_flags>::set(long index, bool value);
+template void c_static_flags<k_maximum_deterministic_sound_flags>::set(long index, bool value);
 
 /* ---------- types */
 

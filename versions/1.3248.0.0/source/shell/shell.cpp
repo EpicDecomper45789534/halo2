@@ -1716,7 +1716,7 @@ void shell_initialize_network_callbacks(void)
 	g_shell_network_active = true;
 }
 
-__declspec(noinline) void shell_ready_to_restart(long reason, void *context)
+void shell_ready_to_restart(long reason, void *context)
 {
 	shell_set_restart_override(reason, context);
 	if (shell_has_external_host())
@@ -1730,7 +1730,7 @@ __declspec(noinline) void shell_ready_to_restart(long reason, void *context)
 	}
 }
 
-__declspec(noinline) void h2a2_return_to_menu(long reason)
+void h2a2_return_to_menu(long reason)
 {
 	{
 		static c_network_event event;
@@ -1980,7 +1980,7 @@ void shell_apply_skulls(s_shell_launch_parameters const *parameters)
 extern unsigned long g_external_launch_state_start_ms;
 static long g_external_launch_state;
 
-__declspec(noinline) void shell_change_external_launch_state(long state)
+void shell_change_external_launch_state(long state)
 {
 	unsigned long now = system_milliseconds();
 	if (g_external_launch_state != state)

@@ -60,7 +60,7 @@
 
 /* ---------- prototypes */
 
-__forceinline real _real_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line);
+inline real _real_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line);
 __forceinline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
 
 static bool actor_combat_enable_special_fire_situation(long actor_index, short special_fire_situation);
@@ -297,7 +297,7 @@ weapon_definition *actor_get_weapon_definition(
 	return weapon_definition;
 }
 
-__declspec(noinline) void actor_get_weapon_vector(
+void actor_get_weapon_vector(
 	long actor_index,
 	real_vector3d *weapon_vector)
 {

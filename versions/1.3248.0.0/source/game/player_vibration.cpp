@@ -101,7 +101,7 @@ void rumble_player_set_scripted_scale(real scale)
 	vibration_globals->scripted_rumble.scale = scale;
 }
 
-__declspec(noinline) inline player_rumble_datum *rumble_get(long user_index)
+inline player_rumble_datum *rumble_get(long user_index)
 {
 	match_assert(THIS_FILE, 74, vibration_globals);
 	match_assert(THIS_FILE, 75, user_index>=0 && user_index<k_number_of_users);

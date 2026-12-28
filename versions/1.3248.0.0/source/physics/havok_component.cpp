@@ -711,7 +711,7 @@ bool c_havok_component::make_space_for_new_impact(real score, long rigid_body_in
 	return has_space;
 }
 
-__declspec(noinline) c_havok_component::e_conveyor_belt_state c_havok_component::get_rigid_body_conveyor_belt_state(long rigid_body_index)
+c_havok_component::e_conveyor_belt_state c_havok_component::get_rigid_body_conveyor_belt_state(long rigid_body_index)
 {
 	match_assert(THIS_FILE, 2062, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
 	return m_havok_rigid_bodies[rigid_body_index].get_conveyor_belt_state();
@@ -745,13 +745,13 @@ void c_havok_component::get_rigid_body_angular_velocity(long rigid_body_index, r
 	}
 }
 
-__forceinline bool c_havok_component::c_rigid_body::is_fixed() const
+inline bool c_havok_component::c_rigid_body::is_fixed() const
 {
 	match_assert(THIS_FILE, 6610, m_rigid_body!=NULL);
 	return m_rigid_body->isFixed();
 }
 
-__forceinline bool c_havok_component::c_rigid_body::is_keyframed() const
+inline bool c_havok_component::c_rigid_body::is_keyframed() const
 {
 	match_assert(THIS_FILE, 6618, m_rigid_body!=NULL);
 	hkMotionType motion_type = m_rigid_body->getMotionType();
@@ -841,7 +841,7 @@ enum e_havok_property
 	_havok_property_surface_velocity_vector
 };
 
-__declspec(noinline) long havok_entity_get_havok_component_index(hkEntity const *entity)
+long havok_entity_get_havok_component_index(hkEntity const *entity)
 {
 	match_assert(THIS_FILE, 421, havok_can_modify_state());
 	match_assert(THIS_FILE, 422, entity != NULL);
@@ -875,7 +875,7 @@ void havok_entity_set_havok_component_index(hkEntity *entity, long havok_compone
 	entity->addProperty(_havok_property_havok_component_index, hk_property_value);
 }
 
-__declspec(noinline) long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity)
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity)
 {
 	match_assert(THIS_FILE, 452, entity != NULL);
 	match_assert(THIS_FILE, 453, havok_can_modify_state());
@@ -928,7 +928,7 @@ void havok_entity_set_surface_velocity_vector(hkEntity *entity, hkVector4 *surfa
 	entity->addProperty(_havok_property_surface_velocity_vector, hk_property_value);
 }
 
-__declspec(noinline) bool c_havok_component::is_active()
+bool c_havok_component::is_active()
 {
 	bool active = false;
 	match_assert(THIS_FILE, 2649, havok_can_modify_state());
@@ -951,7 +951,7 @@ bool c_havok_component::is_active(long rigid_body_index)
 	return get_rigid_body(rigid_body_index)->isActive().value != 0;
 }
 
-__declspec(noinline) bool c_havok_component::is_connected_to_world()
+bool c_havok_component::is_connected_to_world()
 {
 	match_assert(THIS_FILE, 2566, havok_can_modify_state());
 
@@ -1141,7 +1141,7 @@ void c_havok_component::get_rigid_body_linear_velocity_at_point(long rigid_body_
 	}
 }
 
-__declspec(noinline) void c_havok_component::rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration)
+void c_havok_component::rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration)
 {
 	match_assert(THIS_FILE, 2238, havok_can_modify_state());
 	match_assert(THIS_FILE, 2239, acceleration);
@@ -1152,7 +1152,7 @@ __declspec(noinline) void c_havok_component::rigid_body_apply_acceleration(long 
 	set_rigid_body_linear_velocity(rigid_body_index, &linear_velocity);
 }
 
-__declspec(noinline) void c_havok_component::update_rigid_body_pre_simulation_state(long rigid_body_index)
+void c_havok_component::update_rigid_body_pre_simulation_state(long rigid_body_index)
 {
 	match_assert(THIS_FILE, 315, havok_can_modify_state());
 	match_assert(THIS_FILE, 316, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
@@ -1236,13 +1236,13 @@ void c_havok_component::get_rigid_body_conveyor_belt_velocity(long rigid_body_in
 	real_vector3d_from_hkVector4(conveyor_belt_velocity, m_havok_rigid_bodies[rigid_body_index].get_conveyor_belt_velocity());
 }
 
-__declspec(noinline) void c_havok_component::update_rigid_body_conveyor_belt_state(long rigid_body_index)
+void c_havok_component::update_rigid_body_conveyor_belt_state(long rigid_body_index)
 {
 	match_assert(THIS_FILE, 2079, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
 	m_havok_rigid_bodies[rigid_body_index].update_conveyor_belt_state(rigid_body_index, this);
 }
 
-__declspec(noinline) void c_havok_component::set_rigid_body_transform_internal(long rigid_body_index, hkTransform const *transform)
+void c_havok_component::set_rigid_body_transform_internal(long rigid_body_index, hkTransform const *transform)
 {
 	hkTransform havok_transform(*transform);
 	match_assert(THIS_FILE, 2122, havok_can_modify_state());
@@ -1467,7 +1467,7 @@ void c_havok_component::remove_contact_point(hkContactPointRemovedEvent *contact
 	}
 }
 
-__declspec(noinline) void c_havok_component::remove_contact_point(long contact_point_index)
+void c_havok_component::remove_contact_point(long contact_point_index)
 {
 	c_havok_contact_point *contact_point = get_contact_point(contact_point_index);
 	long rigid_body_index_a = contact_point->get_rigid_body_index_a();
@@ -3397,7 +3397,7 @@ void c_havok_component::c_constraint::render_debug()
 	}
 }
 
-__declspec(noinline) void c_havok_component::get_rigid_body_transform(long rigid_body_index, real_matrix4x3 *matrix)
+void c_havok_component::get_rigid_body_transform(long rigid_body_index, real_matrix4x3 *matrix)
 {
 	hkTransform havok_transform(get_rigid_body(rigid_body_index)->getTransform());
 	real_matrix4x3 test_transform;
@@ -3553,7 +3553,7 @@ void c_havok_component::set_rigid_body_transform(long rigid_body_index, real_mat
 	set_rigid_body_transform_internal(rigid_body_index, &havok_transform);
 }
 
-__declspec(noinline) void c_havok_component::set_rigid_body_linear_velocity(long rigid_body_index, real_vector3d const *linear_velocity)
+void c_havok_component::set_rigid_body_linear_velocity(long rigid_body_index, real_vector3d const *linear_velocity)
 {
 	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
 	match_assert(THIS_FILE, 2153, havok_can_modify_state());
@@ -3566,7 +3566,7 @@ __declspec(noinline) void c_havok_component::set_rigid_body_linear_velocity(long
 	}
 }
 
-__declspec(noinline) void c_havok_component::set_rigid_body_angular_velocity(long rigid_body_index, real_vector3d const *angular_velocity)
+void c_havok_component::set_rigid_body_angular_velocity(long rigid_body_index, real_vector3d const *angular_velocity)
 {
 	match_assert(THIS_FILE, 2170, havok_can_modify_state());
 
@@ -3707,7 +3707,7 @@ void c_havok_component::add_constraint(hkConstraint *constraint, e_physics_model
 	constraints.expandOne() = c_constraint(constraint, constraint_type, constraint_type_index);
 }
 
-__forceinline c_havok_component::c_rigid_body::c_rigid_body(hkRigidBody *rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects) :
+inline c_havok_component::c_rigid_body::c_rigid_body(hkRigidBody *rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects) :
 	m_rigid_body(rigid_body),
 	m_conveyor_belt_state(_conveyor_belt_state_none),
 	m_flags(0),

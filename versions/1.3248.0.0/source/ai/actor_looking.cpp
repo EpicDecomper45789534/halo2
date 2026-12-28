@@ -60,7 +60,7 @@ static bool allow_idle_looking(long actor_index, bool aiming);
 
 /* ---------- code */
 
-__declspec(noinline) real arccosine(real x);
+real arccosine(real x);
 
 void actor_look_affect_movement(
 	long actor_index)

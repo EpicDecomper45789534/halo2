@@ -76,7 +76,7 @@ bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, lon
 static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *point, pathfinding_data const *pf_data);
 
 __forceinline real_point2d *project_point3d(real_point3d const *p3d, short projection, bool sign, real_point2d *p2d);
-__forceinline real_vector3d *vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result);
+inline real_vector3d *vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result);
 __forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 __forceinline real distance3d(real_point3d const *a, real_point3d const *b);
 __forceinline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);

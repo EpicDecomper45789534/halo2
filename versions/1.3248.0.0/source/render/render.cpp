@@ -121,8 +121,8 @@ static void render_submit_lens_flares(bool draw_lens_flares);
 void render_submit_lens_flare_occlusion_tests(bool draw_lens_flares);
 static void render_decals(long layer);
 void rasterizer_apply_pending_settings(void);
-__declspec(noinline) void render_frame_begin(long player_window_count);
-__declspec(noinline) void render_nonplayer_window(render_window *window);
+void render_frame_begin(long player_window_count);
+void render_nonplayer_window(render_window *window);
 static void render_fullscreen_text(char const *text, real_rgb_color const *text_color, real_rgb_color const *shadow_color);
 
 void pix_begin_event(wchar_t const *name);

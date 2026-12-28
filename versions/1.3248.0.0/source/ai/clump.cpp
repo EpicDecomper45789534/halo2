@@ -711,7 +711,7 @@ void clump_add_actor(long clump_index, long actor_index)
 	object_marker_end();
 }
 
-__declspec(noinline) void clump_remove_actor(long clump_index, long actor_index)
+void clump_remove_actor(long clump_index, long actor_index)
 {
 	clump_datum *clump = clump_get(clump_index);
 	long *actor_ref;
@@ -1556,7 +1556,7 @@ long clump_new_prop_ref(long prop_index)
 	return pref_index;
 }
 
-__declspec(noinline) void clump_add_prop(clump_datum *clump, long prop_index)
+void clump_add_prop(clump_datum *clump, long prop_index)
 {
 	prop_datum *prop = PROP_GET(prop_index);
 	actor_datum *actor;

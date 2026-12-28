@@ -450,7 +450,7 @@ short behavior_support_attack_get_desire(long actor_index)
 	return desire;
 }
 
-__declspec(noinline) bool support_attackers(long actor_index, real radius)
+bool support_attackers(long actor_index, real radius)
 {
 	bool result = false;
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);

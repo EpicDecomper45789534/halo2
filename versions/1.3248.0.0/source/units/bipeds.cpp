@@ -166,7 +166,7 @@ real_point3d *object_get_origin_interpolated(long object_index, real_point3d *or
 void halo_frame_interpolator_set_position(long user_index, long position_index, real_point3d const *position);
 bool halo_frame_interpolator_get_position(long user_index, long position_index, real_point3d *position);
 real global_gravity_get(location const *position);
-__forceinline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
+inline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
 real normalize2d(real_vector2d *v);
 
 
@@ -202,8 +202,8 @@ bool biped_melee_target_parameters_in_range(s_biped_melee_target_parameters cons
 
 void biped_falling_damage(long biped_index);
 void biped_initialize_character_physics_move_input(long biped_index, s_character_physics_move_input_datum *physics_input, bool jumped);
-__declspec(noinline) bool biped_calculate_crouch_velocity_delta(long biped_index, real *crouch_velocity_delta);
-__declspec(noinline) bool biped_collision_surface_is_double_sided(collision_bsp const *bsp, long surface_index);
+bool biped_calculate_crouch_velocity_delta(long biped_index, real *crouch_velocity_delta);
+bool biped_collision_surface_is_double_sided(collision_bsp const *bsp, long surface_index);
 static bool biped_approximate_surface_index(long biped_index, long only_against_this_object_index, long only_against_this_instanced_geometry_index, real_point3d *surface_point, long *surface_index, long *instanced_geometry_index, long *object_index, unsigned long *bsp_reference);
 static void biped_reset_pathfinding_location(long biped_index);
 bool biped_update_stun(long biped_index);

@@ -82,7 +82,7 @@ struct s_game_globals_collision_damage
 
 bool havok_collision_damage_can_apply_to_object(long object_index);
 bool havok_collision_damage_game_can_apply_to_object(long object_index_a, long object_index_b);
-__declspec(noinline) bool havok_collision_damage_object_is_running_melee_physics(long object_index);
+bool havok_collision_damage_object_is_running_melee_physics(long object_index);
 
 c_debug_collision_damage_cache_entry g_debug_collision_damage_cache_entries[k_max_debug_collision_damage_cache_count];
 long g_debug_collision_damage_current_entry_index;

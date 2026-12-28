@@ -776,7 +776,7 @@ static bool object_datum_has_persistent_state(long object_index)
 	return persistent_object;
 }
 
-__declspec(noinline) bool object_definition_has_persistent_state(e_object_type object_type, long object_definition_index)
+bool object_definition_has_persistent_state(e_object_type object_type, long object_definition_index)
 {
 	match_assert(THIS_FILE, 1217, object_definition_index!=NONE);
 
@@ -812,7 +812,7 @@ bool scenario_object_is_placed_globally(s_scenario_object const *scenario_object
 	return object_is_placed_at_startup && (object_is_persistent || global_placement);
 }
 
-__declspec(noinline) bool scenario_object_has_persistent_state(s_scenario_object const *scenario_object)
+bool scenario_object_has_persistent_state(s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1252, scenario_object);
 
@@ -838,7 +838,7 @@ __declspec(noinline) bool scenario_object_has_persistent_state(s_scenario_object
 	return persistent_state;
 }
 
-__declspec(noinline) e_object_bsp_placement_policy get_runtime_object_placement_policy(s_scenario_object const *scenario_object)
+e_object_bsp_placement_policy get_runtime_object_placement_policy(s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1304, scenario_object);
 
@@ -923,7 +923,7 @@ bool valid_object_creation_position(long object_definition_index, real_point3d c
 	return inside_bsp;
 }
 
-__declspec(noinline) real scenario_object_get_scale(s_scenario_object const *scenario_object)
+real scenario_object_get_scale(s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1406, scenario_object);
 

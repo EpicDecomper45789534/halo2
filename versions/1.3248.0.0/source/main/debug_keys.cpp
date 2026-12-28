@@ -121,7 +121,7 @@ private:
 
 #ifndef match_assert_return
 template<typename t_type>
-__forceinline t_type *_assert_return(t_type *pointer, char const *expression, char const *file, long line)
+inline t_type *_assert_return(t_type *pointer, char const *expression, char const *file, long line)
 {
 	match_vassert(file, line, pointer, expression);
 	return pointer;

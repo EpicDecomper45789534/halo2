@@ -117,7 +117,7 @@ void collision_model_bsp_iterator_new(
 	}
 }
 
-__declspec(noinline) bool collision_model_bsp_iterator_next(
+bool collision_model_bsp_iterator_next(
 	collision_model_bsp_iterator *iterator)
 {
 	collision_model_region const *region;

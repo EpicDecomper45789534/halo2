@@ -476,7 +476,7 @@ void observer_update(real dt)
 	}
 }
 
-__declspec(noinline) s_observer_result const *observer_get_camera(long user_index)
+s_observer_result const *observer_get_camera(long user_index)
 {
 	s_observer_result const *result = observer_try_and_get_camera(user_index);
 

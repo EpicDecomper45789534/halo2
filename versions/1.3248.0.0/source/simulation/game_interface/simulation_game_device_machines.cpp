@@ -38,7 +38,7 @@ long simulation_gamestate_entity_get_object_index_checked(long gamestate_index, 
 /* ---------- private code */
 
 /* distance_squared3d, which has to be inlined here */
-static __forceinline real device_touch_distance_squared3d(real_point3d const *a, real_point3d const *b)
+static inline real device_touch_distance_squared3d(real_point3d const *a, real_point3d const *b)
 {
 	real_vector3d v;
 

@@ -236,7 +236,7 @@ bool havok_garbage_collection_locked()
 	return g_havok_globals.garbage_collection_locked;
 }
 
-__declspec(noinline) void havok_garbage_collection_lock(bool lock)
+void havok_garbage_collection_lock(bool lock)
 {
 	match_assert(THIS_FILE, 3504, g_havok_globals.garbage_collection_locked!=lock);
 	g_havok_globals.garbage_collection_locked = lock;
@@ -367,7 +367,7 @@ void havok_object_rebuild(long object_index, long flags)
 	}
 }
 
-__declspec(noinline) void havok_object_delete(long object_index)
+void havok_object_delete(long object_index)
 {
 	match_assert(THIS_FILE, 1317, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
 
@@ -1204,7 +1204,7 @@ static void havok_make_space_for_connected_rigid_bodies(long havok_component_to_
 	}
 }
 
-__declspec(noinline) void havok_world_add_entity(hkEntity *entity, bool add_inactive)
+void havok_world_add_entity(hkEntity *entity, bool add_inactive)
 {
 	match_assert(THIS_FILE, 1530, g_havok_world!=NULL && entity!=NULL);
 	match_assert(THIS_FILE, 1531, havok_can_modify_state());
@@ -1229,7 +1229,7 @@ __declspec(noinline) void havok_world_add_entity(hkEntity *entity, bool add_inac
 	havok_simulation_island_cleanup_resources();
 }
 
-__declspec(noinline) void havok_world_remove_entity(hkEntity *entity)
+void havok_world_remove_entity(hkEntity *entity)
 {
 	match_assert(THIS_FILE, 1559, g_havok_world!=NULL && entity!=NULL);
 	match_assert(THIS_FILE, 1560, havok_can_modify_state());
@@ -1272,7 +1272,7 @@ void havok_world_remove_constraint(hkConstraint *constraint)
 	g_havok_world->removeConstraint(constraint);
 }
 
-__declspec(noinline) void havok_add_environment_rigid_bodies_to_world()
+void havok_add_environment_rigid_bodies_to_world()
 {
 	match_assert(THIS_FILE, 677, g_havok_globals.environment_body!=NULL);
 
@@ -1286,7 +1286,7 @@ __declspec(noinline) void havok_add_environment_rigid_bodies_to_world()
 	}
 }
 
-__declspec(noinline) void havok_remove_environment_rigid_bodies_from_world()
+void havok_remove_environment_rigid_bodies_from_world()
 {
 	match_assert(THIS_FILE, 663, g_havok_globals.environment_body!=NULL);
 
@@ -1306,7 +1306,7 @@ void havok_notify_static_geometry_deleted()
 }
 
 /* a call in this file, unlike in the others */
-__declspec(noinline) s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape);
+s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape);
 
 class hkIslandActivationListener;
 class c_broad_phase_border_listener;

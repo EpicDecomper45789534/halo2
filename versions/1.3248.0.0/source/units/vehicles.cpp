@@ -207,7 +207,7 @@ static profile_section profile_section_vehicle_find_pathfinding_location = { "ve
 
 static real turn_rate_scale_when_boosting = 2.5f;
 
-__declspec(noinline) float normalize3d(union real_vector3d *v);
+float normalize3d(union real_vector3d *v);
 
 /* ---------- code */
 
@@ -402,7 +402,7 @@ void vehicle_update_control_classic(long vehicle_index, real *steering_reference
 	*steering_reference = steering;
 }
 
-__declspec(noinline) static bool is_throttle_backward(long vehicle_index)
+static bool is_throttle_backward(long vehicle_index)
 {
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	real_vector2d desired_facing2d;
@@ -2691,7 +2691,7 @@ static bool vehicle_can_select_new_trick(long vehicle_index)
 	return vehicle->vehicle.trick_ticks > game_seconds_to_ticks_round(k_TUNING_HACK_maximum_trick_frequency);
 }
 
-__declspec(noinline) real vehicle_compute_vehicle_trick_t(long vehicle_index)
+real vehicle_compute_vehicle_trick_t(long vehicle_index)
 {
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	real trick_time = game_ticks_to_seconds((real)vehicle->vehicle.trick_ticks);
@@ -2894,7 +2894,7 @@ bool vehicle_is_stopped(long vehicle_index)
 	return stopping_fraction == 1.0f;
 }
 
-__declspec(noinline) real vehicle_calculate_stopping_fraction(long vehicle_index)
+real vehicle_calculate_stopping_fraction(long vehicle_index)
 {
 	vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	long start_stop_time = game_seconds_to_ticks_round(0.45f);

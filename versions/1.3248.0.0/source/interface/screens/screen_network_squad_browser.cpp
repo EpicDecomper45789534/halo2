@@ -776,7 +776,7 @@ c_screen_network_squad_browser::c_screen_network_squad_browser(
 {
 }
 
-__declspec(noinline) void c_screen_network_squad_browser::start_search()
+void c_screen_network_squad_browser::start_search()
 {
 	if (m_available_squads_initialized)
 	{
@@ -1050,7 +1050,7 @@ c_user_interface_widget *c_screen_network_squad_browser::get_header_widget(long 
 	return try_and_get_nth_widget_of_type(header_widget.type, (short)header_widget.index, false);
 }
 
-__declspec(noinline) long c_screen_network_squad_browser::get_column_of_header_widget(c_user_interface_widget const *widget)
+long c_screen_network_squad_browser::get_column_of_header_widget(c_user_interface_widget const *widget)
 {
 	match_assert(THIS_FILE, 2123, widget);
 

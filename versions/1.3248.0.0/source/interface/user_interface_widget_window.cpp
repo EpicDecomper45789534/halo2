@@ -229,7 +229,7 @@ s_user_interface_screen_widget_definition const *c_screen_widget::get_screen_def
 	return definition;
 }
 
-__declspec(noinline) s_window_pane_reference const *c_screen_widget::get_pane_definition()
+s_window_pane_reference const *c_screen_widget::get_pane_definition()
 {
 	s_window_pane_reference const *result = NULL;
 	if (m_pane_index != NONE)

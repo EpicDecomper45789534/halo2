@@ -187,7 +187,7 @@ struct s_cache_file_globals
 	}
 
 	s_cache_geometry *get_geometry(e_shared_resource_database_type type);
-	__declspec(noinline) s_file_handle *get_file(e_shared_resource_database_type type);
+	s_file_handle *get_file(e_shared_resource_database_type type);
 };
 
 static_assert(sizeof(s_cache_map) == 0x388);

@@ -2539,7 +2539,7 @@ void actor_customize_unit(
 	long primary_weapon_index,
 	long secondary_weapon_index,
 	short grenade_type);
-static __forceinline void actor_attach_unit(
+static inline void actor_attach_unit(
 	long actor_index,
 	long unit_index);
 void actor_delete(
@@ -3277,7 +3277,7 @@ void actor_handle_projectile_attach(
 	}
 }
 
-static __forceinline void actor_attach_unit(
+static inline void actor_attach_unit(
 	long actor_index,
 	long unit_index)
 {

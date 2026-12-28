@@ -200,7 +200,7 @@ c_text_widget *c_advanced_keyboard_settings_edit_list::get_button_text_widget(c_
 	return item->try_and_get_nth_text_widget(column + 1);
 }
 
-__declspec(noinline) bool c_advanced_keyboard_settings_edit_list::select_column_at_cursor(c_user_interface_widget *item, bool start_binding)
+bool c_advanced_keyboard_settings_edit_list::select_column_at_cursor(c_user_interface_widget *item, bool start_binding)
 {
 	point2d cursor;
 	user_interface_get_cursor_position(&cursor);
@@ -1067,7 +1067,7 @@ void c_advanced_keyboard_settings_edit_list::add_linked_controls()
 	}
 }
 
-__declspec(noinline) void c_advanced_keyboard_settings_edit_list::bind_new_button()
+void c_advanced_keyboard_settings_edit_list::bind_new_button()
 {
 	long i = 0;
 	long msec_held = m_new_button_msec_held > k_new_button_hold_milliseconds ? k_new_button_hold_milliseconds : 0;

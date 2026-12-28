@@ -84,7 +84,7 @@ void king_engine_update_scoring(void);
 void king_hill_transparent_render_proc(byte *data);
 void king_engine_handle_hill_messages(long old_players_in_hill, long new_players_in_hill);
 static long find_next_hill(long current_hill_index);
-static __forceinline void king_engine_handle_hill_end(void);
+static inline void king_engine_handle_hill_end(void);
 static void bezier_curve_interpolate(real_point3d const *control_points, real t, real_point3d *result);
 void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
 void game_engine_send_medal_event_with_effect(long cause_player_index, long effect_player_index, e_game_results_medal medal);

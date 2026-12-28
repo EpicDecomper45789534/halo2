@@ -152,9 +152,9 @@ protected:
 	hkOSMemoryStats m_osMemoryStats;
 	hkMemorySizeStatistics m_size_statistics[HK_MEMORY_MAX_ALL_ROW];
 
-	__forceinline int size_to_row(int size);
-	__forceinline void *allocate_and_chop_page(int nbytes, int srcrow);
-	__forceinline void putOnFreeList(void *p, int row);
+	inline int size_to_row(int size);
+	inline void *allocate_and_chop_page(int nbytes, int srcrow);
+	inline void putOnFreeList(void *p, int row);
 
 	int getRow(int nbytes)
 	{
@@ -300,7 +300,7 @@ c_runtime_pool::e_chopped_allocation_state c_runtime_pool::get_current_chopped_a
 	return chopped_allocation_state;
 }
 
-__forceinline int c_runtime_pool::size_to_row(int size)
+inline int c_runtime_pool::size_to_row(int size)
 {
 	if (size <= 8) return 1;
 	else if (size <= 16) return 2;

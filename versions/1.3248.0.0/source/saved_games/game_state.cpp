@@ -549,7 +549,7 @@ void game_state_get_core_file_reference(char const *core_name, s_file_reference 
 	file_reference_create_from_path(file, filename.get_string(), false);
 }
 
-__declspec(noinline) bool game_state_write_core(char const *name, void *buffer, unsigned long buffer_size)
+bool game_state_write_core(char const *name, void *buffer, unsigned long buffer_size)
 {
 	bool success = false;
 	s_file_reference core_file;

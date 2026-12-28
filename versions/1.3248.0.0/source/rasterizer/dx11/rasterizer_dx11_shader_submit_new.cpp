@@ -1169,7 +1169,7 @@ void c_shader_submission_interface_new::submit_volatile_texture_states(s_tag_blo
 	}
 }
 
-__declspec(noinline) void c_shader_submission_interface_new::submit_render_states(s_tag_block_index const &render_state_indices)
+void c_shader_submission_interface_new::submit_render_states(s_tag_block_index const &render_state_indices)
 {
 	if (render_state_indices.count != 0)
 	{
@@ -2150,7 +2150,7 @@ real c_shader_submission_interface_new::evaluate_base_overlay(c_function_definit
    again and again until it returns false: every call creates the shaders of the next template of the map. */
 
 /* In 2004 this stood in build_constant; its name is a guess. */
-__declspec(noinline) real c_shader_submission_interface_new::apply_value_function(long value_function, real input)
+real c_shader_submission_interface_new::apply_value_function(long value_function, real input)
 {
 	real value = input;
 
@@ -2178,7 +2178,7 @@ __declspec(noinline) real c_shader_submission_interface_new::apply_value_functio
 	return value;
 }
 
-__declspec(noinline) bool c_shader_submission_interface_new::build_constant(s_shader_postprocess_overlay_new const *overlay, long destination_mask, long value_function, real_vector4d *constant)
+bool c_shader_submission_interface_new::build_constant(s_shader_postprocess_overlay_new const *overlay, long destination_mask, long value_function, real_vector4d *constant)
 {
 	match_assert(THIS_FILE, 2560, overlay);
 
@@ -2405,7 +2405,7 @@ real c_shader_submission_interface_new::calculate_desired_mipmap_lod(real log_bi
 	return mipmap_lod;
 }
 
-__declspec(noinline) void c_shader_submission_interface_new::reset()
+void c_shader_submission_interface_new::reset()
 {
 	if (m_shader_pass_implementation != NULL)
 	{

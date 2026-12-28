@@ -368,7 +368,7 @@ void dynamic_firing_set_handle_detach(long firing_set_index)
 	}
 }
 
-__declspec(noinline) void dynamic_firing_set_discard(long actor_index)
+void dynamic_firing_set_discard(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	long firing_set_index = actor->firing_positions.dynamic_firing_set_index;

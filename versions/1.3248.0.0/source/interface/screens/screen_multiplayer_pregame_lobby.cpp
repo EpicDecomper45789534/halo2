@@ -2131,7 +2131,7 @@ bool c_screen_multiplayer_pregame_lobby::handle_text_chat_mouse_event(s_event_re
 	return handled;
 }
 
-__declspec(noinline) void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller(e_controller_index controller_index, bool active)
+void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller(e_controller_index controller_index, bool active)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
 	match_assert(THIS_FILE, 2427, 0<=controller_index && controller_index<k_number_of_controllers);
@@ -2598,7 +2598,7 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 	}
 }
 
-__declspec(noinline) void c_screen_multiplayer_pregame_lobby::start_game(e_controller_index controller_index)
+void c_screen_multiplayer_pregame_lobby::start_game(e_controller_index controller_index)
 {
 	long countdown = get_initial_countdown_timer();
 	if (shell_get_game_engine())

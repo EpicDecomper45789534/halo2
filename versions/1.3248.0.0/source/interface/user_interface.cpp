@@ -2551,7 +2551,7 @@ bool user_interface_is_active_for_user(long user_index)
 	return active;
 }
 
-static __forceinline bool _assert_valid(bool condition, char const *string, char const *file, long line)
+static inline bool _assert_valid(bool condition, char const *string, char const *file, long line)
 {
 	if (!condition)
 	{

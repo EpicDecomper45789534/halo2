@@ -441,7 +441,7 @@ bool scenario_tags_load(char const *name, long attempt, bool *done)
 	return success;
 }
 
-__declspec(noinline) void *tag_get(unsigned long expected_group_tag, long tag_index)
+void *tag_get(unsigned long expected_group_tag, long tag_index)
 {
 	cache_file_tag_instance *tag_instance = cache_file_tag_instance_get(tag_index);
 	s_cache_file_tag_group const *group = cache_files_find_tag_group(tag_instance->group_tag);
@@ -1398,7 +1398,7 @@ void cache_file_use_custom_map_directory(bool custom_directory)
 	g_cache_file_custom_directory = custom_directory;
 }
 
-__declspec(noinline) wchar_t const *levels_get_maps_directory(void)
+wchar_t const *levels_get_maps_directory(void)
 {
 	wchar_t const *directory = NULL;
 	if (g_cache_file_custom_directory)

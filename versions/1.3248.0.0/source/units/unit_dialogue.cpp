@@ -657,7 +657,7 @@ void unit_dialogue_update(long unit_index)
 	interpolate_scalar(&unit->unit.mouth_aperture, 0.0f, 0.05f);
 }
 
-__declspec(noinline) void unit_dialogue_interrupt(long unit_index)
+void unit_dialogue_interrupt(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);

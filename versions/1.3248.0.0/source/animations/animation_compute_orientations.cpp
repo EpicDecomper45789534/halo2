@@ -53,17 +53,17 @@ template<> void c_static_flags<k_max_nodes_per_animation>::set(long index, bool 
 static void internal_compute_node_orientations(c_model_animation_graph const *graph, c_model_animation const *animation, c_animation_data const *animation_data, long total_nodes, real frame_time, real weight, s_animation_inheritence const *node_remap_data, c_static_flags<k_max_nodes_per_animation> const *destination_node_mask, real_orientation *orientation_list, bool subframe_accurate, bool dual_frame, real dual_frame_time, real dual_blend_rate);
 static void internal_compute_node_orientations_using_codec(real_orientation *correction_orientations);
 static bool build_object_space_correction_data(c_model_animation_graph const *graph, c_model_animation const *animation, s_animation_inheritence const *node_remap_data, long destination_node_count, real_orientation *orientation_list, real_orientation *correction_orientations);
-static __forceinline bool remap_node_node_orientation_index(long node_index, long *remapped_node_index);
+static inline bool remap_node_node_orientation_index(long node_index, long *remapped_node_index);
 template<long BLEND_METHOD>
 static void internal_setup_remapping_template_param(real_orientation *correction_orientations);
 template<long BLEND_METHOD, long REMAP_NODES, bool DESTINATION_MASK, bool DUAL_FRAME>
 static void compute_node_orientations_template(real_orientation *correction_orientations);
 template<long BLEND_METHOD>
-static __forceinline void blend_rotation_into_output_buffer(real_orientation *output, long node_index, real_orientation *correction_orientations);
+static inline void blend_rotation_into_output_buffer(real_orientation *output, long node_index, real_orientation *correction_orientations);
 template<long BLEND_METHOD, bool SCALE_ROOT_TRANSLATION>
-static __forceinline void blend_translation_into_output_buffer(real_orientation *output, long source_node_index, long node_index, real_orientation *correction_orientations);
+static inline void blend_translation_into_output_buffer(real_orientation *output, long source_node_index, long node_index, real_orientation *correction_orientations);
 template<long BLEND_METHOD>
-static __forceinline void blend_scale_into_output_buffer(real_orientation *output, long node_index, real_orientation *correction_orientations);
+static inline void blend_scale_into_output_buffer(real_orientation *output, long node_index, real_orientation *correction_orientations);
 
 template<> void c_static_flags<k_max_nodes_per_animation>::clear()
 {
@@ -153,7 +153,7 @@ static c_static_flags<k_max_nodes_per_animation> *get_correction_scale_flags()
 	return flags;
 }
 
-static __forceinline bool remap_node_node_orientation_index(long node_index, long *remapped_node_index)
+static inline bool remap_node_node_orientation_index(long node_index, long *remapped_node_index)
 {
 	unsigned long const *node_remap_flags = (unsigned long const *)tag_block_get_address(&g_settings.node_remap_data->node_remap_flags);
 	short const *node_remap_table = (short const *)tag_block_get_address(&g_settings.node_remap_data->node_remap);
@@ -232,7 +232,7 @@ static __forceinline void blend_rotation_into_output_buffer(real_orientation *ou
 }
 
 template<long BLEND_METHOD, bool SCALE_ROOT_TRANSLATION>
-static __forceinline void blend_translation_into_output_buffer(real_orientation *output, long source_node_index, long node_index, real_orientation *correction_orientations)
+static inline void blend_translation_into_output_buffer(real_orientation *output, long source_node_index, long node_index, real_orientation *correction_orientations)
 {
 	if (BLEND_METHOD == k_object_space_correction_blend)
 	{
@@ -281,7 +281,7 @@ static __forceinline void blend_translation_into_output_buffer(real_orientation 
 }
 
 template<long BLEND_METHOD>
-static __forceinline void blend_scale_into_output_buffer(real_orientation *output, long node_index, real_orientation *correction_orientations)
+static inline void blend_scale_into_output_buffer(real_orientation *output, long node_index, real_orientation *correction_orientations)
 {
 	if (BLEND_METHOD == k_object_space_correction_blend)
 	{

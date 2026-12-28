@@ -531,7 +531,7 @@ short scenario_object_name_index_from_string(scenario *scenario, char const *nam
 	return NONE;
 }
 
-static __forceinline real scenario_plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point)
+static inline real scenario_plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1749, plane && point);
 

@@ -133,7 +133,7 @@ static aim_assist_parameters const *qsort_aim_assist_parameters;
 
 /* ---------- inline code */
 
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 __forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 
 inline real compute_attenuation(real value, real maximum)
@@ -1342,7 +1342,7 @@ static bool pin_aiming_for_player(long player_index)
 
 
 
-__declspec(noinline) bool aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d const *p1, real radius, long ignore_object_index, long target_object_index)
+bool aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d const *p1, real radius, long ignore_object_index, long target_object_index)
 {
 	bool visible = false;
 

@@ -127,7 +127,7 @@ inline bool pointer_is_aligned(void const *pointer, long alignment_bits)
 		: (((unsigned long *)(vector))[(bit) >> LONG_BITS_BITS] &= ~FLAG((bit) & (LONG_BITS - 1))))
 
 template<typename t_type>
-__forceinline t_type *_assert_return(t_type *pointer, char const *string, char const *file, long line)
+inline t_type *_assert_return(t_type *pointer, char const *string, char const *file, long line)
 {
 	match_vassert(file, line, pointer, string);
 	return pointer;

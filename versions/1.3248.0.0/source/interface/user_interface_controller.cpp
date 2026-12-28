@@ -1227,7 +1227,7 @@ bool user_interface_controller_get_autolevel_enabled(e_controller_index controll
 	return enabled;
 }
 
-__declspec(noinline) void user_interface_controller_set_last_used_gamertag(e_controller_index controller_index, char const gamertag[XONLINE_GAMERTAG_SIZE])
+void user_interface_controller_set_last_used_gamertag(e_controller_index controller_index, char const gamertag[XONLINE_GAMERTAG_SIZE])
 {
 	match_assert(THIS_FILE, 1108, gamertag!=NULL);
 

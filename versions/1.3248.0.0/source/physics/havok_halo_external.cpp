@@ -301,7 +301,7 @@ void havok_notify_rigid_bodies_backstepped(hkRigidBody const *rigid_body_a, hkRi
 
 enum { k_minimum_physics_model_shape_reference_count = 128 };
 
-__declspec(noinline) bool __cdecl halo_managed_memory_address(hkReferencedObject const *object)
+bool __cdecl halo_managed_memory_address(hkReferencedObject const *object)
 {
 	byte *base = (byte *)tag_address_from_offset(0);
 	return _tmpl_IN_RANGE<byte const *>((byte const *)object, base, base + g_tags_working_set.size);

@@ -532,7 +532,7 @@ static void game_time_statistics_stop(void)
 	game_time_statistics.active = false;
 }
 
-__declspec(noinline) long game_tick_rate_scalar(void)
+long game_tick_rate_scalar(void)
 {
 	match_assert(THIS_FILE, 744, game_time_globals);
 	match_assert(THIS_FILE, 745, game_time_globals->initialized);

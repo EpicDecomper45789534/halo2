@@ -139,7 +139,7 @@ __forceinline real_vector3d *cross_product3d(real_vector3d const *a, real_vector
 static void scripted_camera_initialize_for_control_point(void);
 static void scripted_camera_initialize_for_constant_pan(void);
 static void scripted_camera_initialize_for_first_person_camera(void);
-__declspec(noinline) s_scripted_camera_control_point *scripted_camera_get_control_point(void);
+s_scripted_camera_control_point *scripted_camera_get_control_point(void);
 s_scripted_camera_constant_pan *scripted_camera_get_constant_pan(void);
 s_scripted_camera_animation *scripted_camera_get_animation(void);
 bool scripted_camera_get_deterministic_animated_camera_matrix(real_matrix4x3 *out_matrix, real *time);

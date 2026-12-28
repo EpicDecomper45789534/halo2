@@ -288,7 +288,7 @@ bool hs_objects_can_see_flag(long object_list_index, short flag_index, real degr
 	return visible;
 }
 
-static __forceinline real_vector3d *hs_vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
+static inline real_vector3d *hs_vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
 {
 	match_assert(REAL_MATH_H, 1272, a && b && result);
 
@@ -307,7 +307,7 @@ static __forceinline real hs_distance_squared3d(real_point3d const *a, real_poin
 	return magnitude_squared3d(hs_vector_from_points3d(a, b, &v));
 }
 
-static __forceinline real hs_distance3d(real_point3d const *a, real_point3d const *b)
+static inline real hs_distance3d(real_point3d const *a, real_point3d const *b)
 {
 	match_assert(REAL_MATH_H, 1377, a && b);
 

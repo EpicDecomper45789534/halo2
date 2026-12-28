@@ -263,8 +263,8 @@ static bool fight_get_weapon_bounds(long actor_index, real *out_min, real *out_m
 static short fight_predict_visibility(long actor_index, real_point3d const *world_point, long pref_index, short estimation_type);
 bool actor_action_find_escape_from_danger(long actor_index, short *escape_direction_reference, real *escape_distance_reference, real_vector2d *alignment_vector_reference, bool *escape_is_ledge_reference);
 bool actor_action_try_to_dive(long actor_index, short escape_direction, real dive_distance, real_vector2d *alignment_vector, real maximum_ledge_height);
-__declspec(noinline) bool vehicle_charge_range_valid(long actor_index, real *out_predicted_travel_distance, long pref_index);
-__declspec(noinline) bool vehicle_charge_angle_valid(long actor_index, character_vehicle_properties *vehicle_properties, real predicted_travel_distance, long pref_index, bool currently_running);
+bool vehicle_charge_range_valid(long actor_index, real *out_predicted_travel_distance, long pref_index);
+bool vehicle_charge_angle_valid(long actor_index, character_vehicle_properties *vehicle_properties, real predicted_travel_distance, long pref_index, bool currently_running);
 bool vehicle_cover_safe(long actor_index, long pref_index);
 short behavior_vehicle_avoid_get_desire(long actor_index);
 bool vehicle_seats_available(long actor_index, long vehicle_index);
@@ -273,7 +273,7 @@ bool vehicle_turret_valid_angle(long actor_index, long vehicle_index, long prop_
 bool behavior_vehicle_update_seat(long actor_index, vehicle_state_data *data, joint_state_datum *jdata, seat_entry_info *info, bool initial);
 bool friendly_vehicle(long actor_index, long vehicle_index);
 static short vehicle_find_impromptu_seat(long actor_index, long vehicle_index, unit_seat_source *seats, short seat_count, bool must_leave_last_seat, long *out_vehicle_index, seat_entry_info *out_info);
-__declspec(noinline) short vehicle_get_driver_seat(long vehicle_index, long *vehicle_index_ref);
+short vehicle_get_driver_seat(long vehicle_index, long *vehicle_index_ref);
 long vehicle_get_driver(long vehicle_index);
 bool vehicle_wants_to_move_at_all_costs(long actor_index);
 
@@ -282,7 +282,7 @@ void action_investigate_control(long actor_index, behavior_state *data);
 bool behavior_cure_isolation_perform(long actor_index, behavior_state *data);
 bool pursuit_discard_area(long prop_index);
 bool pursuit_set_area(long prop_index, short zone_index, short area_index);
-__declspec(noinline) short behavior_vehicle_ram_get_desire(long actor_index);
+short behavior_vehicle_ram_get_desire(long actor_index);
 void guard_setup(behavior_state *data, short guard_location_type, short firing_position_prefs, bool exit_on_arrival);
 
 /* ---------- globals */
@@ -633,7 +633,7 @@ short actor_executing_layer(long actor_index, short behavior_index)
 	return result;
 }
 
-__declspec(noinline) bool actor_executing(long actor_index, short behavior_index)
+bool actor_executing(long actor_index, short behavior_index)
 {
 	return actor_executing_layer(actor_index, behavior_index) != NONE;
 }
@@ -3340,7 +3340,7 @@ static real const k_follow_range_default = 16.0f;
 static real const k_follow_range_vehicle = 100.0f;
 static real const k_investigate_distance = 2.0f;
 
-__declspec(noinline) short behavior_flee_get_desire(long actor_index)
+short behavior_flee_get_desire(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	short desire = _desire_none;
@@ -4573,7 +4573,7 @@ void behavior_obey_deactivate(long actor_index, behavior_state *data)
 
 /* ---------- behavior_patrol */
 
-__declspec(noinline) short behavior_patrol_get_desire(long actor_index)
+short behavior_patrol_get_desire(long actor_index)
 {
 	short result = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
@@ -5007,7 +5007,7 @@ void behavior_presearch_flush_prop(long actor_index, behavior_state *data, long 
 
 /* ---------- behavior_search */
 
-__declspec(noinline) short behavior_search_get_desire(long actor_index)
+short behavior_search_get_desire(long actor_index)
 {
 	short result = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
@@ -5276,7 +5276,7 @@ short behavior_stunned_next(long actor_index, behavior_state *data, behavior_sta
 
 /* ---------- behavior_suppress */
 
-__declspec(noinline) short behavior_suppress_get_desire(long actor_index)
+short behavior_suppress_get_desire(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	short result = _desire_none;
@@ -5816,7 +5816,7 @@ long vehicle_get_ultimate_parent(long vehicle_index)
 	return result_vehicle_index;
 }
 
-__declspec(noinline) bool unit_seat_allowed(long actor_index, long vehicle_index, short seat_index, bool scripted)
+bool unit_seat_allowed(long actor_index, long vehicle_index, short seat_index, bool scripted)
 {
 	bool allowed = false;
 	if (!unit_seat_filled(vehicle_index, seat_index) && !unit_seat_disallowed(actor_index, vehicle_index, seat_index, scripted))
@@ -6769,7 +6769,7 @@ long pickup_select_actor(long actor_index, long exclude_actor_index)
 	return best_index;
 }
 
-__declspec(noinline) short behavior_vehicle_pickup_get_desire(long actor_index)
+short behavior_vehicle_pickup_get_desire(long actor_index)
 {
 	short desire = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
@@ -12534,7 +12534,7 @@ short behavior_coverfriend_next(long actor_index, behavior_state *data, behavior
 	return result;
 }
 
-__declspec(noinline) short behavior_destroy_cover_get_desire(long actor_index)
+short behavior_destroy_cover_get_desire(long actor_index)
 {
 	short result = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
@@ -13653,7 +13653,7 @@ short behavior_self_preservation_decide(long actor_index, short layer, behavior_
 	return result;
 }
 
-__declspec(noinline) short post_combat_behavior_next(long actor_index, behavior_state *state, behavior_state *new_data)
+short post_combat_behavior_next(long actor_index, behavior_state *state, behavior_state *new_data)
 {
 	short result = k_behavior_return_continue;
 	postcombat_state_data *data = &state->postcombat;
@@ -14339,7 +14339,7 @@ short behavior_decide_prioritized(long actor_index, short layer, behavior_state 
 	return result;
 }
 
-__declspec(noinline) bool vehicle_charge_angle_valid(long actor_index, character_vehicle_properties *vehicle_properties, real predicted_travel_distance, long pref_index, bool currently_running)
+bool vehicle_charge_angle_valid(long actor_index, character_vehicle_properties *vehicle_properties, real predicted_travel_distance, long pref_index, bool currently_running)
 {
 	bool result = false;
 	actor_datum *actor = actor_get(actor_index);
@@ -14370,7 +14370,7 @@ __declspec(noinline) bool vehicle_charge_angle_valid(long actor_index, character
 	return result;
 }
 
-__declspec(noinline) bool vehicle_charge_range_valid(long actor_index, real *out_predicted_travel_distance, long pref_index)
+bool vehicle_charge_range_valid(long actor_index, real *out_predicted_travel_distance, long pref_index)
 {
 	bool result = false;
 	actor_datum *actor = actor_get(actor_index);

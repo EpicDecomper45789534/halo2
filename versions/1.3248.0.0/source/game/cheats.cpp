@@ -754,7 +754,7 @@ void drop_variant(char const *tag_name, char const *variant_name)
 	g_drop_variant_name = NULL;
 }
 
-static __forceinline real_point3d *cheat_point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result)
+static inline real_point3d *cheat_point_from_line3d(real_point3d const *p, real_vector3d const *v, real t, real_point3d *result)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1258, p && v);
 
@@ -1046,7 +1046,7 @@ bool game_arcani_get_unlockability(void)
 	return false;
 }
 
-static __forceinline void ice_cream_flavor_set_player_rep_destroyed(long player_rep_index)
+static inline void ice_cream_flavor_set_player_rep_destroyed(long player_rep_index)
 {
 	s_game_globals *game_globals = scenario_try_and_get_game_globals();
 

@@ -70,7 +70,7 @@ public:
 	c_gpu_frontend(void);
 	~c_gpu_frontend(void);
 
-	__declspec(noinline) void resolve(void);
+	void resolve(void);
 	void set_shader_code(long vertex_shader_index, long vertex_shader_class);
 	void set_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration);
 
@@ -131,7 +131,7 @@ struct s_submit_globals
 };
 
 static s_submit_globals submit_globals;
-__declspec(noinline) long rasterizer_get_vertex_shader_class(long vertex_shader_index, long geometry_classification, long max_nodes_per_vertex);
+long rasterizer_get_vertex_shader_class(long vertex_shader_index, long geometry_classification, long max_nodes_per_vertex);
 void rasterizer_submit_vertex_shader(long vertex_shader_index, long vertex_shader_class);
 
 void rasterizer_submit_geometry_vertex_shader(long vertex_shader_index, long geometry_classification, long max_nodes_per_vertex)
@@ -153,7 +153,7 @@ bool rasterizer_submit_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsig
 	return true;
 }
 
-__declspec(noinline) long rasterizer_get_vertex_shader_class(long vertex_shader_index, long geometry_classification, long max_nodes_per_vertex)
+long rasterizer_get_vertex_shader_class(long vertex_shader_index, long geometry_classification, long max_nodes_per_vertex)
 {
 	long vertex_shader_class= 0;
 
@@ -188,7 +188,7 @@ __declspec(noinline) long rasterizer_get_vertex_shader_class(long vertex_shader_
 	return vertex_shader_class;
 }
 
-__declspec(noinline) void c_gpu_frontend::set_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration)
+void c_gpu_frontend::set_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration)
 {
 	long stream_index= m_submitted_decl_fast.m_submitted_stream_count;
 
@@ -346,7 +346,7 @@ void c_gpu_frontend::get_shader_bytecode(long vertex_shader_index, unsigned long
 	*hash= *shader_hash;
 }
 
-__declspec(noinline) void c_gpu_frontend::set_shader_code(long vertex_shader_index, long vertex_shader_class)
+void c_gpu_frontend::set_shader_code(long vertex_shader_index, long vertex_shader_class)
 {
 	if (g_rasterizer_report_shader_code)
 	{
@@ -464,7 +464,7 @@ void rasterizer_submit_hardcoded_vertex_shader(long vertex_shader_index)
 	submit_globals.gpu_frontend.set_shader_code(NONE, vertex_shader_index);
 }
 
-__declspec(noinline) void rasterizer_submit_disable_streams(void)
+void rasterizer_submit_disable_streams(void)
 {
 	c_gpu_frontend &frontend = submit_globals.gpu_frontend;
 	frontend.m_streams_dirty = true;
@@ -995,7 +995,7 @@ template bool c_hash_table<ID3D11InputLayout *, s_submitted_declaration>::create
 template void c_hash_table<ID3D11InputLayout *, s_submitted_declaration>::for_each(void (*function)(s_submitted_declaration const *key, ID3D11InputLayout **data));
 template s_submitted_declaration const *c_hash_table<ID3D11InputLayout *, s_submitted_declaration>::find(s_submitted_declaration const *key, ID3D11InputLayout **data);
 
-__declspec(noinline) void c_gpu_frontend::resolve(void)
+void c_gpu_frontend::resolve(void)
 {
 	if (m_declarations_dirty || m_submitted_decl_fast.m_submitted_stream_count != m_vertex_declaration_stream_count || m_submitted_decl_fast.m_shader_hash != m_shader_hash)
 	{
@@ -1060,7 +1060,7 @@ __declspec(noinline) void c_gpu_frontend::resolve(void)
 enum { k_multiple_streams_error_period = 1000 };
 long rasterizer_get_hardware_vertex_format(long type);
 
-__declspec(noinline) void c_gpu_frontend::build_declaration(s_vertex_elements *declaration)
+void c_gpu_frontend::build_declaration(s_vertex_elements *declaration)
 {
 	static long multiple_streams_error_count;
 

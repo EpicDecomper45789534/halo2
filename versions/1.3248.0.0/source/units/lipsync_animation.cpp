@@ -97,7 +97,7 @@ struct s_lipsync_key
 #undef profile_exit
 void profile_enter(wchar_t const *name);
 void profile_exit(void);
-__forceinline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
+inline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
 
 inline real fast_abs(real x);
 

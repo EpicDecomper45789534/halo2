@@ -248,7 +248,7 @@ static bool colony_find_closest_fruiting_body(long colony_index, bool ignore_rec
 long colony_find(long definition_index, real_point3d const *search_center, real search_radius);
 bool colony_find_growth_target(long colony_index, real_point3d const *colony_center, real colony_radius, real maximum_distance, real_point3d *growth_target_point);
 void colony_grow(long colony_index);
-static __forceinline void colony_growth_consider_candidate(long colony_index, real const *colony_priorities, long priority_index, spore_growth_info const *spore_info, growth_action *action, real *action_score);
+static inline void colony_growth_consider_candidate(long colony_index, real const *colony_priorities, long priority_index, spore_growth_info const *spore_info, growth_action *action, real *action_score);
 void colony_generate_priorities(long colony_index, long spore_count, spore_growth_info const *spore_info, real *colony_priorities);
 void colony_take_growth_action(long colony_index, growth_action const *action);
 void spore_delete(long colony_index, long spore_index);
@@ -540,7 +540,7 @@ long colony_new(long definition_index, real_point3d const *origin, real scale)
 	return colony_index;
 }
 
-__declspec(noinline) void colony_delete(long colony_index)
+void colony_delete(long colony_index)
 {
 	colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
 
@@ -736,7 +736,7 @@ real linear_ramp_pinned(real x, real x0, real y0, real x1, real y1)
 	}
 }
 
-__declspec(noinline) real linear_ramp(real x, real x0, real y0, real x1, real y1)
+real linear_ramp(real x, real x0, real y0, real x1, real y1)
 {
 	match_assert(THIS_FILE, 393, x1>x0);
 
@@ -1397,7 +1397,7 @@ bool colony_find_growth_target(
 	return found;
 }
 
-static __forceinline void colony_growth_consider_candidate(
+static inline void colony_growth_consider_candidate(
 	long colony_index,
 	real const *colony_priorities,
 	long priority_index,

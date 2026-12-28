@@ -235,7 +235,7 @@ static real beam_shader_context_function(unsigned __int64 context, string_id nam
 
 /* ---------- inline helpers */
 
-__forceinline s_shader_template_postprocess_definition_new const *shader_template_postprocess_definition_from_shader(long shader_index)
+s_shader_template_postprocess_definition_new const *shader_template_postprocess_definition_from_shader(long shader_index)
 {
 	s_shader_postprocess_definition_new const *postprocess_definition = shader_postprocess_definition_get(shader_index);
 	s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, postprocess_definition->shader_template_index);
@@ -243,7 +243,7 @@ __forceinline s_shader_template_postprocess_definition_new const *shader_templat
 	return TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new);
 }
 
-__forceinline unsigned long shader_get_available_layers(long shader_index, long level_of_detail)
+inline unsigned long shader_get_available_layers(long shader_index, long level_of_detail)
 {
 	s_shader_template_postprocess_definition_new const *template_definition = shader_template_postprocess_definition_from_shader(shader_index);
 	s_shader_template_postprocess_level_of_detail_new const *level_of_detail_definition = template_definition->get_level_of_detail(level_of_detail);
@@ -251,7 +251,7 @@ __forceinline unsigned long shader_get_available_layers(long shader_index, long 
 	return level_of_detail_definition->available_layer_flags;
 }
 
-__forceinline s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation(long shader_index, long level_of_detail, long render_layer, long pass, long implementation_index)
+inline s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation(long shader_index, long level_of_detail, long render_layer, long pass, long implementation_index)
 {
 	s_shader_template_postprocess_definition_new const *shader_template_definition = shader_template_postprocess_definition_from_shader(shader_index);
 	s_shader_template_postprocess_level_of_detail_new const *template_lod = shader_template_definition->get_level_of_detail(level_of_detail);
@@ -269,7 +269,7 @@ __forceinline s_shader_pass_postprocess_implementation_new const *shader_get_pas
 	return pass_definition->get_implementation(implementation_index);
 }
 
-__forceinline long shader_get_pass_count(long shader_index, long level_of_detail, long render_layer)
+inline long shader_get_pass_count(long shader_index, long level_of_detail, long render_layer)
 {
 	s_shader_template_postprocess_definition_new const *template_postprocess = shader_template_postprocess_definition_from_shader(shader_index);
 	s_shader_template_postprocess_level_of_detail_new const *template_lod = template_postprocess->get_level_of_detail(level_of_detail);

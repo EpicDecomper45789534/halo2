@@ -73,7 +73,7 @@ extern s_infection_globals *infection_globals;
 
 /* ---------- code */
 
-static __forceinline bool infection_player_is_human(long player_index)
+static inline bool infection_player_is_human(long player_index)
 {
 	bool is_human = false;
 
@@ -85,7 +85,7 @@ static __forceinline bool infection_player_is_human(long player_index)
 	return is_human;
 }
 
-static __forceinline long infection_get_last_human_player_index(void)
+static inline long infection_get_last_human_player_index(void)
 {
 	long human_player_index = NONE;
 	c_player_in_game_iterator iterator;
@@ -108,7 +108,7 @@ static __forceinline long infection_get_last_human_player_index(void)
 	return human_player_index;
 }
 
-static __forceinline long infection_get_zombie_count(void)
+static inline long infection_get_zombie_count(void)
 {
 	long zombie_count = 0;
 	c_player_in_game_iterator iterator;

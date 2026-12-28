@@ -1322,7 +1322,7 @@ short cs_engine_command_start(long actor_index, long object_index, obey_individu
 	}
 }
 
-static __forceinline bool cs_valid_real_normal3d(real_vector3d const *n)
+static inline bool cs_valid_real_normal3d(real_vector3d const *n)
 {
 	real d = magnitude_squared3d(n) - 1.0f;
 	return ((*(unsigned long *)&d & 0x7F800000) != 0x7F800000) && fabs(d) < k_valid_real_epsilon;

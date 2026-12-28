@@ -4675,7 +4675,7 @@ bool game_engine_hud_get_state_message(long player_index, wchar_t *buffer, long 
 	return result;
 }
 
-__declspec(noinline) bool game_engine_weapon_is_bomb(long weapon_index)
+bool game_engine_weapon_is_bomb(long weapon_index)
 {
 	bool is_bomb = false;
 

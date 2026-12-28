@@ -85,10 +85,10 @@ void h2a2_projectile_collided(long projectile_index, real_point3d const *positio
 static bool projectile_collision_test_line(long projectile_index, real_point3d const *new_position, collision_result *collision_result);
 static void projectile_set_tracer_contrail_index(long projectile_index, long contrail_index);
 static void projectile_get_effects_by_projectile(long projectile_index, real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index);
-__declspec(noinline) void projectile_adjust_for_angular_velocity_change(long object_index);
+void projectile_adjust_for_angular_velocity_change(long object_index);
 void projectile_calculate_maximum_damage_distance(long projectile_index);
 void projectile_detonate(long projectile_index, bool first_collision, real time_left, bool force_ground);
-__declspec(noinline) long projectile_get_tracer_contrail_index(long projectile_index);
+long projectile_get_tracer_contrail_index(long projectile_index);
 s_projectile_material_response_definition const *projectile_definition_find_material_response(projectile_definition *projectile_definition, c_global_material_type root_global_material_type);
 void projectile_get_effects(real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index);
 real projectile_definition_get_velocity_multiplier(long projectile_definition_index, long player_index);

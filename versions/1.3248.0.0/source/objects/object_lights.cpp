@@ -1738,7 +1738,7 @@ void build_distant_lights(
 	PIN_REAL_RGB_COLOR(lighting->ambient_color);
 }
 
-__forceinline real distance3d_mcc(real_point3d const *a, real_point3d const *b)
+inline real distance3d_mcc(real_point3d const *a, real_point3d const *b)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1377, a && b);
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1369, a && b);

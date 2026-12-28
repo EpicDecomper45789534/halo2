@@ -376,7 +376,7 @@ static bool determinism_log_verify_file_headers(char const *file_path_1, char co
 	return true;
 }
 
-static __forceinline bool determinism_log_compare_cheats(char const *file_path_1, char const *file_path_2)
+static inline bool determinism_log_compare_cheats(char const *file_path_1, char const *file_path_2)
 {
 	bool equal = true;
 	unsigned long cheats_1 = 0;

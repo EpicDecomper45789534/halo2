@@ -160,7 +160,7 @@ void player_effect_initialize(void)
 	match_malloc_assert(THIS_FILE, 161, player_effect_globals);
 }
 
-__declspec(noinline) player_effect_datum *player_effect_get(long user_index)
+player_effect_datum *player_effect_get(long user_index)
 {
 	match_assert(THIS_FILE, 146, user_index>=0 && user_index<k_number_of_users);
 	match_assert(THIS_FILE, 147, player_effect_globals);

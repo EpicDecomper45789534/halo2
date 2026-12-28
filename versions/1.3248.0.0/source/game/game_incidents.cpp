@@ -1270,7 +1270,7 @@ struct s_incident_damage_info
 	byte value;
 };
 
-static __forceinline long game_incidents_get_damage_flags(s_incident_damage_info const &info)
+static inline long game_incidents_get_damage_flags(s_incident_damage_info const &info)
 {
 	byte const type = info.get_type();
 	byte const modifier = info.get_modifier();
@@ -1295,7 +1295,7 @@ static __forceinline long game_incidents_get_damage_flags(s_incident_damage_info
 	}
 }
 
-static __forceinline long game_incidents_get_simple_damage_flags(s_incident_damage_info const &info)
+static inline long game_incidents_get_simple_damage_flags(s_incident_damage_info const &info)
 {
 	byte const modifier = info.get_modifier();
 	if (modifier == 3)
@@ -1519,7 +1519,7 @@ bool game_incidents_notify_43(long killer_object_index, long victim_object_index
 	return true;
 }
 
-static __forceinline bool game_incidents_is_needler_super_detonation(long damage_effect_tag_index)
+static inline bool game_incidents_is_needler_super_detonation(long damage_effect_tag_index)
 {
 	char const *name = tag_get_name(damage_effect_tag_index);
 	return strcmp_debug(name, game_incidents_needler_super_detonation_tag) == 0 ||

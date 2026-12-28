@@ -88,7 +88,7 @@ struct s_widget_node_data
 	widget_render_proc render_proc;
 };
 
-__declspec(noinline) void rasterizer_widget_set_texture_stage(
+void rasterizer_widget_set_texture_stage(
 	short stage,
 	long texture_flags)
 {

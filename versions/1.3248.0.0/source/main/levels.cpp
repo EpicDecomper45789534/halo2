@@ -434,7 +434,7 @@ bool try_and_get_level_datum(s_data_array *levels, s_campaign_level_id const *ma
 char const *find_level_path_by_id(s_data_array *levels, s_campaign_level_id const *map_id);
 bool try_and_get_level_path(s_data_array *levels, s_campaign_level_id const *map_id, char *path, long length);
 static bool sort_level_indices(long a, long b, void const *compare_data);
-static __declspec(noinline) void sort_and_build_level_handles(s_data_array *map_handles, e_map_id *map_ids, long map_count, bool multiplayer);
+static void sort_and_build_level_handles(s_data_array *map_handles, e_map_id *map_ids, long map_count, bool multiplayer);
 static int __cdecl sort_multiplayer_map(void const *a, void const *b);
 
 inline bool s_campaign_level_id::is_valid_wrap(void) const
@@ -450,7 +450,7 @@ inline s_map_and_insertion_point s_campaign_level_id::to_pair_wrap(void) const
 }
 
 /* visible here although it is a function of its own: what it does to the registers matters to its callers */
-__declspec(noinline) inline bool s_campaign_level_id::is_built_in_map_id(void) const
+inline bool s_campaign_level_id::is_built_in_map_id(void) const
 {
 	unsigned __int64 high = (unsigned __int64)data4[0] << 24 | (unsigned __int64)data4[1] << 16 | (unsigned __int64)data4[2] << 8 | (unsigned __int64)data4[3];
 	high <<= 32;

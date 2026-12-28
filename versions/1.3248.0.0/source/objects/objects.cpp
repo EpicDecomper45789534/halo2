@@ -313,7 +313,7 @@ void memmove_guarded(void *destination, void const *source, size_t size, void *b
 s_memory_pool *game_state_memory_pool_new(char const *name, size_t size);
 long attached_looping_sound_new(long object_index, long definition_index, long attachment_index, string_id object_function_reference);
 
-__declspec(noinline) bool object_find_initial_location(long object_index, location *location);
+bool object_find_initial_location(long object_index, location *location);
 void object_debug_record_node_orientations_computed(long object_index, bool render_only_nodes, long node_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags, real elapsed_time);
 void objects_garbage_find(long mode, byte *working_memory, long working_memory_size);
 long objects_garbage_release(long mode, byte *working_memory, long working_memory_size, bool *out_more_to_release, char *out_description, long description_size);
@@ -342,7 +342,7 @@ static void object_connect_lights(long object_index, bool disconnect, bool recon
 void object_choose_variant(long object_index, string_id variant_name);
 bool object_function_get_function_value(long object_index, s_object_function_definition *function, real *out_function_magnitude);
 static long object_name_list_lookup(short name_index);
-__declspec(noinline) void object_name_list_delete(long object_index);
+void object_name_list_delete(long object_index);
 void object_connect_lights_recursive(long object_index, bool disconnect, bool reconnect, bool connect_siblings, bool child_of_unhidden_parent);
 static void object_compute_node_matrices_non_recursive(long object_index);
 long object_new_from_scenario_internal(e_object_type object_type, long scenario_datum_index, s_scenario_object *scenario_object, tag_block *palette, bool test_simulation_object_placement, bool force_physically_simulated_objects_at_rest);
@@ -1313,7 +1313,7 @@ bool objects_can_connect_to_map(void)
 	return object_globals && object_globals->connected_to_structure_bsp;
 }
 
-__declspec(noinline) void object_reconnect_to_physics(long object_index);
+void object_reconnect_to_physics(long object_index);
 
 void object_notify_in_local_physics_object(long object_index, long local_physics_space_object_index)
 {
@@ -1836,7 +1836,7 @@ void object_attach_to_node(long parent_object_index, long child_object_index, sh
 	}
 }
 
-__declspec(noinline) void object_detach_internal(long child_object_index)
+void object_detach_internal(long child_object_index)
 {
 	object_datum *child_object = object_get(child_object_index);
 	object_header_datum *child_object_header = object_header_get(child_object_index);
@@ -2010,7 +2010,7 @@ void object_set_hidden(long object_index, bool hidden)
 	}
 }
 
-__declspec(noinline) inline bool object_is_hidden_internal(object_header_datum const *object_header, object_datum const *object)
+inline bool object_is_hidden_internal(object_header_datum const *object_header, object_datum const *object)
 {
 	match_assert(THIS_FILE, 3693, object_header);
 	match_assert(THIS_FILE, 3694, object);
@@ -5396,7 +5396,7 @@ void object_delete(long object_index)
 	object_scripting_clear_all_function_variables(object_index);
 }
 
-__declspec(noinline) void object_name_list_delete(long object_index)
+void object_name_list_delete(long object_index)
 {
 	object_datum *object = object_get(object_index);
 
@@ -5768,7 +5768,7 @@ bool objects_garbage_should_collect(long mode, bool *out_garbage_critical, char 
 	return should_collect;
 }
 
-__declspec(noinline) bool object_find_initial_location(long object_index, location *location)
+bool object_find_initial_location(long object_index, location *location)
 {
 	object_datum *object = object_get(object_index);
 
@@ -6315,7 +6315,7 @@ static long object_override_create(long object_index)
 	return override_index;
 }
 
-__declspec(noinline) long object_override_find(long object_index)
+long object_override_find(long object_index)
 {
 	object_datum *object = object_get(object_index);
 	long override_index = NONE;
@@ -8072,7 +8072,7 @@ void object_get_damage_owner(long object_index, s_damage_owner *damage_owner)
 	damage_owner->damage_owner_team_index = object->object.owner_team_index;
 }
 
-__declspec(noinline) bool object_is_hidden(long object_index)
+bool object_is_hidden(long object_index)
 {
 	bool hidden = false;
 
@@ -8538,7 +8538,7 @@ void object_disconnect_from_physics(long object_index)
 	object->object.physics_flags.set(_object_connected_to_physics_bit, false);
 }
 
-__declspec(noinline) void object_reconnect_to_physics(long object_index)
+void object_reconnect_to_physics(long object_index)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_header_get_datum(object_header);

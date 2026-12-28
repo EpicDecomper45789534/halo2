@@ -184,7 +184,7 @@ inline bool rasterizer_vertex_shader_classification_exists(
 	return vertex_shader_index != NONE && c_vertex_shader_definition::get(vertex_shader_index)->get_classification_exists(classification_index);
 }
 
-__forceinline s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation_mcc(
+inline s_shader_pass_postprocess_implementation_new const *shader_get_pass_implementation_mcc(
 	long shader_index,
 	long level_of_detail,
 	long render_layer,

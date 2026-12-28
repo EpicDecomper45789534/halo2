@@ -128,7 +128,7 @@ bool cache_file_suppresses_weather_callback(void);
 
 /* ---------- code */
 
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 
 void lights_dispose(void)
 {
@@ -1291,7 +1291,7 @@ __forceinline real lights_plane3d_distance_to_point(real_plane3d const *plane, r
 	return (plane->n.j * point->y + plane->n.i * point->x + plane->n.k * point->z) - plane->d;
 }
 
-__forceinline real lights_vector_intersect_plane3d(real_point3d const *point, real_vector3d const *vector, real_plane3d const *plane)
+inline real lights_vector_intersect_plane3d(real_point3d const *point, real_vector3d const *vector, real_plane3d const *plane)
 {
 	real result;
 	real plane_dot_vector = dot_product3d(&plane->n, vector);

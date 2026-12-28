@@ -48,7 +48,7 @@
 
 /* ---------- prototypes */
 
-__forceinline real _real_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line);
+inline real _real_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line);
 __forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 
 void vocalize_found_prop(long actor_index, long pref_index);

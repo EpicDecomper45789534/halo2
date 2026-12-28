@@ -444,7 +444,7 @@ bool players_are_near_each_other(long player_index, long medic_player_index)
 	return result;
 }
 
-static __forceinline bool player_is_near_player(long player_index, long medic_player_index)
+static inline bool player_is_near_player(long player_index, long medic_player_index)
 {
 	bool result = false;
 

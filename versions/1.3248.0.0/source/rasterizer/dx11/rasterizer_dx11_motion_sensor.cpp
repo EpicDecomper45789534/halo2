@@ -83,12 +83,12 @@ static short local_blip_index;
 /* ---------- private code */
 
 /* From pixels to the coordinates of the screen, which go from -1 to 1. The names are ours. */
-static __forceinline real motion_sensor_screen_x(real x, real x0, real width)
+static inline real motion_sensor_screen_x(real x, real x0, real width)
 {
 	return (x - x0) / width * 2.0f - 1.0f;
 }
 
-static __forceinline real motion_sensor_screen_y(real y, real y0, real height)
+static inline real motion_sensor_screen_y(real y, real y0, real height)
 {
 	return 1.0f - (y - y0) / height * 2.0f;
 }

@@ -69,7 +69,7 @@
 #undef memset
 
 __forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
-__forceinline real _real_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound);
+inline real _real_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound);
 long game_ticks_to_scaled_ticks(long ticks);
 void unit_throw_grenade_move_to_hand(long unit_index);
 
@@ -3388,7 +3388,7 @@ bool unit_action_fix_pill(long unit_index, string_id mode_name, string_id state_
 	return true;
 }
 
-__declspec(noinline) bool unit_weapon_in_overheated_loop(long unit_index, long weapon_slot)
+bool unit_weapon_in_overheated_loop(long unit_index, long weapon_slot)
 {
 	bool overheated = false;
 	long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[weapon_slot]);

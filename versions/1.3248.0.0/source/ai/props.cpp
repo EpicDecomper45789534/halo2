@@ -89,7 +89,7 @@ static real const k_you_snooze_you_lose_your_tracking_datums_timeout = 15.0f;
 
 /* ---------- code */
 
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 
 void props_initialize(void)
 {
@@ -257,7 +257,7 @@ void prop_view_reset_search(prop_view *view)
 	view->orphan_visibility = 0;
 }
 
-__declspec(noinline) void prop_reset_search(long pref_index)
+void prop_reset_search(long pref_index)
 {
 	prop_ref_datum *pref = PROP_REF_GET(pref_index);
 	prop_view *view = prop_view_get(pref);

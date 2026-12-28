@@ -77,7 +77,7 @@ static real unit_animation_compute_interpolation_time(bool changed_weapon, bool 
 void process_all_ik_points(long hand_object_index, long grip_object_index, bool process_weapon_ik, real scale, c_animation_manager *animation_manager, ik_point_iterator *iterator, long node_matrix_count, real_matrix4x3 *node_matrices);
 bool unit_animation_state_loops(long unit_index);
 bool unit_animation_action_loops(long unit_index);
-__declspec(noinline) void reset_interpolators(long unit_index);
+void reset_interpolators(long unit_index);
 
 extern real g_first_person_weapon_interpolation_time;
 extern real g_first_person_weapon_quarter_interpolation_time;

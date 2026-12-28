@@ -2154,7 +2154,7 @@ struct s_async_read_cache
 s_async_read_cache g_static_read_cache;
 long g_async_nb_read_request_index;
 
-__declspec(noinline) bool s_async_read_cache::start_read(void *file, long offset)
+bool s_async_read_cache::start_read(void *file, long offset)
 {
 	if (!pending && !next_ready)
 	{

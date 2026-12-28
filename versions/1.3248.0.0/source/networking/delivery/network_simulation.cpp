@@ -254,7 +254,7 @@ void c_network_simulation_queue::reset_simulation_state(
 	state->m_last_bandwidth_outgoing_timestamp = current_timestamp;
 }
 
-static __forceinline short simulation_random_range(
+static inline short simulation_random_range(
 	unsigned long *seed,
 	short lower_bound,
 	short upper_bound)

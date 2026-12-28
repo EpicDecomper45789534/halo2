@@ -193,7 +193,7 @@ real_vector2d *perpendicular2d(real_vector2d const *a, real_vector2d *result)
 	return result;
 }
 
-__declspec(noinline) real_vector3d *perpendicular3d(real_vector3d const *a, real_vector3d *result)
+real_vector3d *perpendicular3d(real_vector3d const *a, real_vector3d *result)
 {
 	real i = fabs(a->i);
 	real j = fabs(a->j);

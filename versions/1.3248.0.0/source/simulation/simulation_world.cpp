@@ -1948,7 +1948,7 @@ void c_simulation_world::change_state_active()
 	m_world_state_data.active_client_machine_mask = 0;
 }
 
-__declspec(noinline) void c_simulation_world::change_state_disconnected()
+void c_simulation_world::change_state_disconnected()
 {
 	match_assert(THIS_FILE, 4085, exists());
 	match_assert(THIS_FILE, 4086, m_world_state!=_simulation_world_state_dead);

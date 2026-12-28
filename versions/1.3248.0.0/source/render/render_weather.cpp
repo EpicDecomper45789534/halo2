@@ -71,7 +71,7 @@ enum
 #define WEATHER_PHYSICS_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\weather_physics.h"
 #define WEATHER_RANDOM_MATH_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h"
 
-static __forceinline real f_random_01_inline(void)
+static inline real f_random_01_inline(void)
 {
 	unsigned long *seed = get_local_random_seed_address();
 	match_assert(WEATHER_RANDOM_MATH_H, 182, seed);

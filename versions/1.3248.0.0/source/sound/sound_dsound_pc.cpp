@@ -635,7 +635,7 @@ platform_sound_listener_properties const *dsound_get_listener(void)
 	}
 }
 
-__declspec(noinline) void platform_sound_dispose_sources(void)
+void platform_sound_dispose_sources(void)
 {
 	if (g_dsound_globals)
 	{
@@ -824,7 +824,7 @@ void sound_set_trace_callback_level(long level)
 	AIL_configure_logging(directory.get_path("mss.log"), miles_trace_callback, level);
 }
 
-__declspec(noinline) void miles_delay_update(void)
+void miles_delay_update(void)
 {
 	unsigned long delay = AIL_get_timer_highest_delay();
 
@@ -884,7 +884,7 @@ struct s_sound_low_pass_cut_off_parameters
 	real maximum;
 	c_function_definition function;
 
-	__declspec(noinline) bool is_default() const;
+	bool is_default() const;
 };
 
 real source_distance(long listener_index, s_sound_source const *source);
@@ -921,7 +921,7 @@ void platform_sound_dispose_from_old_structure_bsp(void)
 	}
 }
 
-__declspec(noinline) void dsound_dispose_audio_device(void)
+void dsound_dispose_audio_device(void)
 {
 	if (!sound_is_disabled())
 	{
@@ -954,7 +954,7 @@ static IMMDevice *dsound_get_audio_device_from_id(IMMDeviceEnumerator *enumerato
 	return NULL;
 }
 
-__declspec(noinline) IMMDevice *dsound_get_audio_device(void)
+IMMDevice *dsound_get_audio_device(void)
 {
 	IMMDevice *device = NULL;
 

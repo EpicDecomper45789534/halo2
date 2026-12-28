@@ -199,7 +199,7 @@ static void firing_position_store_evaluation_debug(firing_position_evaluation_co
 #endif
 
 /* Matches distance_squared3d() with VC141's y,x,z operand scheduling in actor_select_firing_position_internal. */
-static __forceinline real distance_squared3d_yxz(real_point3d const *a, real_point3d const *b)
+static inline real distance_squared3d_yxz(real_point3d const *a, real_point3d const *b)
 {
 	real_vector3d v;
 	match_assert(REAL_MATH_H, 1369, a && b);

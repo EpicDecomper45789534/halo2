@@ -112,7 +112,7 @@ static profile_section ai_path_obstacle_avoidance_iterate_section = { "ai_path_o
 
 /* ---------- code */
 
-static __forceinline real normalize2d_inline(real_vector2d *v)
+static inline real normalize2d_inline(real_vector2d *v)
 {
 	real magnitude = magnitude2d(v);
 

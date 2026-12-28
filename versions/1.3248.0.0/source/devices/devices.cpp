@@ -854,7 +854,7 @@ bool device_frontfacing(long device_index, real_point3d const *point, real_vecto
 	return frontfacing;
 }
 
-__declspec(noinline) void device_effect_new(long device_index, long effect_index)
+void device_effect_new(long device_index, long effect_index)
 {
 	if (effect_index != NONE)
 	{
@@ -1369,7 +1369,7 @@ void device_animate_overlay(long device_index, real target_pos, real travel_time
 	}
 }
 
-__declspec(noinline) bool device_setup_position_animation_channel(long device_index, string_id animation_name)
+bool device_setup_position_animation_channel(long device_index, string_id animation_name)
 {
 	bool result = false;
 

@@ -1840,7 +1840,7 @@ bool hs_macro_function_parse(short function_index, long expression_index)
 
 // HS string slots are offsets into the source currently being compiled,
 // or into the script string data stored immediately before the script block.
-__declspec(noinline) void *tag_data_get_address(tag_data const *data);
+void *tag_data_get_address(tag_data const *data);
 
 char const *hs_string_argument(long const *value)
 {
@@ -1856,7 +1856,7 @@ char const *hs_string_argument(long const *value)
 string_id string_id_exists_exact(char const *string);
 extern bool (*hs_type_primitive_parsers[NUMBER_OF_HS_NODE_TYPES])(long expression_index);
 bool hs_add_script(long expression_index);
-__declspec(noinline) bool hs_parse_primitive(long expression_index);
+bool hs_parse_primitive(long expression_index);
 bool hs_parse_nonprimitive(long expression_index);
 bool hs_parse_tag_block_element(long expression_index, char const *name_offset, long tag_index, tag_block *block, long element_size);
 bool hs_parse_tag_block_element_string_id(long expression_index, string_id const *string_id_offset, long tag_index, tag_block *block, long element_size);
@@ -2995,7 +2995,7 @@ bool hs_parse_point_ref(long expression_index)
 }
 
 #undef memcmp
-static __declspec(noinline) bool hs_unit_seat_mappings_match(s_hs_unit_seat_mapping const &lhs, s_hs_unit_seat_mapping const &rhs)
+static bool hs_unit_seat_mappings_match(s_hs_unit_seat_mapping const &lhs, s_hs_unit_seat_mapping const &rhs)
 {
 	return memcmp(&lhs, &rhs, sizeof(s_hs_unit_seat_mapping)) == 0;
 }

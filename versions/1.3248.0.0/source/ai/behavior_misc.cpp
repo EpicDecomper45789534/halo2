@@ -290,7 +290,7 @@ static bool smash_obstacle_test_direction(
 	return !collision_result.collision;
 }
 
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 
 bool behavior_plan_grenade_throw(
 	long actor_index,

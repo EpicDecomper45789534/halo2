@@ -116,7 +116,7 @@ enum
 /* ---------- helpers */
 
 template<typename t_type>
-__forceinline t_type *_assert_return(t_type *pointer, char const *string, char const *file, long line)
+inline t_type *_assert_return(t_type *pointer, char const *string, char const *file, long line)
 {
 	if (!pointer)
 	{

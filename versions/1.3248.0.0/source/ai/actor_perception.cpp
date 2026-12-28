@@ -135,7 +135,7 @@ void actor_perception_player_state_refresh(long actor_index, long pref_index);
 void prop_status_refresh(long actor_index, long pref_index, actor_position_data *sense_position, actor_position_data *target_data);
 static void actor_perception_assess_projectile_danger(long actor_index, long pref_index);
 static bool actor_perception_assess_vehicle_danger(long actor_index, long pref_index);
-__declspec(noinline) bool destroyed_vehicle_is_dangerous(long object_index, short *ticks);
+bool destroyed_vehicle_is_dangerous(long object_index, short *ticks);
 static bool actor_perception_assess_suicide_danger(long actor_index, long pref_index);
 void actor_perception_refresh_danger_zone(long actor_index);
 long actor_perception_find_killer_prop_index(long actor_index, long killed_unit_index, bool skip_friendlies);
@@ -3251,7 +3251,7 @@ void set_scariness(long actor_index, prop_ref_datum const *pref, prop_datum cons
 	view->scariness = MAX(0.0f, target_scariness - actor->input.scariness);
 }
 
-__declspec(noinline) void actor_perception_set_target(long actor_index, long best_target_prop_index)
+void actor_perception_set_target(long actor_index, long best_target_prop_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	long old_target_prop_index = actor->target.target_prop_index;

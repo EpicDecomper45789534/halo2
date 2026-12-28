@@ -990,7 +990,7 @@ bool user_interface_squad_local_peer_failed_precaching(long *map_id)
 	return false;
 }
 
-__declspec(noinline) e_session_game_mode user_interface_get_session_game_mode();
+e_session_game_mode user_interface_get_session_game_mode();
 
 e_session_game_start_status user_interface_get_session_game_start_status(real *progress);
 
@@ -2716,7 +2716,7 @@ wchar_t const *user_interface_squad_status_get_map_name(s_network_squad_status_d
 	return game->custom_map_name;
 }
 
-__declspec(noinline) e_session_game_mode user_interface_get_session_game_mode();
+e_session_game_mode user_interface_get_session_game_mode();
 
 e_session_game_start_status user_interface_get_session_game_start_status(real *progress)
 {
@@ -2980,7 +2980,7 @@ string_id get_game_start_status_string_id(e_session_game_start_status status)
 	return result;
 }
 
-__declspec(noinline) e_session_game_mode user_interface_get_session_game_mode()
+e_session_game_mode user_interface_get_session_game_mode()
 {
 	e_session_game_mode game_mode = _session_game_mode_none;
 

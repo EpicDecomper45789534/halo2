@@ -90,7 +90,7 @@ real draw_string_get_hud_scale(real scale);
 
 /* ---------- public code */
 
-static __forceinline long network_random_name_index(unsigned long *seed, long name_count)
+static inline long network_random_name_index(unsigned long *seed, long name_count)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 170, seed);
 	random_seed_debug(seed, "random_range", NULL, THIS_FILE, 110);
