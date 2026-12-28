@@ -1286,11 +1286,12 @@ void s_cache_file_compression_info::free_blocks(c_allocation_base *allocation)
 bool s_cache_file_header::initialize_compression()
 {
 	bool success = true;
+	s_cache_file_compression_info *info = &compression_info;
 
-	compression_info.m_blocks = NULL;
+	info->m_blocks = NULL;
 	if (is_compressed())
 	{
-		success = compression_info.allocate_blocks(g_normal_allocation);
+		success = info->allocate_blocks(g_normal_allocation);
 	}
 
 	return success;

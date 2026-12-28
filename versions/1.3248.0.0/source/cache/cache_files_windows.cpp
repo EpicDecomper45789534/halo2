@@ -851,7 +851,7 @@ bool cache_file_get_size(s_file_handle const *file_handle, long *out_size_high, 
 e_shared_resource_database_type cache_file_resolve_shared_type(long offset, long tag_index)
 {
 	e_shared_resource_database_type type = cache_file_offset_get_shared_type(offset, tag_index);
-	if (VALID_INDEX(type, k_shared_resource_database_type_count) && !(cache_file_globals.opened_map.header.flags[2] & (1 << type)))
+	if (VALID_INDEX(type, k_shared_resource_database_type_count) && !(cache_file_globals.opened_map.header.uses_shared_map_flags & (1 << type)))
 	{
 		type = _shared_resource_database_type_none;
 	}
@@ -881,6 +881,25 @@ bool cache_file_read_geometry(long tag_index, long offset, long size, void *buff
 		*geometry_available = false;
 	}
 	return false;
+}
+
+/* the name is a guess: its callers skip the callbacks of the new engine when it says true */
+bool cache_file_suppresses_weather_callback(void)
+{
+	bool result = true;
+
+	if (file_handle_is_valid(cache_file_globals.opened_map.cache_file_handle))
+	{
+		bool suppresses_callbacks = TEST_BIT(cache_file_globals.opened_map.header.flags, _cache_file_suppresses_callbacks_bit);
+
+		result = true;
+		if (!suppresses_callbacks)
+		{
+			result = false;
+		}
+	}
+
+	return result;
 }
 
 bool cache_file_open(char const *scenario_name, void *out_header, long index, bool *done)

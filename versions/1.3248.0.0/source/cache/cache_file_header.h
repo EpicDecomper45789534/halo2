@@ -27,6 +27,14 @@ struct s_cache_file_compression_info
 	void free_blocks(c_allocation_base *allocation);
 };
 
+/* the flags of a map; the names of the last two are guesses; the callbacks of the new engine are not called for a map with the last one */
+enum
+{
+	_cache_file_compressed_bit = 0,
+	_cache_file_shared_tags_bit = 2,
+	_cache_file_suppresses_callbacks_bit = 4
+};
+
 /* Partial layout of the original engine's MCC map header. */
 struct s_cache_file_header
 {
@@ -39,7 +47,9 @@ struct s_cache_file_header
 	long total_tags_size;
 	short scenario_type;
 	byte unknown1A[2];
-	byte flags[4];
+	unsigned short flags;
+	byte uses_shared_map_flags;
+	byte unknown1F;
 	long debug_tag_name_count;
 	long debug_tag_name_data_offset;
 	long debug_tag_name_data_size;
@@ -80,7 +90,7 @@ struct s_cache_file_header
 
 	bool is_compressed() const
 	{
-		return (flags[0] & 1) != 0;
+		return (flags & (1 << _cache_file_compressed_bit)) != 0;
 	}
 
 	bool initialize_compression();

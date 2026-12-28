@@ -370,7 +370,14 @@ bool tag_index_is_shared(long tag_index)
 
 bool tag_index_shared_flag(void)
 {
-	return g_cache_file_memory_globals.header ? (g_cache_file_memory_globals.header->flags[0] & (1 << 2)) != 0 : false;
+	bool result = false;
+
+	if (g_cache_file_memory_globals.header)
+	{
+		result = (g_cache_file_memory_globals.header->flags & (1 << _cache_file_shared_tags_bit)) != 0;
+	}
+
+	return result;
 }
 
 long tag_index_to_shared_index(long tag_index)
