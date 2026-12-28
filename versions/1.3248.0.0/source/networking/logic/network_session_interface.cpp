@@ -397,6 +397,29 @@ bool network_squad_session_can_set_game_settings()
 	return can_set_game_settings;
 }
 
+/* the name is ours: whether there is an established squad session, and whether this machine leads it */
+bool network_squad_session_check_leader(
+	bool *is_leader)
+{
+	c_network_session *session = NULL;
+	bool session_established = false;
+	bool leader = false;
+
+	if (network_life_cycle_in_squad_session(&session) &&
+		session->established())
+	{
+		session_established = true;
+		leader = session->is_leader();
+	}
+
+	if (is_leader != NULL)
+	{
+		*is_leader = leader;
+	}
+
+	return session_established;
+}
+
 bool network_squad_session_set_coop_game_options(
 	s_halo_guid const &campaign_id,
 	s_halo_guid const &mcc_map_id,
@@ -622,6 +645,11 @@ bool network_squad_session_teams_enabled()
 #pragma inline_depth()
 
 /* overrides what the map and the variant allow */
+void network_squad_session_set_available_team_count(
+	long available_team_count)
+{
+	g_available_team_count = available_team_count;
+}
 
 word network_squad_session_get_available_teams(
 	c_network_session *session)
@@ -1853,6 +1881,18 @@ e_network_session_map_status network_life_cycle_get_local_map_precache_status(
 	}
 
 	return session_interface_globals.current_map_status;
+}
+
+/* the name is ours */
+e_network_session_remastered_map_status network_life_cycle_get_local_remastered_map_precache_status()
+{
+	return session_interface_globals.current_remastered_map_status;
+}
+
+/* the name is ours */
+s_halo_guid network_session_get_current_map_id()
+{
+	return g_current_map_id;
 }
 
 e_network_session_map_status network_life_cycle_get_global_map_precache_status(

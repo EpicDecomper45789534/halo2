@@ -1988,6 +1988,68 @@ real_matrix4x3 *object_get_world_matrix(long object_index, real_matrix4x3 *matri
 	return matrix;
 }
 
+/* the same three as above between two ticks, for the camera and what is drawn; the names are ours */
+
+bool halo_frame_interpolator_get_object_origin(long object_index, real_point3d *origin);
+bool halo_frame_interpolator_get_object_center(long object_index, real_point3d *center);
+bool halo_frame_interpolator_get_object_matrix(long object_index, real_matrix4x3 *matrix);
+bool object_get_interpolated_node_matrix(long object_index, long node_index, real_matrix4x3 *matrix);
+
+real_point3d *object_get_origin_interpolated(long object_index, real_point3d *origin)
+{
+	object_datum *object = object_get(object_index);
+	real_point3d position;
+
+	if (!halo_frame_interpolator_get_object_origin(object_index, &position))
+	{
+		position = object->object.relative_position;
+	}
+
+	if (object->object.parent_object_index == NONE)
+	{
+		*origin = position;
+	}
+	else
+	{
+		real_matrix4x3 interpolated_matrix;
+		real_matrix4x3 *parent_node_matrix = &interpolated_matrix;
+
+		if (!object_get_interpolated_node_matrix(object->object.parent_object_index, object->object.parent_node_index, &interpolated_matrix))
+		{
+			parent_node_matrix = object_get_node_matrix(object->object.parent_object_index, object->object.parent_node_index);
+		}
+
+		matrix4x3_transform_point(parent_node_matrix, &position, origin);
+	}
+
+	return origin;
+}
+
+real_matrix4x3 *object_get_world_matrix_interpolated(long object_index, real_matrix4x3 *matrix)
+{
+	object_datum *object = object_get(object_index);
+
+	if (!halo_frame_interpolator_get_object_matrix(object_index, matrix))
+	{
+		matrix4x3_from_point_and_vectors(matrix, &object->object.relative_position, &object->object.forward, &object->object.up);
+	}
+
+	if (object->object.parent_object_index != NONE)
+	{
+		real_matrix4x3 interpolated_matrix;
+		real_matrix4x3 *parent_node_matrix = &interpolated_matrix;
+
+		if (!object_get_interpolated_node_matrix(object->object.parent_object_index, object->object.parent_node_index, &interpolated_matrix))
+		{
+			parent_node_matrix = object_get_node_matrix(object->object.parent_object_index, object->object.parent_node_index);
+		}
+
+		matrix4x3_multiply(parent_node_matrix, matrix, matrix);
+	}
+
+	return matrix;
+}
+
 location *object_get_location(long object_index, location *location)
 {
 	*location = object_get(object_get_ultimate_parent(object_index))->object.location;
@@ -3059,36 +3121,30 @@ void *object_header_block_get(long object_index, object_header_block_reference c
 
 #endif
 
-/* An object without a model needs interpolation, too, when something visible is attached to it. */
-static bool object_definition_needs_frame_interpolation(object_definition const *object_definition)
+/* the name is ours */
+bool object_has_visible_attachments(object_definition const *definition)
 {
-	bool result = false;
+	for (long attachment_index = 0; attachment_index < definition->object.attachments.count; attachment_index++)
+	{
+		object_attachment_definition const *attachment = TAG_BLOCK_GET_ELEMENT(&definition->object.attachments, attachment_index, object_attachment_definition);
 
-	if (object_definition->object.model.index != NONE)
-	{
-		result = true;
-	}
-	else
-	{
-		for (long attachment_index = 0; attachment_index < object_definition->object.attachments.count; attachment_index++)
+		if (attachment->type.index != NONE)
 		{
-			object_attachment_definition const *attachment_definition = TAG_BLOCK_GET_ELEMENT(&object_definition->object.attachments, attachment_index, object_attachment_definition);
+			unsigned long group_tag = attachment->type.group_tag;
 
-			if (attachment_definition->type.index != NONE
-				&& (attachment_definition->type.group_tag == LENS_FLARE_DEFINITION_TAG
-					|| attachment_definition->type.group_tag == LIGHT_DEFINITION_TAG
-					|| attachment_definition->type.group_tag == LIGHT_VOLUME_DEFINITION_TAG
-					|| attachment_definition->type.group_tag == LIQUID_DEFINITION_TAG
-					|| attachment_definition->type.group_tag == CONTRAIL_DEFINITION_TAG
-					|| attachment_definition->type.group_tag == EFFECT_DEFINITION_TAG))
+			if (group_tag == LENS_FLARE_DEFINITION_TAG ||
+				group_tag == LIGHT_DEFINITION_TAG ||
+				group_tag == LIGHT_VOLUME_DEFINITION_TAG ||
+				group_tag == LIQUID_DEFINITION_TAG ||
+				group_tag == CONTRAIL_DEFINITION_TAG ||
+				group_tag == EFFECT_DEFINITION_TAG)
 			{
-				result = true;
-				break;
+				return true;
 			}
 		}
 	}
 
-	return result;
+	return false;
 }
 
 void object_store_frame_interpolation_data(long object_index)
@@ -3096,7 +3152,8 @@ void object_store_frame_interpolation_data(long object_index)
 	object_datum const *object = object_get(object_index);
 	object_definition const *object_definition = object_definition_get(object->definition_index);
 
-	if (object_definition_needs_frame_interpolation(object_definition))
+	/* an object without a model needs interpolation, too, when something visible is attached to it */
+	if (object_definition->object.model.index != NONE || object_has_visible_attachments(object_definition))
 	{
 		long node_count;
 		real_matrix4x3 const *node_matrices = object_get_node_matrices(object_index, &node_count);
@@ -5066,6 +5123,10 @@ void object_animation_callback(long user_param, real frame, s_animation_key_even
 	}
 }
 
+void objects_handle_tag_changes(void)
+{
+}
+
 bool c_object_identifier::is_equal(c_object_identifier const *other) const
 {
 	bool equal = true;
@@ -5680,6 +5741,16 @@ void objects_dispose(void)
 	cluster_partition_delete(&noncollideable_object_cluster_partition);
 }
 
+real_point3d *object_get_center_of_mass_interpolated(long object_index, real_point3d *center_of_mass)
+{
+	if (halo_frame_interpolator_get_object_center(object_index, center_of_mass))
+	{
+		return center_of_mass;
+	}
+
+	return object_get_center_of_mass(object_index, center_of_mass);
+}
+
 real_point3d *object_get_center_of_mass(long object_index, real_point3d *center_of_mass)
 {
 	long ulimate_parent_index = object_get_ultimate_parent(object_index);
@@ -6249,6 +6320,11 @@ static void object_debug_clear_node_orientation_records(long object_index)
 	}
 }
 
+void game_state_after_load_objects_setup_structure_bsp_fake_lightprobes(long flags)
+{
+	objects_setup_structure_bsp_fake_lightprobes();
+}
+
 static void objects_setup_structure_bsp_fake_lightprobes(void)
 {
 	c_object_iterator<object_datum> iterator;
@@ -6368,6 +6444,16 @@ short object_get_markers_by_string_id(long object_index, string_id name, object_
 }
 
 short object_get_markers_by_string_id_render(long object_index, string_id name, object_marker *markers, short maximum_marker_count)
+{
+	return internal_object_get_markers_by_string_id(object_index, name, markers, maximum_marker_count, false, true);
+}
+
+short object_get_local_markers_by_string_id_interpolated(long object_index, string_id name, object_marker *markers, short maximum_marker_count)
+{
+	return internal_object_get_markers_by_string_id(object_index, name, markers, maximum_marker_count, true, true);
+}
+
+short object_get_markers_by_string_id_interpolated(long object_index, string_id name, object_marker *markers, short maximum_marker_count)
 {
 	return internal_object_get_markers_by_string_id(object_index, name, markers, maximum_marker_count, false, true);
 }

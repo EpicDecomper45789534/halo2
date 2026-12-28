@@ -170,6 +170,11 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 	return success;
 }
 
+void c_http_stream::set_position(long position)
+{
+	m_overall_position = position;
+}
+
 long c_http_stream::get_length()
 {
 	return m_http_header_length + m_mime_header_length + m_contents_length + m_mime_footer_length;

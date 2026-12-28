@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "saved_games/content_item.h"
 
 /* ---------- constants */
 
@@ -51,6 +52,7 @@ struct s_blf_chunk_start_of_file
 
 	s_blf_chunk_start_of_file(void);
 	void initialize(void);
+	void initialize_byte_swapped(void);
 
 	s_blf_header header;
 	word byte_order_mark;
@@ -119,6 +121,72 @@ struct s_blf_chunk_end_of_file_with_sha1
 	byte signature[k_blf_signature_size];
 };
 static_assert(sizeof(s_blf_chunk_end_of_file_with_sha1) == 0x111);
+
+struct s_blf_chunk_author
+{
+	static long const k_chunk_type = 'athr';
+	static short const k_version_major = 3;
+	static short const k_version_minor = 1;
+
+	s_blf_chunk_author(void);
+	void initialize(void);
+
+	s_blf_header header;
+	char program_name[16];
+	__int64 program_build_number;
+	char program_build_string[28];
+	char author_name[16];
+};
+static_assert(sizeof(s_blf_chunk_author) == 0x50);
+
+struct s_blf_chunk_compressed_data
+{
+	static long const k_chunk_type = '_cmp';
+	static short const k_version_major = 1;
+	static short const k_version_minor = 1;
+
+	s_blf_chunk_compressed_data(void);
+	void initialize(void);
+	long get_uncompressed_size(void) const;
+	void set_uncompressed_size(long size);
+
+	s_blf_header header;
+	byte compression_type;
+	long uncompressed_size;
+};
+static_assert(sizeof(s_blf_chunk_compressed_data) == 0x11);
+
+struct s_blf_chunk_content_header
+{
+	static long const k_chunk_type = 'chdr';
+	static short const k_version_major = 9;
+	static short const k_version_minor = 2;
+
+	s_blf_chunk_content_header(void);
+	void initialize(void);
+	void initialize_content(long user_index, long file_type, wchar_t const *name, wchar_t const *description, unsigned __int64 size_in_bytes);
+
+	s_blf_header header;
+	short build_number;
+	short map_minor_version;
+	s_saved_game_item_metadata metadata;
+};
+static_assert(sizeof(s_blf_chunk_content_header) == 0x108);
+
+/* a part of a file that is sent in pieces */
+struct s_blf_chunk_partial
+{
+	static long const k_chunk_type = '_par';
+	static short const k_version_major = 2;
+	static short const k_version_minor = 1;
+
+	s_blf_chunk_partial(void);
+	void initialize(void);
+
+	s_blf_header header;
+	long offset;
+};
+static_assert(sizeof(s_blf_chunk_partial) == 0x10);
 #pragma pack(pop)
 
 /* a file in memory: one of the wrapped arrays, with a count of 64 bits */

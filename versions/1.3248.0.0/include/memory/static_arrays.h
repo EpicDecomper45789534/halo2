@@ -602,10 +602,7 @@ public:
 
 	bool test(long index) const;
 
-	unsigned long const *get_bits_direct() const
-	{
-		return m_flags;
-	}
+	unsigned long const *get_bits_direct() const;
 
 	void set_bits_direct_destructive(long count, unsigned long const *bits)
 	{
@@ -621,15 +618,9 @@ public:
 		return bit_vector_highest_bit_set(m_flags, count);
 	}
 
-	long count_bits_set() const
-	{
-		return bit_vector_count_bits(m_flags, t_type_maximum_count);
-	}
+	long count_bits_set() const;
 
-	unsigned long *get_writable_bits_direct()
-	{
-		return m_flags;
-	}
+	unsigned long *get_writable_bits_direct();
 
 	static long const MAX_COUNT = t_type_maximum_count;
 
@@ -637,7 +628,25 @@ private:
 	unsigned long m_flags[BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count)];
 };
 
-/* Neither is marked inline: the original keeps a copy of both in every file that uses them. */
+/* None of these is marked inline: the original keeps a copy of them in every file that uses them. */
+template<long t_type_maximum_count>
+unsigned long const *c_static_flags<t_type_maximum_count>::get_bits_direct() const
+{
+	return m_flags;
+}
+
+template<long t_type_maximum_count>
+unsigned long *c_static_flags<t_type_maximum_count>::get_writable_bits_direct()
+{
+	return m_flags;
+}
+
+template<long t_type_maximum_count>
+long c_static_flags<t_type_maximum_count>::count_bits_set() const
+{
+	return bit_vector_count_bits(m_flags, t_type_maximum_count);
+}
+
 template<long t_type_maximum_count>
 void c_static_flags<t_type_maximum_count>::set(long index, bool value)
 {

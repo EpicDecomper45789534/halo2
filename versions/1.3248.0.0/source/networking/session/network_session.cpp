@@ -2791,6 +2791,59 @@ s_network_session_vote_state const *c_network_session::get_vote_state() const
 	return &m_vote_state;
 }
 
+bool c_network_session::out_of_sync() const
+{
+	return established() ? m_session_parameters.out_of_sync : false;
+}
+
+bool c_network_session::out_of_sync_determinism_failure() const
+{
+	return established() ? m_session_parameters.out_of_sync_determinism_failure : false;
+}
+
+bool c_network_session::host_set_vote_state(s_network_session_vote_state const *vote_state)
+{
+	bool result = false;
+
+	if (established())
+	{
+		if (is_host())
+		{
+			if (is_dedicated())
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"networking:session:vote-state: [%s] setting vote state",
+					transport_secure_identifier_to_string(&m_session_id)));
+
+				long update_number = m_vote_state.update_number;
+				m_vote_state = *vote_state;
+				m_vote_state.update_number = update_number + 1;
+				result = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"networking:session:vote-state: [%s] set vote state denied (not dedicated server)",
+					transport_secure_identifier_to_string(&m_session_id)));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"networking:session:vote-state: [%s] set vote state denied (not host)",
+				transport_secure_identifier_to_string(&m_session_id)));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:vote-state: [%s] set vote state denied (not established)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
 bool c_network_session::host_parameters_set_round_id(s_online_arbitration_round_id const *round_id)
 {
 	bool result = false;
@@ -2953,6 +3006,55 @@ bool c_network_session::host_parameters_clear_end_game()
 	{
 		NETWORK_EVENT(_network_event_level_error, (
 			"networking:session:parameters: [%s] clearing of end game flag denied (not host)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
+bool c_network_session::host_parameters_clear_restart_game()
+{
+	bool result = false;
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:parameters: [%s] local host clearing the restart game flag",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		m_session_parameters.restart_game = false;
+		m_session_parameters.update_number++;
+		result = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] clearing of restart game flag denied (not host)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
+bool c_network_session::host_parameters_clear_out_of_sync()
+{
+	bool result = false;
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:parameters: [%s] local host clearing the out of sync flags",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		m_session_parameters.out_of_sync = false;
+		m_session_parameters.out_of_sync_determinism_failure = false;
+		m_session_parameters.update_number++;
+		result = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] clearing of out of sync flags denied (not host)",
 			transport_secure_identifier_to_string(&m_session_id)));
 	}
 
@@ -6086,6 +6188,18 @@ void c_network_session::change_local_state_election()
 	change_local_state_internal(_network_session_state_election, sizeof(state_data), &state_data);
 }
 
+#pragma push_macro("memset")
+#undef memset
+void c_network_session::change_local_state_dead(
+	e_network_session_death_reason death_reason)
+{
+	s_local_state_data_dead state_data;
+	memset(&state_data, 0, sizeof(state_data));
+	state_data.death_reason = death_reason;
+	change_local_state_internal(_network_session_state_dead, sizeof(state_data), &state_data);
+}
+#pragma pop_macro("memset")
+
 e_network_session_death_reason c_network_session::death_reason() const
 {
 	e_network_session_death_reason result = _network_session_death_reason_none;
@@ -7198,12 +7312,28 @@ s_ballot_match_names const *c_network_session::get_pending_custom_match() const
 	return m_text_chat_manager != NULL ? m_text_chat_manager->get_pending_custom_match() : NULL;
 }
 
+void c_network_session::provide_custom_match(s_ballot_custom_match const *custom_match)
+{
+	if (m_text_chat_manager != NULL)
+	{
+		m_text_chat_manager->provide_custom_match(custom_match);
+	}
+}
+
 bool c_network_session::get_passed_ballot(
 	e_ballot_type *ballot_type,
 	long *boot_player_index,
 	s_ballot_custom_match const **custom_match) const
 {
 	return m_text_chat_manager != NULL ? m_text_chat_manager->get_passed_ballot(ballot_type, boot_player_index, custom_match) : false;
+}
+
+void c_network_session::finish_passed_ballot()
+{
+	if (m_text_chat_manager != NULL)
+	{
+		m_text_chat_manager->finish_passed_ballot();
+	}
 }
 
 bool c_network_session::send_text_chat(
@@ -8152,6 +8282,51 @@ bool c_network_session::leader_request_parameters_set_map(
 
 	return result;
 }
+
+#pragma push_macro("memcpy")
+#undef memcpy
+bool c_network_session::host_parameters_set_gateway_session(
+	s_transport_secure_identifier const *gateway_session_id)
+{
+	bool result = false;
+
+	if (established())
+	{
+		if (is_host())
+		{
+			NETWORK_EVENT(_network_event_level_status, (
+				"networking:session:parameters: [%s] local host applying gateway session change",
+				transport_secure_identifier_to_string(&m_session_id)));
+
+			if (gateway_session_id == NULL)
+			{
+				m_session_parameters.gateway_session_exists = false;
+			}
+			else
+			{
+				m_session_parameters.gateway_session_exists = true;
+				memcpy(&m_session_parameters.gateway_session_id, gateway_session_id, sizeof(m_session_parameters.gateway_session_id));
+			}
+			m_session_parameters.update_number++;
+			result = true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"networking:session:parameters: [%s] gateway session change request denied (not the host)",
+				transport_secure_identifier_to_string(&m_session_id)));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] gateway session change request denied (not established)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+#pragma pop_macro("memcpy")
 
 bool c_network_session::host_parameters_set_voice_repeater_index(long voice_repeater_peer_index)
 {

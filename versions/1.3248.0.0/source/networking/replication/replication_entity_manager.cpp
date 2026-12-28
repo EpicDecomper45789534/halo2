@@ -21,6 +21,17 @@ c_replication_entity_manager::c_replication_entity_manager()
 {
 }
 
+void c_replication_entity_manager::initialize()
+{
+	m_client = NULL;
+	m_view_mask = 0;
+	for (long view_index = 0; view_index < k_network_maximum_views_per_simulation; view_index++)
+	{
+		m_views[view_index] = NULL;
+	}
+	reset();
+}
+
 void c_replication_entity_manager::reset()
 {
 	for (long view_index = 0; view_index < k_network_maximum_views_per_simulation; view_index++)

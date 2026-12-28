@@ -55,11 +55,10 @@ public:
 		set_data(data, data_length);
 	}
 
-	template<size_t count>
-	void read_integer_array(char const *name, unsigned long (&values)[count])
+	void read_integer_array(char const *name, unsigned long *values, size_t count)
 	{
-		auto first = values;
-		auto last = first + count;
+		unsigned long *first = values;
+		unsigned long const *last = first + count;
 		if (m_structure_descriptions_enabled)
 		{
 			push_structure_internal(name, NONE, 0, _bitstream_value_integer);
@@ -74,11 +73,10 @@ public:
 		}
 	}
 
-	template<size_t count>
-	void write_integer_array(char const *name, unsigned long const (&values)[count])
+	void write_integer_array(char const *name, unsigned long const *values, size_t count)
 	{
-		auto first = values;
-		auto last = first + count;
+		unsigned long const *first = values;
+		unsigned long const *last = first + count;
 		if (m_structure_descriptions_enabled)
 		{
 			push_structure_internal(name, NONE, 0, _bitstream_value_integer);

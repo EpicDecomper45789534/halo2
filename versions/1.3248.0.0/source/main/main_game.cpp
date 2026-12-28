@@ -624,7 +624,7 @@ static void main_game_internal_map_load_abort(bool reload_map);
 static void main_game_internal_map_unload_begin(void);
 static void main_game_internal_map_unload_complete(void);
 static bool main_game_internal_pregame_load(void);
-static void main_game_configure_map_memory(game_options const *options);
+void main_game_configure_map_memory(game_options const *options);
 static e_map_memory_configuration compute_desired_map_memory_configuration(game_options const *options);
 static bool main_game_start(game_options const *options);
 static bool main_game_load_blocking(wchar_t const *scenario_path);
@@ -2269,7 +2269,7 @@ bool map_memory_configuration_is_online_campaign(e_map_memory_configuration conf
 	return online_campaign;
 }
 
-static void main_game_configure_map_memory(game_options const *options)
+void main_game_configure_map_memory(game_options const *options)
 {
 	e_map_memory_configuration desired_memory_configuration = compute_desired_map_memory_configuration(options);
 

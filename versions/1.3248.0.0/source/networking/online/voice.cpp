@@ -87,6 +87,22 @@ c_voice_observer g_voice_observer;
 
 /* ---------- public code */
 
+#pragma push_macro("memset")
+#undef memset
+void voice_initialize(bool online)
+{
+	memset(&g_voice_globals, 0, sizeof(g_voice_globals));
+
+	g_voice_availability.initialize();
+	g_voice_routing.initialize();
+	g_voice_queue.initialize();
+	g_voice_observer.initialize();
+	g_voice_engine.initialize(online);
+
+	g_voice_globals.initialized = true;
+}
+#pragma pop_macro("memset")
+
 void voice_dispose(void)
 {
 	if (g_voice_globals.initialized)
@@ -105,6 +121,12 @@ void voice_dispose(void)
 
 void voice_render(void)
 {
+}
+
+/* Nobody calls this in the game; the name is ours. */
+bool voice_unused0(void)
+{
+	return false;
 }
 
 void voice_update(void)

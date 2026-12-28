@@ -44,6 +44,7 @@ public:
 	bool send_message_directed(transport_address const *outgoing_address, long message_type, long message_size, void const *message_data);
 	void send_all_pending_messages();
 	void send_pending_messages_to_address(transport_address const *outgoing_address);
+	void update_last_receive_time();
 
 private:
 	static bool read_packet_header(c_bitstream *packet);

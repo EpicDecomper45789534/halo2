@@ -1,4 +1,5 @@
 #include "memory/bitstream.h"
+#include "memory/static_arrays.h"
 #include "networking/messages/network_message_type_collection.h"
 #include "networking/messages/network_messages_simulation_synchronous.h"
 
@@ -9,6 +10,30 @@
 #define TEST_BIT(flags, bit) (((flags) & FLAG(bit)) != 0)
 
 /* ---------- types */
+
+template<long t_type_maximum_count>
+class c_static_flags
+{
+public:
+	unsigned long const *get_bits_direct() const;
+	unsigned long *get_writable_bits_direct();
+
+private:
+	unsigned long m_flags[BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count)];
+};
+
+/* Neither is marked inline: the original keeps a copy of both. */
+template<long t_type_maximum_count>
+unsigned long const *c_static_flags<t_type_maximum_count>::get_bits_direct() const
+{
+	return m_flags;
+}
+
+template<long t_type_maximum_count>
+unsigned long *c_static_flags<t_type_maximum_count>::get_writable_bits_direct()
+{
+	return m_flags;
+}
 
 struct player_action
 {
@@ -42,7 +67,7 @@ struct s_network_message_synchronous_actions
 	player_action user_actions[k_number_of_users];
 	unsigned long global_flags;
 	long ack_start;
-	unsigned long ack_mask[8];
+	c_static_flags<256> ack_mask;
 };
 
 static_assert(sizeof(s_network_message_synchronous_update) == 0x14B8);
@@ -158,7 +183,7 @@ void c_network_message_synchronous_actions::encode(c_bitstream *packet, long mes
 
 	packet->write_integer("global-flags", message->global_flags, 3);
 	packet->write_integer("ackStart", message->ack_start, LONG_BITS);
-	packet->write_integer_array("ackMask", message->ack_mask);
+	packet->write_integer_array("ackMask", message->ack_mask.get_bits_direct(), BIT_VECTOR_SIZE_IN_LONGS(256));
 	packet->pop_structure("synchronous-actions", NONE);
 }
 
@@ -185,7 +210,7 @@ bool c_network_message_synchronous_actions::decode(c_bitstream *packet, long mes
 
 	message->global_flags = packet->read_integer("global-flags", 3);
 	message->ack_start = packet->read_integer("ackStart", LONG_BITS);
-	packet->read_integer_array("ackMask", message->ack_mask);
+	packet->read_integer_array("ackMask", message->ack_mask.get_writable_bits_direct(), BIT_VECTOR_SIZE_IN_LONGS(256));
 	packet->pop_structure("synchronous-actions", NONE);
 
 	message_success = message_success && !packet->error_occurred();

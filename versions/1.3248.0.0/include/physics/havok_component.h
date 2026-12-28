@@ -405,6 +405,7 @@ public:
 	hkCollidable const *get_rigid_body_collidable(long rigid_body_index);
 	hkSimpleShapePhantom *get_simple_shape_phantom();
 	hkAabbPhantom *get_aabb_phantom();
+	long get_body_in_phantom_count() const;
 	void get_rigid_body_inverse_inertia_tensor(long rigid_body_index, real_matrix3x3 *inverse_inertia_tensor);
 	void get_rigid_body_inertia_tensor(long rigid_body_index, real_matrix3x3 *inertia_tensor);
 	void move_aabb_phantom(real_matrix4x3 const *matrix, real_rectangle3d const *aabb);

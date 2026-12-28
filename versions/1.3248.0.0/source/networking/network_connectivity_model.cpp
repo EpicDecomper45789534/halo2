@@ -90,6 +90,12 @@ bool network_connectivity_model_get_enabled(
 	return network_globals.connectivity_model_enabled;
 }
 
+void network_connectivity_model_set_enabled(
+	bool enabled)
+{
+	network_globals.connectivity_model_enabled = enabled;
+}
+
 e_network_connectivity_model_region network_connectivity_model_get_local_region(
 	void)
 {

@@ -198,6 +198,10 @@ void object_placement_prepare_to_switch_structure_bsp(short new_structure_bsp_in
 	object_placement_globals->placed_structure_bsp_index = new_structure_bsp_index;
 }
 
+void object_placement_restore(long game_state_flags)
+{
+}
+
 void object_placement_reset_from_teleport(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -868,6 +872,11 @@ __declspec(noinline) e_object_bsp_placement_policy get_runtime_object_placement_
 	}
 
 	return runtime_policy;
+}
+
+bool simulation_scenario_object_is_placed_globally(s_scenario_object const *scenario_object)
+{
+	return scenario_object_is_placed_globally(scenario_object);
 }
 
 bool valid_object_creation_position(long object_definition_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale)

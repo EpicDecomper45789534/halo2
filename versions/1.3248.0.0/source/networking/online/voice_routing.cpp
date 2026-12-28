@@ -325,6 +325,15 @@ void c_voice_routing::update_repeater_peer_index()
 	}
 }
 
+void c_voice_routing::set_forced_repeater_peer_index(
+	long peer_index)
+{
+	if (m_initialized)
+	{
+		m_forced_repeater_peer_index = peer_index;
+	}
+}
+
 /* ---------- private code */
 
 void c_voice_routing::consume_voice_channels_by_desired_peer_mask(

@@ -37,15 +37,16 @@ static void network_configuration_initialize_simulation_entity_constants(void);
 static void network_configuration_initialize_simulation_entity_creation_constants(void);
 static void network_configuration_initialize_simulation_entity_update_constants(void);
 static void network_configuration_initialize_observer_constants(void);
-static void network_configuration_load_registry_transport_config(void);
+void network_configuration_load_registry_transport_config(void);
 static void network_configuration_save_network_adapter(void);
-static void network_configuration_load_network_adapter(void);
+void network_configuration_load_network_adapter(void);
 static bool network_adapter_is_usable(IP_ADAPTER_ADDRESSES const *addresses);
 static bool network_adapter_is_known(IP_ADAPTER_ADDRESSES const *addresses);
 
 /* ---------- globals */
 
 extern void (*g_shell_reset_network_timeouts)(void);
+extern long k_synchronous_client_maximum_block_milliseconds;
 
 s_network_storage_item_definition network_configuration_definition =
 {
@@ -68,6 +69,27 @@ c_network_storage_item_interface g_network_configuration_storage_interface(
 	sizeof(g_network_configuration));
 
 /* ---------- code */
+
+/* The two names are ours: the times after which a machine gives up a connection, those of the game and longer ones for debugging. */
+void network_reset_timeouts(void)
+{
+	k_synchronous_client_maximum_block_milliseconds = 16000;
+	g_network_configuration.observer.connection_drop_minimum_active_time = 10000;
+	g_network_configuration.observer.connection_drop_receive_timeout = 10000;
+}
+
+void network_extend_timeouts(void)
+{
+	k_synchronous_client_maximum_block_milliseconds = 60000;
+	g_network_configuration.life_cycle.joining.join_remote_squad_player_reservation_timeout_msec = 90000;
+	g_network_configuration.delivery.channel.connect_request_count = 900;
+	g_network_configuration.delivery.channel.connect_request_timeout_msec = 600000;
+	g_network_configuration.delivery.channel.establish_timeout_msec = 60000;
+	g_network_configuration.simulation.world.join_timeout = 300000;
+	g_network_configuration.simulation.world.maximum_total_join_time = 450000;
+	g_network_configuration.observer.connection_drop_minimum_active_time = 200000;
+	g_network_configuration.observer.connection_drop_receive_timeout = 200000;
+}
 
 bool network_configuration_set_default_callback(c_network_storage_item_interface *interface_item)
 {
@@ -1361,7 +1383,7 @@ bool network_configuration_is_default(void)
 	return g_network_configuration_storage_interface.is_default();
 }
 
-static void network_configuration_load_registry_transport_config(void)
+void network_configuration_load_registry_transport_config(void)
 {
 	HKEY key = NULL;
 	DWORD multiple_instances = 0;
@@ -1616,7 +1638,7 @@ static void network_configuration_save_network_adapter(void)
 	RegCloseKey(key);
 }
 
-static void network_configuration_load_network_adapter(void)
+void network_configuration_load_network_adapter(void)
 {
 	HKEY key = NULL;
 	char name[k_network_adapter_name_length];

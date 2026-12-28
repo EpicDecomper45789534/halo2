@@ -92,6 +92,11 @@ void online_dispose(void)
 {
 }
 
+bool online_change_logon_users_task_in_progress(void)
+{
+	return false;
+}
+
 bool online_connection_established(void)
 {
 	return true;
@@ -149,6 +154,94 @@ long online_session_dispose(
 	return NONE;
 }
 
+long online_buddylist_startup(e_controller_index controller_index)
+{
+	return NONE;
+}
+
+long online_buddylist_enumerate(e_controller_index controller_index)
+{
+	return NONE;
+}
+
+void online_buddylist_dispose(e_controller_index controller_index)
+{
+}
+
+word online_buddylist_get(
+	long task_index,
+	_XONLINE_FRIEND *const buddies)
+{
+	return 0;
+}
+
+void online_buddylist_remove(
+	e_controller_index controller_index,
+	_XONLINE_FRIEND const *old_buddy)
+{
+}
+
+void online_buddylist_answer_request(
+	e_controller_index controller_index,
+	_XONLINE_FRIEND const *prospective_buddy,
+	e_online_peer_reply reply)
+{
+}
+
+dword online_buddylist_get_friend_presence_stats_flags(_XONLINE_FRIEND const *buddy)
+{
+	return 0;
+}
+
+void online_buddylist_build_presence_for_friend(
+	_XONLINE_FRIEND const *buddy,
+	s_online_user_presence *presence)
+{
+}
+
+dword online_build_presence_flags_from_friend_state(
+	dword friend_state,
+	dword title_id)
+{
+	return 0;
+}
+
+dword online_build_friend_state_flags_from_presence(dword presence_flags)
+{
+	return 0;
+}
+
+void online_cancel_game_invitation(
+	e_controller_index controller_index,
+	_XONLINE_FRIEND const *buddy)
+{
+}
+
+bool online_buddylist_friend_playing_same_title(_XONLINE_FRIEND const *buddy)
+{
+	return false;
+}
+
+void online_buddylist_get_friend_current_title_name(
+	_XONLINE_FRIEND const *buddy,
+	wchar_t *title_name,
+	short maximum_title_name_length)
+{
+	*title_name = L'\0';
+}
+
+void online_build_online_user_from_online_friend(
+	_XONLINE_USER *online_user,
+	_XONLINE_FRIEND const *online_friend)
+{
+}
+
+void online_build_online_friend_from_online_user(
+	_XONLINE_FRIEND *online_friend,
+	_XONLINE_USER const *online_user)
+{
+}
+
 bool online_friend_is_playing_mgs_title(
 	_XONLINE_FRIEND const *online_friend,
 	s_halo_state_data *out_friend_state_data)
@@ -168,6 +261,65 @@ void online_clan_enumerate_for_user(
 	*count = 0;
 }
 
+void online_clan_get_details(
+	long task_index,
+	s_xuid const *clan_xuid,
+	s_online_clan *clan)
+{
+}
+
+long online_clan_create(
+	e_controller_index controller,
+	s_online_clan_data const *clan_data)
+{
+	return NONE;
+}
+
+bool online_clan_creation_complete(
+	long task_index,
+	bool *succeeded)
+{
+	return false;
+}
+
+long online_clan_delete(
+	e_controller_index controller,
+	s_xuid const *clan_xuid)
+{
+	return NONE;
+}
+
+long online_clan_update(
+	e_controller_index controller,
+	s_xuid const *clan_xuid,
+	s_online_clan_data const *clan_data)
+{
+	return NONE;
+}
+
+long online_clan_answer_membership_request(
+	e_controller_index controller,
+	s_xuid const *clan_xuid,
+	e_online_peer_reply reply)
+{
+	return NONE;
+}
+
+long online_clan_remove(
+	e_controller_index controller,
+	s_xuid const *clan_xuid,
+	s_xuid const *member_xuid)
+{
+	return NONE;
+}
+
+long online_clan_members_get(
+	e_controller_index controller,
+	s_xuid const *clan_xuid)
+{
+	return NONE;
+}
+
 void online_clan_members_enumerate(
 	long task_index,
 	long *count,
@@ -175,6 +327,49 @@ void online_clan_members_enumerate(
 {
 	match_assert(THIS_FILE, 667, count!=NULL);
 	*count = 0;
+}
+
+void online_clan_member_get_details(
+	long task_index,
+	s_xuid const *member_xuid,
+	s_clan_member *member_data)
+{
+}
+
+long online_clan_member_set_details(
+	e_controller_index controller,
+	s_xuid const *clan_xuid,
+	s_clan_member const *member_data)
+{
+	return NONE;
+}
+
+bool online_clan_member_is_recruit(s_clan_member const *member)
+{
+	return false;
+}
+
+bool online_clan_member_has_sent_recruitment_message(s_clan_member const *member)
+{
+	return false;
+}
+
+void online_clan_member_to_online_user(
+	s_clan_member const *member,
+	_XONLINE_USER *user)
+{
+}
+
+void online_clan_member_to_online_friend(
+	s_clan_member const *member,
+	s_online_user_presence const *member_presence,
+	_XONLINE_FRIEND *_friend)
+{
+}
+
+dword online_clan_build_magical_flags_for_someone_who_sent_us_a_clan_invite(void)
+{
+	return 0;
 }
 
 void online_leaderboard_query_get_results(
@@ -211,6 +406,11 @@ string_id online_task_get_secondary_string_id(long task_index)
 }
 
 dword online_get_latest_hresult(s_online_task *task)
+{
+	return E_FAIL;
+}
+
+long online_continue_task(s_online_task *task)
 {
 	return E_FAIL;
 }

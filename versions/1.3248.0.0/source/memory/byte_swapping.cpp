@@ -86,6 +86,12 @@ void byte_swap_data(byte_swap_definition *definition, void *data, long data_coun
 	}
 }
 
+/* Nobody calls this in the game; the name is ours. */
+long byte_swap_unused0(void)
+{
+	return 0;
+}
+
 void byte_swap_memory(void *memory, long count, byte_swap_code code)
 {
 	match_assert(THIS_FILE, 142, memory);
