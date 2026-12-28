@@ -870,7 +870,11 @@ void effect_creation_data_initialize_from_markers(s_effect_creation_data *creati
 	creation_data->definition_index = definition_index;
 	creation_data->effect_vector_count = marker_count;
 	creation_data->effect_vectors = effect_vectors;
-	creation_data->flags.set(_effect_creation_create_deterministic_bit, deterministic == _effect_deterministic);
+
+	if (deterministic == _effect_deterministic)
+	{
+		creation_data->flags.set(_effect_creation_create_deterministic_bit, true);
+	}
 }
 
 long effect_new_unattached_from_markers_ex(long definition_index, s_damage_owner const *damage_owner, string_id marker_name, real_vector3d const *translational_velocity, long marker_count, s_effect_vector const *effect_vectors, real scale_a, real scale_b, real_rgb_color const *color, effect_vector_field const *impulse_field, e_effect_deterministic deterministic)
@@ -3046,6 +3050,65 @@ bool effect_ping(long effect_index, long effect_definition_index)
 	}
 
 	return still_there;
+}
+
+/* The new engine makes an effect again that the game has already, for instance when it is switched on. The names are ours. */
+void h2a2_effect_new_from_datum(long effect_index)
+{
+	enum { k_maximum_effect_vectors = 16 };
+	long effect_vector_count = 0;
+	bool handled;
+	effect_datum *effect = effect_get(effect_index);
+	effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+	short node_index = NONE;
+
+	if (effect->object_index != NONE && object_try_and_get_and_verify_type(effect->object_index, _object_mask_all))
+	{
+		s_effect_vector effect_vectors[k_maximum_effect_vectors];
+
+		for (short location_index = 0; location_index < effect_definition->locations.count && effect_vector_count < k_maximum_effect_vectors; location_index++)
+		{
+			effect_location_definition const *location_definition = TAG_BLOCK_GET_ELEMENT(&effect_definition->locations, location_index, effect_location_definition);
+			object_marker marker;
+
+			if (effect->first_person_user_index != NONE)
+			{
+				if (first_person_weapon_get_markers_by_string_id(effect->object_index, location_definition->marker_name, &marker, 1))
+				{
+					effect_vectors[effect_vector_count].name = location_definition->marker_name;
+					effect_vectors[effect_vector_count].position = marker.matrix.position;
+					effect_vectors[effect_vector_count].forward = marker.matrix.forward;
+					effect_vector_count++;
+				}
+			}
+			else if (object_get_markers_by_string_id(effect->object_index, location_definition->marker_name, &marker, 1))
+			{
+					effect_vectors[effect_vector_count].name = location_definition->marker_name;
+					effect_vectors[effect_vector_count].position = marker.matrix.position;
+					effect_vectors[effect_vector_count].forward = marker.matrix.forward;
+					effect_vector_count++;
+				if (location_index == 0)
+				{
+					node_index = marker.node_index;
+				}
+			}
+		}
+
+		handled = false;
+		g_h2a2_effect_new(effect->definition_index, effect->object_index, node_index, effect_vectors, effect_vector_count, &handled, _string_id_empty_string, effect->first_person_user_index);
+		effect->flags.set(_effect_h2a2_handled_bit, handled);
+	}
+}
+
+void h2a2_effect_new_all(void)
+{
+	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+	{
+		if (datum_try_and_get(effect_data, effect_index))
+		{
+			h2a2_effect_new_from_datum(effect_index);
+		}
+	}
 }
 
 bool user_is_first_person(long user_index)
