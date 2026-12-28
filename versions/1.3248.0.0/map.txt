@@ -16345,6 +16345,7 @@
 180f879c0    - f ?user_interface_start_game@@YAXJ@Z
 180f87a20  297 interface/screens/screen_multiplayer_pregame_lobby.cpp ?toggle_change_teams_mode_for_controller@c_screen_multiplayer_pregame_lobby@@QEAAXW4e_controller_index@@_N@Z
 180f87b50   72 interface/screens/screen_multiplayer_pregame_lobby.cpp ?text_entry_finished@c_screen_multiplayer_pregame_lobby@@QEAAXXZ
+180f87ba0 4768 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update@c_screen_multiplayer_pregame_lobby@@UEAAXXZ
 180f88e40    3 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_background@@YAXXZ
 180f88e50  754 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_buttons@c_screen_multiplayer_pregame_lobby@@QEAAXXZ
 180f89150  239 interface/screens/screen_multiplayer_pregame_lobby.cpp ?update_coop_data_fields@c_screen_multiplayer_pregame_lobby@@QEAAXW4e_active_multiplayer_mode@@PEBUs_game_variant@@QEAJ2J_N@Z
