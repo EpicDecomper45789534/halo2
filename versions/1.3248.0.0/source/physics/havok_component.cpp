@@ -2822,7 +2822,7 @@ void c_havok_contact_point::update(bool new_point, hkDynamicsContactMgr *dynamic
 				hkVector4 desired_velocity_direction(rigid_body_moving_surface_velocity);
 				hkVector4 current_point_velocity;
 				hkVector4 impulse(rigid_body_moving_surface_velocity);
-				conveyor_rigid_body->getRigidMotion()->get_point_velocity(havok_contact_point->getPosition(), current_point_velocity);
+				conveyor_rigid_body->getPointVelocity(havok_contact_point->getPosition(), current_point_velocity);
 				desired_velocity_direction.normalize3();
 				real velocity_along_conveyor = current_point_velocity.dot3(desired_velocity_direction);
 				hkVector4 component_in_velocity_direction(desired_velocity_direction);
