@@ -234,13 +234,15 @@ static bool recorded_animation_play_internal(long unit_index, short animation_in
 					thread->version = animation->version - 1;
 					SET_FLAG(thread->flags, _recording_thread_finished_bit, false);
 
-					char const *playback_stream = stream + thread->event_stream_offset;
-					playback_codec[thread->version]->initialize_event_stream(
-						&thread->animation_state,
-						&thread->controller,
-						&playback_stream,
-						animation->unit_control_data_version);
-					thread->event_stream_offset = (long)(playback_stream - stream);
+					{
+						char const *playback_stream = stream + thread->event_stream_offset;
+						playback_codec[thread->version]->initialize_event_stream(
+							&thread->animation_state,
+							&thread->controller,
+							&playback_stream,
+							animation->unit_control_data_version);
+						thread->event_stream_offset = (long)(playback_stream - stream);
+					}
 
 					unit_set_actively_controlled(unit_index, true);
 					SET_FLAG(thread->flags, _recording_thread_unit_was_controlled_bit, unit_controllable(unit_index));
