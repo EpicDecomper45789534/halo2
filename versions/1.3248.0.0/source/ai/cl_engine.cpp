@@ -178,6 +178,10 @@ void cs_initialize_for_new_map(void)
 	data_make_valid(joint_command_script_data);
 }
 
+void cs_create_for_new_map(void)
+{
+}
+
 void cs_dispose(void)
 {
 }
@@ -2192,7 +2196,7 @@ bool cs_get_crouch_modifier(long actor_index, real *speed)
 	return result;
 }
 
-static char const *cs_atom_get_name(short atom_type)
+char const *get_atom_name(short atom_type)
 {
 	if (atom_type >= 0 && atom_type < NUMBER_OF_AI_ATOMS)
 	{
@@ -2273,7 +2277,7 @@ void cs_atom_string(long cs_index, char *buffer, short buffer_size)
 			}
 			break;
 		default:
-			csstrnzcpy(buffer, cs_atom_get_name(cs->command.atom_type), buffer_size);
+			csstrnzcpy(buffer, get_atom_name(cs->command.atom_type), buffer_size);
 			break;
 		}
 	}

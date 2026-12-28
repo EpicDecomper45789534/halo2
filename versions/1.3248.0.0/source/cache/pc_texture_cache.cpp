@@ -707,6 +707,11 @@ void texture_cache_idle(void)
 
 void texture_cache_flush(void)
 {
+}
+
+/* This was the content of texture_cache_flush in 2007. Nobody calls it, and by the alphabetical order it has got a name behind texture_cache_preload: this one is a guess. */
+void texture_cache_reload(void)
+{
 	for (unsigned long texture_index = 0; texture_index < g_created_texture_count; texture_index++)
 	{
 		bitmap_data *bitmap = g_created_textures[texture_index];

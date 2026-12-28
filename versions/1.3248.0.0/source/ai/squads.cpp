@@ -3432,3 +3432,5 @@ void debug_print_orders(char *name, long old_order_index, long new_order_index)
 	}
 }
 #endif
+
+template void c_static_flags<k_behavior_names_count>::set_all();

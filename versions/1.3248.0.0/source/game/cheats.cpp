@@ -906,14 +906,8 @@ void ice_cream_flavor_handle_object_destroy(long object_index, long grenade_type
 
 void ice_cream_flavor_play_sound(void)
 {
-	long sound_index = ice_cream_flavor_sound_index;
-
-	if (sound_index == NONE && scenario_get_game_globals()->unused1.count > 1)
-	{
-		sound_index = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), unused1, sound_index + 2, tag_reference)->index;
-	}
-
-	if (sound_index != NONE)
+	/* it plays once: an if in place of the loop gives other code */
+	for (long sound_index = ice_cream_flavor_get_sound_index(); sound_index != NONE; sound_index = NONE)
 	{
 		c_game_sound_impulse_parameters sound_parameters(sound_index, 1.0f);
 
@@ -1041,6 +1035,15 @@ void ice_cream_flavor_stock(long flavor)
 			}
 		}
 	}
+}
+
+void game_arcani_unlock_stylus(long unused_game_value_that_probably_represents_hs_ticks)
+{
+}
+
+bool game_arcani_get_unlockability(void)
+{
+	return false;
 }
 
 static __forceinline void ice_cream_flavor_set_player_rep_destroyed(long player_rep_index)

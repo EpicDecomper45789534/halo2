@@ -3217,6 +3217,10 @@ static bool effect_handle_deleted_object(long effect_index)
 	return result;
 }
 
+void effects_handle_tag_changes(void)
+{
+}
+
 static void effect_update_lighting_samples(effect_datum *effect, long object_index, s_effect_creation_data *creation_data, bool force_sample)
 {
 	bool valid_sample_made = false;

@@ -177,6 +177,19 @@ static profile_section ai_firing_position_get_owner = { "ai_firing_position_get_
 
 /* ---------- code */
 
+
+unsigned long firing_position_ref_hash_function(void const *key)
+{
+	firing_position_ref fp_ref = *(firing_position_ref const *)&key;
+	unsigned long result = fp_ref.firing_position_index & 0xff;
+	result <<= 2;
+	return result;
+}
+
+bool firing_position_ref_hash_compare(void const *key1, void const *key2)
+{
+	return *(long const *)&key1 == *(long const *)&key2;
+}
 #ifdef DEBUG
 static void firing_position_store_evaluation_debug(firing_position_evaluation_context *evaluation_context, firing_position *firing_position, real evaluation, short evaluation_identifier)
 {
@@ -3318,3 +3331,8 @@ bool verify_firing_position(short zone_index, short firing_position_index, bool 
 
 	return result;
 }
+
+template bool c_hash_table<long, long>::add(long const *key, long const *data);
+template long const *c_hash_table<long, long>::find(long const *key, long *data);
+template bool c_hash_table<long, long>::remove(long const *key);
+template bool c_hash_table<long, long>::set_data(long const *key, long const *data);

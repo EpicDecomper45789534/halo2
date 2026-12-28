@@ -127,6 +127,13 @@ bool pathfinding_data_generate_all(void)
 	return success;
 }
 
+bool pathfinding_data_generate(long scenario_index, short structure_index)
+{
+	bool success = false;
+	error(_error_silent, "### ERROR pathfinding out of date, but pathfinding generation is unavailable in cache file build");
+	return success;
+}
+
 long collision_surface_get_sector(long surface_index, long instanced_geometry_index, long object_index, dword bsp_reference, real_point3d const *point)
 {
 	pathfinding_data *pf_data = NULL;

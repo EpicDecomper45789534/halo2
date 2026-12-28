@@ -21,6 +21,7 @@
 #include "memory/static_arrays.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_settings.h"
+#include "shell/shell.h"
 
 #undef memset
 
@@ -46,6 +47,7 @@ struct _wmv_globals
 
 /* ---------- prototypes */
 
+void *shell_get_game_engine(void);
 void rasterizer_blackness_window_initialize(void);
 bool rasterizer_reset_device(bool unused);
 bool rasterizer_restore_display_settings(DWORD flags);
@@ -89,6 +91,11 @@ void bink_playback_prepare_for_game_state_load(long game_state_flags)
 bool bink_playback_active(void)
 {
 	return wmv_globals.player != NULL;
+}
+
+bool bink_playback_ui_rendering_inhibited(void)
+{
+	return false;
 }
 
 void bink_playback_update(void)
@@ -141,6 +148,29 @@ bool bink_playback_in_progress(void)
 bool bink_playback_done(void)
 {
 	return wmv_globals.player == NULL;
+}
+
+/* nothing measures the time that is left, a movie that plays has got one tick */
+long bink_playback_time_left_hs_ticks(void)
+{
+	return wmv_globals.player != NULL;
+}
+
+/* the host of the collection shows the movies itself; nothing shows the name of this function */
+bool bink_disabled(void)
+{
+	bool disabled = false;
+
+	if (shell_get_game_engine())
+	{
+		disabled = true;
+	}
+	else if (shell_command_line_flag_is_set((e_shell_command_line_flag)7))
+	{
+		disabled = true;
+	}
+
+	return disabled;
 }
 
 /* Nobody calls it, and nothing shows its name. */

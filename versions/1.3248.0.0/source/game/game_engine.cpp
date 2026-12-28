@@ -5005,6 +5005,10 @@ void game_engine_player_changed_indices(long player_old_index, long player_new_i
 	}
 }
 
+void game_engine_player_connecting_to_game(long player_index, bool connecting)
+{
+}
+
 
 long c_candy_monitor_manager::remap_weapon_definition_index(long definition_index)
 {
@@ -6219,6 +6223,11 @@ void game_engine_build_lighting(void)
 void game_engine_render_before_ui(void)
 {
 	current_game_engine();
+}
+
+bool game_engine_suppress_render_scene(void)
+{
+	return false;
 }
 
 void game_engine_game_starting(void)

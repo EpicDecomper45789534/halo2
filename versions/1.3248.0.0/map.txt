@@ -185,6 +185,22 @@
 # 1800cf260 ?shell_platform_dispose by shell_dispose at 1800c5580
 # 1800cf280 ?shell_screen_pause by shell_application_pause at 1800c5610
 # 180517ed0 ?fabs by c_particle_emitter::pulse, the only caller here, compiled without optimization
+# 180ba8ac0 ?ai_handle_cs_data_point_move by the alphabetical order of the functions of its object
+# 180ba9430 ?ai_handle_firing_position_move by the alphabetical order of the functions of its object
+# 180ba95e0 ?ai_handle_orders_deletion by the alphabetical order of the functions of its object
+# 180ba9f10 ?ai_handle_squad_addition by the alphabetical order of the functions of its object
+# 180ba9f20 ?ai_handle_squad_deletion by the alphabetical order of the functions of its object
+# 180ba9f30 ?ai_handle_squad_editing by the alphabetical order of the functions of its object
+# 180ba9f40 ?ai_handle_squad_group_addition by the alphabetical order of the functions of its object
+# 180ba9f50 ?ai_handle_squad_group_deletion by the alphabetical order of the functions of its object
+# 180baa1d0 ?ai_handle_well_point_move by the alphabetical order of the functions of its object
+# 180baa1e0 ?ai_handle_zone_addition by the alphabetical order of the functions of its object
+# 180baa1f0 ?ai_handle_zone_deletion by the alphabetical order of the functions of its object
+# 180bb18f0 ?actor_mark_examined_pursuit_position by the alphabetical order of the functions of its object
+# 180bb1cf0 ?actor_pursuit_position_already_examined by the alphabetical order of the functions of its object
+# 180bb3cc0 ?add by the alphabetical order of the functions of its object
+# 180bb4270 ?find by the alphabetical order of the functions of its object
+# 180bb5410 ?remove by the alphabetical order of the functions of its object
 # 180bb9350 ?sector_render_debug by neighbours and Vista call graph
 # 180bc45c0 ?behavior_alert_get_desire by the static data of alert_behavior (global_behavior_list)
 # 180bc45d0 ?behavior_alert_next by the static data of alert_behavior (global_behavior_list)
@@ -256,12 +272,18 @@
 # 180bdf0e0 ?retreat_flush_prop by the static data of retreat_behavior (global_behavior_list)
 # 180bdf500 ?sleep_impulse_get_impulse by the static data of sleep_impulse (global_behavior_list)
 # 180be1df0 ?vehicle_pickup_flush_actor by the static data of vehicle_pickup_behavior (global_behavior_list)
+# 180bee870 ?actor_is_active by the alphabetical order of the functions of its object
 # 180bfabf0 ?flock_iterator_next follows flock_iterator_new in the alphabetical order of ai_flocks.cpp; the same bytes at 180bfe6d0 are swarm_iterator_next by its callers
+# 180bfae20 ?flock_render by the alphabetical order of the functions of its object
+# 180c04d70 ?dialogue_priority_get_by_name by the alphabetical order of the functions of its object
+# 180c06610 ?reply_filter_close by the alphabetical order of the functions of its object
 # 180c19000 ?ai_debug_sound_point_set by ai_debug_sound_point_set_evaluate at 180e618e0
 # 180c19010 ?ai_debug_speech_update by ai_debug_update at 180c192f0
 # 180c1abb0 ?set_real_point3d by ai_debug_render_actor at 180c0afd0
 # 180c1abd0 ?set_real_vector3d by ai_debug_highlight_unit at 180c09f00
+# 180c1c6d0 ?set_all by the alphabetical order of the functions of its object
 # 180c37850 ?cs_attach_command_script by ai_attach_cs and squad_create
+# 180c37b40 ?cs_create_for_new_map by the alphabetical order of the functions of its object
 # 180c39830 ?cs_queue_command_script by ai_queue_cs
 # 180c3a0f0 ?cs_stack_command_script by ai_stack_cs
 # 180c59800 ?behavior_swarm_root_get_desire by swarm_root_behavior constructor call at 180088b50
@@ -270,6 +292,7 @@
 # 180c64260 ?scenario_initialize by scenario system table 18179b550 slot 18179b558
 # 180c64270 ?scenario_initialize_for_new_map by scenario system table 18179b550 slot 18179b568
 # 180c66490 ?deallocate by allocator vtable slot
+# 180c6c340 ?is_xbox_platform by the alphabetical order of the functions of its object
 # 180c70a80 ?upload_error_file_complete by neighbours
 # 180c75440 ?cache_file_map_clear_all_failures by enter at 1810cb580 and load at 1800b9870
 # 180c766c0 ?cache_files_copy_do_work by main_load_map at 180ccf9a0
@@ -301,8 +324,12 @@
 # 180c917d0 ?game_results_render by game_engine_render at 180ca3560
 # 180c98450 ?game_engine_dispose by game_engine system table 18179b4b0 slot 18179b4c0
 # 180c98880 ?game_engine_end_game_external by its place between game_engine_end_game and game_engine_end_round_internal and the call of game_engine_end_game
+# 180c9f360 ?game_engine_player_connecting_to_game by the alphabetical order of the functions of its object
 # 180ca0e00 ?game_engine_send_kill_medal_event by the flag that only game_engine_send_medal_event_with_effect sets
+# 180ca4410 ?game_engine_suppress_render_scene by the alphabetical order of the functions of its object
 # 180ca7fa0 ?linear_to_non_linear_alpha by its place in the alphabetical order of the object and the inlined copy in game_engine_render_ui
+# 180cac710 ?get_absolute_index by the alphabetical order of the functions of its object
+# 180cac720 ?get_absolute_index by the alphabetical order of the functions of its object
 # 180cac730 ?get_datum by game_engine_player_is_out at 180c9fa70 and game_engine_is_team_active at 180c9d080
 # 180cac740 ?get_datum by game_engine_player_is_nearby at 180c9f920 and get_hill_color at 180e1df50
 # 180cb28c0 ?player_appearance_initialize by game_results_get_final_player_appearance at 180c8d0c0 and 0c_hud_widget at 180fb9740
@@ -315,6 +342,7 @@
 # 180cbbd10 ?players_join_in_progress_allowed by c_simulation_world::update_authority_active, which calls it before the event of going active
 # 180cc1130 ?created by position between compare_files_by_total_size and debug_alloc_failed in debug memory code
 # 180cc3bf0 ?nonheap_hash_function by debug_memory_manager_initialize
+# 180cc3e90 ?upload_heap_dump_complete by the alphabetical order of the functions of its object
 # 180cc4360 ?async_idle by main_loop_body and sound_cache_close
 # 180cc5f20 ?simple_yield_function by async_yield_until_done and async_yield_until_done_attributed
 # 180cc7750 ?compare_cache_file_tag_groups by cache_files_find_tag_group
@@ -412,6 +440,8 @@
 # 180d4e010 ?cheats_initialize by cheats system table 18179be10 slot 18179be18
 # 180d4e030 ?cheats_initialize_for_new_map by cheats system table 18179be10 slot 18179be28
 # 180d4e180 ?cheats_load by cheats_load_evaluate at 180e69b68 and inline copy in cheats_initialize_for_new_map
+# 180d4e540 ?game_arcani_get_unlockability by the alphabetical order of the functions of its object
+# 180d4e550 ?game_arcani_unlock_stylus by the alphabetical order of the functions of its object
 # 180d4e560 ?ice_cream_flavor_get_sound_index by inlined skull sound lookup in ice_cream_flavor_initialize_for_new_map and callers at 180cf518e and 180d084b8
 # 180d4e6a0 ?ice_cream_flavor_dispose by ice_cream_flavor system table 18179c360 slot 18179c370
 # 180d4e6b0 ?ice_cream_flavor_dispose_from_old_map by ice_cream_flavor system table 18179c360 slot 18179c380
@@ -461,6 +491,7 @@
 # 180d5ed90 ?what by std::exception virtual table slot 1
 # 180d5f420 ?game_time_get_last_elapsed_ticks by player_control_modify_desired_angles, between the functions of game_time.cpp
 # 180d5f850 ?game_time_dispose by game systems table at 18179b330
+# 180d7fce0 ?effects_handle_tag_changes by the alphabetical order of the functions of its object
 # 180d84370 ?breakable_surfaces_dispose by breakable_surfaces system table 18179b870 dispose slot
 # 180d84380 ?breakable_surfaces_dispose_from_old_map by breakable_surfaces system table 18179b870 dispose_from_old_map slot
 # 180d94db0 ?get_contact_havok_component_index by calculate_rigid_body_indexes and havok_collision_damage_update_havok_component_collision_damage
@@ -489,6 +520,8 @@
 # 180da6d00 ?impacts_initialize by havok_initialize_for_new_structure_bsp at 180d59fd0
 # 180dac3d0 ?profile_enter by calls around profiled code
 # 180dac3e0 ?profile_exit by calls around profiled code
+# 180dac3f0 ?profile_frame_end by the alphabetical order of the functions of its object
+# 180dac400 ?profile_frame_start by the alphabetical order of the functions of its object
 # 180dacd60 ?game_allegiance_dispose by game_allegiance system table 18179b370 slot 18179b380
 # 180dacd70 ?game_allegiance_dispose_from_old_map by game_allegiance system table 18179b370 slot 18179b390
 # 180dacfa0 ?game_allegiance_initialize by game_allegiance system table 18179b370 slot 18179b378
@@ -536,8 +569,12 @@
 # 180de2490 ?get_user_directory by slot 47 argument 1 in 180de22a0
 # 180de24b0 ?get_saved_film_directory by slot 47 argument 2 in 180de2310
 # 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
+# 180de4920 ?async_unused_begin by the alphabetical order of the functions of its object
+# 180de4e50 ?async_unused_end by the alphabetical order of the functions of its object
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
 # 180de8580 ?bink_playback_start by its place between bink_playback_done and bink_playback_stop and its callers
+# 180de8700 ?bink_playback_time_left_hs_ticks by the alphabetical order of the functions of its object
+# 180de8710 ?bink_playback_ui_rendering_inhibited by the alphabetical order of the functions of its object
 # 180de8c70 ?rumble_dispose by vibration system table 18179bcd0 slot 18179bce0
 # 180de9370 ??_Gc_main_menu by vtable 1817d5b10 slot 0
 # 180de9490 ?debug_menu_dispose by debug_menu system table 18179bfa0 slot 18179bfb0
@@ -860,6 +897,7 @@
 # 180e84220 ?get_object_index_b by its place after get_object_index_a of the same class
 # 180e84230 ?get_position by its place after get_object_index_b of the same class
 # 180e84fc0 ?havok_collision_damage_dispose_from_old_map by havok_dispose_from_old_structure_bsp at 180d593a0
+# 180e8afb0 ?precache_animation_by_name by the alphabetical order of the functions of its object
 # 180e8b1f0 ??1c_animation_channel by find_parallel_impulse_animation_id at 180e900a0
 # 180e8c9a0 ?get_bits_direct by the order of the names in the object: every file that uses c_static_flags keeps a copy
 # 180e8d660 ?initialize by device_new and first_person_weapons_initialize_for_new_map
@@ -867,6 +905,8 @@
 # 180e90c60 ?get_weapon_class_name by unit_animation_start_action at 1811bef10 and unit_animation_test_seat_and_impulse at 1811c00b0
 # 180e949f0 ??0working_portal_s by visibility_build_region_from_projections at 180e97d50
 # 180e9f280 ?convex_hull3d_verify by inferred from Vista convex_hull3d_verify between convex_hull3d_test_vector at 180e9f090 and convex_polygon2d_clip_to_plane at 180e9f290
+# 180ea4650 ?colonies_dispose_from_old_structure_bsp by the alphabetical order of the functions of its object
+# 180ea4920 ?colonies_initialize_for_new_structure_bsp by the alphabetical order of the functions of its object
 # 180eaddc0 ?havok_vehicle_physics_definition_release by the order of the names after havok_vehicle_physics_definition_fixup and the call at 1811d0ae0; the name is a guess
 # 180eae330 ?dispose by character physics dispatch
 # 180eae4e0 ?get_localized_resting_physics_object by its place between get_death_node_acceleration and get_ragdoll_transition_fraction and its caller biped_move
@@ -885,6 +925,8 @@
 # 180eb7e30 ?is_overflow_pool_memory_address by c_havok_memory::deallocate, which tests the overflow pool with it
 # 180eb8280 ?dispose by character physics dispatch
 # 180eb82c0 ?move by character physics dispatch
+# 180eb9560 ?byte_swap_recording_stream by the alphabetical order of the functions of its object
+# 180eba7e0 ?byte_swap_recording_stream_v1 by the alphabetical order of the functions of its object
 # 180ebd8b0 ?debug_menu_get_item_height by its value and place before the function of k_item_indent_x (alphabetical order)
 # 180ebd950 ?debug_menu_get_title_height by its value and place after the function of k_item_width (alphabetical order)
 # 180ebdba0 ?get_item_indent by its place between get_item_height and get_max_active_captions (alphabetical order)
@@ -952,6 +994,7 @@
 # 180ecdaf0 ?get_was_pulsed by c_particle_emitter::pulse, the only caller here, compiled without optimization
 # 180ecfce0 ?get_was_visible_last_frame by stands between get_active_particle_count and initialize of c_particle_location
 # 180ed3dc0 ?tag_group_dependencies_register_dependency by hs_parse_tag_block_element and hs_parse_tag_block_element_string_id
+# 180ed4a70 ?get_writable_bits_direct by the alphabetical order of the functions of its object
 # 180f07d00 ?compress_animation by animation codec table pointer at 181ce23c0
 # 180f07d10 ?compress_animation by animation codec table pointer at 181ce2258
 # 180f09770 ?decompress_translation by the alphabetical order of the functions of animation_codecs.cpp, after the other decompress_translation
@@ -2356,6 +2399,9 @@
 # 1811c3de0 ?damage_initialize by objects_initialize
 # 1811c3e10 ?damage_render_debug by the order of the names in the object, between damage_initialize_for_new_map and damage_section_*
 # 1811cf0b0 ?unit_scripting_close by unit_scripting_close_evaluate
+# 1811d24e0 ?device_delete by the alphabetical order of the functions of its object
+# 1811d4300 ?device_unplace by the alphabetical order of the functions of its object
+# 1811d4ba0 ?devices_dispose_from_old_map by the alphabetical order of the functions of its object
 # 1811dc210 ?liquid_dispose by entry 'tdtl' of widget_type_definitions slot 181ce8e20
 # 1811dc220 ?liquid_dispose_from_old_map by entry 'tdtl' of widget_type_definitions slot 181ce8e18
 # 1811dc4a0 ?liquid_initialize_for_new_map by entry 'tdtl' of widget_type_definitions slot 181ce8e10
@@ -2374,8 +2420,13 @@
 # 1811e2d80 ?rasterizer_vertex_buffer_register by Vista order between offsets_available and remove_offset
 # 1811e2d90 ?rasterizer_vertex_buffer_remove_offset by Vista order between register and unlock
 # 1811e3810 ?geometry_cache_block_for_one_frame by its calls in observer_game_tick and screenshot_render and its position between geometry_cache_block_delete and geometry_cache_block_new
+# 1811e3e40 ?geometry_cache_flush by the alphabetical order of the functions of its object
+# 1811e3f50 ?geometry_cache_get_structure_block_pending_count by the alphabetical order of the functions of its object
+# 1811e43d0 ?geometry_cache_is_enabled by the alphabetical order of the functions of its object
+# 1811e5690 ?texture_cache_bitmap_delete by the alphabetical order of the functions of its object
 # 1811e5a30 ?texture_cache_close_pregame by main_game_internal_pregame_unload at 1800c3de0 and main_game_unload at 1800bfa10
 # 1811e5a40 ?texture_cache_debug_render by render_debug_clients at 180f15430
+# 1811e5aa0 ?texture_cache_flush by the alphabetical order of the functions of its object
 # 1811e5ad0 ?texture_cache_is_blocking by only Vista bool returning true between texture_cache_free and texture_cache_malloc
 # 1811e63d0 ?rasterizer_get_video_support by g_system_capabilities.cinematic_shadow
 # 1811e7820 ?rasterizer_begin_visibility_test by its place between rasterizer_allocate_volume_texture and rasterizer_clear; the name is a guess
@@ -2419,6 +2470,7 @@
 # 181209f20 ?rasterizer_profile_query_gpu_shader_time by the order of the names between rasterizer_profile_pushbuffer_check and rasterizer_profile_query_gpu_time
 # 181209f30 ?rasterizer_profile_query_gpu_shader_times by the order of the names between rasterizer_profile_pushbuffer_check and rasterizer_profile_query_gpu_time
 # 18120a6e0 ?rasterizer_profile_set_shader_dirty_flag by rasterizer_profile_globals.shaders_dirty
+# 1812103f0 ?bitmap_byte_swap_pixels by the alphabetical order of the functions of its object
 # 18121c4d0 ?rasterizer_widget_end by floater_render_immediate and rasterizer_light_volume_draw_sprites
 # 18121d100 ?$particle_vertex_write by entry 0 of the table of the vertex writers at 181cea470
 # 18121d1b0 ?$particle_vertex_write by entry 1 of the table of the vertex writers at 181cea470
@@ -3180,24 +3232,36 @@
 180ba86e0  195 ai/ai.cpp ?ai_handle_ai_point_move@@YAXPEATreal_point3d@@PEAUai_point3d@@@Z
 180ba87b0  574 ai/ai.cpp ?ai_handle_allegiance_status_changed@@YAXFF_N0@Z
 180ba89f0  201 ai/ai.cpp ?ai_handle_bump@@YAXJJPEBTreal_vector3d@@@Z
+180ba8ac0    3 ai/ai.cpp ?ai_handle_cs_data_point_move@@YAXFF@Z
 180ba8ad0  610 ai/ai.cpp ?ai_handle_damage@@YAXJJFMPEBTreal_vector3d@@_N@Z
 180ba8d40  833 ai/ai.cpp ?ai_handle_death@@YAXJJFM@Z
 180ba9090  679 ai/ai.cpp ?ai_handle_deleted_object@@YAXJ@Z
 180ba9340  212 ai/ai.cpp ?ai_handle_effect_creation@@YAXJFJFMMPEAUreal_matrix4x3@@@Z
-180ba9420    - f ?ai_handle_enter_vehicle@@YAXJJ@Z
+180ba9420    3 ai/ai.cpp ?ai_handle_enter_vehicle@@YAXJJ@Z
+180ba9430    3 ai/ai.cpp ?ai_handle_firing_position_move@@YAXFFPEBTreal_vector3d@@@Z
 180ba9440  243 ai/ai.cpp ?ai_handle_killing_spree@@YA_NJF@Z
 180ba9540  151 ai/ai.cpp ?ai_handle_orders_addition@@YAXJJ@Z
+180ba95e0    5 ai/ai.cpp ?ai_handle_orders_deletion@@YAXJPEBK@Z
 180ba95f0  210 ai/ai.cpp ?ai_handle_player_bsp_teleport@@YAXJF@Z
 180ba96d0   18 ai/ai.cpp ?ai_handle_projectile_attach@@YAXJJ@Z
 180ba96f0   45 ai/ai.cpp ?ai_handle_projectile_impact@@YAXJJ@Z
 180ba9720  358 ai/ai.cpp ?ai_handle_script_verification@@YA_N_N@Z
 180ba9890 1649 ai/ai.cpp ?ai_handle_spatial_effect@@YAXJPEBTreal_point3d@@FFF@Z
+180ba9f10    5 ai/ai.cpp ?ai_handle_squad_addition@@YAXJ@Z
+180ba9f20    5 ai/ai.cpp ?ai_handle_squad_deletion@@YAXPEBK@Z
+180ba9f30    5 ai/ai.cpp ?ai_handle_squad_editing@@YAXXZ
+180ba9f40    5 ai/ai.cpp ?ai_handle_squad_group_addition@@YAXJ@Z
+180ba9f50    5 ai/ai.cpp ?ai_handle_squad_group_deletion@@YAXPEBK@Z
 180ba9f60   73 ai/ai.cpp ?ai_handle_stun@@YAXJMPEBTreal_vector3d@@@Z
 180ba9fb0  501 ai/ai.cpp ?ai_handle_unit_effect@@YAXJW4e_sound_type@@W4e_ai_sound_volume@@@Z
 180baa1b0   18 ai/ai.cpp ?ai_handle_weapon_trade@@YAXJJJJ@Z
+180baa1d0    3 ai/ai.cpp ?ai_handle_well_point_move@@YAXFFPEBTreal_vector3d@@@Z
+180baa1e0    3 ai/ai.cpp ?ai_handle_zone_addition@@YAXJ@Z
+180baa1f0    3 ai/ai.cpp ?ai_handle_zone_deletion@@YAXPEBK@Z
 180baa200  360 ai/ai.cpp ?ai_initialize@@YAXXZ
 180baa370  363 ai/ai.cpp ?ai_initialize_for_new_map@@YAXXZ
 180baa4e0  630 ai/ai.cpp ?ai_initialize_for_new_structure_bsp@@YAXXZ
+180baa760   26 ai/ai.cpp ?ai_initialize_for_saved_game@@YAXJ@Z
 180baa780   51 ai/ai.cpp ?ai_place@@YAXJ@Z
 180baa7c0   41 ai/ai.cpp ?ai_player_index_get@@YAFJ@Z
 180baa7f0  269 ai/ai.cpp ?ai_player_state_create@@YAXJ@Z
@@ -3274,14 +3338,18 @@
 180bb14d0   75 ai/actor_firing_position.cpp ?actor_firing_position_discarded@@YA_NJUfiring_position_ref@@@Z
 180bb1520  466 ai/actor_firing_position.cpp ?actor_firing_position_force_evaluation@@YA_NJUfiring_position_ref@@PEAUfiring_position_evaluation_context@@@Z
 180bb1700  489 ai/actor_firing_position.cpp ?actor_get_available_firing_positions@@YAFJPEAUfiring_position@@JPEAUfiring_position_evaluation_context@@@Z
+180bb18f0    3 ai/actor_firing_position.cpp ?actor_mark_examined_pursuit_position@@YA_NJUfiring_position_ref@@J@Z
 180bb1900 1002 ai/actor_firing_position.cpp ?actor_nearby_firing_positions@@YA_NJPEAUai_point3d@@JMM@Z
+180bb1cf0    3 ai/actor_firing_position.cpp ?actor_pursuit_position_already_examined@@YA_NJUfiring_position_ref@@JPEAFPEAJ@Z
 180bb1d00  301 ai/actor_firing_position.cpp ?actor_select_firing_position@@YA?AUfiring_position_ref@@JPEAUfiring_position_evaluation_context@@PEAUfiring_position@@PEAJPEAUpath_state@@PEA_N@Z
 180bb1e30 4743 ai/actor_firing_position.cpp ?actor_select_firing_position_internal@@YA?AUfiring_position_ref@@JPEAUfiring_position_evaluation_context@@PEAUfiring_position@@F1PEAJPEAUpath_state@@PEA_N@Z
 180bb30c0  469 ai/actor_firing_position.cpp ?actor_set_current_firing_position@@YAXJUfiring_position_ref@@@Z
 180bb32a0 2589 ai/actor_firing_position.cpp ?actor_set_up_evaluation_context@@YAXJPEAUfiring_position_evaluation_context@@@Z
+180bb3cc0    8 ai/actor_firing_position.cpp ?add@?$c_hash_table@JJ@@QEAA_NPEBJ0@Z
 180bb3cd0  720 ai/actor_firing_position.cpp ?area_get_available_firing_positions@@YAFJJJPEAUfiring_position@@PEAFJPEAUfiring_position_evaluation_context@@F@Z
 180bb3fa0  200 ai/actor_firing_position.cpp ?area_valid_firing_positions@@YA_NFFUfiring_position_ref@@@Z
 180bb4070  512 ai/actor_firing_position.cpp ?consider_firing_position@@YA_NJPEAUactor_datum@@Ufiring_position_ref@@PEAUfiring_position_evaluation_context@@@Z
+180bb4270    8 ai/actor_firing_position.cpp ?find@?$c_hash_table@JJ@@QEAAPEBJPEBJPEAJ@Z
 180bb4280  344 ai/actor_firing_position.cpp ?firing_position_compare@@YA_NJJPEAX@Z
 180bb43e0 1331 ai/actor_firing_position.cpp ?firing_position_compute_line_of_sight@@YAXJPEAUfiring_position_evaluation_context@@PEAUfiring_position@@@Z
 180bb4920  215 ai/actor_firing_position.cpp ?firing_position_forced_evaluation@@YA_NJPEAUfiring_position_evaluation_context@@PEAUfiring_position@@@Z
@@ -3292,13 +3360,15 @@
 180bb4d20  189 ai/actor_firing_position.cpp ?firing_position_post_evaluate@@YA_NJPEAUfiring_position_evaluation_context@@PEAUfiring_position@@@Z
 180bb4de0  114 ai/actor_firing_position.cpp ?firing_position_pre_evaluate@@YAXJPEAUfiring_position_evaluation_context@@FPEAUfiring_position@@@Z
 180bb4e60  261 ai/actor_firing_position.cpp ?firing_position_ref_get_definition@@YAPEAUfiring_position_definition@@Ufiring_position_ref@@@Z
-180bb4f70    - f ?firing_position_ref_hash_compare@@YA_NPEBX0@Z
-180bb4f80    - f ?firing_position_ref_hash_function@@YAKPEBX@Z
+180bb4f70    6 ai/actor_firing_position.cpp ?firing_position_ref_hash_compare@@YA_NPEBX0@Z
+180bb4f80    7 ai/actor_firing_position.cpp ?firing_position_ref_hash_function@@YAKPEBX@Z
 180bb4f90  118 ai/actor_firing_position.cpp ?firing_position_store_evaluation_debug@@YAXPEAUfiring_position_evaluation_context@@PEAUfiring_position@@MF@Z
 180bb5010  369 ai/actor_firing_position.cpp ?firing_position_valid@@YA_NJUfiring_position_ref@@_N@Z
 180bb5190  184 ai/actor_firing_position.cpp ?new_firing_position@@YA_NUfiring_position_ref@@PEAUfiring_position@@@Z
 180bb5250  190 math/real_math.cpp ?normalize3d@@YAMPEATreal_vector3d@@@Z
 180bb5310  245 ai/actor_firing_position.cpp ?path_distance_to_target_flying_point@@YAXPEAUfiring_position@@PEAUfiring_position_evaluation_context@@@Z
+180bb5410    8 ai/actor_firing_position.cpp ?remove@?$c_hash_table@JJ@@QEAA_NPEBJ@Z
+180bb5420    8 ai/actor_firing_position.cpp ?set_data@?$c_hash_table@JJ@@QEAA_NPEBJ0@Z
 180bb5430 1017 ai/actor_firing_position.cpp ?squad_get_available_firing_positions@@YA_NJJPEAUfiring_position@@PEAFJPEAUfiring_position_evaluation_context@@@Z
 180bb5830  246 ai/actor_firing_position.cpp ?verify_firing_position@@YA_NFF_N@Z
 180bb5930 1189 ai/actor_dynamic_firing_position.cpp ?actor_dynamic_firing_positions_update@@YAXJ@Z
@@ -3328,6 +3398,7 @@
 180bb79d0  325 ai/sector.cpp ?get_sector_normal@@YAXPEAUsector@@PEATreal_vector3d@@@Z
 180bb7b20   43 ai/sector.cpp ?global_pathfinding_data_get@@YAPEAUpathfinding_data@@XZ
 180bb7b50  252 ai/sector.cpp ?pathfinding_data_all_valid@@YA_NJ@Z
+180bb7c50   28 ai/sector.cpp ?pathfinding_data_generate@@YA_NJF@Z
 180bb7c70   28 ai/sector.cpp ?pathfinding_data_generate_all@@YA_NXZ
 180bb7c90  261 ai/sector.cpp ?pathfinding_data_valid@@YA_NJF@Z
 180bb7da0  280 ai/sector.cpp ?pathfinding_find_bsp2d_ref@@YAPEBUbsp2d_ref@@PEBUpathfinding_data@@JJK@Z
@@ -4034,6 +4105,7 @@
 180bedb40   95 ai/actors.cpp ?actor_index_from_object@@YAJJ@Z
 180bedba0  165 ai/actors.cpp ?actor_input_sample_position@@YAXJJPEAUactor_position_data@@@Z
 180bedc50 3092 ai/actors.cpp ?actor_input_update@@YAXJ@Z
+180bee870    5 ai/actors.cpp ?actor_is_active@@YA_NPEAUactor_datum@@@Z
 180bee880   10 ai/actors.cpp ?actor_is_fighting@@YA_NJ@Z
 180bee890   10 ai/actors.cpp ?actor_is_leaping@@YA_NJ@Z
 180bee8a0   34 ai/actors.cpp ?actor_is_noncombat@@YA_NJ@Z
@@ -4133,6 +4205,7 @@
 180bfabf0   66 ai/ai_flocks.cpp ?flock_iterator_next@@YAPEAUflock_datum@@PEAUflock_iterator@@@Z
 180bfac40  218 ai/ai_flocks.cpp ?flock_place@@YA_NJ@Z
 180bfad20  242 ai/ai_flocks.cpp ?flock_remove_creature@@YA_NJJ@Z
+180bfae20    3 ai/ai_flocks.cpp ?flock_render@@YAXPEBUflock_definition@@@Z
 180bfae30  828 ai/ai_flocks.cpp ?flock_update@@YAXJ@Z
 180bfb170  495 ai/ai_flocks.cpp ?flock_update_activation_status@@YA_NJ@Z
 180bfb360  496 ai/ai_flocks.cpp ?flock_volume_test_point@@YA_NJPEATreal_point3d@@M@Z
@@ -4219,6 +4292,7 @@
 180c04390  482 ai/ai_dialogue.cpp ?dialogue_find_speaker_ai_index@@YAJPEAUai_dialogue_definitions@@PEAUvocalization_pattern@@JJPEAJPEAFPEAM4@Z
 180c04580  910 ai/ai_dialogue.cpp ?dialogue_find_speaker_vehicle@@YAJPEAUai_dialogue_definitions@@PEAUvocalization_pattern@@JJJ_NPEAJPEAFPEAM5@Z
 180c04910 1120 ai/ai_dialogue.cpp ?dialogue_player_weighting@@YAMJ@Z
+180c04d70    3 ai/ai_dialogue.cpp ?dialogue_priority_get_by_name@@YAFPEBD@Z
 180c04d80    8 ai/ai_dialogue.cpp ?dialogue_priority_get_name@@YAPEBDF@Z
 180c04d90   65 ai/ai_dialogue.cpp ?dialogue_record_new@@YAPEAUs_dialogue_trigger_record@@XZ
 180c04de0  952 ai/ai_dialogue.cpp ?dialogue_reply_event@@YA_NJJJPEAUdialogue_option@@PEAJ@Z
@@ -4227,6 +4301,7 @@
 180c054d0 2222 ai/ai_dialogue.cpp ?dialogue_unit_can_vocalize@@YAFPEAUai_dialogue_definitions@@PEAUvocalization_pattern@@JJJJPEAJPEAM@Z
 180c05d80  422 ai/ai_dialogue.cpp ?pattern_match_ai_type_name@@YA_NJW4string_id@@PEAM@Z
 180c05f30 1752 ai/ai_dialogue.cpp ?pattern_match_object_type@@YA_NFJPEAM@Z
+180c06610    3 ai/ai_dialogue.cpp ?reply_filter_close@@YA_NJPEAUai_information_packet@@J@Z
 180c06620   58 ai/ai_dialogue.cpp ?team_dialogue_state_get@@YAPEAUteam_dialogue_state@@F@Z
 180c06660  124 ai/ai_dialogue.cpp ?vehicle_is_turret@@YA_NJ@Z
 180c066e0  199 ai/ai_dialogue.cpp ?vocalization_get_line@@YAPEBDF@Z
@@ -4391,6 +4466,7 @@
 180c1c2f0  320 ai/squads.cpp ?hierarchical_set_orders_helper@@YAXJF_N@Z
 180c1c430  363 ai/squads.cpp ?major_upgrade_chance@@YAXJFPEA_N0PEAM@Z
 180c1c5a0  295 ai/squads.cpp ?set@?$c_static_flags@$0GE@@@QEAAXJ_N@Z
+180c1c6d0   23 ai/squads.cpp ?set_all@?$c_static_flags@$0KA@@@QEAAXXZ
 180c1c6f0  315 ai/squads.cpp ?set_range@?$c_static_flags@$0CA@@@QEAAXJ@Z
 180c1c830  281 ai/squads.cpp ?squad_activate@@YA_NJ@Z
 180c1c950  653 ai/squads.cpp ?squad_actor_adopt_squad@@YAJJF@Z
@@ -4747,6 +4823,7 @@
 180c37850   11 ai/cl_engine.cpp ?cs_attach_command_script@@YAJJF@Z
 180c37860  221 ai/cl_engine.cpp ?cs_attach_command_script@@YAJJFJ@Z
 180c37940  497 ai/cl_engine.cpp ?cs_attach_joint_command_script@@YA_NFFPEAJF@Z
+180c37b40    3 ai/cl_engine.cpp ?cs_create_for_new_map@@YAXXZ
 180c37b50    3 ai/cl_engine.cpp ?cs_dispose@@YAXXZ
 180c37b60   32 ai/cl_engine.cpp ?cs_dispose_from_old_map@@YAXXZ
 180c37b80  244 ai/cl_engine.cpp ?cs_engine_command_end@@YAFJJPEAUobey_individual_simple_control@@J@Z
@@ -4771,6 +4848,7 @@
 180c3a0f0   11 ai/cl_engine.cpp ?cs_stack_command_script@@YAJJF@Z
 180c3a100  178 ai/cl_engine.cpp ?cs_stack_command_script@@YAJJFJ@Z
 180c3a1c0  288 ai/cl_engine.cpp ?cs_transfer@@YA_NJFJJ@Z
+180c3a2e0   30 ai/cl_engine.cpp ?get_atom_name@@YAPEBDF@Z
 180c3a300  193 ai/cl_engine.cpp ?valid_point_ref@@YA_NJ@Z
 180c3a3d0  222 ai/joint_behavior.cpp ??0Joint_mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6AJJ1@ZP6AXJ1PEAUjoint_state_datum@@@ZFP6AFJF14@ZFPEAUchild_entry@@P6AFJJ1PEAUai_information_data@@@ZFFM@Z
 180c3a4b0  297 ai/joint_behavior.cpp ??0Joint_mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6AJJ1@ZP6AXJ1PEAUjoint_state_datum@@@ZFP6AFJF14@ZFPEAUchild_entry@@P6AFJJ1PEAUai_information_data@@@ZFFMP6AXJ1J@ZP6AXJ1J@ZP6AXJ1J@ZP6AXJ1@ZP6AXJ1_N@ZP6AXJ1@Z@Z
@@ -5233,6 +5311,7 @@
 180c6c140   53 cseries/cseries.cpp ?get_language_suffix@@YAPEBDW4e_language@@@Z
 180c6c180  415 cseries/cseries.cpp ?get_text_language@@YA?AW4e_language@@XZ
 180c6c320   30 cseries/cseries.cpp ?is_string_literal@@YA_NPEBD@Z
+180c6c340    3 cseries/cseries.cpp ?is_xbox_platform@@YA_NXZ
 180c6c350   10 cseries/cseries.cpp ?memmove_guarded@@YAXPEAXPEBX_K02@Z
 180c6c360  886 cseries/cseries.cpp ?memory_set_protection@@YAXPEAXJW4e_memory_protection@@@Z
 180c6c6e0    7 cseries/cseries.cpp ?set_language_override@@YAXW4e_language@@@Z
@@ -5746,7 +5825,7 @@
 180c85820   17 game/game.cpp ?game_pvs_scripted_clear@@YAXXZ
 180c85840  224 game/game.cpp ?game_pvs_scripted_set_camera_point@@YAXF@Z
 180c85920   41 game/game.cpp ?game_pvs_scripted_set_object@@YAXJ@Z
-180c85950    - f ?game_set_round_end_delay@@YAXJ@Z
+180c85950   86 game/game.cpp ?game_set_round_end_delay@@YAXJ@Z
 180c859b0   18 game/game.cpp ?game_simulation_get@@YAJXZ
 180c859d0  185 game/game.cpp ?game_simulation_set@@YAXJ@Z
 180c85a90  607 game/game.cpp ?game_start@@YAXXZ
@@ -5995,6 +6074,7 @@
 180c9f090    3 game/game_engine.cpp ?game_engine_player_changed_names@@YAXJPEB_W0@Z
 180c9f0a0  268 game/game_engine.cpp ?game_engine_player_changed_teams@@YAXJFF@Z
 180c9f1b0  420 game/game_engine.cpp ?game_engine_player_configuration_cleanup@@YAXJPEAUs_player_configuration@@@Z
+180c9f360    3 game/game_engine.cpp ?game_engine_player_connecting_to_game@@YAXJ_N@Z
 180c9f370  297 game/game_engine.cpp ?game_engine_player_damaged_player@@YAXJJ_N@Z
 180c9f4a0   88 game/game_engine.cpp ?game_engine_player_deleted@@YAXJ@Z
 180c9f500  177 game/game_engine.cpp ?game_engine_player_depower_active_camo@@YAXJ@Z
@@ -6040,6 +6120,7 @@
 180ca3e70  860 game/game_engine.cpp ?game_engine_should_end_round@@YA_NPEAJPEA_N@Z
 180ca41d0  535 game/game_engine.cpp ?game_engine_should_spawn_player@@YA_NJ@Z
 180ca43f0   26 game/game_engine.cpp ?game_engine_spawn_monitor_detach@@YAXJJ@Z
+180ca4410    3 game/game_engine.cpp ?game_engine_suppress_render_scene@@YA_NXZ
 180ca4420   18 game/game_engine.cpp ?game_engine_team_designator_is_valid@@YA_NJ@Z
 180ca4440   30 game/game_engine.cpp ?game_engine_team_designator_to_team_index@@YAFJ@Z
 180ca4460   92 game/game_engine.cpp ?game_engine_team_index_to_team_designator@@YAFJ@Z
@@ -6118,6 +6199,8 @@
 180cabe10  187 game/game_engine_util.cpp ?game_engine_variant_is_valid@@YA_NPEBUs_game_variant@@@Z
 180cabed0 1908 game/game_engine_util.cpp ?game_engine_variant_validate@@YA_NPEAUs_game_variant@@@Z
 180cac650  183 game/game_engine_util.cpp ?game_engine_verify_current_map@@YAXXZ
+180cac710    5 game/game_engine_util.cpp ?get_absolute_index@c_player_in_game_iterator@@QEAAFXZ
+180cac720    5 game/game_engine_util.cpp ?get_absolute_index@c_player_with_unit_iterator@@QEAAFXZ
 180cac730    4 game/game_engine_util.cpp ?get_datum@c_player_in_game_iterator@@QEAAPEAUplayer_datum@@XZ
 180cac740    4 game/game_engine_util.cpp ?get_datum@c_player_with_unit_iterator@@QEAAPEAUplayer_datum@@XZ
 180cac750    4 game/game_engine_util.cpp ?get_index@c_player_in_game_iterator@@QEAAJXZ
@@ -6370,6 +6453,7 @@
 180cc3c00    8 cseries/debug_memory.cpp ?remove@?$c_hash_table@PEAUs_pointer_header@@X@@QEAA_NPEBX@Z
 180cc3c10   88 cseries/debug_memory.cpp ?strip_source_directory@@YAPEBDPEBD@Z
 180cc3c70  530 cseries/debug_memory.cpp ?system_debug_memory_internal@@YAXPEBD0J@Z
+180cc3e90    3 cseries/debug_memory.cpp ?upload_heap_dump_complete@@YAXXZ
 180cc3ea0  251 cseries/debug_memory.cpp ?upload_heap_dump_start@@YAJJPEAUs_file_reference@@@Z
 180cc3fa0  253 cseries/async.cpp ?async_categories_get_pending@@YAXPEAV?$c_static_array@J$08@@@Z
 180cc40a0   31 cseries/async.cpp ?async_categories_get_requested@@YAXPEAV?$c_static_array@J$08@@@Z
@@ -8104,7 +8188,10 @@
 180d4e180  330 game/cheats.cpp ?cheats_load@@YAXXZ
 180d4e2d0  194 game/cheats.cpp ?cheats_process_gamepad@@YA_NJPEBUgamepad_state@@@Z
 180d4e3a0  403 game/cheats.cpp ?ice_cream_flavor_handle_object_destroy@@YAXJJ@Z
+180d4e540    3 game/cheats.cpp ?game_arcani_get_unlockability@@YA_NXZ
+180d4e550    3 game/cheats.cpp ?game_arcani_unlock_stylus@@YAXJ@Z
 180d4e560   70 game/cheats.cpp ?ice_cream_flavor_get_sound_index@@YAJXZ
+180d4e5b0   97 game/cheats.cpp ?ice_cream_flavor_play_sound@@YAXXZ
 180d4e620  115 game/cheats.cpp ?ice_cream_flavor_available@@YA_NJ@Z
 180d4e6a0    3 game/cheats.cpp ?ice_cream_flavor_dispose@@YAXXZ
 180d4e6b0   11 game/cheats.cpp ?ice_cream_flavor_dispose_from_old_map@@YAXXZ
@@ -8644,6 +8731,7 @@
 180d7fa20   37 effects/effects.cpp ?effects_dispose_from_old_map@@YAXXZ
 180d7fa50    5 effects/effects.cpp ?effects_dispose_from_old_structure_bsp@@YAXXZ
 180d7fa60  630 effects/effects.cpp ?effects_handle_deleted_object@@YAXJ@Z
+180d7fce0    3 effects/effects.cpp ?effects_handle_tag_changes@@YAXXZ
 180d7fcf0  153 effects/effects.cpp ?effects_information_get@@YAXPEAUeffects_information@@@Z
 180d7fd90  212 effects/effects.cpp ?effects_initialize@@YAXXZ
 180d7fe70   54 effects/effects.cpp ?effects_initialize_for_new_map@@YAXXZ
@@ -8839,8 +8927,8 @@
 180d9b340  391 physics/havok_component.cpp ?rigid_body_apply_acceleration@c_havok_component@@QEAAXJPEBTreal_vector3d@@@Z
 180d9b4d0    - f ?rigid_body_apply_acceleration_at_point@s_havok_component_stats_ext@@QEAAXJPEBTreal_point3d@@PEBTreal_vector3d@@@Z
 180d9b4d0    - f ?rigid_body_apply_acceleration_at_point@c_havok_component@@QEAAXJPEBTreal_point3d@@PEBTreal_vector3d@@@Z
-180d9b650    - f ?rigid_body_apply_angular_acceleration@s_havok_component_stats_ext@@QEAAXJPEBTreal_vector3d@@@Z
 180d9b650    - f ?rigid_body_apply_angular_acceleration@c_havok_component@@QEAAXJPEBTreal_vector3d@@@Z
+180d9b650    - f ?rigid_body_apply_angular_acceleration@s_havok_component_stats_ext@@QEAAXJPEBTreal_vector3d@@@Z
 180d9b760    - f ?rigid_body_apply_hard_keyframe@c_havok_component@@QEAAXJPEBUreal_matrix4x3@@@Z
 180d9b860    - f ?rigid_body_calculate_fixed_position@c_havok_component@@QEAA_NJW4e_havok_group@@PEBTreal_point3d@@PEBTreal_vector3d@@PEAT3@PEAUlocation@@MM_N1J@Z
 180d9c470    - f ?rigid_body_calculate_fixed_position_along_z@c_havok_component@@QEAA_NJW4e_havok_group@@PEBVhkShape@@MJPEAJ@Z
@@ -8985,6 +9073,8 @@
 180dac3a0   45 cseries/profile.cpp ?hold@c_stop_watch@@QEAA_JXZ
 180dac3d0    3 cseries/profile.cpp ?profile_enter@@YAXPEB_W@Z
 180dac3e0    3 cseries/profile.cpp ?profile_exit@@YAXXZ
+180dac3f0    3 cseries/profile.cpp ?profile_frame_end@@YAXXZ
+180dac400    3 cseries/profile.cpp ?profile_frame_start@@YAXXZ
 180dac410   25 cseries/profile.cpp ?profile_get_time@@YA_JXZ
 180dac430   45 cseries/profile.cpp ?profile_get_timer_frequency@@YA_JXZ
 180dac460   29 cseries/profile.cpp ?profile_initialize@@YAXXZ
@@ -9628,11 +9718,13 @@
 180de4680  525 cseries/async_helpers.cpp ?async_write_position_callback@@YA?AW4e_async_completion@@PEAUs_async_task@@@Z
 180de4890  126 cseries/async_helpers.cpp ?async_write_position_ex@@YAJUs_file_handle@@PEAXJKV?$c_flags@W4e_write_position_flags@@K$00@@W4e_async_category@@W4e_async_priority@@PECJPEC_N@Z
 180de4910    8 cseries/async_helpers.cpp ?at_end_of_file@c_async_buffer_set@@QEBA_NXZ
+180de4920    3 cseries/async_helpers.cpp ?async_unused_begin@@YAXXZ
 180de4930  157 cseries/async_helpers.cpp ?block_until_flushed@c_async_buffer_set@@QEAAXXZ
 180de49d0  263 cseries/async_helpers.cpp ?close_file@c_async_buffer_set@@QEAA_NXZ
 180de4ae0   23 cseries/async_helpers.cpp ?close_file_callback@@YA?AW4e_async_completion@@PEAUs_async_task@@@Z
 180de4b00  652 cseries/async_helpers.cpp ?complete_pending_async_buffer_activity@c_async_buffer_set@@AEAAXXZ
 180de4d90  182 cseries/async_helpers.cpp ?copy_to_buffer@c_async_buffer_set@@AEAAJPEBXJ@Z
+180de4e50    3 cseries/async_helpers.cpp ?async_unused_end@@YAXXZ
 180de4e60  262 cseries/async_helpers.cpp ?copy_from_buffer@c_async_buffer_set@@AEAAJPEAXJ@Z
 180de4f70  114 cseries/async_helpers.cpp ?flush@c_async_buffer_set@@QEAA_NXZ
 180de4ff0  105 cseries/async_helpers.cpp ?get_buffer@c_async_buffer_set@@AEAAPEAUs_async_buffer@@J@Z
@@ -9646,7 +9738,7 @@
 180de5570  164 cseries/async_helpers.cpp ?io_pending@c_async_buffer_set@@QEAA_NXZ
 180de5620   73 cseries/async_helpers.cpp ?has_pending_writes@c_async_buffer_set@@QEAA_NXZ
 180de5670 1057 cseries/async_helpers.cpp ?open_file@c_async_buffer_set@@QEAA_NPEBDW4e_async_buffer_access@@W4e_async_buffer_disposition@@@Z
-180de5aa0    - f ?main_time_notify_elapsed@@YAXM@Z
+180de5aa0    3 cseries/async_helpers.cpp ?main_time_notify_elapsed@@YAXM@Z
 180de5ab0  182 cseries/async_helpers.cpp ?prime_buffers@c_async_buffer_set@@AEAAXXZ
 180de5b70  918 cseries/async_helpers.cpp ?read@c_async_buffer_set@@QEAAXPEAXJPEAJ@Z
 180de5f10  376 cseries/async_helpers.cpp ?read_entire_file_callback@@YA?AW4e_async_completion@@PEAUs_async_task@@@Z
@@ -9679,6 +9771,7 @@
 180de80b0  213 math/crypto_windows.cpp ?initialize@c_crypto_hasher@@QEAA_NXZ
 180de8190  390 bink/wmv_playback.cpp ?play_credits_movie@@YAXXZ
 180de8320   64 bink/wmv_playback.cpp ?play_bink_movie@@YAXPEBD@Z
+180de8360   58 bink/wmv_playback.cpp ?bink_disabled@@YA_NXZ
 180de83a0   26 bink/wmv_playback.cpp ?bink_notify_load_masking_complete@@YAXXZ
 180de83c0   12 bink/wmv_playback.cpp ?bink_playback_active@@YA_NXZ
 180de83d0   77 bink/wmv_playback.cpp ?wmv_playback_reset@@YAXXZ
@@ -9692,6 +9785,8 @@
 180de8590   74 bink/wmv_playback.cpp ?bink_playback_stop@@YAXXZ
 180de85e0   32 bink/wmv_playback.cpp ?bink_playback_stop_due_to_input_device_change@@YAXXZ
 180de8600  254 bink/wmv_playback.cpp ?wmv_playback_terminate@@YAXXZ
+180de8700   13 bink/wmv_playback.cpp ?bink_playback_time_left_hs_ticks@@YAJXZ
+180de8710    3 bink/wmv_playback.cpp ?bink_playback_ui_rendering_inhibited@@YA_NXZ
 180de8720  282 bink/wmv_playback.cpp ?bink_playback_update@@YAXXZ
 180de8840   69 bink/wmv_playback.cpp ?wmv_playback_unused@@YAXXZ
 180de88a0  726 game/player_vibration.cpp ?rumble_calculate@@YA?AUrumble_data@@PEAUplayer_rumble_datum@@@Z
@@ -10065,7 +10160,8 @@
 180dff130  964 game/game_engine_scoring.cpp ?game_engine_scoring_compare_teams_by_key_set@@YAJJJPEBD_N@Z
 180dff500  236 game/game_engine_scoring.cpp ?game_engine_scoring_get_player_compound_rank@@YAJJJF@Z
 180dff5f0  170 game/game_engine_scoring.cpp ?game_engine_scoring_get_team_compound_rank@@YAJJJ@Z
-180dff6a0    - f ?game_engine_scoring_initialize_for_new_round@@YAXXZ
+180dff6a0   22 game/game_engine_scoring.cpp ?game_engine_scoring_initialize_for_new_round@@YAXXZ
+180dff6c0   66 game/game_engine_scoring.cpp ?game_engine_scoring_send_to_data_mine@@YAXXZ
 180dff710  128 game/game_engine_scoring.cpp ?game_engine_scoring_sort_players_compare_function@@YA_NJJPEBX@Z
 180dff790  132 game/game_engine_scoring.cpp ?game_engine_scoring_sort_teams_compare_function@@YA_NFFPEBX@Z
 180dff820    - f ?game_engine_scoring_update_leaders@@YAXXZ
@@ -12608,6 +12704,7 @@
 180e8a8c0  495 animations/animation_definitions.cpp ?node_matrices_from_orientations@c_model_animation_graph@@QEBAXPEAUreal_matrix4x3@@PEBUreal_orientation@@PEBTreal_point3d@@PEBTreal_vector3d@@3@Z
 180e8aab0  443 animations/animation_definitions.cpp ?node_matrices_from_orientations@c_model_animation_graph@@QEBAXPEAUreal_matrix4x3@@PEBUreal_orientation@@PEBU2@@Z
 180e8ac70  829 animations/animation_definitions.cpp ?node_matrices_from_orientations_with_reparenting@c_model_animation_graph@@QEBAXPEAUreal_matrix4x3@@PEBUreal_orientation@@PEBU2@FF@Z
+180e8afb0    3 animations/animation_definitions.cpp ?precache_animation_by_name@@YAXJW4string_id@@@Z
 180e8afc0   22 animations/animation_definitions.cpp ?same_variation_family@c_model_animation@@QEBA_NPEBV1@@Z
 180e8afe0  152 animations/animation_definitions.cpp ?set_left_arm_node_flags_recursive@@YAXPEAVc_model_animation_graph@@J@Z
 180e8b080  107 animations/animation_definitions.cpp ?test_inheritance_list@c_model_animation_graph@@AEBA_NXZ
@@ -12894,8 +12991,10 @@
 180ea42b0  438 effects/colonies.cpp ?cells_delete_unused@@YAXXZ
 180ea4470  297 effects/colonies.cpp ?colonies_dispose@@YAXXZ
 180ea45a0  173 effects/colonies.cpp ?colonies_dispose_from_old_map@@YAXXZ
+180ea4650    3 effects/colonies.cpp ?colonies_dispose_from_old_structure_bsp@@YAXXZ
 180ea4660  495 effects/colonies.cpp ?colonies_initialize@@YAXXZ
 180ea4850  196 effects/colonies.cpp ?colonies_initialize_for_new_map@@YAXXZ
+180ea4920    3 effects/colonies.cpp ?colonies_initialize_for_new_structure_bsp@@YAXXZ
 180ea4930  679 effects/colonies.cpp ?colonies_render@@YAXJ@Z
 180ea4be0  374 effects/colonies.cpp ?colonies_update@@YAXM@Z
 180ea4d60  174 effects/colonies.cpp ?colonized_object_find@@YAJJ@Z
@@ -13072,6 +13171,7 @@
 180eb8ff0  264 cutscene/recorded_animation_playback.cpp ?apply_throttle@@YAXPEAUanimation_playback_controller@@PEAUunit_control_data@@PEBUanimation_event_header@@PEAPEBD@Z
 180eb9100  556 cutscene/recorded_animation_playback.cpp ?apply_vector_char_difference@@YAXPEAUanimation_playback_controller@@PEAUunit_control_data@@PEBUanimation_event_header@@PEAPEBD@Z
 180eb9330  560 cutscene/recorded_animation_playback.cpp ?apply_vector_short_difference@@YAXPEAUanimation_playback_controller@@PEAUunit_control_data@@PEBUanimation_event_header@@PEAPEBD@Z
+180eb9560    3 cutscene/recorded_animation_playback.cpp ?byte_swap_recording_stream@@YAXPEAXJE@Z
 180eb9570  782 cutscene/recorded_animation_playback.cpp ?recorded_animation_apply_event_stream@@YA_NPEAUanimation_playback_controller@@PEAUunit_control_data@@PEAJPEAPEBD@Z
 180eb9880   66 cutscene/recorded_animation_playback.cpp ?recorded_animation_initialize_event_stream@@YAXPEAUanimation_playback_controller@@PEAUunit_control_data@@PEAPEBDE@Z
 180eb98d0   91 cutscene/recorded_animation_playback.cpp ?recorded_animation_initialize_event_stream_with_size@@YAXPEAUanimation_playback_controller@@PEAUunit_control_data@@PEAPEBD@Z
@@ -13089,6 +13189,7 @@
 180eba3c0  301 cutscene/recorded_animation_playback_v1.cpp ?apply_looking_vector@@YAXPEAUunit_control_data@@PEBUanimation_event_v1@@PEAPEBD@Z
 180eba4f0  371 cutscene/recorded_animation_playback_v1.cpp ?apply_angle_vector@@YAXPEAUunit_control_data@@PEBUanimation_event_v1@@PEAPEBD@Z
 180eba670  367 cutscene/recorded_animation_playback_v1.cpp ?apply_multi_vector@@YAXPEAUunit_control_data@@PEBUanimation_event_v1@@PEAPEBD@Z
+180eba7e0    3 cutscene/recorded_animation_playback_v1.cpp ?byte_swap_recording_stream_v1@@YAXPEAXJE@Z
 180eba7f0  417 cutscene/recorded_animation_playback_v1.cpp ?recorded_animation_apply_event_stream_v1@@YA_NPEAUanimation_playback_controller@@PEAUunit_control_data@@PEAJPEAPEBD@Z
 180eba9a0   18 cutscene/recorded_animation_playback_v1.cpp ?recorded_animation_initialize_event_stream_v1@@YAXPEAUanimation_playback_controller@@PEAUunit_control_data@@PEAPEBDE@Z
 180eba9c0  141 hs/hs_library_external.cpp ?TestPrintBool@@YAXPEBD_N@Z
@@ -13459,6 +13560,7 @@
 180ed4600   11 animations/animation_data.cpp ?get_frame_xyz_translation_yaw_rotation@c_animation_data@@QEBAPEBUanimation_frame_info_xyz_translation_yaw_rotation@@F@Z
 180ed4610  461 animations/animation_data.cpp ?get_motion_data_for_frame@c_animation_data@@QEBAXJPEATreal_vector3d@@PEAM@Z
 180ed47e0  653 animations/animation_data.cpp ?get_pill_offset_for_frame@c_animation_data@@QEBAXJPEATreal_point3d@@PEATreal_vector3d@@@Z
+180ed4a70    4 animations/animation_data.cpp ?get_writable_bits_direct@?$c_static_flags@$0PP@@@QEAAPEAKXZ
 180ed4a80  411 animations/animation_data.cpp ?setup@c_animation_data@@QEAAXPEBEJJJPEBVc_animation_data_sizes@@@Z
 180ed4c20 4243 animations/animation_compute_orientations.cpp ??$compute_node_orientations_template@$00$00$00$00@@YAXPEAUreal_orientation@@@Z
 180ed5cc0 3187 animations/animation_compute_orientations.cpp ??$compute_node_orientations_template@$00$00$00$0A@@@YAXPEAUreal_orientation@@@Z
@@ -22531,6 +22633,7 @@
 1811d2030  141 devices/devices.cpp ?device_can_change_position@@YA_NJ@Z
 1811d20c0   80 devices/devices.cpp ?device_closes_automatically_set@@YAXJ_N@Z
 1811d2110  962 devices/devices.cpp ?device_compute_function_value@@YA_NJW4string_id@@PEAMPEA_N@Z
+1811d24e0  200 devices/devices.cpp ?device_delete@@YAXJ@Z
 1811d25b0  290 devices/devices.cpp ?device_effect_new@@YAXJJ@Z
 1811d26e0  161 devices/devices.cpp ?device_frontfacing@@YA_NJPEBTreal_point3d@@PEBTreal_vector3d@@@Z
 1811d2790   40 devices/devices.cpp ?device_get_position@@YAMJ@Z
@@ -22559,8 +22662,10 @@
 1811d40a0  263 devices/devices.cpp ?device_setup_position_animation_channel@@YA_NJW4string_id@@@Z
 1811d41b0  263 devices/devices.cpp ?device_setup_power_and_overlay_track_animation_channel@@YA_NJW4string_id@@@Z
 1811d42c0   53 devices/devices.cpp ?device_touched@@YAXJJ@Z
+1811d4300  200 devices/devices.cpp ?device_unplace@@YAXJ@Z
 1811d43d0 1912 devices/devices.cpp ?device_update@@YA_NJ@Z
 1811d4b50   66 devices/devices.cpp ?devices_dispose@@YAXXZ
+1811d4ba0   12 devices/devices.cpp ?devices_dispose_from_old_map@@YAXXZ
 1811d4bb0  194 devices/devices.cpp ?devices_initialize@@YAXXZ
 1811d4c80  162 devices/devices.cpp ?devices_initialize_for_new_map@@YAXXZ
 1811d4d30 1587 devices/devices.cpp ?setup_device_animation_control@@YAXPEAUs_device_animation_control@@MMMMMM@Z
@@ -22713,13 +22818,15 @@
 1811e39d0   91 cache/pc_geometry_cache.cpp ?geometry_cache_delete@@YAXXZ
 1811e3a30  555 cache/pc_geometry_cache.cpp ?geometry_cache_delete_block_proc@@YAXJ@Z
 1811e3c60  473 cache/pc_geometry_cache.cpp ?geometry_cache_unload_structure_bsp@@YAXFPEAUscenario_structure_bsp_reference@@@Z
+1811e3e40    3 cache/pc_geometry_cache.cpp ?geometry_cache_flush@@YAXXZ
 1811e3e50  216 cache/pc_geometry_cache.cpp ?geometry_cache_flush_tag@@YAXJ@Z
 1811e3e50    - f ?geometry_cache_unload_tag@@YAXJ@Z
 1811e3f30   29 cache/pc_geometry_cache.cpp ?geometry_cache_get_locked_size@@YAJXZ
-1811e3f50    - f ?geometry_cache_get_structure_block_pending_count@@YAJXZ
+1811e3f50    7 cache/pc_geometry_cache.cpp ?geometry_cache_get_structure_block_pending_count@@YAJXZ
 1811e3f60 1079 cache/pc_geometry_cache.cpp ?geometry_cache_idle@@YAXXZ
 1811e43a0   12 cache/pc_geometry_cache.cpp ?geometry_cache_in_use@@YA_NXZ
 1811e43b0   24 cache/pc_geometry_cache.cpp ?geometry_cache_is_blocking@@YA_NXZ
+1811e43d0    3 cache/pc_geometry_cache.cpp ?geometry_cache_is_enabled@@YA_NXZ
 1811e43e0   74 cache/pc_geometry_cache.cpp ?geometry_cache_list_print_string@@YAXPEADJJ@Z
 1811e4430  137 cache/pc_geometry_cache.cpp ?geometry_cache_locked_block_proc@@YA_NJ@Z
 1811e44c0   64 cache/pc_geometry_cache.cpp ?geometry_cache_memory_dispose@@YAXXZ
@@ -22738,6 +22845,7 @@
 1811e5280  815 cache/pc_texture_cache.cpp ?_texture_cache_bitmap_get_hardware_format@@YAPEAXPEAUbitmap_data@@JMPEA_N@Z
 1811e55b0  180 cache/pc_texture_cache.cpp ?compare_bitmap_tag_indices@@YAHPEBX0@Z
 1811e5670   19 cache/pc_texture_cache.cpp ?texture_cache_get_created_textures@@YAXPEAPEAPEAUbitmap_data@@PEAK@Z
+1811e5690    3 cache/pc_texture_cache.cpp ?texture_cache_bitmap_delete@@YAXPEAUbitmap_data@@@Z
 1811e56a0   15 cache/pc_texture_cache.cpp ?texture_cache_bitmap_high_resolution_important_precache@@YAPEAXPEAUbitmap_data@@@Z
 1811e56b0   15 cache/pc_texture_cache.cpp ?texture_cache_bitmap_high_resolution_load@@YAPEAXPEAUbitmap_data@@@Z
 1811e56c0   15 cache/pc_texture_cache.cpp ?texture_cache_bitmap_high_resolution_loaded@@YAPEAXPEAUbitmap_data@@@Z
@@ -22754,6 +22862,7 @@
 1811e5a40    3 cache/pc_texture_cache.cpp ?texture_cache_debug_render@@YAXXZ
 1811e5a50   50 cache/pc_texture_cache.cpp ?texture_cache_delete@@YAXXZ
 1811e5a90   10 cache/pc_texture_cache.cpp ?texture_cache_set_blocking@@YAX_N@Z
+1811e5aa0    3 cache/pc_texture_cache.cpp ?texture_cache_flush@@YAXXZ
 1811e5ab0   18 cache/pc_texture_cache.cpp ?texture_cache_free@@YAXPEAXPEBDJ@Z
 1811e5ad0    3 cache/pc_texture_cache.cpp ?texture_cache_is_blocking@@YA_NXZ
 1811e5ae0   37 cache/pc_texture_cache.cpp ?texture_cache_malloc@@YAPEAX_KW4e_texture_cache_allocation@@PEBDJPEAXP6AX33@Z4@Z
@@ -22763,7 +22872,7 @@
 1811e5bf0   23 cache/pc_texture_cache.cpp ?texture_cache_open_pregame@@YA_NXZ
 1811e5c10   30 cache/pc_texture_cache.cpp ?texture_cache_predict@@YA_NPEAUbitmap_data@@@Z
 1811e5c30 1160 cache/pc_texture_cache.cpp ?texture_cache_preload@@YA_NJPEA_N@Z
-1811e60c0  188 cache/pc_texture_cache.cpp ?texture_cache_flush@@YAXXZ
+1811e60c0  188 cache/pc_texture_cache.cpp ?texture_cache_reload@@YAXXZ
 1811e61a0  351 rasterizer/dx11/rasterizer_dx11_main.cpp ?blackness_window_proc@@YA_JPEAUHWND__@@I_K_J@Z
 1811e6300   56 rasterizer/dx11/rasterizer_dx11_main.cpp ?d3d_annotation_begin_event@@YAXPEB_W@Z
 1811e6340   46 rasterizer/dx11/rasterizer_dx11_main.cpp ?d3d_annotation_end_event@@YAXXZ
@@ -23326,6 +23435,7 @@
 18120f980  681 bitmaps/bitmaps.cpp ?bitmap_3d_new@@YAPEAUbitmap_data@@FFFFFG@Z
 18120fc30  990 bitmaps/bitmaps.cpp ?bitmap_3d_slice_extract@@YAXPEBUbitmap_data@@FFPEAU1@@Z
 181210010  990 bitmaps/bitmaps.cpp ?bitmap_3d_slice_insert@@YAXPEBUbitmap_data@@PEAU1@FF@Z
+1812103f0    3 bitmaps/bitmaps.cpp ?bitmap_byte_swap_pixels@@YAXPEAUbitmap_data@@@Z
 181210400  321 bitmaps/bitmaps.cpp ?bitmap_cache_usage_get_string@@YAPEBDW4e_bitmap_cache_usage@@@Z
 181210550   94 bitmaps/bitmaps.cpp ?bitmap_changed@@YAXPEAUbitmap_data@@@Z
 1812105b0  786 bitmaps/bitmaps.cpp ?bitmap_cube_map_address@@YAPEAXPEBUbitmap_data@@FFFF@Z
@@ -23744,10 +23854,10 @@
 18125104c    - f __report_rangecheckfailure
 1812518f4    - f __tlregdtor
 181251e90    - f ?reserve@hkArrayUtil@@SAXPEAXJJ@Z
+181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181251f20    - f ?reserve_more@s_bodies_in_phantom_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_havok_entity_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_entity_queue@c_entity_listener@@QEAAXJ@Z
-181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181252240    - f ??YhkString@@QEAAAEAV0@PEBD@Z
 1812525e0    - f ?allocate@hkString@@CAPEAUhkStringData@@J@Z
 1812526e0    - f ?deallocate@hkString@@CAXPEAUhkStringData@@@Z
@@ -23857,8 +23967,8 @@
 1812cfc40    - f ?deactivateIsland@s_havok_world_island_ext@@QEAAXPEAVhkSimulationIsland@@@Z
 1812cfcd0    - f ?disableBackstepping@s_havok_world_extended@@QEAAXXZ
 1812d03e0    - f ?enableBackstepping@s_havok_world_extended@@QEAAXVhkBool@@@Z
-1812d0a10    - f ?getFixedRigidBody@s_havok_world_extended@@QEAAPEAVhkRigidBody@@XZ
 1812d0a10    - f ?getFixedRigidBody@hkWorld@@QEAAPEAVhkRigidBody@@XZ
+1812d0a10    - f ?getFixedRigidBody@s_havok_world_extended@@QEAAPEAVhkRigidBody@@XZ
 1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d0ab0    - f ?getPairwiseBackstepFilter@s_havok_world_extended@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d2e40    - f ?removeConstraint@hkWorld@@QEAA?AVhkBool@@PEAVhkConstraint@@@Z
@@ -25904,6 +26014,7 @@
 1817863a0    - d ??_C@_0DF@EEFBJJFE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817863d8    - d ??_C@_08KFMLAPFM@scenario@
 1817863f0    - d ??_C@_0EB@LGEHFHHJ@?$CD?$CD?$CD?5ERROR?5pathfinding?5generatio@
+181786440    - d ??_C@_0GB@ENGAFMAL@?$CD?$CD?$CD?5ERROR?5pathfinding?5out?5of?5da@
 1817864a8    - d ??_C@_0DK@JHNICKPK@?$CBTEST_BIT?$CIsurface?9?$DOflags?0?5_coll@
 1817864f0    - d ??_C@_0FO@LNLBFOLJ@AI?5ERROR?3?5surface?5index?5out?5of?5@
 181786550    - d ??_C@_0EH@ONPKPBOH@AI?5WARNING?3?5surface?5index?5out?5o@
@@ -44900,8 +45011,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A

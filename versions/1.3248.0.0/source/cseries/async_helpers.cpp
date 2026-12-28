@@ -1598,6 +1598,20 @@ void c_async_buffer_set::read(void *destination, long bytes_to_read, long *bytes
 
 extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int, unsigned long, char const *, int, wchar_t *, int);
 
+/* Three functions without content. Only main_time_update calls one of them, and its name is that of main_time.cpp; those of the others are ours. */
+
+void main_time_notify_elapsed(float elapsed)
+{
+}
+
+void async_unused_begin(void)
+{
+}
+
+void async_unused_end(void)
+{
+}
+
 void async_create_file_from_reference_blocking(s_file_reference *file_reference, unsigned long desired_access, e_file_open_disposition creation_disposition, unsigned long flags_and_attributes, e_async_category category, s_file_handle volatile *file)
 {
 	long task_id;

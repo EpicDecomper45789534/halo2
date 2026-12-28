@@ -372,6 +372,14 @@ void colonies_dispose_from_old_map(void)
 	data_make_invalid(colony_globals->floaters);
 }
 
+void colonies_initialize_for_new_structure_bsp(void)
+{
+}
+
+void colonies_dispose_from_old_structure_bsp(void)
+{
+}
+
 void colonies_initialize_for_new_structure_bsp(void);
 
 void colonies_dispose_from_old_structure_bsp(void);

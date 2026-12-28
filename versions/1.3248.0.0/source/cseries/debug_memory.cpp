@@ -661,6 +661,10 @@ long upload_heap_dump_start(long maximum_file_count, s_file_reference *out_file_
 	return file_count;
 }
 
+void upload_heap_dump_complete(void)
+{
+}
+
 void debug_dump_out_of_memory(char const *source_file, long source_line)
 {
 	c_report_directory directory;

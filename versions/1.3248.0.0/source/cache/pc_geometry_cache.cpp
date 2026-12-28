@@ -560,6 +560,13 @@ bool geometry_cache_is_blocking(void)
 	return blocking;
 }
 
+/* Nobody calls this one: the name is a guess, it stands behind geometry_cache_is_blocking in the alphabetical order. */
+
+bool geometry_cache_is_enabled(void)
+{
+	return true;
+}
+
 void geometry_cache_idle(void)
 {
 	if (debug_memory_display_lines)
@@ -952,6 +959,10 @@ bool _geometry_cache_block_query(geometry_block_info *block_info, long flags)
 	return result;
 }
 
+void geometry_cache_flush(void)
+{
+}
+
 void geometry_cache_flush_tag(long owner_tag_index)
 {
 	if (pc_geometry_cache_globals.geometry_blocks && pc_geometry_cache_globals.geometry_blocks->valid)
@@ -974,6 +985,11 @@ void geometry_cache_flush_tag(long owner_tag_index)
 void geometry_cache_clear_structure_block_pending_count(void)
 {
 	pc_geometry_cache_globals.structure_block_pending_count = 0;
+}
+
+long geometry_cache_get_structure_block_pending_count(void)
+{
+	return pc_geometry_cache_globals.structure_block_pending_count;
 }
 
 static unsigned char geometry_cache_usage_block_proc(long block_index)

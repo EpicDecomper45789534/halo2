@@ -467,3 +467,7 @@ bool recorded_animation_apply_event_stream(animation_playback_controller *animat
 
 	return playing;
 }
+
+void byte_swap_recording_stream(void *data, long size, unsigned char unit_control_version)
+{
+}
