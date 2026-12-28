@@ -983,6 +983,8 @@
 # 180e84220 ?get_object_index_b by its place after get_object_index_a of the same class
 # 180e84230 ?get_position by its place after get_object_index_b of the same class
 # 180e84fc0 ?havok_collision_damage_dispose_from_old_map by havok_dispose_from_old_structure_bsp at 180d593a0
+# 180e86f40 ?physics_models_unused0 by its place behind render_debug_physics_shape; nothing refers to it, the name is ours
+# 180e86f50 ?physics_models_unused1 by its place behind render_debug_physics_shape; nothing refers to it, the name is ours
 # 180e8afb0 ?precache_animation_by_name by the alphabetical order of the functions of its object
 # 180e8b1f0 ??1c_animation_channel by find_parallel_impulse_animation_id at 180e900a0
 # 180e8c9a0 ?get_bits_direct by the order of the names in the object: every file that uses c_static_flags keeps a copy
@@ -4587,8 +4589,8 @@
 180c015a0    - f ??1c_mcc_profile_scope@@QEAA@XZ
 180c015a0    - f ??1c_debug_menu_profile_scope@@QEAA@XZ
 180c015a0    - f ??1c_sound_profile@@QEAA@XZ
-180c015a0    - f ??1c_profile_section_scoped@@QEAA@XZ
 180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
+180c015a0    - f ??1c_profile_section_scoped@@QEAA@XZ
 180c015c0 1160 ai/ai_dialogue.cpp ?ai_dialogue_debug_triggers@@YAXXZ
 180c01a50   12 ai/ai_dialogue.cpp ?ai_dialogue_dispose_from_old_map@@YAXXZ
 180c01a60  638 ai/ai_dialogue.cpp ?ai_dialogue_event@@YA_NFJJJFPEAUai_information_data@@@Z
@@ -5886,9 +5888,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -13163,6 +13165,8 @@
 180e86510  532 physics/physics_models.cpp ?physics_model_instance_new@@YA_NPEAUs_physics_model_instance@@J@Z
 180e86730  776 physics/physics_models.cpp ?render_debug_physics_model@@YAXPEBUs_physics_model_instance@@PEBTreal_argb_color@@@Z
 180e86a40 1268 physics/physics_models.cpp ?render_debug_physics_shape@@YAXPEBVhkShape@@PEBUreal_matrix4x3@@PEBTreal_argb_color@@@Z
+180e86f40    3 physics/physics_models.cpp ?physics_models_unused0@@YAXXZ
+180e86f50    3 physics/physics_models.cpp ?physics_models_unused1@@YAXXZ
 180e86f60  258 animations/animation_definitions.cpp ?animation_graph_flag_deterministic_nodes@@YAXJPEAV?$c_static_flags@$0PP@@@@Z
 180e87070   75 animations/animation_definitions.cpp ?animation_is_part_of_a_variation_chain@c_model_animation_graph@@QEBA_NVc_animation_id@@@Z
 180e870c0    9 animations/animation_definitions.cpp ?animation_is_world_relative@c_model_animation@@QEBA_NXZ
@@ -24764,10 +24768,10 @@
 18125104c    - f __report_rangecheckfailure
 1812518f4    - f __tlregdtor
 181251e90    - f ?reserve@hkArrayUtil@@SAXPEAXJJ@Z
-181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181251f20    - f ?reserve_more@s_bodies_in_phantom_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_havok_entity_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_entity_queue@c_entity_listener@@QEAAXJ@Z
+181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181252240    - f ??YhkString@@QEAAAEAV0@PEBD@Z
 1812525e0    - f ?allocate@hkString@@CAPEAUhkStringData@@J@Z
 1812526e0    - f ?deallocate@hkString@@CAXPEAUhkStringData@@@Z
@@ -47420,8 +47424,8 @@
 18387e2c4    - d ?$TSS0@?1??sound_opus_get_decoder@@YAJJJJ@Z@4HA
 18387e2d0    - d ?g_determinism_log_globals@@3Us_determinism_log_globals@@A
 18387f7ec    - d ?g_determinism_random_use_history@@3Us_random_use_history@@A
-1838805f0    - d ?g_determinism_compare_files@@3PAVc_async_buffer_set@@A
 1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
+1838805f0    - d ?g_determinism_compare_files@@3PAVc_async_buffer_set@@A
 1838805f0    - d ?g_determinism_compare_file_1@@3Vc_async_buffer_set@@A
 183880698    - d ?g_determinism_compare_file_2@@3Vc_async_buffer_set@@A
 183880740    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUobject_header_datum@@EB
