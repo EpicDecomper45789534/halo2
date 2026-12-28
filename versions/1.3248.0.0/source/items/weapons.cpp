@@ -1993,17 +1993,37 @@ bool weapon_put_away(long weapon_index, bool silent, bool immediate)
 	return put_away;
 }
 
+/* how long a barrel recovers after a shot, and how much of that must pass before the next one; a caller may leave out what it does not want.
+   The name is ours, the assertions stand in both of its callers. */
+static __forceinline void weapon_barrel_get_recovery_ticks(long weapon_index, short barrel_index, real *total_recovery_ticks, real *locked_recovery_ticks)
+{
+	weapon_definition *weapon_definition = weapon_definition_get(weapon_get(weapon_index)->definition_index);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5829, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	match_assert(THIS_FILE, 5830, barrel_definition);
+	real recovery_ticks = game_seconds_to_ticks_real(barrel_definition->fire_recovery_time);
+	real minimum_recovery_ticks = (real)game_tick_rate_scalar();
+	recovery_ticks = MAX(recovery_ticks, minimum_recovery_ticks);
+
+	if (total_recovery_ticks)
+	{
+		*total_recovery_ticks = recovery_ticks;
+	}
+
+	if (locked_recovery_ticks)
+	{
+		*locked_recovery_ticks = (1.0f - barrel_definition->soft_recovery_fraction) * recovery_ticks;
+	}
+}
+
 void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
-	weapon_definition *weapon_definition = weapon_definition_get(weapon_get(weapon_index)->definition_index);
-	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5829, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
-	match_assert(THIS_FILE, 5830, barrel_definition);
-	real total_recovery_ticks_real = game_seconds_to_ticks_real(barrel_definition->fire_recovery_time);
-	real minimum_recovery_ticks = (real)game_tick_rate_scalar();
-	total_recovery_ticks_real = MAX(total_recovery_ticks_real, minimum_recovery_ticks);
-	real locked_recovery_ticks_real = (1.0f - barrel_definition->soft_recovery_fraction) * total_recovery_ticks_real;
+	real total_recovery_ticks_real;
+	real locked_recovery_ticks_real;
+
+	weapon_barrel_get_recovery_ticks(weapon_index, barrel_index, &total_recovery_ticks_real, &locked_recovery_ticks_real);
+
 	long locked_recovery_ticks = (long)floorf(locked_recovery_ticks_real);
 	real leftover_recovery_ticks = total_recovery_ticks_real - (long)floorf(total_recovery_ticks_real);
 
@@ -4203,6 +4223,82 @@ static inline real weapon_compute_tick_aligned_rate_of_fire(real rounds_per_seco
 	}
 
 	return 0.0f;
+}
+
+static inline real weapon_barrel_get_ticks_per_round(long weapon_index, short barrel_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel const *barrel = weapon_barrel_get(weapon, barrel_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_barrel_definition const *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4118, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	real rate_of_fire = barrel_definition->initial_rate_of_fire + (barrel_definition->final_rate_of_fire - barrel_definition->initial_rate_of_fire) * barrel->rate_of_fire;
+
+	rate_of_fire = weapon_compute_tick_aligned_rate_of_fire(weapon_compute_tick_aligned_rate_of_fire(rate_of_fire));
+
+	real ticks_per_round = rate_of_fire > k_real_epsilon ? game_tick_rate() / rate_of_fire : 0.0f;
+
+	if (weapon_definition->weapon.age_rate_of_fire_penalty > 0.0f)
+	{
+		ticks_per_round += ticks_per_round * weapon->weapon.age * weapon_definition->weapon.age_rate_of_fire_penalty;
+	}
+
+	return ticks_per_round;
+}
+
+/* the simulation asks whether a shot of another machine can be shown now; it allows for a third of the wait */
+bool weapon_barrel_can_fire_event(long weapon_index, short barrel_index, long *fire_count, long *recovery_ticks_remaining, long *recovery_ticks, long *firing_idle_ticks, long *firing_idle_ticks_required)
+{
+	real const k_wait_fraction = 0.66f;
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel const *barrel = weapon_barrel_get(weapon, barrel_index);
+	real tolerance_ticks = game_seconds_to_ticks_real(0.1f);
+	bool result = true;
+
+	if (fire_count)
+	{
+		*fire_count = barrel->fire_count;
+	}
+
+	real locked_recovery_ticks;
+	weapon_barrel_get_recovery_ticks(weapon_index, barrel_index, NULL, &locked_recovery_ticks);
+
+	if (weapon_barrel_is_locked_recovering(weapon_index, barrel_index)
+		&& !(locked_recovery_ticks - tolerance_ticks < k_real_epsilon)
+		&& !(barrel->state_timer < locked_recovery_ticks * (1.0f - k_wait_fraction)))
+	{
+		result = false;
+
+		if (recovery_ticks_remaining)
+		{
+			*recovery_ticks_remaining = barrel->state_timer;
+		}
+
+		if (recovery_ticks)
+		{
+			*recovery_ticks = (long)locked_recovery_ticks;
+		}
+	}
+
+	real ticks_per_round = weapon_barrel_get_ticks_per_round(weapon_index, barrel_index);
+
+	if (barrel->fire_count != 0
+		&& !(ticks_per_round - tolerance_ticks < k_real_epsilon)
+		&& barrel->firing_idle_ticks + 1.0f < ticks_per_round * k_wait_fraction)
+	{
+		result = false;
+
+		if (firing_idle_ticks)
+		{
+			*firing_idle_ticks = barrel->firing_idle_ticks;
+		}
+
+		if (firing_idle_ticks_required)
+		{
+			*firing_idle_ticks_required = (long)ticks_per_round;
+		}
+	}
+
+	return result;
 }
 
 bool weapon_compute_function_value(long weapon_index, string_id function, real *value, bool *active)
