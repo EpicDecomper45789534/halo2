@@ -1441,7 +1441,7 @@ private:
 	long m_event_category_index;
 };
 
-s_shell_launch_parameters g_shell_launch_parameters;
+static s_shell_launch_parameters g_shell_launch_parameters;
 extern long g_shell_restart_reason;
 
 s_shell_launch_parameters const *shell_get_launch_parameters(void)
@@ -2655,17 +2655,20 @@ long user_interface_squad_get_player_index_from_xuid(unsigned __int64 xuid);
 
 long shell_get_launch_local_player_index(void)
 {
+	s_shell_launch_parameters const *parameters = &g_shell_launch_parameters;
 	long player_index = NONE;
 
-	if (g_shell_launch_parameters.flags & FLAG(3))
+	if (parameters->flags & FLAG(3))
 	{
-		for (long i = 0; i < g_shell_launch_parameters.player_count; ++i)
+		for (long i = 0; i < parameters->player_count; ++i)
 		{
-			if (g_shell_launch_parameters.players[i].index == g_shell_launch_parameters.player_index)
+			if (parameters->players[i].index == parameters->player_index)
 			{
-				if (g_shell_launch_parameters.players[i].identifier != 0)
+				s_shell_player_identifier identifier = { parameters->players[i].identifier };
+
+				if (identifier.value != 0)
 				{
-					player_index = user_interface_squad_get_player_index_from_xuid(g_shell_launch_parameters.players[i].identifier);
+					player_index = user_interface_squad_get_player_index_from_xuid(identifier.value);
 				}
 				break;
 			}
