@@ -395,14 +395,19 @@ static void shader_setup_submit_textures(bool force)
 	}
 }
 
+static inline tag_block const *shader_setup_get_pass_states(void)
+{
+	return &g_pass_implementation->states;
+}
+
 static void shader_setup_submit_states(void)
 {
-	for (long index = 0; index < g_pass_implementation->states.count; index++)
+	for (long index = 0; index < shader_setup_get_pass_states()->count; index++)
 	{
 		if ((g_submit_state->new_pass || g_submit_state->state_dirty[index]) &&
 			!g_submit_state->state_set[index])
 		{
-			s_shader_pass_postprocess_state const *state = TAG_BLOCK_GET_ELEMENT(&g_pass_implementation->states, index, s_shader_pass_postprocess_state);
+			s_shader_pass_postprocess_state const *state = TAG_BLOCK_GET_ELEMENT(shader_setup_get_pass_states(), index, s_shader_pass_postprocess_state);
 
 			g_submit_state->set_state(state->texture_stage, state->state, state->value);
 		}

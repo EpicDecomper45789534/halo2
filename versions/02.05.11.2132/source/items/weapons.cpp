@@ -1849,6 +1849,7 @@ static void weapon_trigger_fire(long weapon_index, short trigger_index)
 			short firing_effect_index = TEST_FLAG(trigger_definition->flags, _weapon_trigger_random_firing_effects_bit) ?
 				_random(get_global_random_seed_address(), THIS_FILE, 2283) % trigger_definition->firing_effects.count :
 				trigger->firing_effect_index;
+			short shots_remaining;
 
 			do
 			{
@@ -1873,10 +1874,11 @@ static void weapon_trigger_fire(long weapon_index, short trigger_index)
 
 					trigger->firing_effect_index = firing_effect_index;
 					trigger->firing_effects_used_flags |= FLAG(firing_effect_index);
-					trigger->firing_effect_shots_remaining = _random_range(get_global_random_seed_address(), THIS_FILE, 2306, firing_effect->shots_lower_bound, firing_effect->shots_upper_bound);
+					shots_remaining = _random_range(get_global_random_seed_address(), THIS_FILE, 2306, firing_effect->shots_lower_bound, firing_effect->shots_upper_bound);
+					trigger->firing_effect_shots_remaining = shots_remaining;
 				}
 			}
-			while (trigger->firing_effect_shots_remaining <= 0 && firing_effect_index != starting_firing_effect_index);
+			while (shots_remaining <= 0 && firing_effect_index != starting_firing_effect_index);
 		}
 
 		trigger->firing_effect_shots_remaining -= 1;
