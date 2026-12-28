@@ -92,6 +92,158 @@ long render_model_build_skinning_for_base_nodes(long render_model_index, real_ma
 	return render_model->nodes.count;
 }
 
+void render_model_build_skinning(long object_index, long render_model_index, real_matrix4x3 const *input_object_node_matrices, byte const *region_section_indices, long level_of_detail, bool first_person, long expected_total_matrix_count, s_model_skinning *skinning)
+{
+	s_model_skinning_matrix base_node_matrix_storage[MAXIMUM_NODES_PER_MODEL];
+	real_matrix4x3 render_time_node_matrices[MAXIMUM_NODES_PER_MODEL];
+	s_model_skinning_matrix *base_node_matrices = base_node_matrix_storage;
+	render_model_definition const *render_model = render_model_definition_get(render_model_index);
+	match_assert(THIS_FILE, 171, render_model);
+	long section_group_index = render_model->section_group_indices[level_of_detail];
+	long base_node_matrix_count = 0;
+
+	match_assert(THIS_FILE, 175, input_object_node_matrices);
+	match_assert(THIS_FILE, 176, level_of_detail>=0 && level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
+	match_assert(THIS_FILE, 177, skinning);
+
+	real_matrix4x3 const *rendering_node_matrices = input_object_node_matrices;
+
+	if (!first_person && object_index != NONE)
+	{
+		rendering_node_matrices = object_compute_render_time_node_matrices(object_index, render_model_index, region_section_indices, input_object_node_matrices, render_time_node_matrices);
+	}
+
+	/* When every section has a node map, only the root node and the mapped nodes are kept. */
+	if (TEST_BIT(render_model->flags, _render_model_force_node_maps_bit))
+	{
+		base_node_matrices = base_node_matrix_storage;
+	}
+	else
+	{
+		base_node_matrices = skinning->matrices;
+	}
+
+	skinning->region_count = (word)render_model->regions.count;
+
+	match_assert(THIS_FILE, 205, render_model->nodes.count<=NUMBEROF(skinning->matrices));
+
+	base_node_matrix_count = render_model_build_skinning_for_base_nodes(render_model_index, rendering_node_matrices, base_node_matrices);
+
+	render_model_section_group const *section_group = TAG_BLOCK_GET_ELEMENT(&render_model->section_groups, section_group_index, render_model_section_group);
+	match_assert(THIS_FILE, 217, section_group);
+
+	for (long compound_node_index = 0; compound_node_index < section_group->compound_nodes.count; compound_node_index++)
+	{
+		render_model_compound_node const *compound_node = TAG_BLOCK_GET_ELEMENT(&section_group->compound_nodes, compound_node_index, render_model_compound_node);
+		real_orientation temp_orientation;
+		real node_weight_sum = 0.0f;
+
+		memset(&temp_orientation, 0, sizeof(temp_orientation));
+
+		for (unsigned long node_num = 0; node_num < NUMBEROF(compound_node->node_indices); node_num++)
+		{
+			long node_index = compound_node->node_indices[node_num];
+
+			match_assert(THIS_FILE, 293, node_index==255 || (node_index>=0 && node_index<render_model->nodes.count));
+
+			if (node_index != 255)
+			{
+				real_matrix4x3 const *node_matrix = &rendering_node_matrices[node_index];
+				real_orientation orientation;
+				real node_weight;
+
+				/* The last weight is what is missing to one. */
+				if (node_num < NUMBEROF(compound_node->node_weights))
+				{
+					node_weight = compound_node->node_weights[node_num];
+				}
+				else
+				{
+					node_weight = 1.0f - node_weight_sum;
+				}
+
+				match_assert(THIS_FILE, 310, node_index>=0 && node_index<render_model->nodes.count);
+				match_assert(THIS_FILE, 311, node_weight>=0.0f && node_weight<=1.0f);
+
+				matrix4x3_to_orientation(node_matrix, &orientation);
+				quaternions_interpolate_and_normalize(&temp_orientation.rotation, &orientation.rotation, node_weight_sum / node_weight, &temp_orientation.rotation);
+				temp_orientation.translation.x += node_weight * orientation.translation.x;
+				temp_orientation.translation.y += node_weight * orientation.translation.y;
+				temp_orientation.translation.z += node_weight * orientation.translation.z;
+				temp_orientation.scale += node_weight * orientation.scale;
+
+				node_weight_sum += node_weight;
+			}
+			else
+			{
+				match_assert(THIS_FILE, 328, node_num>=2);
+				break;
+			}
+		}
+
+		match_assert(THIS_FILE, 333, fabsf(node_weight_sum - 1.0f)<_real_epsilon);
+		match_assert(THIS_FILE, 334, base_node_matrix_count<NUMBEROF(skinning->matrices));
+
+		{
+			real_matrix4x3 matrix;
+
+			quaternion_normalize(&temp_orientation.rotation);
+			matrix4x3_from_orientation(&matrix, &temp_orientation);
+			model_skinning_matrix_from_real_matrix4x3(&base_node_matrices[base_node_matrix_count++], &matrix);
+		}
+	}
+
+	if (TEST_BIT(render_model->flags, _render_model_force_node_maps_bit))
+	{
+		base_node_matrix_count = 0;
+		skinning->matrices[base_node_matrix_count++] = base_node_matrices[0];
+	}
+
+	skinning->base_node_matrix_count = (word)base_node_matrix_count;
+
+	for (long region_index = 0; region_index < render_model->regions.count; region_index++)
+	{
+		if (region_section_indices[region_index] != 255)
+		{
+			long section_index = region_section_indices[region_index];
+			render_model_section const *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+			render_model_section_data const *section_data = render_model_section_get_cached_section_data(section);
+
+			if (section_data->node_map.count > 0)
+			{
+				byte const *node_map = TAG_BLOCK_GET_ELEMENT(&section_data->node_map, 0, byte);
+
+				skinning->regions[region_index].first_matrix_index = (short)base_node_matrix_count;
+				skinning->regions[region_index].matrix_count = (word)section_data->node_map.count;
+
+				for (long node_map_index = 0; node_map_index < section_data->node_map.count; node_map_index++)
+				{
+					long node_index = node_map[node_map_index];
+
+					match_assert(THIS_FILE, 383, base_node_matrix_count<NUMBEROF(skinning->matrices));
+
+					skinning->matrices[base_node_matrix_count++] = base_node_matrices[node_index];
+				}
+			}
+			else
+			{
+				skinning->regions[region_index].first_matrix_index = 0;
+				skinning->regions[region_index].matrix_count = section->section_info.hardware_node_count;
+
+				if (skinning->regions[region_index].matrix_count == 0)
+				{
+					skinning->regions[region_index].matrix_count = (word)MIN(k_maximum_skinning_nodes_per_section, render_model->nodes.count);
+				}
+			}
+		}
+		else
+		{
+			skinning->regions[region_index].first_matrix_index = 0;
+			skinning->regions[region_index].matrix_count = 0;
+		}
+	}
+}
+
 s_model_skinning_matrix const *model_skinning_get_region_matrices(s_model_skinning const *skinning, long region_index, long *count)
 {
 	match_assert(THIS_FILE, 424, skinning);
