@@ -583,7 +583,8 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void
 extern void (*rasterizer_lock_callback)(void);
 extern void (*rasterizer_unlock_callback)(void);
 
-static void rasterizer_update_thread_id(void)
+/* takes the renderer over for the thread that calls it, until rasterizer_restore_thread_id; the name is ours */
+void rasterizer_acquire_thread_id(void)
 {
 	unsigned long current_thread_id = GetCurrentThreadId();
 	if (current_thread_id != rasterizer_thread_id)
@@ -598,12 +599,12 @@ void rasterizer_lock(void)
 	if (rasterizer_lock_callback)
 	{
 		rasterizer_lock_callback();
-		rasterizer_update_thread_id();
+		rasterizer_acquire_thread_id();
 	}
 	else if (semaphore_valid(rasterizer_globals.render_semaphore))
 	{
 		semaphore_take(rasterizer_globals.render_semaphore);
-		rasterizer_update_thread_id();
+		rasterizer_acquire_thread_id();
 	}
 }
 
@@ -612,11 +613,11 @@ void rasterizer_unlock(void)
 	if (rasterizer_unlock_callback)
 	{
 		rasterizer_unlock_callback();
-		rasterizer_update_thread_id();
+		rasterizer_acquire_thread_id();
 	}
 	else if (semaphore_valid(rasterizer_globals.render_semaphore))
 	{
 		semaphore_release(rasterizer_globals.render_semaphore);
-		rasterizer_update_thread_id();
+		rasterizer_acquire_thread_id();
 	}
 }

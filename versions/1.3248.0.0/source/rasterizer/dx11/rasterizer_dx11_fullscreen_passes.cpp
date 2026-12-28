@@ -5,6 +5,7 @@
 #include "interface/new_hud_definitions.h"
 #include "rasterizer_dx11_targets.h"
 #include "rasterizer_dx11.h"
+#include "rasterizer_dx11_set_constants.inl"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
@@ -12,6 +13,7 @@
 #include "rasterizer/dx9/d3d9_interfaces.h"
 #include "render/render.h"
 #include "render/render_texture_camera.h"
+#include "shaders/shader_definitions.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_fullscreen_passes.cpp"
 
@@ -26,6 +28,24 @@ bool rasterizer_uses_reverse_z(void);
 void new_hud_get_anchor_position(long anchor, real_point2d *position, bool scaled);
 void rasterizer_copy_surface(ID3D11RenderTargetView *src, RECT const *source_bounds, ID3D11RenderTargetView *dst, RECT const *destination_bounds);
 void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *src, RECT const *source_bounds, short target, RECT const *destination_bounds);
+
+void rasterizer_submit_sampler_state(unsigned long sampler_stage, unsigned long state, unsigned long value);
+bool rasterizer_submit_viewport(D3D11_VIEWPORT const *viewport);
+bool rasterizer_submit_render_target(void const *surface, void const *depth_stencil, bool force);
+void rasterizer_submit_pixel_shader_18121e750(long index);
+ID3D11RenderTargetView *rasterizer_get_target_surface(short rasterizer_target, short mipmap_index);
+bool rasterizer_is_fullscreen(void);
+real rasterizer_cinematices_globals_get_gamma_power(void);
+void scenario_get_fog_bloom_override_gamma_settings(real *bloom_override_amount, real *bloom_override_gamma_power);
+bool screenshot_in_progress(void);
+
+extern ID3D11RenderTargetView *global_d3d_surface_back_buffer;
+extern ID3D11RenderTargetView *global_d3d_surface_screenshot;
+
+enum
+{
+	_shader_screen_effect3 = 3
+};
 
 enum
 {
@@ -463,6 +483,89 @@ void rasterizer_fullscreen_quad_color_blend_with_render_target(long rasterizer_t
 void rasterizer_fullscreen_quad_copy_rendertarget(long source_rasterizer_target, long destination_rasterizer_target)
 {
 	rasterizer_copy_surface(rasterizer_target_get_d3d_surface(source_rasterizer_target), NULL, rasterizer_target_get_d3d_surface(destination_rasterizer_target), NULL);
+}
+
+void rasterizer_fullscreen_quad_copy_target_to_backbuffer(long rasterizer_target)
+{
+	if (global_window_parameters.is_texture_camera && !g_render_texture_camera_view)
+	{
+		long texture_camera_target = render_texture_camera_get_target();
+
+		if (texture_camera_target != NONE)
+		{
+			rasterizer_copy_surface(rasterizer_get_target_surface((short)rasterizer_target, 0), NULL, rasterizer_get_target_surface((short)texture_camera_target, 0), NULL);
+		}
+	}
+	else
+	{
+		ID3D11RenderTargetView *back_buffer;
+		D3D11_VIEWPORT viewport;
+
+		if (screenshot_in_progress())
+		{
+			back_buffer = global_d3d_surface_screenshot;
+			back_buffer->AddRef();
+		}
+		else
+		{
+			back_buffer = global_d3d_surface_back_buffer;
+			back_buffer->AddRef();
+		}
+
+		viewport.TopLeftX = render.camera.viewport_bounds.x0;
+		viewport.TopLeftY = render.camera.viewport_bounds.y0;
+		viewport.Width = render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0;
+		viewport.Height = render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0;
+		viewport.MinDepth = 0.0f;
+		viewport.MaxDepth = 1.0f;
+		rasterizer_submit_viewport(&viewport);
+
+		real_vector4d gamma_constants;
+		for (long i = 0; i < 4; i++)
+		{
+			gamma_constants.n[i] = (&rasterizer_globals.unknownC0)[i];
+		}
+		real gamma_power = rasterizer_cinematices_globals_get_gamma_power();
+		real override_amount = 0.0f;
+		real override_gamma_power = 1.0f;
+
+		scenario_get_fog_bloom_override_gamma_settings(&override_amount, &override_gamma_power);
+		if (override_amount > 0.0f && rasterizer_is_fullscreen())
+		{
+			gamma_power += (override_gamma_power - gamma_power) * PIN(override_amount, 0.0f, 1.0f);
+		}
+		if (gamma_power < 0.1f)
+		{
+			gamma_power = 1.0f;
+		}
+		gamma_constants.i += gamma_power - 1.0f;
+
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_POINT);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
+		rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+		if (!g_rasterizer_stencil_in_use)
+		{
+			rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		}
+		rasterizer_set_framebuffer_blend_function(_shader_framebuffer_blend_function_none);
+		rasterizer_submit_render_target(back_buffer, (void const *)NONE, true);
+		rasterizer_set_target_as_texture(0, (short)rasterizer_target, 0);
+		rasterizer_set_pixel_shader_constants(0, &gamma_constants, 1, true);
+		rasterizer_submit_pixel_shader_18121e750(_shader_screen_effect3);
+		rasterizer_fullscreen_quad_draw(NULL, NULL, rasterizer_viewport_get_register, NULL, NULL, 1, true);
+
+		back_buffer->Release();
+	}
 }
 
 void rasterizer_fullscreen_quad_copy_center_to_sun_glow(real_vector2d const *size)
