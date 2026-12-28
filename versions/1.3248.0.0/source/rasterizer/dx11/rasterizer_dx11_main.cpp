@@ -4807,3 +4807,155 @@ HWND rasterizer_window_initialize(void)
 
 	return success ? window_globals.hWnd : NULL;
 }
+
+
+/* The name is a guess. */
+class c_pix_scope_event
+{
+public:
+	c_pix_scope_event(wchar_t const *name)
+	{
+		profile_render_enter(name);
+	}
+
+	~c_pix_scope_event()
+	{
+		profile_render_exit();
+	}
+};
+
+long rasterizer_sun_glows_draw(long rasterizer_target);
+void rasterizer_fullscreen_quad_copy_target_to_backbuffer(long rasterizer_target);
+
+void rasterizer_postprocess_scene(long user_index, bool draw_lens_flares, bool draw_bloom)
+{
+	c_pix_scope_event postprocess_scene_section(L"postprocess_scene");
+
+	rasterizer_profile_begin(_rasterizer_profile_screen_effect);
+	rasterizer_profile_insert_section_begin("screen effects", NULL);
+	rasterizer_shader_submit_reset();
+	rasterizer_copy_surface(global_d3d_surface_render_primary, NULL, global_d3d_surface_render_resolved, NULL);
+	rasterizer_globals.unknownD5= true;
+	if (draw_bloom && !rasterizer_debug_options.solid_color_mode)
+	{
+		real bloom_brightness= 0.0f;
+		real bloom_overbright= 0.0f;
+		real bloom_threshold= rasterizer_debug_options.bloom_default_threshold;
+
+		rasterizer_get_bloom_values(&bloom_brightness, &bloom_overbright);
+		if (global_window_parameters.autoexposure_settings)
+		{
+			bloom_threshold*= 1.0f - (1.0f - global_window_parameters.autoexposure_settings->get_white_reference()) * rasterizer_debug_options.dynamic_gamma_bloom_scale;
+		}
+		if (bloom_brightness > 0.0f)
+		{
+			real bloom_blur_amount= 3.992f;
+			real bloom_box_factor= 0.25f;
+			real bloom_max_factor= 0.0f;
+
+			bloom_brightness= PIN(0.5f * bloom_brightness * (1.0f + bloom_overbright), 0.0f, 1.0f);
+			if (render.fog.bloom_override_amount > 0.0f)
+			{
+				bloom_threshold= (render.fog.bloom_override_threshold - bloom_threshold) * render.fog.bloom_override_amount + bloom_threshold;
+				bloom_brightness= (render.fog.bloom_override_brightness - bloom_brightness) * render.fog.bloom_override_amount + bloom_brightness;
+			}
+			if (rasterizer_debug_options.pad4 == 0x1000)
+			{
+				error(_error_log, ">>> BLOOM BLUR AMOUNT= %f", bloom_blur_amount);
+				error(_error_log, ">>> BLOOM THRESHOLD=   %f", bloom_threshold);
+				error(_error_log, ">>> BLOOM BRIGHTNESS=  %f", bloom_brightness);
+				error(_error_log, ">>> BLOOM BOXFACTOR=   %f", bloom_box_factor);
+				error(_error_log, ">>> BLOOM MAXFACTOR=   %f", bloom_max_factor);
+				rasterizer_debug_options.pad4= 0;
+			}
+			rasterizer_profile_insert_section_begin("bloom", NULL);
+
+			c_pix_scope_event bloom_section(L"bloom");
+
+			rasterizer_bloom(bloom_blur_amount, bloom_threshold, bloom_brightness, bloom_box_factor, bloom_max_factor, true, global_frame_parameters.frame_type == _render_frame_screenshot_page_bloom);
+			rasterizer_profile_insert_section_end();
+		}
+	}
+
+	long target= _rasterizer_target_render_resolved;
+
+	if (global_scenario && !rasterizer_multiple_page_screenshot_in_progress() && !global_window_parameters.is_texture_camera && !global_scene_parameters.depth_range && rasterizer_debug_options.screen_effects)
+	{
+		if (cinematic_in_progress())
+		{
+			rasterizer_screen_effect_parameters_OLD const *cinematic_parameters= NULL;
+
+			cinematic_parameters= rasterizer_screen_effect_get_cinematic_parameters(cinematic_parameters);
+			if (cinematic_parameters)
+			{
+				if (cinematic_parameters->depth_of_field_enabled && cinematic_parameters->depth_of_field_separation_distance > 0.0f)
+				{
+					c_pix_scope_event depth_of_field_section(L"depth_of_field_near_far");
+
+					rasterizer_depth_of_field(cinematic_parameters->depth_of_field_near_blur, cinematic_parameters->depth_of_field_far_blur, cinematic_parameters->depth_of_field_separation_distance);
+				}
+				if (cinematic_parameters->crossfade_amount > 0.0f)
+				{
+					c_pix_scope_event crossfade_section(L"crossfade");
+
+					rasterizer_profile_insert_section_begin("crossfade", NULL);
+					rasterizer_crossfade(cinematic_parameters->crossfade_amount, cinematic_parameters->crossfade_exponent);
+					rasterizer_profile_insert_section_end();
+				}
+			}
+		}
+
+		if (global_scenario->screen_effect_references.count > 0)
+		{
+			c_pix_scope_event screen_effect_section(L"screen_effect");
+			s_rasterizer_screen_effect_vertex mesh_vertices[4];
+			long reference_index;
+			long viewport_width= global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
+			long viewport_height= global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
+			real offset_x= -0.5f / viewport_width;
+			real offset_y= -0.5f / viewport_height;
+
+			set_real_point2d(&mesh_vertices[0].position, -1.0f + offset_x, 1.0f + offset_y);
+			set_real_point2d(&mesh_vertices[1].position, 1.0f + offset_x, 1.0f + offset_y);
+			set_real_point2d(&mesh_vertices[2].position, -1.0f + offset_x, -1.0f + offset_y);
+			set_real_point2d(&mesh_vertices[3].position, 1.0f + offset_x, -1.0f + offset_y);
+			set_real_point2d(&mesh_vertices[0].texcoord, 0.0f, 0.0f);
+			set_real_point2d(&mesh_vertices[1].texcoord, 1.0f, 0.0f);
+			set_real_point2d(&mesh_vertices[2].texcoord, 0.0f, 1.0f);
+			set_real_point2d(&mesh_vertices[3].texcoord, 1.0f, 1.0f);
+			for (reference_index= 0; reference_index < global_scenario->screen_effect_references.count; reference_index++)
+			{
+				s_scenario_screen_effect_reference const *reference= TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2775, global_scenario)->screen_effect_references, reference_index, s_scenario_screen_effect_reference);
+
+				if (reference->screen_effect.index != NONE && (reference->runtime_primary_input_interpolator_index != NONE || reference->runtime_secondary_input_interpolator_index != NONE))
+				{
+					real external_inputs[4]= { 0.0f, 0.0f, 0.0f, 0.0f };
+
+					if (reference->runtime_primary_input_interpolator_index != NONE)
+					{
+						external_inputs[0]= scenario_interpolator_get_current_value(reference->runtime_primary_input_interpolator_index);
+					}
+					if (reference->runtime_secondary_input_interpolator_index != NONE)
+					{
+						external_inputs[1]= scenario_interpolator_get_current_value(reference->runtime_secondary_input_interpolator_index);
+					}
+					if (external_inputs[0] != 0.0f || external_inputs[1] != 0.0f)
+					{
+						target= rasterizer_screen_effect_draw(reference->screen_effect.index, external_inputs, 2, 2, mesh_vertices);
+					}
+				}
+			}
+		}
+	}
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_screen_effect);
+	if (draw_lens_flares)
+	{
+		target= rasterizer_sun_glows_draw(target);
+	}
+	{
+		c_pix_scope_event gamma_brightness_section(L"gamma_brightness");
+
+		rasterizer_fullscreen_quad_copy_target_to_backbuffer(target);
+	}
+}

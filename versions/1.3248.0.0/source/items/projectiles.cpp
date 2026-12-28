@@ -114,8 +114,8 @@ public:
 
 /* ---------- globals */
 
-/* takes the place of every effect of a projectile when it is set; the name is ours */
-long g_projectile_effect_override_index = NONE;
+/* takes the place of every effect of a projectile when a script sets it; the name is ours */
+long projectile_damage_effect_override = NONE;
 
 static profile_section projectile_action_update = { "projectile_action_update", NONE, true };
 static profile_section projectile_update_c = { "projectile_update_c", NONE, true };
@@ -1865,7 +1865,7 @@ static void projectile_effect_new(long projectile_index, long definition_index, 
 {
 	bool deterministic_value;
 
-	creation_data->definition_index = g_projectile_effect_override_index != NONE ? g_projectile_effect_override_index : definition_index;
+	creation_data->definition_index = projectile_damage_effect_override != NONE ? projectile_damage_effect_override : definition_index;
 	object_get_damage_owner(projectile_index, &creation_data->damage_owner);
 
 	deterministic_value = false;

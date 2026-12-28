@@ -29,6 +29,7 @@ enum
 /* The name of the type is a guess; assertions show the member `game`. */
 struct s_network_session_game_parameters
 {
+	s_halo_guid mcc_campaign_id;
 	e_campaign_id campaign_id;
 	wchar_t scenario_path[k_network_session_scenario_path_length];
 	byte unknown104[0xC];
@@ -69,7 +70,6 @@ struct s_network_session_parameters
 	bool restart_game;
 	bool out_of_sync;
 	bool out_of_sync_determinism_failure;
-	alignas(8) s_halo_guid mcc_campaign_id;
 	s_network_session_game_parameters game;
 	bool remote_session_join_data_exists;
 	s_network_session_remote_session_join_data remote_session_join_data;
