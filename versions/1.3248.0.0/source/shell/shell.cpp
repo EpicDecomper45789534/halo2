@@ -1799,7 +1799,7 @@ void shell_apply_skulls(s_shell_launch_parameters const *parameters)
 }
 
 extern unsigned long g_external_launch_state_start_ms;
-extern long g_external_launch_state;
+static long g_external_launch_state;
 
 __declspec(noinline) void shell_change_external_launch_state(long state)
 {
@@ -2249,6 +2249,8 @@ bool player_control_unit_in_seat(long player_index);
 long players_user_active_count(void);
 float observer_compute_adjusted_field_of_view(void);
 
+#define PIN(x, minimum, maximum) ((x) < (minimum) ? (minimum) : ((x) > (maximum) ? (maximum) : (x)))
+
 static float const k_shell_min_fov = 70.0f;
 static float const k_shell_max_fov = 120.0f;
 static float const k_shell_rad_per_deg = 0.01745329238474369f;
@@ -2273,16 +2275,7 @@ bool mcc_camera_get_field_of_view(long player_index, float *field_of_view)
 	{
 		if (shell_host())
 		{
-			float fov = (float)g_shell_player_settings[player_index].camera_fov;
-			if (fov < k_shell_min_fov)
-			{
-				fov = k_shell_min_fov;
-			}
-			else if (fov > k_shell_max_fov)
-			{
-				fov = k_shell_min_fov;
-			}
-			*field_of_view = fov * k_shell_rad_per_deg;
+			*field_of_view = PIN((float)g_shell_player_settings[player_index].camera_fov, k_shell_min_fov, k_shell_max_fov) * k_shell_rad_per_deg;
 			return true;
 		}
 		static float cached_fov = observer_compute_adjusted_field_of_view() * k_shell_deg_per_rad;
@@ -2301,16 +2294,7 @@ bool external_get_vehicle_field_of_view(long player_index, float *field_of_view)
 	{
 		if (shell_host())
 		{
-			float fov = (float)g_shell_player_settings[player_index].vehicle_fov;
-			if (fov < k_shell_min_fov)
-			{
-				fov = k_shell_min_fov;
-			}
-			else if (fov > k_shell_max_fov)
-			{
-				fov = k_shell_min_fov;
-			}
-			*field_of_view = fov * k_shell_rad_per_deg;
+			*field_of_view = PIN((float)g_shell_player_settings[player_index].vehicle_fov, k_shell_min_fov, k_shell_max_fov) * k_shell_rad_per_deg;
 			return true;
 		}
 		static float cached_fov = observer_compute_adjusted_field_of_view() * k_shell_deg_per_rad;
@@ -2783,14 +2767,14 @@ void shell_copy_scenario_path(wchar_t const *src, char *dst, long size);
 void levels_load_ugc_campaign(s_campaign_level_id const *level_id);
 void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
 void user_interface_set_selected_campaign_difficulty(long difficulty);
-void shell_unknown_180f72f30(s_halo_guid const *map_guid);
+void user_interface_set_last_campaign_level(s_halo_guid const &map_guid);
 void global_preferences_set_last_used_custom_game_map(s_campaign_level_id const &level_id);
 void levels_load_ugc_scenario(s_campaign_level_id const *level_id);
 bool game_engine_variant_validate(s_game_variant *variant);
 wchar_t *ustrnzcpy(wchar_t *dst, wchar_t const *src, long count);
 void global_preferences_set_last_used_custom_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
 void user_interface_set_desired_multiplayer_mode(long mode);
-void shell_unknown_1800c15b0(void *arg);
+void main_game_configure_map_memory(game_options const *options);
 
 extern bool (*g_shell_get_host_map)(s_halo_guid *, short *, wchar_t const **, long *);
 extern void const *g_shell_launch_unknown_58;
@@ -2904,11 +2888,30 @@ check_variant:
 	}
 }
 
-struct s_mcc_game_variant_full
+/* the game variant of the launch parameters: the game's own, then the names that the MCC gave it */
+struct s_shell_launch_game_variant
 {
+	byte game_variant[0x130];
 	wchar_t name[128];
 	wchar_t description[128];
 	byte metadata[0x20];
+};
+
+struct s_mcc_game_variant_metadata
+{
+	s_mcc_game_variant_metadata()
+	{
+		memset(this, 0, sizeof(*this));
+	}
+
+	wchar_t name[128];
+	wchar_t description[128];
+	byte metadata[0x20];
+};
+
+struct s_mcc_game_variant_full :
+	s_mcc_game_variant_metadata
+{
 	s_mcc_game_variant_sub sub;
 };
 
@@ -2923,16 +2926,16 @@ void shell_prepare_session(void)
 		return;
 	}
 
+	s_halo_guid campaign_id = launch->campaign_guid;
 	if (launch->session_type == 1)
 	{
-		s_halo_guid campaign_id = launch->campaign_guid;
 		match_vassert(THIS_FILE, 1706, launch->map_guid.IsNotNull(), "mcc_map_id.IsNotNull()");
 		if (shell_is_custom_map(launch->map_guid))
 		{
 			levels_load_ugc_campaign((s_campaign_level_id const *)&campaign_id);
 			user_interface_set_selected_campaign_id(campaign_id);
 		}
-		shell_unknown_180f72f30(&launch->map_guid);
+		user_interface_set_last_campaign_level(launch->map_guid);
 		user_interface_set_selected_campaign_difficulty(launch->difficulty);
 		user_interface_set_desired_multiplayer_mode(0);
 	}
@@ -2943,23 +2946,21 @@ void shell_prepare_session(void)
 		{
 			levels_load_ugc_scenario((s_campaign_level_id const *)&launch->map_guid);
 		}
-		byte variant_copy[0x350];
-		memcpy(variant_copy, launch->game_variant, sizeof(variant_copy));
-		game_engine_variant_validate((s_game_variant *)variant_copy);
+		s_shell_launch_game_variant variant = *(s_shell_launch_game_variant const *)launch->game_variant;
+		game_engine_variant_validate((s_game_variant *)&variant);
 
-		s_mcc_game_variant_full mcc_variant;
-		memset(&mcc_variant, 0, 0x220);
 		byte const *fileshare_metadata = launch->mcc_game_variant;
+		s_mcc_game_variant_full mcc_variant;
 		match_vassert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_options.h", 757, fileshare_metadata != NULL, "game_variant_fileshare_metadata");
-		memcpy(mcc_variant.metadata, variant_copy + 0x330, 0x20);
-		ustrnzcpy(mcc_variant.description, (wchar_t const *)(variant_copy + 0x230), 128);
-		ustrnzcpy(mcc_variant.name, (wchar_t const *)(variant_copy + 0x130), 128);
+		memcpy(mcc_variant.metadata, variant.metadata, sizeof(mcc_variant.metadata));
+		ustrnzcpy(mcc_variant.description, variant.description, NUMBEROF(mcc_variant.description));
+		ustrnzcpy(mcc_variant.name, variant.name, NUMBEROF(mcc_variant.name));
 		memcpy(mcc_variant.sub.data, fileshare_metadata, sizeof(mcc_variant.sub.data));
-		global_preferences_set_last_used_custom_game_variant((s_game_variant const *)variant_copy, (s_mcc_game_variant const *)&mcc_variant);
+		global_preferences_set_last_used_custom_game_variant((s_game_variant const *)&variant, (s_mcc_game_variant const *)&mcc_variant);
 		user_interface_set_desired_multiplayer_mode(2);
 	}
 
-	shell_unknown_1800c15b0(NULL);
+	main_game_configure_map_memory(NULL);
 	if (launch->flags & FLAG(3))
 	{
 		if (launch->required_peer_count <= 1)

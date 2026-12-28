@@ -1397,12 +1397,12 @@ void fog_build_adjust_patchy_fog_parameters(s_render_fog *result)
 
 	if (result->patchy_fog_definition_index != NONE && result->patchy_max_density > 0.0001f && result->patchy_max_distance > 0.0001f)
 	{
-		result->patchy_color0.red = PIN(result->patchy_color0.red, 0.0f, 1.0f);
-		result->patchy_color0.green = PIN(result->patchy_color0.green, 0.0f, 1.0f);
-		result->patchy_color0.blue = PIN(result->patchy_color0.blue, 0.0f, 1.0f);
-		result->patchy_color1.red = PIN(result->patchy_color1.red, 0.0f, 1.0f);
-		result->patchy_color1.green = PIN(result->patchy_color1.green, 0.0f, 1.0f);
-		result->patchy_color1.blue = PIN(result->patchy_color1.blue, 0.0f, 1.0f);
+		(&result->patchy_color0.red)[0] = PIN((&result->patchy_color0.red)[0], 0.0f, 1.0f);
+		(&result->patchy_color0.red)[1] = PIN((&result->patchy_color0.red)[1], 0.0f, 1.0f);
+		(&result->patchy_color0.red)[2] = PIN((&result->patchy_color0.red)[2], 0.0f, 1.0f);
+		(&result->patchy_color1.red)[0] = PIN((&result->patchy_color1.red)[0], 0.0f, 1.0f);
+		(&result->patchy_color1.red)[1] = PIN((&result->patchy_color1.red)[1], 0.0f, 1.0f);
+		(&result->patchy_color1.red)[2] = PIN((&result->patchy_color1.red)[2], 0.0f, 1.0f);
 		result->patchy_min_density = PIN(result->patchy_min_density, 0.0f, 1.0f);
 		result->patchy_max_density = PIN(result->patchy_max_density, result->patchy_min_density, 1.0f);
 		result->patchy_max_distance = MAX(result->patchy_min_distance + 0.0001f, result->patchy_max_distance);
