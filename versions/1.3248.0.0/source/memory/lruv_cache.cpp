@@ -1085,6 +1085,13 @@ void lruv_render_page_usage(s_lruv_cache *cache, char const *header, lruv_page_u
 	long page_count = MIN(lruv_get_page_count(cache), k_max_page_count);
 	unsigned char page_info[k_max_page_count];
 	long const row_width = render.camera.window_bounds.x1 - render.camera.window_bounds.x0;
+	bool const render_extra_row = false;
+
+	/* The compiler removes this. That the original has another use of the callback, switched off, only shows in its stack frame. */
+	if (render_extra_row)
+	{
+		callback(row_count, 0);
+	}
 
 	if (header)
 	{
@@ -1126,7 +1133,8 @@ void lruv_render_page_usage(s_lruv_cache *cache, char const *header, lruv_page_u
 			{
 				real_argb_color color_argb;
 				long x = render.camera.window_bounds.x0 + page_index % row_width;
-				long y = render.camera.window_bounds.y0 + y_start + 10 * (page_index / row_width * row_count + row);
+				long line = page_index / row_width * row_count + row;
+				long y = render.camera.window_bounds.y0 + y_start + 10 * line;
 				point2d line_point[2];
 
 				line_point[0].x = x;
