@@ -58,6 +58,14 @@ static bool generate_idle_vector(long actor_index, bool generate_minor_axis, boo
 static long idle_time_get(long actor_index, bool major, bool aiming);
 static bool allow_idle_looking(long actor_index, bool aiming);
 
+/* ---------- inline */
+
+/* the overload of <cmath>: its noexcept counts, valid_idle_vector is compiled differently without it */
+inline real fabs(real x) noexcept
+{
+	return (real)fabs((double)x);
+}
+
 /* ---------- code */
 
 real arccosine(real x);
@@ -951,7 +959,11 @@ bool valid_idle_vector(
 	actor_datum *actor = actor_get(actor_index);
 	character_look_properties *look_properties = character_definition_look_properties_get(actor->meta.character_definition_index);
 
-	if (!actor->control.free_facing_vector && look_properties != NULL)
+	if (actor->control.free_facing_vector)
+	{
+		result = true;
+	}
+	else if (look_properties != NULL)
 	{
 		real_vector3d direction_vector;
 
@@ -979,22 +991,22 @@ bool valid_idle_vector(
 
 				if (aiming)
 				{
-					if ((real)fabs(yaw) > look_properties->maximum_aiming_deviation.yaw + 0.01)
+					if (fabs(yaw) > look_properties->maximum_aiming_deviation.yaw + 0.01)
 					{
 						result = false;
 					}
-					else if ((real)fabs(pitch) > look_properties->maximum_aiming_deviation.pitch + 0.01)
+					else if (fabs(pitch) > look_properties->maximum_aiming_deviation.pitch + 0.01)
 					{
 						result = false;
 					}
 				}
 				else
 				{
-					if ((real)fabs(yaw) > look_properties->maximum_looking_deviation.yaw + 0.01)
+					if (fabs(yaw) > look_properties->maximum_looking_deviation.yaw + 0.01)
 					{
 						result = false;
 					}
-					else if ((real)fabs(pitch) > look_properties->maximum_looking_deviation.pitch + 0.01)
+					else if (fabs(pitch) > look_properties->maximum_looking_deviation.pitch + 0.01)
 					{
 						result = false;
 					}
@@ -1322,7 +1334,7 @@ void actor_look_update(
 					real angle = signed_angle_between_vectors2d(&facing_vector2d, &aiming_vector2d);
 					bool face_left = angle > 0.0f;
 
-					if (face_left != facing_left && (real)fabs(angle) > k_degrees_to_radians * 20.0f)
+					if (face_left != facing_left && fabs(angle) > k_degrees_to_radians * 20.0f)
 					{
 						unit_action_request request;
 
