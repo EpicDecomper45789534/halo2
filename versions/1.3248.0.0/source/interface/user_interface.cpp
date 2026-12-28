@@ -235,6 +235,7 @@ void user_interface_globals_set_focused_widget(e_user_interface_focus focus, e_u
 void user_interface_handle_online_logon_result(e_online_logon_result result, bool changing_logon_users);
 void user_interface_dispose_screen_internal(c_screen_widget *screen);
 void user_interface_initialize_for_new_map();
+bool interface_can_pause_game(void);
 static void check_for_unpause_game();
 static void unhandled_event_solo(s_event_record *event);
 static void unhandled_event_multiplayer(s_event_record *event);
@@ -689,7 +690,7 @@ static void check_for_unpause_game()
 	{
 		scenario *global_scenario = global_scenario_try_and_get();
 
-		if (global_scenario != NULL && global_scenario->type == 0 && (!game_is_cooperative() || !game_is_networked()))
+		if (global_scenario != NULL && global_scenario->type == 0 && interface_can_pause_game())
 		{
 			game_time_set_paused(true);
 			sound_pause(_sound_pause_state_pausing);

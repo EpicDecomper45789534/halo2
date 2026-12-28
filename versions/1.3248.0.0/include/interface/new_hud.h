@@ -198,6 +198,14 @@ struct s_new_hud_global_shader_data
 	real user_alpha[k_number_of_users];
 };
 
+/* where the program that hosts the game wants an element of the hud; the names are ours */
+struct s_new_hud_anchor_override
+{
+	long anchor;
+	real scale;
+	real_point2d offset;
+};
+
 /* ---------- prototypes */
 
 void hud_tick_shield(long player_index, real amount);
@@ -214,7 +222,10 @@ void new_hud_initialize_for_new_map(void);
 void new_hud_dispose_from_old_map(void);
 void new_hud_update(void);
 void new_hud_draw_screen(void);
-void new_hud_get_anchor_position(long anchor, real_point2d *position);
+void new_hud_get_anchor_position(long anchor, real_point2d *position, bool ignore_crosshair_offset = false);
+void new_hud_get_anchor_position_ex(long anchor, long element_index, real_point2d *position, bool ignore_crosshair_offset);
+bool new_hud_get_anchor_override(long anchor, s_new_hud_anchor_override *out_override);
+bool new_hud_get_anchor_override_ex(long element_index, s_new_hud_anchor_override *out_override);
 void set_global_hud_quantity(long quantity);
 long new_hud_get_current_user_size(long anchor);
 s_new_hud_persistent_user_state *new_hud_get_persistent_user_state(long user_index);
