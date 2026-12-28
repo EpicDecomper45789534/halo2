@@ -1002,7 +1002,11 @@ void ai_dialogue_started(long unit_index, short priority, short vocalization_ind
 					}
 					/* fall through */
 				case _dialogue_animation_cheer:
+					actor_impulse_submit(unit->unit.actor_index, g_dialogue_animation_names[vocalization->animation_impulse], NULL);
+					break;
 				case _dialogue_animation_hold:
+					actor_impulse_submit(unit->unit.actor_index, g_dialogue_animation_names[vocalization->animation_impulse], NULL);
+					break;
 				case _dialogue_animation_fallback:
 					actor_impulse_submit(unit->unit.actor_index, g_dialogue_animation_names[vocalization->animation_impulse], NULL);
 					break;
