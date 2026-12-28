@@ -614,19 +614,24 @@ bool new_hud_get_widget_placement(long widget_index, s_new_hud_widget_placement 
 	return valid;
 }
 
-bool new_hud_get_anchor_placement(long anchor, s_new_hud_widget_placement *out_placement)
+/* the name is ours: the original has it only expanded in the two functions below */
+static inline long new_hud_anchor_get_widget_index(long anchor)
 {
 	long const anchor_widgets[k_new_hud_anchor_count] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
 
-	return new_hud_get_widget_placement(anchor_widgets[anchor], out_placement);
+	return anchor_widgets[anchor];
+}
+
+bool new_hud_get_anchor_placement(long anchor, s_new_hud_widget_placement *out_placement)
+{
+	return new_hud_get_widget_placement(new_hud_anchor_get_widget_index(anchor), out_placement);
 }
 
 void new_hud_get_anchor_position_ex(long anchor, long widget_index, real_point2d *position, bool ignore_crosshair_offset)
 {
 	if (widget_index == 0)
 	{
-		long const anchor_widgets[k_new_hud_anchor_count] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
-		widget_index = anchor_widgets[anchor];
+		widget_index = new_hud_anchor_get_widget_index(anchor);
 	}
 
 	s_new_hud_widget_placement placement;
