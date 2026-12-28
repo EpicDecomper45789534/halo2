@@ -32,6 +32,7 @@
 #include "saved_games/game_variant.h"
 #include "scenario/scenario.h"
 #include "shell/shell.h"
+#include "shell/std_string.h"
 #include "sound/sound_cache_file_definitions.h"
 #include "sound/sound_definitions.h"
 #include "sound/sound_classes.h"
@@ -61,8 +62,6 @@
 
 struct FILE;
 typedef int errno_t;
-extern "C" __declspec(dllimport) __declspec(noreturn) void _invalid_parameter_noinfo_noreturn(void);
-void operator delete(void *ptr, unsigned __int64 size) noexcept;
 extern "C" char *strchr(char const *str, int ch);
 extern "C" char *strstr(char const *str, char const *sub);
 inline char *strstr(char *str, char const *sub)
@@ -208,53 +207,6 @@ inline s_main_game_launch_state &main_game_launch_state()
 {
 	return *reinterpret_cast<s_main_game_launch_state *>(&main_game_globals);
 }
-
-struct s_std_string
-{
-	union
-	{
-		char buf[16];
-		char *ptr;
-	};
-	unsigned __int64 size;
-	unsigned __int64 capacity;
-
-	s_std_string(void)
-		: size(0)
-		, capacity(15)
-	{
-		buf[0] = '\0';
-	}
-
-	~s_std_string(void)
-	{
-		if (capacity >= 16)
-		{
-			unsigned __int64 bytes = capacity + 1;
-			void *p = ptr;
-			if (bytes >= 0x1000)
-			{
-				bytes += 0x27;
-				unsigned __int64 ptr_container = ((unsigned __int64 *)p)[-1];
-				unsigned __int64 back_shift = (unsigned __int64)p - ptr_container;
-				if (back_shift < 8 || back_shift > 0x27)
-				{
-					_invalid_parameter_noinfo_noreturn();
-				}
-				p = (void *)ptr_container;
-			}
-			::operator delete(p, bytes);
-		}
-		size = 0;
-		capacity = 15;
-		buf[0] = '\0';
-	}
-
-	char const *c_str(void) const
-	{
-		return capacity >= 16 ? ptr : buf;
-	}
-};
 
 struct s_map_memory_configuration_procs
 {
@@ -591,16 +543,9 @@ bool network_webstats_submit_campaign_level_complete_results(game_options const 
 s_halo_guid levels_get_campaign_next_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
 char const *levels_get_path(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
 bool network_squad_session_set_coop_game_options(s_halo_guid const &campaign_id, s_halo_guid const &next_map_id, wchar_t const *scenario_path, game_player_options const *players);
-struct s_mcc_guid_str
+static inline s_std_string map_id_to_string(s_halo_guid const &map_id)
 {
-	unsigned char data[16];
-
-	s_std_string to_string(void) const;
-};
-
-static inline s_std_string mcc_map_id_to_string(s_halo_guid const *map_id)
-{
-	return reinterpret_cast<s_mcc_guid_str const *>(map_id)->to_string();
+	return map_id.to_string();
 }
 long legacy_map_id_from_guid(s_halo_guid const &map_id);
 
@@ -706,6 +651,30 @@ static inline void *tag_block_get_data_inline(tag_block const *block)
 		match_assert(TAG_GROUP_ACCESS_H, 255, absolute_address <= g_tags_working_set.base_address + g_tags_working_set.size);
 		return absolute_address;
 	}
+}
+
+/* the last eight bytes of an identifier, joined in two halves */
+static inline unsigned __int64 map_id_get_tail(s_halo_guid const &map_id)
+{
+	unsigned __int64 high = 0;
+	high = (high << 8) | map_id.data4[0];
+	high = (high << 8) | map_id.data4[1];
+	high = (high << 8) | map_id.data4[2];
+	high = (high << 8) | map_id.data4[3];
+	high = high << 32;
+
+	unsigned __int64 low = 0;
+	low = (low << 8) | map_id.data4[4];
+	low = (low << 8) | map_id.data4[5];
+	low = (low << 8) | map_id.data4[6];
+	low = (low << 8) | map_id.data4[7];
+
+	return low | high;
+}
+
+static inline bool map_id_is_built_in(s_halo_guid const &map_id)
+{
+	return map_id.data3 == 0x8888 && map_id_get_tail(map_id) == 0;
 }
 
 /* ---------- constructors & methods */
@@ -1341,13 +1310,14 @@ void main_game_notify_level_complete(void)
 	}
 }
 
+#pragma strict_gs_check(push, on)
 bool main_game_goto_next_level(void)
 {
+	bool changed = false;
 	s_mcc_game_options options;
 	s_halo_guid next_campaign_map_id = k_empty_map_id;
 	wchar_t next_campaign_scenario_path_wide[256];
 	next_campaign_scenario_path_wide[0] = L'\0';
-	bool changed = false;
 
 	memcpy(&options, game_options_get(), sizeof(options));
 
@@ -1390,7 +1360,7 @@ bool main_game_goto_next_level(void)
 				static c_network_event event;
 				if (event.query(_network_event_level_message))
 				{
-					event.generate("main_game_goto_next_level: external map id: %s", mcc_map_id_to_string(&external_map_id).c_str());
+					event.generate("main_game_goto_next_level: external map id: %s", map_id_to_string(external_map_id).c_str());
 				}
 			}
 		}
@@ -1398,7 +1368,7 @@ bool main_game_goto_next_level(void)
 		if (next_campaign_map_id.IsNotNull())
 		{
 			char const *scenario_file = NULL;
-			if (next_campaign_map_id.is_built_in_map_id())
+			if (map_id_is_built_in(next_campaign_map_id))
 			{
 				s_campaign_runtime_level_definition const *level_data = levels_get_runtime_campaign_map((e_campaign_id)options.local_campaign_id, (e_map_id)legacy_map_id_from_guid(next_campaign_map_id));
 
@@ -1407,7 +1377,7 @@ bool main_game_goto_next_level(void)
 					scenario_file = level_data->scenario_file;
 				}
 			}
-			else if (!next_campaign_map_id.is_built_in_map_id())
+			else if (!map_id_is_built_in(next_campaign_map_id))
 			{
 				scenario_file = levels_get_path(options.campaign_id, next_campaign_map_id);
 			}
@@ -1419,9 +1389,9 @@ bool main_game_goto_next_level(void)
 			else
 			{
 				error(_error_silent, "### ERROR main_game_goto_next_level: unable to retrieve level data for next level (campaign %s map %s next-map %s)",
-					mcc_map_id_to_string(&options.campaign_id).c_str(),
-					mcc_map_id_to_string(&options.map_id).c_str(),
-					mcc_map_id_to_string(&next_campaign_map_id).c_str());
+					map_id_to_string(options.campaign_id).c_str(),
+					map_id_to_string(options.map_id).c_str(),
+					map_id_to_string(next_campaign_map_id).c_str());
 			}
 		}
 	}
@@ -1437,7 +1407,7 @@ bool main_game_goto_next_level(void)
 			static c_network_event event;
 			if (event.query(_network_event_level_message))
 			{
-				event.generate("h2a2: main_game_goto_next_level (%s:%S)", mcc_map_id_to_string(&options.map_id).c_str(), options.scenario_path);
+				event.generate("h2a2: main_game_goto_next_level (%s:%S)", map_id_to_string(options.map_id).c_str(), options.scenario_path);
 			}
 		}
 
@@ -1455,6 +1425,7 @@ bool main_game_goto_next_level(void)
 	return changed;
 }
 
+#pragma strict_gs_check(pop)
 void main_game_launch_menu(void)
 {
 	s_mcc_game_options options;
