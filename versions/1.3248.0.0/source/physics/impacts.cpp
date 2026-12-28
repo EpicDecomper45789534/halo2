@@ -1240,7 +1240,7 @@ void c_impact::update_looping_sound(s_sound_location *sound_source, real *scale)
 	{
 		object_marker marker;
 
-		if (object_get_markers_by_string_id(havok_component_a->get_object_index(), static_cast<string_id>(0x060005C9) /* bumper */, &marker, 1) == 1)
+		if (object_get_markers_by_string_id(havok_component_a->get_object_index(), _string_id_bumper, &marker, 1) == 1)
 		{
 			sound_source->position = marker.matrix.position;
 		}
@@ -1686,7 +1686,7 @@ void c_impact::update_effects(long impact_datum_index, long rigid_body_index_a, 
 		long impulse_effect_index_b = NONE;
 		s_effect_vector effect_vectors[1];
 
-		effect_vectors[0].name = static_cast<string_id>(0x06000239) /* impact */;
+		effect_vectors[0].name = _string_id_impact;
 		effect_vectors[0].position = *get_world_space_position();
 		effect_vectors[0].forward = *get_normal();
 
