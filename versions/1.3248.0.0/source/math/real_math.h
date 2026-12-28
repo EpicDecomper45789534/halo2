@@ -1036,9 +1036,9 @@ inline real_point3d *set_real_point3d(real_point3d *p, real x, real y, real z)
 
 inline real_vector3d *set_real_vector3d(real_vector3d *v, real i, real j, real k)
 {
-	v->n[0] = i;
-	v->n[1] = j;
-	v->n[2] = k;
+	v->i = i;
+	v->j = j;
+	v->k = k;
 	return v;
 }
 

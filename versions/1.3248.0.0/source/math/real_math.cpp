@@ -3502,11 +3502,7 @@ bool sphere_intersects_triangle3d(real_point3d const *center, real radius, real_
 	vector_from_points3d(p0, center, &v);
 	vector_from_points3d(p0, p1, &e0);
 	vector_from_points3d(p1, p2, &e1);
-	{
-		real_vector3d cross;
-		cross_product3d(&e0, &e1, &cross);
-		set_real_vector3d(&n, cross.i, cross.j, cross.k);
-	}
+	cross_product3d(&e0, &e1, &n);
 	vn = dot_product3d(&v, &n);
 
 	if (vn * vn > radius * radius * magnitude_squared3d(&n))
