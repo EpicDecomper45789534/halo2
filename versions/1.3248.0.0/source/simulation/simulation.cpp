@@ -1008,6 +1008,16 @@ void game_results_set_game_end_reason(long reason);
 void *shell_get_game_engine();
 void shell_set_restart_override(long reason, void *data);
 
+bool s3d_film_is_playback(void)
+{
+	return game_is_playback();
+}
+
+bool s3d_film_is_recording(void)
+{
+	return true;
+}
+
 void simulation_abort_immediate(e_simulation_abort_reason abort_reason)
 {
 	match_assert(THIS_FILE, 1710, abort_reason>=0&&abort_reason<k_simulation_abort_reason_count);

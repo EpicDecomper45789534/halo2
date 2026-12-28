@@ -621,3 +621,9 @@ void c_voice_engine::update_local_player_properties()
 		}
 	}
 }
+
+/* nothing calls it; the name is ours */
+long voice_engine_unused0(void)
+{
+	return 0;
+}

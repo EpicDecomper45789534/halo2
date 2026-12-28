@@ -681,6 +681,8 @@ byte *blf_extract_verified_chunk(
 	return verified ? found_chunk_data : NULL;
 }
 
+template s_blf_chunk_end_of_file *c_blf_buffer_writer::append_chunk<s_blf_chunk_end_of_file>(void);
+
 c_blf_buffer_writer::c_blf_buffer_writer(
 	byte *buffer,
 	unsigned long buffer_bytes) :
@@ -695,8 +697,7 @@ void c_blf_buffer_writer::start_file(void)
 {
 	match_assert(THIS_FILE, 976, m_current_buffer_byte == 0);
 
-	new (&m_buffer[m_current_buffer_byte]) s_blf_chunk_start_of_file;
-	m_current_buffer_byte += sizeof(s_blf_chunk_start_of_file);
+	append_chunk<s_blf_chunk_start_of_file>();
 }
 
 long c_blf_buffer_writer::finish_file(void)

@@ -315,6 +315,16 @@ void network_initialize()
 	}
 }
 
+/* nothing calls it; the name is ours */
+void h2a2_network_restart_endpoints()
+{
+	if (g_network_link != NULL)
+	{
+		g_network_link->destroy_endpoints();
+		g_network_link->create_endpoints();
+	}
+}
+
 void network_dispose()
 {
 	if (network_globals.initialized)

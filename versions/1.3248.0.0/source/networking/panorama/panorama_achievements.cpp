@@ -53,6 +53,7 @@ void c_panorama_achievements::update(void)
 		XCloseHandle(m_enumerator);
 		m_enumerator = INVALID_HANDLE_VALUE;
 		m_op_pending = false;
+		update_replicated_achievements();
 	}
 }
 
@@ -116,6 +117,7 @@ void c_panorama_achievements::clear(void)
 	}
 
 	memset(m_achievements, 0, sizeof(m_achievements));
+	update_replicated_achievements();
 }
 
 bool c_panorama_achievements::enumeration_pending(void) const
@@ -135,4 +137,11 @@ bool c_panorama_achievements::achievement_earned(e_achievement achievement) cons
 	}
 
 	return false;
+}
+
+/* ---------- private code */
+
+/* only Vista tells the other players of the achievements */
+void c_panorama_achievements::update_replicated_achievements(void)
+{
 }

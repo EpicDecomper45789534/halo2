@@ -1844,6 +1844,90 @@
 # 180fe4a90 ?online_clan_remove by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
 # 180fe4aa0 ?online_clan_update by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
 # 180fe4ac0 ?online_continue_task by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4b40 ?online_gamepad_button_to_passcode_byte by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4b50 ?online_get_auto_logon_allowed by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4b60 ?online_get_friend_gamertag by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4b80 ?online_get_logged_in_player by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4b90 ?online_get_logged_on_users by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4ba0 ?online_get_logon_task_result by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4bb0 ?online_get_nat_type by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4bc0 ?online_get_new_logon_task by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4bd0 ?online_get_new_task by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4be0 ?online_get_online_user_by_gamertag by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4bf0 ?online_get_recommended_message_available by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4c50 ?online_logon_one_controller by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4c60 ?online_logon_players by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4c70 ?online_logon_task_active_without_error by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4c80 ?online_logon_task_in_progress by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4ca0 ?online_logout_one_controller by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4cb0 ?online_message_get_context by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4cc0 ?online_message_is_clan_recruit by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4cd0 ?online_message_is_friend_invite by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4ce0 ?online_message_is_game_invite by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4cf0 ?online_message_is_system by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d00 ?online_message_is_title_specific_custom by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d10 ?online_message_is_tournament_game_invite by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d20 ?online_message_is_tournament_reminder by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d30 ?online_message_summary_get_sender_gamertag by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d40 ?online_message_summary_get_sender_xuid by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d50 ?online_messages_received_from_team by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d60 ?online_messages_received_from_user by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d70 ?online_messages_received_from_user_includes_friend_invite by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d80 ?online_notification_retrieve by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4da0 ?online_player_stats_reset by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4db0 ?online_presence_add_group by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4dc0 ?online_presence_clear by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4dd0 ?online_presence_get_latest by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4de0 ?online_presence_submit_task by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4df0 ?online_presence_task_initialize by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e00 ?online_presence_title_id_is_same by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e10 ?online_received_message_attachment_download_succeeded by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e20 ?online_received_message_delete by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e30 ?online_received_message_download_attachment by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e40 ?online_received_message_get_details by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e70 ?online_received_messages_enumerate by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e80 ?online_respond_to_buddylist_invitation by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4e90 ?online_respond_to_friend_game_invitation by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4ea0 ?online_search_for_stored_game_invite by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4eb0 ?online_service_granted by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4ec0 ?online_session_create by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4ed0 ?online_session_create_complete by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4f50 ?online_session_dispose_has_genuine_failure by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4f60 ?online_session_find by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4f70 ?online_session_find_friends_game_session by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4f80 ?online_session_found by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4f90 ?online_session_search by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4fa0 ?online_session_update by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4fb0 ?online_session_update_complete by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4fc0 ?online_sessions_enumerate by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4fd0 ?online_set_mgs_title_friend_state_data by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4fe0 ?online_set_recommended_message_available by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4ff0 ?online_should_use_prerelease_settings by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5000 ?online_statsblock_retrieve by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5010 ?online_statsblock_retrieved by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5020 ?online_statsblock_set by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5030 ?online_statsblock_set_complete by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5040 ?online_stop_all_tasks by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5050 ?online_task_count_by_type_and_controller by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5100 ?online_task_find_by_type_and_controller by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5110 ?online_task_get by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5140 ?online_task_get_status by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5160 ?online_task_process_until_complete by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5170 ?online_task_recycle by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5180 ?online_task_set_for_auomtatic_disposal by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe51a0 ?online_task_type_to_string by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe51b0 ?online_transport_shutdown by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe51d0 ?online_update_player_status by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5220 ?online_user_feedback by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5230 ?online_user_get_clans by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5240 ?online_xuid_get_country by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5250 ?online_xuid_get_guest_account_number by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5270 ?online_xuid_nickname_banned by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5280 ?online_xuid_purchase_banned by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe5290 ?online_xuid_voice_banned by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe52a0 ?send_message by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe52b0 ?send_message_by_gamertag by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe52c0 ?set_type by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
 # 180fe5960 ?download_pending by place in panorama_favorites.cpp, the only copy of the code
 # 180fe5970 ?get_favorite_count by place in panorama_favorites.cpp, the only copy of the code
 # 180fe5d90 ?get_update_number by place between get_favorite and initialize of the same class
@@ -1853,6 +1937,8 @@
 # 180fe71e0 ?voice_unused0 by its place in voice.cpp between network_voice_get_data_size and voice_device_is_connected and by the Vista file
 # 180fe8360 ?bandwidth_profiler_enable by its place in the file and the variable it sets, the only copy of the code; the name is ours
 # 180fe9950 ??0simulation_player_update by simulation_build_player_updates at 180fea730
+# 180fe9da0 ?s3d_film_is_playback by its callers in s3d_film.cpp and its place in front of simulation_abort_immediate; the name is ours
+# 180fe9db0 ?s3d_film_is_recording by its callers in s3d_film.cpp and its place behind s3d_film_is_playback; the name is ours
 # 180ff0bc0 ?campaign_map_completed by place in panorama_user_history.cpp, the only copy of the code
 # 180ff0c40 ?set_campaign_map_completed by place in panorama_user_history.cpp, the only copy of the code
 # 180ff12f0 ?download_pending by place in panorama_user_history.cpp, the only copy of the code
@@ -1917,6 +2003,7 @@
 # 18105c860 ?dispose by caller panorama_dispose
 # 18105c870 ?initialize by caller panorama_initialize
 # 18105c8c0 ?enumeration_pending by place in panorama_achievements.cpp, the only copy of the code
+# 18105cc90 ?update_replicated_achievements by its place behind c_panorama_achievements::update in the order of the names
 # 18105d960 ?message_of_the_day_clear_ready_flag by g_message_of_the_day_interface and its place in the order of the names
 # 18105db00 ?dispose by caller panorama_dispose
 # 18105db10 ?download_pending by place in panorama_user_profile.cpp, the only copy of the code
@@ -1940,6 +2027,7 @@
 # 181067380 ?online_error_to_game_error_condition by the error number of Vista and its place in the order of the names
 # 181067660 ?initialize_session_manager by network_initialize and adjacent session manager methods
 # 18106d1b0 ?get_machine_index by caller 1810a57a0
+# 181079c90 ?voice_engine_unused0 by its place between c_voice_engine and c_voice_availability; the name is ours
 # 181079ca0 ??0c_voice_availability by static initializer at 18008a0d0 and adjacency to voice availability dispose at 181079cb0
 # 181079cb0 ?dispose by voice_dispose at 180fe7230
 # 18107b1d0 ??0c_player_voice_queue by c_voice_queue constructor at 18107b1e0
@@ -1988,6 +2076,7 @@
 # 1810e0b40 ?dispose by message registration
 # 1810e2bf0 ?enabled by position between initialize and text_chat_split_arguments
 # 1810e2da0 ?finish_passed_ballot by position after get_pending_custom_match, jumps to c_network_voting_manager finish_passed_ballot
+# 1810ebf10 ?error_level by the value of Vista's function and its place in the order of the names
 # 1810efe90 ?encode by message registration
 # 1810f7980 ?dispose by message registration
 # 1810f7cd0 ?get_bits_direct by the order of the names in the object: every file that uses c_static_flags keeps a copy
@@ -5668,9 +5757,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -17841,28 +17930,107 @@
 180fe4ad0    3 networking/online/online_pc.cpp ?online_dispose@@YAXXZ
 180fe4ae0    3 networking/online/online_pc.cpp ?online_enumerate_accounts@@YAJW4e_controller_index@@QEAU_XONLINE_USER@@@Z
 180fe4af0   79 networking/online/online_pc.cpp ?online_friend_is_playing_mgs_title@@YA_NPEBU_XONLINE_FRIEND@@PEAUs_halo_state_data@@@Z
+180fe4b40    3 networking/online/online_pc.cpp ?online_gamepad_button_to_passcode_byte@@YAEE@Z
+180fe4b50    3 networking/online/online_pc.cpp ?online_get_auto_logon_allowed@@YA_NXZ
+180fe4b60    3 networking/online/online_pc.cpp ?online_get_friend_gamertag@@YAPEBDPEBU_XONLINE_FRIEND@@@Z
 180fe4b70    6 networking/online/online_pc.cpp ?online_get_latest_hresult@@YAKPEAUs_online_task@@@Z
-180fe4be0    - f ?online_get_online_user_by_gamertag@@YA_NPEBDPEAU_XONLINE_USER@@@Z
+180fe4b80    3 networking/online/online_pc.cpp ?online_get_logged_in_player@@YA_NW4e_controller_index@@PEAU_XONLINE_USER@@@Z
+180fe4b90    3 networking/online/online_pc.cpp ?online_get_logged_on_users@@YAXQEAU_XONLINE_USER@@@Z
+180fe4ba0    6 networking/online/online_pc.cpp ?online_get_logon_task_result@@YA?AW4e_online_logon_result@@J@Z
+180fe4bb0    3 networking/online/online_pc.cpp ?online_get_nat_type@@YA?AW4e_online_nat_type@@XZ
+180fe4bc0    6 networking/online/online_pc.cpp ?online_get_new_logon_task@@YAJXZ
+180fe4bd0    6 networking/online/online_pc.cpp ?online_get_new_task@@YAJXZ
+180fe4be0    3 networking/online/online_pc.cpp ?online_get_online_user_by_gamertag@@YA_NPEBDPEAU_XONLINE_USER@@@Z
+180fe4bf0    3 networking/online/online_pc.cpp ?online_get_recommended_message_available@@YA_NXZ
 180fe4c00   26 networking/online/online_pc.cpp ?online_get_title_name_string@@YAXKPEA_WJ@Z
 180fe4c20    3 networking/online/online_pc.cpp ?online_initialize@@YAXXZ
 180fe4c30   18 networking/online/online_pc.cpp ?online_leaderboard_query_get_results@@YAXJGQEAU_XONLINE_STAT_USER@@GQEAUs_online_stat@@PEAGPEAK@Z
-180fe4c80    - f ?online_logon_task_in_progress@@YA_NPEAW4e_online_logon_result@@@Z
+180fe4c50    6 networking/online/online_pc.cpp ?online_logon_one_controller@@YAJW4e_controller_index@@PEAU_XONLINE_USER@@@Z
+180fe4c60    6 networking/online/online_pc.cpp ?online_logon_players@@YAJQEAU_XONLINE_USER@@@Z
+180fe4c70    3 networking/online/online_pc.cpp ?online_logon_task_active_without_error@@YA_NXZ
+180fe4c80   14 networking/online/online_pc.cpp ?online_logon_task_in_progress@@YA_NPEAW4e_online_logon_result@@@Z
 180fe4c90    3 networking/online/online_pc.cpp ?online_logout@@YAXXZ
+180fe4ca0    6 networking/online/online_pc.cpp ?online_logout_one_controller@@YAJW4e_controller_index@@@Z
+180fe4cb0    3 networking/online/online_pc.cpp ?online_message_get_context@@YA_KPEBUs_message_summary@@@Z
+180fe4cc0    3 networking/online/online_pc.cpp ?online_message_is_clan_recruit@@YA_NPEBUs_message_summary@@@Z
+180fe4cd0    3 networking/online/online_pc.cpp ?online_message_is_friend_invite@@YA_NPEBUs_message_summary@@@Z
+180fe4ce0    3 networking/online/online_pc.cpp ?online_message_is_game_invite@@YA_NPEBUs_message_summary@@@Z
+180fe4cf0    3 networking/online/online_pc.cpp ?online_message_is_system@@YA_NPEBUs_message_summary@@@Z
+180fe4d00    3 networking/online/online_pc.cpp ?online_message_is_title_specific_custom@@YA_NPEBUs_message_summary@@@Z
+180fe4d10    3 networking/online/online_pc.cpp ?online_message_is_tournament_game_invite@@YA_NPEBUs_message_summary@@@Z
+180fe4d20    3 networking/online/online_pc.cpp ?online_message_is_tournament_reminder@@YA_NPEBUs_message_summary@@@Z
+180fe4d30    8 networking/online/online_pc.cpp ?online_message_summary_get_sender_gamertag@@YAPEBDPEBUs_message_summary@@@Z
+180fe4d40    3 networking/online/online_pc.cpp ?online_message_summary_get_sender_xuid@@YAPEBUs_xuid@@PEBUs_message_summary@@@Z
+180fe4d50    3 networking/online/online_pc.cpp ?online_messages_received_from_team@@YA_NW4e_controller_index@@PEBUs_xuid@@@Z
+180fe4d60    3 networking/online/online_pc.cpp ?online_messages_received_from_user@@YA_NW4e_controller_index@@PEBUs_xuid@@W4e_player_selection_type@@@Z
+180fe4d70    3 networking/online/online_pc.cpp ?online_messages_received_from_user_includes_friend_invite@@YA_NW4e_controller_index@@PEBUs_xuid@@@Z
+180fe4d80    3 networking/online/online_pc.cpp ?online_notification_retrieve@@YA_NW4e_controller_index@@PEAUs_online_notification@@@Z
 180fe4d90    - f ?main_unknown_180fe4d90@@YAXXZ
+180fe4da0    3 networking/online/online_pc.cpp ?online_player_stats_reset@@YA_NPEBUs_player_identifier@@PEBUs_leaderboard_identifier@@@Z
+180fe4db0    3 networking/online/online_pc.cpp ?online_presence_add_group@@YAXJKKPEBUs_xuid@@@Z
+180fe4dc0    3 networking/online/online_pc.cpp ?online_presence_clear@@YAXJ@Z
+180fe4dd0    3 networking/online/online_pc.cpp ?online_presence_get_latest@@YAXJKKQEAUs_online_user_presence@@@Z
+180fe4de0    3 networking/online/online_pc.cpp ?online_presence_submit_task@@YAXJ@Z
+180fe4df0    6 networking/online/online_pc.cpp ?online_presence_task_initialize@@YAJW4e_controller_index@@@Z
+180fe4e00    3 networking/online/online_pc.cpp ?online_presence_title_id_is_same@@YA_NK@Z
+180fe4e10    3 networking/online/online_pc.cpp ?online_received_message_attachment_download_succeeded@@YA_NJPEAPEAXPEAK1@Z
+180fe4e20    3 networking/online/online_pc.cpp ?online_received_message_delete@@YAXW4e_controller_index@@K_N@Z
+180fe4e30    6 networking/online/online_pc.cpp ?online_received_message_download_attachment@@YAJJW4e_online_message_property_type@@PEAXK@Z
+180fe4e40    6 networking/online/online_pc.cpp ?online_received_message_get_details@@YAJW4e_controller_index@@PEBUs_message_summary@@@Z
 180fe4e50   22 networking/online/online_pc.cpp ?online_received_message_retrieve_property@@YA_NJW4e_online_message_property_type@@PEAXKPEA_NPEAK@Z
+180fe4e70    3 networking/online/online_pc.cpp ?online_received_messages_enumerate@@YAXW4e_controller_index@@PEAUs_message_summary@@PEAJ@Z
+180fe4e80    3 networking/online/online_pc.cpp ?online_respond_to_buddylist_invitation@@YAXW4e_controller_index@@PEBU_XONLINE_FRIEND@@W4e_invitation_response@@@Z
+180fe4e90    3 networking/online/online_pc.cpp ?online_respond_to_friend_game_invitation@@YAXW4e_controller_index@@PEBU_XONLINE_FRIEND@@W4e_invitation_response@@@Z
+180fe4ea0    3 networking/online/online_pc.cpp ?online_search_for_stored_game_invite@@YA_NPEAU_XONLINE_ACCEPTED_GAMEINVITE@@@Z
+180fe4eb0    3 networking/online/online_pc.cpp ?online_service_granted@@YA_NK@Z
+180fe4ec0    6 networking/online/online_pc.cpp ?online_session_create@@YAJPEBUs_advertised_game_session@@@Z
+180fe4ed0    3 networking/online/online_pc.cpp ?online_session_create_complete@@YA_NJPEAUs_advertised_game_session@@@Z
 180fe4ee0  108 networking/online/online_pc.cpp ?online_session_dispose@@YAJPEBUs_advertised_game_session@@PEA_N@Z
+180fe4f50    3 networking/online/online_pc.cpp ?online_session_dispose_has_genuine_failure@@YA_NJ@Z
+180fe4f60    6 networking/online/online_pc.cpp ?online_session_find@@YAJPEBUs_transport_secure_identifier@@@Z
+180fe4f70    6 networking/online/online_pc.cpp ?online_session_find_friends_game_session@@YAJPEBU_XONLINE_FRIEND@@@Z
+180fe4f80    3 networking/online/online_pc.cpp ?online_session_found@@YA_NJPEAUs_advertised_game_session@@@Z
+180fe4f90    6 networking/online/online_pc.cpp ?online_session_search@@YAJPEBUs_query_parameters@@@Z
+180fe4fa0    6 networking/online/online_pc.cpp ?online_session_update@@YAJPEBUs_advertised_game_session@@@Z
+180fe4fb0    3 networking/online/online_pc.cpp ?online_session_update_complete@@YA_NJPEA_N@Z
+180fe4fc0    7 networking/online/online_pc.cpp ?online_sessions_enumerate@@YAXJQEAUs_advertised_game_session@@PEAG@Z
+180fe4fd0    3 networking/online/online_pc.cpp ?online_set_mgs_title_friend_state_data@@YAXPEAUs_halo_state_data_wire@@PEBUs_halo_state_data@@@Z
+180fe4fe0    3 networking/online/online_pc.cpp ?online_set_recommended_message_available@@YAX_N@Z
+180fe4ff0    3 networking/online/online_pc.cpp ?online_should_use_prerelease_settings@@YA_NXZ
+180fe5000    6 networking/online/online_pc.cpp ?online_statsblock_retrieve@@YAJQEAUs_online_stat_spec@@G@Z
+180fe5010    3 networking/online/online_pc.cpp ?online_statsblock_retrieved@@YA_NJQEAUs_online_stat_spec@@GPEAEG@Z
+180fe5020    6 networking/online/online_pc.cpp ?online_statsblock_set@@YAJQEAUs_online_stat_spec@@G@Z
+180fe5030    3 networking/online/online_pc.cpp ?online_statsblock_set_complete@@YA_NJQEAUs_online_stat_spec@@@Z
+180fe5040    3 networking/online/online_pc.cpp ?online_stop_all_tasks@@YAXXZ
+180fe5050    3 networking/online/online_pc.cpp ?online_task_count_by_type_and_controller@@YAJW4e_online_task_type@@W4e_controller_index@@@Z
 180fe5060  144 networking/online/online_pc.cpp ?online_task_display_active_tasks@@YAXXZ
 180fe50f0    3 networking/online/online_pc.cpp ?online_task_dispose@@YAXJ@Z
+180fe5100    6 networking/online/online_pc.cpp ?online_task_find_by_type_and_controller@@YAJW4e_online_task_type@@W4e_controller_index@@@Z
+180fe5110    3 networking/online/online_pc.cpp ?online_task_get@@YAPEAUs_online_task@@J@Z
 180fe5120    3 networking/online/online_pc.cpp ?online_task_get_primary_string_id@@YA?AW4string_id@@J@Z
 180fe5130    3 networking/online/online_pc.cpp ?online_task_get_secondary_string_id@@YA?AW4string_id@@J@Z
-180fe5140    - f ?online_task_get_status@@YA?AW4e_online_task_status@@J@Z
+180fe5140    6 networking/online/online_pc.cpp ?online_task_get_status@@YA?AW4e_online_task_status@@J@Z
 180fe5150    6 networking/online/online_pc.cpp ?online_task_get_type@@YA?AW4e_online_task_type@@J@Z
+180fe5160    3 networking/online/online_pc.cpp ?online_task_process_until_complete@@YAXJ@Z
+180fe5170    3 networking/online/online_pc.cpp ?online_task_recycle@@YAXJ@Z
+180fe5180    3 networking/online/online_pc.cpp ?online_task_set_for_auomtatic_disposal@@YAXJ@Z
 180fe5190    3 networking/online/online_pc.cpp ?online_task_try_and_get@@YAPEAUs_online_task@@J@Z
-180fe51b0    - f ?online_transport_shutdown@@YAXPEAX@Z
+180fe51a0    8 networking/online/online_pc.cpp ?online_task_type_to_string@@YAPEADW4e_online_task_type@@@Z
+180fe51b0    3 networking/online/online_pc.cpp ?online_transport_shutdown@@YAXPEAX@Z
 180fe51c0    3 networking/online/online_pc.cpp ?online_update@@YAXXZ
+180fe51d0    3 networking/online/online_pc.cpp ?online_update_player_status@@YAXW4e_controller_index@@PEBUs_transport_secure_identifier@@PEAUs_halo_state_data_wire@@K@Z
 180fe51e0   62 networking/online/online_pc.cpp ?online_get_controller_xuid@@YA_NW4e_controller_index@@PEA_K@Z
-180fe5250    - f ?online_xuid_get_guest_account_number@@YAFPEBUs_xuid@@@Z
+180fe5220    3 networking/online/online_pc.cpp ?online_user_feedback@@YAXW4e_controller_index@@PEBUs_xuid@@W4e_online_player_feedback@@@Z
+180fe5230    6 networking/online/online_pc.cpp ?online_user_get_clans@@YAJW4e_controller_index@@PEBUs_xuid@@@Z
+180fe5240    3 networking/online/online_pc.cpp ?online_xuid_get_country@@YA?AW4e_country_code@@PEBUs_xuid@@@Z
+180fe5250    3 networking/online/online_pc.cpp ?online_xuid_get_guest_account_number@@YAFPEBUs_xuid@@@Z
 180fe5260    3 networking/online/online_pc.cpp ?online_xuid_is_guest_account@@YA_NPEBUs_xuid@@@Z
+180fe5270    3 networking/online/online_pc.cpp ?online_xuid_nickname_banned@@YA_NPEBUs_xuid@@@Z
+180fe5280    3 networking/online/online_pc.cpp ?online_xuid_purchase_banned@@YA_NPEBUs_xuid@@@Z
+180fe5290    3 networking/online/online_pc.cpp ?online_xuid_voice_banned@@YA_NPEBUs_xuid@@@Z
+180fe52a0    6 networking/online/online_pc.cpp ?send_message@c_online_message_send@@QEAAJW4e_controller_index@@PEBUs_xuid@@J@Z
+180fe52b0    6 networking/online/online_pc.cpp ?send_message_by_gamertag@c_online_message_send@@QEAAJW4e_controller_index@@PEBD@Z
+180fe52c0    3 networking/online/online_pc.cpp ?set_type@c_online_message_send@@QEAAXW4e_online_message_type@@@Z
 180fe52d0  117 networking/panorama/panorama_favorites.cpp ??0c_panorama_favorites@@QEAA@XZ
 180fe5350  280 networking/panorama/panorama_favorites.cpp ?add_favorite@c_panorama_favorites@@QEAA_NPEB_K@Z
 180fe5470  322 networking/panorama/panorama_favorites.cpp ?cancel_download@c_panorama_favorites@@QEAA_NXZ
@@ -17970,6 +18138,8 @@
 180fe9bc0  240 simulation/simulation.cpp ?is_out_of_sync@c_simulation_world@@QEBA_NXZ
 180fe9cb0  102 simulation/simulation.cpp ?is_playback@c_simulation_world@@QEBA_NXZ
 180fe9d20  116 simulation/simulation_watcher.cpp ?runs_simulation@c_simulation_world@@QEBA_NXZ
+180fe9da0    5 simulation/simulation.cpp ?s3d_film_is_playback@@YA_NXZ
+180fe9db0    3 simulation/simulation.cpp ?s3d_film_is_recording@@YA_NXZ
 180fe9dc0  533 simulation/simulation.cpp ?simulation_abort_immediate@@YAXW4e_simulation_abort_reason@@@Z
 180fe9fe0   24 simulation/simulation.cpp ?simulation_aborted@@YA_NXZ
 180fea000  276 simulation/simulation.cpp ?simulation_add_view_to_world@@YAXJPEBUs_machine_identifier@@JPEBD@Z
@@ -18362,6 +18532,7 @@
 181007250  410 networking/network_configuration.cpp ?network_configuration_load_registry_transport_config@@YAXXZ
 1810073f0   50 networking/network_configuration.cpp ?network_configuration_ready@@YA_NXZ
 181007430  826 networking/network_configuration.cpp ?network_configuration_enumerate_adapters@@YAXXZ
+181007770  267 networking/network_configuration.cpp ?network_configuration_save_network_adapter@@YAXXZ
 181007880  301 networking/network_configuration.cpp ?network_configuration_select_adapter@@YAXJ@Z
 1810079b0   14 networking/network_configuration.cpp ?network_configuration_set_simulation_type@@YAXW4e_network_storage_item_simulation_type@@@Z
 1810079c0   68 networking/network_configuration.cpp ?network_configuration_start_download@@YA_NW4e_controller_index@@@Z
@@ -18804,6 +18975,7 @@
 181048f30  827 networking/delivery/network_link.cpp ?set_simulation_parameters@c_network_link@@QEAAXPEBUs_network_simulation_parameters@@@Z
 181049270   41 networking/delivery/network_link.cpp ?start_latency_spike@c_network_link@@QEAAXXZ
 1810492a0   41 networking/delivery/network_link.cpp ?start_loss_spike@c_network_link@@QEAAXXZ
+1810492d0   42 networking/network_globals.cpp ?h2a2_network_restart_endpoints@@YAXXZ
 181049300  139 networking/network_globals.cpp ?network_automation_observer_update@@YAXXZ
 181049390  717 networking/network_globals.cpp ?network_dispose@@YAXXZ
 181049660    7 networking/network_globals.cpp ?network_get_active_session_class@@YAJXZ
@@ -18872,6 +19044,8 @@
 18104e7a0  305 networking/transport/transport_security.cpp ?transport_security_startup@@YAXXZ
 18104e8e0    8 networking/transport/transport_security.cpp ?transport_unique_identifier_get@@YAPEBUs_transport_unique_identifier@@XZ
 18104e8f0  182 networking/transport/transport_security.cpp ?transport_unique_identifier_get_string@@YAPEBDPEBUs_transport_unique_identifier@@@Z
+18104e9b0   37 networking/tools/network_blf.cpp ??$append_chunk@Us_blf_chunk_end_of_file@@@c_blf_buffer_writer@@QEAAPEAUs_blf_chunk_end_of_file@@XZ
+18104e9e0   63 networking/tools/network_blf.cpp ??$append_chunk@Us_blf_chunk_start_of_file@@@c_blf_buffer_writer@@QEAAPEAUs_blf_chunk_start_of_file@@XZ
 18104ea20  103 networking/tools/network_blf.cpp ??0c_blf_buffer_writer@@QEAA@PEAEK@Z
 18104ea90   61 networking/tools/network_blf.cpp ??0s_blf_chunk_author@@QEAA@XZ
 18104ead0   35 networking/tools/network_blf.cpp ??0s_blf_chunk_compressed_data@@QEAA@XZ
@@ -19073,6 +19247,7 @@
 18105c8c0    8 networking/panorama/panorama_achievements.cpp ?enumeration_pending@c_panorama_achievements@@QEBA_NXZ
 18105c8d0  578 networking/panorama/panorama_achievements.cpp ?start_enumeration@c_panorama_achievements@@QEAAXXZ
 18105cb20  368 networking/panorama/panorama_achievements.cpp ?update@c_panorama_achievements@@QEAAXXZ
+18105cc90    3 networking/panorama/panorama_achievements.cpp ?update_replicated_achievements@c_panorama_achievements@@AEAAXXZ
 18105cca0 1331 networking/online/online_message_of_the_day.cpp ?message_of_the_day_build_local_file@@YA_NPEAVc_network_storage_item_interface@@@Z
 18105d1e0   77 networking/online/online_message_of_the_day.cpp ?message_of_the_day_set_default_callback@@YA_NPEAVc_network_storage_item_interface@@@Z
 18105d230    9 networking/online/online_message_of_the_day.cpp ??0s_single_match_faq_message@@QEAA@XZ
@@ -19379,6 +19554,7 @@
 181079360  323 networking/online/voice_engine.cpp ?unregister_all_talkers@c_voice_engine@@AEAAXXZ
 1810794b0    - f ?update@c_voice_engine@@QEAAXXZ
 181079aa0  172 networking/online/voice_engine.cpp ?update_lifecycle@c_voice_engine@@AEAAXXZ
+181079c90    3 networking/online/voice_engine.cpp ?voice_engine_unused0@@YAJXZ
 181079ca0    7 networking/online/voice_availability.cpp ??0c_voice_availability@@QEAA@XZ
 181079cb0    9 networking/online/voice_availability.cpp ?dispose@c_voice_availability@@QEAAXXZ
 181079cc0  175 networking/online/voice_availability.cpp ?get_outgoing_player_mask@c_voice_availability@@QEAAKXZ
@@ -20394,6 +20570,7 @@
 1810ebb40  243 networking/messages/network_message_type_collection.cpp ?encode_message_header@c_network_message_type_collection@@AEBAXPEAVc_bitstream@@JJ@Z
 1810ebc40   32 networking/messages/network_message_type_collection.cpp ?get_message_type_name@c_network_message_type_collection@@QEBAPEBDJ@Z
 1810ebc60  677 networking/messages/network_message_type_collection.cpp ?register_message_type@c_network_message_type_collection@@QEAAXJPEBDJJJP6AXPEAVc_bitstream@@JPEBX@ZP6A_N1JPEAX@ZP6A_NJ24@ZP6AXJ4@Z@Z
+1810ebf10    6 networking/transport/transport_endpoint_winsock.cpp ?error_level@@YA?AW4e_network_event_level@@J@Z
 1810ebf20  148 networking/transport/transport_endpoint_winsock.cpp ?get_platform_socket_option@@YAFF@Z
 1810ebfc0   27 networking/transport/transport_endpoint_winsock.cpp ?known_error_code@@YA_NJ@Z
 1810ebfe0 1007 networking/transport/transport_endpoint_winsock.cpp ?transport_endpoint_accept@@YAPEAUtransport_endpoint@@PEAU1@@Z
@@ -24277,14 +24454,14 @@
 1812b3a30    - f ?hkMoppUsingFloatAabbVirtualMachine_queryPlanesOptimized@@YAXPEAVhkMoppCode@@AEBUhkMoppPlanesQueryInput@@PEAV?$hkArray@I@@2@Z
 1812b3fb0    - f ?hkMoppUsingFloatAabbVirtualMachine_querySphere@@YAXPEAVhkMoppCode@@AEBUhkSphere@@PEAV?$hkArray@I@@2@Z
 1812b4070    - f ?hkMoppUsingFloatAabbVirtualMachine_querySphereOptimized@@YAXPEAVhkMoppCode@@AEBUhkSphere@@PEAV?$hkArray@I@@2@Z
-1812ca750    - f ?addCollisionListener@hkEntity@@QEAAXPEAVc_world_entity_listener@@@Z
 1812ca750    - f ?addCollisionListener@hkEntity@@QEAAXPEAVhkCollisionListener@@@Z
+1812ca750    - f ?addCollisionListener@hkEntity@@QEAAXPEAVc_world_entity_listener@@@Z
 1812ca7f0    - f ?addEntityActivationListener@hkEntity@@QEAAXPEAVhkEntityActivationListener@@@Z
 1812ca8e0    - f ?activate@hkEntity@@QEAAXXZ
 1812ca920    - f ?forceDeactivate@hkEntity@@QEAAXXZ
 1812ca990    - f ?isActive@hkEntity@@QEBA?AVhkBool@@XZ
-1812ca9b0    - f ?removeCollisionListener@hkEntity@@QEAAXPEAVc_world_entity_listener@@@Z
 1812ca9b0    - f ?removeCollisionListener@hkEntity@@QEAAXPEAVhkCollisionListener@@@Z
+1812ca9b0    - f ?removeCollisionListener@hkEntity@@QEAAXPEAVc_world_entity_listener@@@Z
 1812caa60    - f ?removeEntityActivationListener@hkEntity@@QEAAXPEAVhkEntityActivationListener@@@Z
 1812cad20    - f ??0hkRigidBodyCinfo@@QEAA@XZ
 1812cadf0    - f ??0hkRigidBody@@QEAA@AEBVhkRigidBodyCinfo@@@Z
@@ -24304,8 +24481,8 @@
 1812d03e0    - f ?enableBackstepping@s_havok_world_extended@@QEAAXVhkBool@@@Z
 1812d0a10    - f ?getFixedRigidBody@hkWorld@@QEAAPEAVhkRigidBody@@XZ
 1812d0a10    - f ?getFixedRigidBody@s_havok_world_extended@@QEAAPEAVhkRigidBody@@XZ
-1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d0ab0    - f ?getPairwiseBackstepFilter@s_havok_world_extended@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
+1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d2e40    - f ?removeConstraint@hkWorld@@QEAA?AVhkBool@@PEAVhkConstraint@@@Z
 1812d2f50    - f ?removeEntity@hkWorld@@QEAA?AVhkBool@@PEAVhkEntity@@@Z
 1812d35e0    - f ?removeIslandActivationListener@s_havok_world_extended@@QEAAXPEAVhkIslandActivationListener@@@Z

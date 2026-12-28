@@ -38,7 +38,7 @@ static void network_configuration_initialize_simulation_entity_creation_constant
 static void network_configuration_initialize_simulation_entity_update_constants(void);
 static void network_configuration_initialize_observer_constants(void);
 void network_configuration_load_registry_transport_config(void);
-static void network_configuration_save_network_adapter(void);
+void network_configuration_save_network_adapter(void);
 void network_configuration_load_network_adapter(void);
 static bool network_adapter_is_usable(IP_ADAPTER_ADDRESSES const *addresses);
 static bool network_adapter_is_known(IP_ADAPTER_ADDRESSES const *addresses);
@@ -1609,7 +1609,7 @@ char const *network_configuration_get_adapter_name(long adapter_index)
 	return name;
 }
 
-static void network_configuration_save_network_adapter(void)
+void network_configuration_save_network_adapter(void)
 {
 	HKEY key = NULL;
 	LONG result = RegCreateKeyExA(HKEY_CURRENT_USER, k_registry_key_name, 0, NULL, 0, KEY_WRITE, NULL, &key, NULL);
