@@ -599,6 +599,11 @@
 # 180ddbad0 ?0FourVectors by physics_model_fixup, which constructs the polyhedron vertices with it
 # 180ddc4c0 ?3s_hk_shape_base by the cleanup funclets of the placement new of character_physics_definition_fixup (dtor 0, 2, 3)
 # 180ddc4d0 ?3hkTransformShape by the cleanup funclets of the placement new of character_physics_definition_fixup (dtor 1, 4)
+# 180ddced0 ?_GhkBvTreeShape by slot 0 of the virtual table of the class
+# 180ddcff0 ?_GhkConvexShape by slot 0 of the virtual table of the class
+# 180ddd2b0 ?_GhkPhantomCallbackShape by slot 0 of the virtual table of the class
+# 180ddd350 ?_GhkSphereRepShape by slot 0 of the virtual table of the class
+# 180ddd3f0 ?_GhkSphereShape by slot 0 of the virtual table of the class
 # 180ddd7b0 ?get_constraint_type by build_constraints at 180d896f1 and object_find_constraint_connected_regions at 1811ca702
 # 180ddd7c0 ?get_constraint_type_index by build_constraints at 180d896e5 and object_find_constraint_connected_regions at 1811ca6f5
 # 180ddd7d0 ?get_physics_model_constraint_reference by the order of the names between get_constraint_type_index and get_tag_block
@@ -5852,9 +5857,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -10008,7 +10013,7 @@
 180ddbad0    4 physics/physics_model_definitions.cpp ??0FourVectors@hkConvexVerticesShape@@QEAA@XZ
 180ddbae0   39 physics/physics_model_definitions.cpp ??0c_physics_model_constraint_bodies_iterator@@QEAA@J@Z
 180ddbb10   26 physics/physics_model_definitions.cpp ??0c_physics_model_constraint_bodies_iterator@@QEAA@PEAUs_physics_model_definition@@@Z
-180ddbb30    - f ??1s_rotated_vertices_base@hkConvexVerticesShape@@QEAA@XZ
+180ddbb30   63 physics/physics_model_definitions.cpp ??1s_rotated_vertices_base@hkConvexVerticesShape@@QEAA@XZ
 180ddbb70  147 physics/physics_model_definitions.cpp ??1c_box_shape@@UEAA@XZ
 180ddbc10  147 physics/physics_model_definitions.cpp ??1c_capsule_shape@@UEAA@XZ
 180ddbcb0  113 physics/physics_model_definitions.cpp ??1c_convex_vertices_shape@@UEAA@XZ
@@ -10019,9 +10024,10 @@
 180ddbf70  113 physics/physics_model_definitions.cpp ??1c_transform_shape@@UEAA@XZ
 180ddbff0  147 physics/physics_model_definitions.cpp ??1c_triangle_shape@@UEAA@XZ
 180ddc090   76 physics/physics_model_definitions.cpp ??1hkBoxShape@@UEAA@XZ
-180ddc0e0    - f ??1hkBvShape@@UEAA@XZ
+180ddc0e0  191 physics/physics_model_definitions.cpp ??1hkBvShape@@UEAA@XZ
+180ddc1a0  140 physics/physics_model_definitions.cpp ??1hkBvTreeShape@@UEAA@XZ
 180ddc230   76 physics/physics_model_definitions.cpp ??1hkConvexShape@@UEAA@XZ
-180ddc280    - f ??1hkConvexVerticesShape@@UEAA@XZ
+180ddc280  167 physics/physics_model_definitions.cpp ??1hkConvexVerticesShape@@UEAA@XZ
 180ddc330   76 physics/physics_model_definitions.cpp ??1hkMultiSphereShape@@UEAA@XZ
 180ddc380   76 physics/physics_model_definitions.cpp ??1hkPhantomCallbackShape@@UEAA@XZ
 180ddc3d0   76 physics/physics_model_definitions.cpp ??1hkSphereRepShape@@UEAA@XZ
@@ -10041,12 +10047,20 @@
 180ddcb10  230 physics/physics_model_definitions.cpp ??_Gc_sphere_shape@@UEAAPEAXI@Z
 180ddcc00  186 physics/physics_model_definitions.cpp ??_Gc_transform_shape@@UEAAPEAXI@Z
 180ddccc0  230 physics/physics_model_definitions.cpp ??_Gc_triangle_shape@@UEAAPEAXI@Z
+180ddcdb0  159 physics/physics_model_definitions.cpp ??_GhkBoxShape@@UEAAPEAXI@Z
 180ddce50  113 physics/physics_model_definitions.cpp ??_GhkBvShape@@UEAAPEAXI@Z
+180ddced0  113 physics/physics_model_definitions.cpp ??_GhkBvTreeShape@@UEAAPEAXI@Z
+180ddcf50  159 physics/physics_model_definitions.cpp ??_GhkCapsuleShape@@UEAAPEAXI@Z
+180ddcff0  159 physics/physics_model_definitions.cpp ??_GhkConvexShape@@UEAAPEAXI@Z
 180ddd090  113 physics/physics_model_definitions.cpp ??_GhkConvexVerticesShape@@UEAAPEAXI@Z
 180ddd110  113 physics/physics_model_definitions.cpp ??_GhkListShape@@UEAAPEAXI@Z
 180ddd190  113 physics/physics_model_definitions.cpp ??_GhkMoppBvTreeShape@@UEAAPEAXI@Z
 180ddd210  159 physics/physics_model_definitions.cpp ??_GhkMultiSphereShape@@UEAAPEAXI@Z
+180ddd2b0  159 physics/physics_model_definitions.cpp ??_GhkPhantomCallbackShape@@UEAAPEAXI@Z
+180ddd350  159 physics/physics_model_definitions.cpp ??_GhkSphereRepShape@@UEAAPEAXI@Z
+180ddd3f0  159 physics/physics_model_definitions.cpp ??_GhkSphereShape@@UEAAPEAXI@Z
 180ddd490  112 physics/physics_model_definitions.cpp ??_GhkTransformShape@@UEAAPEAXI@Z
+180ddd500  159 physics/physics_model_definitions.cpp ??_GhkTriangleShape@@UEAAPEAXI@Z
 180ddd5a0  212 physics/physics_model_definitions.cpp ?assert_valid@s_shape_reference@@QEAAXXZ
 180ddd680  282 physics/physics_model_definitions.cpp ?get@c_physics_model_constraint_bodies_iterator@@QEAAPEAUs_physics_model_constraint_bodies@@XZ
 180ddd7b0    5 physics/physics_model_definitions.cpp ?get_constraint_type@c_physics_model_constraint_bodies_iterator@@QEBA?AW4e_physics_model_constraint_type@@XZ
@@ -25216,18 +25230,18 @@
 1815fb920   12 physics/physics_model_definitions.cpp ?dtor$38@?0??physics_model_fixup@@YAXJ_N@Z@4HA
 1815fb930   12 physics/physics_model_definitions.cpp ?dtor$39@?0??physics_model_fixup@@YAXJ_N@Z@4HA
 1815fb940   12 physics/physics_model_definitions.cpp ?dtor$40@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb950   12 physics/physics_model_definitions.cpp ?dtor$42@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb960   12 physics/physics_model_definitions.cpp ?dtor$43@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb970   12 physics/physics_model_definitions.cpp ?dtor$44@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb980   12 physics/physics_model_definitions.cpp ?dtor$46@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb990   12 physics/physics_model_definitions.cpp ?dtor$47@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb9a0   12 physics/physics_model_definitions.cpp ?dtor$48@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb9b0   12 physics/physics_model_definitions.cpp ?dtor$49@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb9c0   12 physics/physics_model_definitions.cpp ?dtor$50@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb9d0   12 physics/physics_model_definitions.cpp ?dtor$51@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb9e0   12 physics/physics_model_definitions.cpp ?dtor$52@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fb9f0   12 physics/physics_model_definitions.cpp ?dtor$53@?0??physics_model_fixup@@YAXJ_N@Z@4HA
-1815fba00   12 physics/physics_model_definitions.cpp ?dtor$54@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb950   12 physics/physics_model_definitions.cpp ?dtor$43@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb960   12 physics/physics_model_definitions.cpp ?dtor$44@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb970   12 physics/physics_model_definitions.cpp ?dtor$45@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb980   12 physics/physics_model_definitions.cpp ?dtor$48@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb990   12 physics/physics_model_definitions.cpp ?dtor$49@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb9a0   12 physics/physics_model_definitions.cpp ?dtor$50@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb9b0   12 physics/physics_model_definitions.cpp ?dtor$51@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb9c0   12 physics/physics_model_definitions.cpp ?dtor$52@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb9d0   12 physics/physics_model_definitions.cpp ?dtor$53@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb9e0   12 physics/physics_model_definitions.cpp ?dtor$54@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fb9f0   12 physics/physics_model_definitions.cpp ?dtor$55@?0??physics_model_fixup@@YAXJ_N@Z@4HA
+1815fba00   12 physics/physics_model_definitions.cpp ?dtor$56@?0??physics_model_fixup@@YAXJ_N@Z@4HA
 1815fba10   12 models/models.cpp ?dtor$0@?0??model_get_node_orientations@@YAXPEBUrender_model_definition@@JPEAUreal_orientation@@@Z@4HA
 1815fba20   12 cseries/async_helpers.cpp ?dtor$0@?0??async_compressed_read_position_callback@@YA?AW4e_async_completion@@PEAUs_async_task@@@Z@4HA
 1815fba30   12 cseries/async_helpers.cpp ?dtor$0@?0??async_copy_file_callback@@YA?AW4e_async_completion@@PEAUs_async_task@@@Z@4HA
@@ -32750,6 +32764,8 @@
 1817d1268    - d ??_C@_0BI@EBGFMPBP@wind?9direction?9variance@
 1817d1280    - d __real@3d8f5c29
 1817d1284    - d __real@4b000000
+1817d1b38    - d ??_7hkBvShape@@6B@
+1817d1b90    - d ??_7hkBvTreeShape@@6B@
 1817d1c88    - d ??_7hkConvexVerticesShape@@6B@
 1817d1e10    - d ??_7hkMultiSphereShape@@6B@
 1817d2048    - d ??_7c_phantom_shape@@6B@
@@ -46868,8 +46884,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
