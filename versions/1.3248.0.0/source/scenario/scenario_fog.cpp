@@ -2761,6 +2761,26 @@ void scenario_fog_dispose(void)
 
 /* five empty functions that nothing calls; their names are guesses from the usual order of such functions */
 
+void scenario_fog_change_pvs(void)
+{
+}
+
+void scenario_fog_dispose_from_old_map(void)
+{
+}
+
+void scenario_fog_dispose_from_old_structure_bsp(void)
+{
+}
+
+void scenario_fog_initialize_for_new_map(void)
+{
+}
+
+void scenario_fog_initialize_for_new_structure_bsp(void)
+{
+}
+
 bool compare_fog_reports_by_weight(void const *a, void const *b, void const *compare_data)
 {
 	s_fog_cluster_queue_entry const *report_a = (s_fog_cluster_queue_entry const *)a;

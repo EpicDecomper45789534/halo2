@@ -243,6 +243,17 @@ bool saved_game_queue_callback(e_async_completion (*callback)(s_async_task *, vo
 	return async_task_id != INVALID_ASYNC_TASK_ID;
 }
 
+c_saved_game_metadata_updater::c_saved_game_metadata_updater(e_saved_game_metadata_title_parameter title) :
+	m_saved_game_file_index(NONE),
+	m_update_metadata(false),
+	m_title_data(true),
+	m_done(NULL),
+	m_auxilary_buffer(NULL),
+	m_state(_update_state_done),
+	m_autosave(false)
+{
+}
+
 c_saved_game_metadata_updater::c_saved_game_metadata_updater(long saved_game_file_index, s_enumerated_saved_game_file const *original_save_file, bool autosave) :
 	m_saved_game_file_index(saved_game_file_index),
 	m_update_metadata(false),
@@ -576,6 +587,11 @@ bool c_saved_game_metadata_updater::update(e_saved_game_file_error *out_file_err
 	}
 
 	return done;
+}
+
+bool c_saved_game_metadata_updater::is_autosave() const
+{
+	return m_autosave;
 }
 
 void c_saved_game_metadata_updater::get_full_file_path(c_static_wchar_string<256> *out_full_path)

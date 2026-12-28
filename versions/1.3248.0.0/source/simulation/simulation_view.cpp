@@ -796,6 +796,10 @@ bool c_simulation_view::distributed_join_initiate()
 	return true;
 }
 
+void c_simulation_view::distributed_join_complete()
+{
+}
+
 void c_simulation_view::distributed_join_terminate()
 {
 	match_assert(THIS_FILE, 2350, is_distributed());
@@ -1120,6 +1124,18 @@ void c_simulation_view::attach_observer_channel(c_network_observer *observer, lo
 	set_view_establishment(m_view_establishment_mode, m_view_establishment_identifier);
 }
 
+c_static_string<256> c_synchronous_ack_mask::get_string() const
+{
+	c_static_string<256> string;
+
+	string.append("0x");
+	for (long index = 0; index < BIT_VECTOR_SIZE_IN_LONGS(256); index++)
+	{
+		string.append_print("%08X", get_bits_direct()[index]);
+	}
+
+	return string;
+}
 void c_simulation_view::update()
 {
 	match_assert(THIS_FILE, 571, exists());

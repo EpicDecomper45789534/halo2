@@ -1107,6 +1107,16 @@ bool vehicle_build_update(long vehicle_index, void *buffer, short *offset, short
 
 bool vehicle_parse_update(long vehicle_index, void *buffer, short *offset, short size);
 
+bool vehicle_build_update(long vehicle_index, void *buffer, short *offset, short size)
+{
+	return true;
+}
+
+bool vehicle_parse_update(long vehicle_index, void *buffer, short *offset, short size)
+{
+	return true;
+}
+
 void vehicle_hover(long vehicle_index, bool hover_flag)
 {
 	if (vehicle_index != NONE)
@@ -3102,6 +3112,13 @@ bool vehicle_moving_near_any_player(long *dangerous_object_index);
 bool vehicle_about_to_detonate_near_any_player(long *dangerous_object_index);
 
 bool vehicle_stuck(long vehicle_index, real_vector3d *approximate_direction);
+
+bool vehicle_stuck(long vehicle_index, real_vector3d *approximate_direction)
+{
+	bool stuck = false;
+
+	return stuck;
+}
 
 long vehicle_count_bipeds_killed(long vehicle_index)
 {

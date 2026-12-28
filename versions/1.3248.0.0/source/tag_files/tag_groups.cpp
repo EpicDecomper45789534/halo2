@@ -1,4 +1,5 @@
 #include "cache/cache_file_header.h"
+#include "../cache/cache_file_memory_globals.h"
 #include "cseries/cseries_errors.h"
 #include "tag_files/tag_groups.h"
 #include "tag_files/tag_files.h"
@@ -326,6 +327,11 @@ bool tag_index_is_local(long tag_index)
 bool tag_index_is_shared(long tag_index)
 {
 	return tag_index != NONE && tag_absolute_index_is_shared(tag_index & 0xFFFF);
+}
+
+bool tag_index_shared_flag(void)
+{
+	return g_cache_file_memory_globals.header ? (g_cache_file_memory_globals.header->flags[0] & (1 << 2)) != 0 : false;
 }
 
 long tag_index_to_shared_index(long tag_index)

@@ -488,6 +488,14 @@ void unit_arbiter_set_active_camouflage(long unit_index, bool active)
 	}
 }
 
+void call_unit_drop_weapon_callback(long weapon_index)
+{
+	if (g_unit_drop_weapon_callback && !cache_file_suppresses_weather_callback())
+	{
+		g_unit_drop_weapon_callback(weapon_index);
+	}
+}
+
 void unit_inventory_drop_weapon(long unit_index, short inventory_index, e_unit_drop_type drop_type, bool desire_new_weapon)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -511,9 +519,9 @@ void unit_inventory_drop_weapon(long unit_index, short inventory_index, e_unit_d
 		{
 			drop_type = _unit_drop_type_delete;
 		}
-		else if (drop_type != _unit_drop_type_delete && g_unit_drop_weapon_callback && !cache_file_suppresses_weather_callback())
+		else if (drop_type != _unit_drop_type_delete)
 		{
-			g_unit_drop_weapon_callback(weapon_index);
+			call_unit_drop_weapon_callback(weapon_index);
 		}
 
 		unit_inventory_set_weapon_index(unit_index, inventory_index, NONE, drop_type);
@@ -3924,6 +3932,15 @@ real unit_get_field_of_view(long unit_index, real default_field_of_view, short z
 }
 
 bool unit_can_enter_seat(long unit_index, long parent_unit_index, short seat_index, long *occupant_unit_index_reference, bool *boarding_seat_reference);
+
+void unit_handle_region_destroyed(long unit_index, short region_index, unsigned long region_damage_flags)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->object.damage_flags.test(_object_dead_bit))
+	{
+	}
+}
 
 void unit_handle_weapon_state_change(long unit_index, long weapon_index, long new_weapon_state)
 {

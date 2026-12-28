@@ -221,7 +221,7 @@ static bool biped_verify_surface_reference(long surface_index, long object_index
 
 bool biped_update_relaxation(long biped_index);
 void biped_update_camera(long biped_index);
-static bool biped_update_motion(long biped_index);
+bool biped_update_motion(long biped_index);
 static void biped_initialize_character_physics_update_input(long biped_index, s_character_physics_update_input_datum *physics_input);
 static real biped_get_player_specific_scale(long biped_index);
 static void biped_update_slipping(long biped_index, unit_animation_control_data *animation);
@@ -4300,7 +4300,7 @@ void biped_notify_early_mover_deleted(long biped_index)
 	}
 }
 
-static bool biped_update_motion(long biped_index)
+bool biped_update_motion(long biped_index)
 {
 	biped_datum *biped = biped_get(biped_index);
 	bool awake;

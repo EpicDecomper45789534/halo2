@@ -4660,6 +4660,11 @@ bool unit_action_weapon_switch_submit(long unit_index, unit_action_request const
 	return result;
 }
 
+bool unit_action_validate_parallel_impulse(long unit_index, long impulse_name, e_unit_weapon_config weapon_config)
+{
+	return unit_animation_validate_parallel_impulse(unit_index, impulse_name, weapon_config);
+}
+
 bool unit_action_submit(long unit_index, unit_action_request const *request)
 {
 	c_unit_action_profile_scope profile_scope_unit_action_submit(L"unit_action_submit");

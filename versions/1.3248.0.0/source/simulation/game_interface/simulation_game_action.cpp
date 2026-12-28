@@ -552,6 +552,45 @@ void simulation_action_weapon_state_update(long weapon_index)
 	}
 }
 
+/* the C library's own functions, not those of cseries */
+#pragma push_macro("memcmp")
+#pragma push_macro("memset")
+#undef memcmp
+#undef memset
+
+void simulation_action_breakable_surface_damage(long instanced_geometry_instance_index, long breakable_surface_index, s_damage_data const *damage_data, long seed_surface_index)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		s_simulation_breakable_surface_damage_event_data event_data = { 0 };
+		real_vector3d zero_direction;
+
+		memset(&zero_direction, 0, sizeof(zero_direction));
+
+		event_data.instanced_geometry_instance_index = instanced_geometry_instance_index;
+		event_data.breakable_surface_index = breakable_surface_index;
+		event_data.seed_surface_index = seed_surface_index;
+		event_data.damage_definition_index = damage_data->definition_index;
+
+		if (memcmp(&damage_data->direction, global_up3d, sizeof(real_vector3d)) == 0 || memcmp(&damage_data->direction, &zero_direction, sizeof(real_vector3d)) == 0)
+		{
+			event_data.default_direction = true;
+		}
+		else
+		{
+			event_data.direction = damage_data->direction;
+		}
+
+		event_data.epicenter = damage_data->epicenter;
+		event_data.location = damage_data->location;
+
+		simulation_event_generate(_simulation_event_type_breakable_surface_damage, 0, NULL, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_breakable_surface_damage].cancel_timer_milliseconds, NONE);
+	}
+}
+
+#pragma pop_macro("memset")
+#pragma pop_macro("memcmp")
+
 void simulation_action_pickup_ammo(long unit_index, long item_definition_index, long weapon_definition_index, long ammo_count)
 {
 	if (unit_index != NONE && item_definition_index != NONE && weapon_definition_index != NONE)

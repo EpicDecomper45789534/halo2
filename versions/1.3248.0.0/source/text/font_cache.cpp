@@ -398,6 +398,9 @@ s_font_character const *font_cache_cahracter_loaded(e_font_id font, utf32 charac
 	return result;
 }
 
+template bool c_hash_table<e_character_data_index, s_character_key>::created();
+template s_character_key const *c_hash_table<e_character_data_index, s_character_key>::find(s_character_key const *, e_character_data_index *);
+
 void character_data_initialize(void)
 {
 	font_cache_globals.character_data = data_new("character data", k_font_cache_maximum_character_count, sizeof(s_character_datum), 0, THIS_FILE, 466, g_normal_allocation);

@@ -109,7 +109,7 @@ private:
 	s_simulation_entity m_entity_data[k_simulation_entity_database_maximum_entities];
 
 	void entity_create_internal(long entity_index, long entity_type, long creation_data_size, void *creation_data, long state_data_size, void *state_data);
-	void entity_delete_gameworld(long entity_index);
+	void entity_delete_gameworld(long entity_index, bool force_cleanup);
 	void entity_delete_internal(long entity_index);
 #ifdef DEBUG
 	void entity_validate_creation_data(long entity_index) const;
