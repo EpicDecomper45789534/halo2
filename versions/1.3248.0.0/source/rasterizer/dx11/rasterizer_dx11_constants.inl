@@ -12,6 +12,7 @@ inline bool c_shader_constants<size>::set(unsigned int index, void const *values
 	match_assert(RASTERIZER_DX11_H, 228, index < size && index + count <= size);
 
 	s_register *destination = &registers[index];
+	bool changed = false;
 
 	for (int i = 0; i < count; i++)
 	{
@@ -23,17 +24,20 @@ inline bool c_shader_constants<size>::set(unsigned int index, void const *values
 		if (difference)
 		{
 			unsigned int remaining = count - i;
+			s_register const *remaining_source = &source[i];
+			s_register *remaining_destination = &registers[index + i];
 
-			source = &source[i];
-			destination = &registers[index + i];
 			for (unsigned int j = 0; j < remaining; j++)
 			{
-				_mm_storeu_ps((float *)&destination[j], _mm_loadu_ps((float const *)&source[j]));
+				_mm_storeu_ps((float *)&remaining_destination[j], _mm_loadu_ps((float const *)&remaining_source[j]));
 			}
+
 			up_to_date = up_to_date && remaining == 0;
-			return true;
+			changed = true;
+
+			return changed;
 		}
 	}
 
-	return false;
+	return changed;
 }
