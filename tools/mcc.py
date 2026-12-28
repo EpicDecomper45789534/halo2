@@ -195,13 +195,21 @@ def object_functions(path, wanted=None, *, literals=None):
         if not raw or not flags & 0x20 or flags & 0x01000000:
             raise ValueError(f"{name}: unsupported code section")
         references = []
+        code = bytearray(data[raw:raw + size])
         for i in range(n):
             at, index, kind = struct.unpack_from("<IIH", data, relocs + i * 10)
             target, home, value = symbols[index]
+            if target.startswith("$LN") and home != section and home in functions:
+                # A catch block returns the address of a label in its parent function. Label names
+                # are reused, so refer to the parent and add the offset of the label.
+                if not 4 <= kind <= 9:
+                    raise ValueError(f"{name}: unsupported reference to {target} in {functions[home]}")
+                struct.pack_into("<i", code, at, relocation_addend(code, at, kind) + value)
+                target, value = functions[home], 0
             # Switch tables and their destinations have local COFF names such as
             # $LN36 that are reused across sections. Retain their offset in this one.
             references.append((at, kind, target, value if home == section else None))
-        yield name, data[raw:raw + size], sorted(references)
+        yield name, bytes(code), sorted(references)
 
 
 def verify_literal(image, name, address, data):

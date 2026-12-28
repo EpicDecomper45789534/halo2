@@ -11,6 +11,7 @@
 #include "objects/objects.h"
 #include "objects/crates.h"
 #include "cseries/allocation.h"
+#include <exception>
 #include <new>
 #include "physics/character_physics.h"
 #include "physics/character_physics_mode_sentinel.h"
@@ -267,6 +268,34 @@ c_havok_component::c_havok_component(long object_index) :
 	match_assert(THIS_FILE, 791, object_index != NONE);
 	match_assert(THIS_FILE, 792, object_get(object_index) != NULL);
 	match_assert(THIS_FILE, 793, !IS_HAVOK_COMPONENT_VELOCITY_CLIPPING_TIME_ACTIVE(m_last_velocity_clipped_tick));
+}
+
+c_havok_component::~c_havok_component()
+{
+	match_assert(THIS_FILE, 801, havok_can_modify_state());
+
+	if (TEST_BIT(m_flags, _connected_to_world_bit))
+	{
+		try
+		{
+			disconnect_from_havok_world();
+		}
+		catch (std::exception const &le)
+		{
+			match_vassert(THIS_FILE, 812, false, le.what());
+		}
+	}
+	clear_rigid_bodies();
+
+	if (m_bodies_in_phantom != NULL)
+	{
+		delete m_bodies_in_phantom;
+		m_bodies_in_phantom = NULL;
+	}
+
+	match_assert(THIS_FILE, 829, m_simple_shape_phantom==NULL);
+	match_assert(THIS_FILE, 830, m_aabb_phantom==NULL);
+	match_assert(THIS_FILE, 831, m_impact_array_index==NONE);
 }
 
 void c_havok_component::DEBUG_validate()
