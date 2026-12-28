@@ -261,6 +261,39 @@ void saved_film_prepare_directory(char const *path)
 	file_create(&folder);
 }
 
+bool saved_film_write_start(char const *filename, game_options const *options)
+{
+	__declspec(align(16)) s_saved_film_header header;
+	bool success;
+
+	match_assert(THIS_FILE, 186, filename);
+	match_assert(THIS_FILE, 187, game_options_verify(options));
+	match_assert(THIS_FILE, 189, saved_film_globals.initialized);
+
+	saved_film_close();
+	match_assert(THIS_FILE, 194, saved_film_globals.open_film_state==_saved_film_open_none);
+
+	success = saved_film_globals.async_double_buffer.open_file(filename, _async_buffer_access_write, _async_buffer_create);
+	if (success)
+	{
+		file_reference_create_from_path(&saved_film_globals.file, filename, false);
+		memset(&header, 0, sizeof(header));
+
+		long compatible_version = 0;
+
+		network_get_build_identifiers(&header.executable_type, &header.executable_version, &compatible_version);
+		header.creation_time = system_seconds();
+		header.options = *options;
+		header.length_ticks = game_time_get();
+		saved_film_globals.open_film_state = _saved_film_open_for_write;
+		saved_film_globals.header = header;
+		success = saved_film_write(&header, sizeof(header));
+		match_assert(THIS_FILE, 218, !success || saved_film_globals.async_double_buffer.get_position() == saved_film_globals.current_film_offset);
+	}
+
+	return success;
+}
+
 bool saved_film_record_last_game(game_options const *options)
 {
 	saved_film_prepare_directory("saved_films");
