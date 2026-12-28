@@ -356,6 +356,8 @@
 # 180cc4360 ?async_idle by main_loop_body and sound_cache_close
 # 180cc5f20 ?simple_yield_function by async_yield_until_done and async_yield_until_done_attributed
 # 180cc7750 ?compare_cache_file_tag_groups by cache_files_find_tag_group
+# 180cc89b0 ?set_elements by its constructor 180cc64a0 and the order of names in the object: char (@D) stands before long (@J)
+# 180cc8a50 ?set_elements by its constructor 180cc64c0 and the order of names in the object: long (@J) stands behind char (@D)
 # 180cca2a0 ?tag_load_missing_tags_report by scenario_load and scenario_load_attempt
 # 180cca2b0 ?tag_load_missing_tags_reset by main_tag_load_begin at 180cd0220
 # 180ccb0d0 ?coordinate_conversion_unused0 by neighbour 180ccb0e0
@@ -3453,8 +3455,8 @@
 180100bf0    - f ?movie_stop_notify_180100bf0@@YAXXZ
 1801124c0    - f ?shell_notify_map_initialized@@YAXXZ
 18011fa30    - f fprintf
-180121840    - f ?to_string@s_mcc_guid_str@@QEBA?AUs_std_string@@XZ
 180121840    - f ?to_string@s_halo_guid@@QEBA?AUs_std_string@@XZ
+180121840    - f ?to_string@s_mcc_guid_str@@QEBA?AUs_std_string@@XZ
 180121910    - f ??0s_mcc_game_variant_sub@@QEAA@XZ
 180121910    - f ??0s_main_game_launch_data@@QEAA@XZ
 180121930    - f ??0s_mcc_fileshare_metadata@@QEAA@XZ
@@ -6833,6 +6835,8 @@
 180cc7f40 2322 cache/cache_files.cpp ?cache_file_load_tags@@YA_NPEBD@Z
 180cc8860  124 cache/cache_files.cpp ?scenario_tags_load_custom@@YA_NPEB_WJPEA_N@Z
 180cc88e0  196 cache/cache_files.cpp ?scenario_tags_unload@@YAXXZ
+180cc89b0  151 cache/cache_files.cpp ?set_elements@?$c_wrapped_array@D@@QEAAXPEADJ@Z
+180cc8a50  151 cache/cache_files.cpp ?set_elements@?$c_wrapped_array@J@@QEAAXPEAJJ@Z
 180cc8af0   10 cache/cache_files.cpp ?shared_resource_database_is_external@@YA_NW4e_shared_resource_database_type@@@Z
 180cc8b00    5 cache/cache_files.cpp ?tag_files_close@@YAXXZ
 180cc8b10   44 cache/cache_files.cpp ?tag_files_open@@YA_NXZ
@@ -25007,7 +25011,7 @@
 181426620 1724 bitmaps/s3tc/s3tc.cpp ?EncodeBlockAlpha3@HaloS3TC@@YAXQEAUS3TC_COLOR@1@PEAUS3TCBlockAlpha3@1@@Z
 181426ce0  146 bitmaps/s3tc/s3tc.cpp ?EncodeBlockAlpha4@HaloS3TC@@YAXQEAUS3TC_COLOR@1@PEAUS3TCBlockAlpha4@1@@Z
 181426d80    8 bitmaps/s3tc/s3tc.cpp ?EncodeBlockRGB@HaloS3TC@@YAXQEAUS3TC_COLOR@1@PEAUS3TCBlockRGB@1@@Z
-181426d90    - f ?EncodeBlockRGBColorKey@HaloS3TC@@YAXQEAUS3TC_COLOR@1@PEAUS3TCBlockRGB@1@E@Z
+181426d90 4753 bitmaps/s3tc/s3tc.cpp ?EncodeBlockRGBColorKey@HaloS3TC@@YAXQEAUS3TC_COLOR@1@PEAUS3TCBlockRGB@1@E@Z
 181428030  513 bitmaps/s3tc/s3tc.cpp ?Quantize@HaloS3TC@@YAXPEAUFCOLOR@1@0PEAUS3TCBlockRGB@1@H@Z
 181428240  554 bitmaps/bitmap_extract.cpp ?bitmap_convert_to_a8r8g8b8@@YAPEAUbitmap_data@@PEBU1@F@Z
 181428470  724 bitmaps/bitmap_extract.cpp ?extract_pixels_from_mipmap@@YAXPEBUbitmap_data@@PEAU1@F@Z
@@ -45532,8 +45536,11 @@
 181960178    - d ??_C@_0DH@IJHFPFML@out_ofs?5?$DN?$DN?5bitmap?9?$DOpixels_size?$FL@
 1819601b0    - d ?monk_data@@3QBEB
 181964990    - d ??_C@_0DN@JLOLFDBG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1819649d0    - d ??_C@_0P@JDPEAGJE@divide?9by?9zero@
 1819649e0    - d ??_C@_0N@CLDKFKKD@u?$DO?$DN0?5?$CG?$CG?5u?$DM?$DN4@
 1819649f0    - d ??_C@_0N@NBFAEMLN@v?$DO?$DN0?5?$CG?$CG?5v?$DM?$DN4@
+181964a00    - d __real@47c34f80
+181964a04    - d __real@c7c34f80
 181964a10    - d ??_C@_0EC@OOMNBNOD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181964a60    - d ??_C@_0EP@OEMHGOAI@destination_bitmap?9?$DOwidth?5?$DN?$DNMAX@
 181964ab0    - d ??_C@_0EP@KOPMFNGM@destination_bitmap?9?$DOheight?$DN?$DNMAX@
@@ -46272,6 +46279,8 @@
 181ced4a0    - d ?local_player_missing_map_text@@3PAPEB_WA
 181ced4f0    - d ?party_member_missing_map_text@@3PAPEB_WA
 181ced548    - d ?wtPrimary@@3PAMA
+181ced558    - d ?mapRGB4@@3PAHA
+181ced568    - d ?mapRGB3@@3PAHA
 181cf9f68    - d __imp_SymFromAddr
 181cf9f80    - d __imp_SymInitialize
 181cf9f88    - d __imp_SymGetLineFromAddr64
@@ -46656,8 +46665,8 @@
 182e39a70    - d ?g_return_to_menu_reason@@3JA
 182e39a80    - d ?game_results_globals@@3Us_game_results_globals@@A
 182e48278    - d ?campaign_stat_globals@@3PEAUs_game_campaign_results_stat_globals@@EA
-182e48280    - d ?campaign_stat_entries@@3PAPEAXA
 182e48280    - d ?campaign_stat_entries@@3PAJA
+182e48280    - d ?campaign_stat_entries@@3PAPEAXA
 182e482c0    - d ?event@?2??game_results_initialize@@YAXXZ@4Vc_network_event@@A
 182e482cc    - d ?$TSS0@?2??game_results_initialize@@YAXXZ@4HA
 182e482d0    - d ?event@?2??game_results_dispose@@YAXXZ@4Vc_network_event@@A
@@ -46826,8 +46835,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A

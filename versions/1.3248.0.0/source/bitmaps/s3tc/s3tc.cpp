@@ -67,7 +67,6 @@ void HaloS3TC::EncodeBlockRGBColorKey(S3TC_COLOR colorSrc[16], S3TCBlockRGB *pbl
 	int k;
 	int primary;
 	int pixel;
-	int pow;
 	int allsame;
 	float w;
 	float wMin;
@@ -188,7 +187,7 @@ void HaloS3TC::EncodeBlockRGBColorKey(S3TC_COLOR colorSrc[16], S3TCBlockRGB *pbl
 		}
 	}
 
-	for (pow = 0; pow < 9; pow++)
+	for (pixel = 0; pixel < 9; pixel++)
 	{
 		float scale;
 		float tt[3][3];
@@ -232,12 +231,11 @@ void HaloS3TC::EncodeBlockRGBColorKey(S3TC_COLOR colorSrc[16], S3TCBlockRGB *pbl
 		}
 	}
 
-	eigenvalue = sqrtf(eigenvalue);
-	eigenvalue = 1.0f / eigenvalue;
+	float inverse_length = 1.0f / sqrtf(eigenvalue);
 
 	for (primary = 0; primary < 3; primary++)
 	{
-		axis.rgba[primary] = t[primary][j] * eigenvalue;
+		axis.rgba[primary] = t[primary][j] * inverse_length;
 	}
 
 	axis2 = 0.0f;
