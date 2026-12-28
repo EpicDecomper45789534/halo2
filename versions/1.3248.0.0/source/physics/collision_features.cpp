@@ -24,6 +24,8 @@ enum
 	NUMBER_OF_VERTICES_PER_QUADRILATERAL = 4
 };
 
+__forceinline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
+
 /* ---------- public code */
 
 void collision_features_from_point(
@@ -83,6 +85,122 @@ void collision_features_from_point(
 			set_real_point3d(&cylinder->base, point->x, point->y, z);
 			set_real_vector3d(&cylinder->height, 0.0f, 0.0f, height);
 			cylinder->width = width;
+		}
+	}
+}
+
+void collision_features_from_line(
+	real_point3d const *point,
+	real_vector3d const *vector,
+	real height,
+	real width,
+	long object_index,
+	unsigned long bsp_reference,
+	long surface_index,
+	byte flags,
+	byte breakable_surface_index,
+	short material_index,
+	collision_feature_list *features)
+{
+	if (features->count[_collision_feature_cylinder] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
+	{
+		collision_cylinder *cylinder = &features->cylinders[features->count[_collision_feature_cylinder]++];
+
+		cylinder->object_index = object_index;
+		cylinder->bsp_reference = bsp_reference;
+		cylinder->surface_index = surface_index;
+		cylinder->flags = flags;
+		cylinder->breakable_surface_index = breakable_surface_index;
+		cylinder->material_index = material_index;
+		cylinder->base = *point;
+		cylinder->height = *vector;
+		cylinder->width = width;
+	}
+
+	if (height > 0.0f)
+	{
+		if (features->count[_collision_feature_cylinder] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
+		{
+			collision_cylinder *cylinder = &features->cylinders[features->count[_collision_feature_cylinder]++];
+
+			cylinder->object_index = object_index;
+			cylinder->bsp_reference = bsp_reference;
+			cylinder->surface_index = surface_index;
+			cylinder->flags = flags;
+			cylinder->breakable_surface_index = breakable_surface_index;
+			cylinder->material_index = material_index;
+			set_real_point3d(&cylinder->base, point->x, point->y, point->z - height);
+			cylinder->height = *vector;
+			cylinder->width = width;
+		}
+
+		{
+			real_vector2d n;
+
+			perpendicular2d((real_vector2d const *)vector, &n);
+
+			if (normalize2d(&n) != 0.0f)
+			{
+				real d = dot_product2d((real_vector2d const *)point, &n);
+				real_point3d points[NUMBER_OF_VERTICES_PER_QUADRILATERAL];
+
+				points[0] = *point;
+				add_vectors3d((real_vector3d const *)point, vector, (real_vector3d *)&points[1]);
+				points[2] = points[1];
+				points[2].z -= height;
+				points[3] = points[0];
+				points[3].z -= height;
+
+				if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
+				{
+					collision_prism *prism = &features->prisms[features->count[_collision_feature_prism]++];
+
+					prism->object_index = object_index;
+					prism->bsp_reference = bsp_reference;
+					prism->surface_index = surface_index;
+					prism->flags = flags;
+					prism->breakable_surface_index = breakable_surface_index;
+					prism->material_index = material_index;
+					set_real_vector3d(&prism->plane.n, n.i, n.j, 0.0f);
+					prism->plane.d = d;
+					prism->height = width;
+					prism->projection_axis = projection_from_vector3d(&prism->plane.n);
+					prism->projection_sign = projection_sign_from_vector3d(&prism->plane.n, prism->projection_axis);
+					prism->point_count = NUMBER_OF_VERTICES_PER_QUADRILATERAL;
+					for (short point_index = 0; point_index < prism->point_count; point_index++)
+					{
+						project_point3d(&points[point_index], prism->projection_axis, prism->projection_sign, &prism->points[point_index]);
+					}
+				}
+
+				{
+					real_point3d point1 = points[1];
+					points[1] = points[3];
+					points[3] = point1;
+				}
+
+				if (features->count[_collision_feature_prism] < MAXIMUM_COLLISION_FEATURES_PER_TEST)
+				{
+					collision_prism *prism = &features->prisms[features->count[_collision_feature_prism]++];
+
+					prism->object_index = object_index;
+					prism->bsp_reference = bsp_reference;
+					prism->surface_index = surface_index;
+					prism->flags = flags;
+					prism->breakable_surface_index = breakable_surface_index;
+					prism->material_index = material_index;
+					set_real_vector3d(&prism->plane.n, -n.i, -n.j, 0.0f);
+					prism->plane.d = -d;
+					prism->height = width;
+					prism->projection_axis = projection_from_vector3d(&prism->plane.n);
+					prism->projection_sign = projection_sign_from_vector3d(&prism->plane.n, prism->projection_axis);
+					prism->point_count = NUMBER_OF_VERTICES_PER_QUADRILATERAL;
+					for (short point_index = 0; point_index < prism->point_count; point_index++)
+					{
+						project_point3d(&points[point_index], prism->projection_axis, prism->projection_sign, &prism->points[point_index]);
+					}
+				}
+			}
 		}
 	}
 }
@@ -172,6 +290,58 @@ void collision_features_from_vertex(
 		surface->breakable_surface_index,
 		surface->material_index,
 		features);
+}
+
+void collision_features_from_edge(
+	collision_bsp const *bsp,
+	long edge_index,
+	real_matrix4x3 const *matrix,
+	real height,
+	real width,
+	long object_index,
+	unsigned long bsp_reference,
+	collision_feature_list *features)
+{
+	collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, collision_edge const);
+	match_assert(THIS_FILE, 355, edge);
+	collision_surface const *surface0 = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, edge->surface_indices[0], collision_surface const);
+	collision_surface const *surface1 = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, edge->surface_indices[1], collision_surface const);
+	match_assert(THIS_FILE, 358, surface0 && surface1);
+
+	if (surface0->plane_designator != surface1->plane_designator)
+	{
+		collision_vertex const *vertex0 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[0], collision_vertex const);
+		collision_vertex const *vertex1 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[1], collision_vertex const);
+		long plane0_index = surface0->plane_designator & k_bsp3d_plane_designator_index_mask;
+		long plane1_index = surface1->plane_designator & k_bsp3d_plane_designator_index_mask;
+		real_plane3d const *plane0 = TAG_BLOCK_GET_ELEMENT(&bsp->bsp3d.planes, plane0_index, real_plane3d const);
+		real_plane3d const *plane1 = TAG_BLOCK_GET_ELEMENT(&bsp->bsp3d.planes, plane1_index, real_plane3d const);
+		bool plane0_negated = (surface0->plane_designator & k_bsp3d_plane_designator_back_flag) != 0;
+		bool plane1_negated = (surface1->plane_designator & k_bsp3d_plane_designator_back_flag) != 0;
+		real_vector3d vector;
+
+		vector_from_points3d(&vertex0->point, &vertex1->point, &vector);
+
+		if (plane0_index == plane1_index ||
+			(plane0_negated == plane1_negated && triple_product3d(&plane0->n, &plane1->n, &vector) > -_real_epsilon) ||
+			(plane0_negated != plane1_negated && triple_product3d(&plane0->n, &plane1->n, &vector) < _real_epsilon))
+		{
+			real_point3d point;
+
+			collision_features_from_line(
+				matrix ? matrix4x3_transform_point(matrix, &vertex0->point, &point) : &vertex0->point,
+				matrix ? matrix4x3_transform_vector(matrix, &vector, &vector) : &vector,
+				height,
+				width,
+				object_index,
+				bsp_reference,
+				edge->surface_indices[0],
+				surface0->flags,
+				surface0->breakable_surface_index,
+				surface0->material_index,
+				features);
+		}
+	}
 }
 
 void collision_features_from_surface(
@@ -348,6 +518,88 @@ bool collision_prism_test_point(collision_prism const *prism, real_point3d const
 		plane->n = prism->plane.n;
 		plane->d = prism->plane.d + prism->height;
 		*depth = prism->height - distance;
+		return true;
+	}
+
+	return false;
+}
+
+bool collision_features_test_point(collision_feature_list const *features, real_point3d const *point, collision_plane *collision)
+{
+	short deepest_feature_type;
+	short deepest_feature_index;
+	real deepest_feature_depth;
+	real_plane3d deepest_feature_plane;
+	short feature_type;
+	short feature_index;
+	real feature_depth;
+	real_plane3d feature_plane;
+
+	deepest_feature_type = NONE;
+	deepest_feature_index = NONE;
+	deepest_feature_depth = k_real_min;
+
+	for (feature_type = 0; feature_type < NUMBER_OF_COLLISION_FEATURE_TYPES; feature_type++)
+	{
+		for (feature_index = 0; feature_index < features->count[feature_type]; feature_index++)
+		{
+			if (((feature_type == _collision_feature_sphere && collision_sphere_test_point(&features->spheres[feature_index], point, &feature_depth, &feature_plane)) ||
+				(feature_type == _collision_feature_cylinder && collision_cylinder_test_point(&features->cylinders[feature_index], point, &feature_depth, &feature_plane)) ||
+				(feature_type == _collision_feature_prism && collision_prism_test_point(&features->prisms[feature_index], point, &feature_depth, &feature_plane))) &&
+				deepest_feature_depth < feature_depth)
+			{
+				deepest_feature_type = feature_type;
+				deepest_feature_index = feature_index;
+				deepest_feature_depth = feature_depth;
+				deepest_feature_plane = feature_plane;
+			}
+		}
+	}
+
+	if (deepest_feature_type != NONE)
+	{
+		collision->t = deepest_feature_depth;
+		collision->plane = deepest_feature_plane;
+		switch (deepest_feature_type)
+		{
+		case _collision_feature_sphere:
+		{
+			collision_sphere const *sphere = &features->spheres[deepest_feature_index];
+
+			collision->object_index = sphere->object_index;
+			collision->bsp_reference = sphere->bsp_reference;
+			collision->surface_index = sphere->surface_index;
+			collision->flags = sphere->flags;
+			collision->breakable_surface_index = sphere->breakable_surface_index;
+			collision->material_index = sphere->material_index;
+			break;
+		}
+		case _collision_feature_cylinder:
+		{
+			collision_cylinder const *cylinder = &features->cylinders[deepest_feature_index];
+
+			collision->object_index = cylinder->object_index;
+			collision->bsp_reference = cylinder->bsp_reference;
+			collision->surface_index = cylinder->surface_index;
+			collision->flags = cylinder->flags;
+			collision->breakable_surface_index = cylinder->breakable_surface_index;
+			collision->material_index = cylinder->material_index;
+			break;
+		}
+		case _collision_feature_prism:
+		{
+			collision_prism const *prism = &features->prisms[deepest_feature_index];
+
+			collision->object_index = prism->object_index;
+			collision->bsp_reference = prism->bsp_reference;
+			collision->surface_index = prism->surface_index;
+			collision->flags = prism->flags;
+			collision->breakable_surface_index = prism->breakable_surface_index;
+			collision->material_index = prism->material_index;
+			break;
+		}
+		}
+
 		return true;
 	}
 

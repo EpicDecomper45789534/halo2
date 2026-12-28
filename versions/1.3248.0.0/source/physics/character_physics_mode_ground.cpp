@@ -30,7 +30,7 @@ bool calculate_localized_physics_space_linear_velocity(long localized_physics_ha
 
 /* ---------- globals */
 
-static real const k_ground_adhesion_velocity = 0.234f;
+static real const k_ground_adhesion_velocity = 0.117f;
 static real const k_clipping_velocity_z_scale = 30.0f;
 static real const k_collision_dot_velocity_scale = 1.0f; // this name and those of the second best contact point are ours
 
