@@ -208,12 +208,13 @@ void render_camera_mirror(render_camera const *camera, render_mirror const *mirr
 		real const reflection_adjust_factor = 0.005859375f;
 		real_plane3d adjusted_plane;
 
-		if (fabs(dot_product3d(&plane.n, &camera->forward)) < minimum_reflection_dot)
+		if ((real)fabs(dot_product3d(&plane.n, &camera->forward)) < minimum_reflection_dot)
 		{
 			real_vector3d adjusted_normal;
 			real_point3d point;
 
-			point_from_line3d(&camera->position, &plane.n, -plane3d_distance_to_point(&plane, &camera->position), &point);
+			real distance = plane3d_distance_to_point(&plane, &camera->position);
+			point_from_line3d(&camera->position, &plane.n, -distance, &point);
 			point_from_line3d((real_point3d const *)(&plane.n), &camera->forward, reflection_adjust_factor, (real_point3d *)(&adjusted_normal));
 			normalize3d(&adjusted_normal);
 			plane3d_from_point_and_normal(&adjusted_plane, &point, &adjusted_normal);
@@ -424,8 +425,8 @@ void render_camera_build_projection(render_camera const *camera, real_rectangle2
 		projection->view_to_world.position = camera->position;
 		projection->view_to_world.scale = 1.0f;
 		matrix4x3_inverse(&projection->view_to_world, &projection->world_to_view);
-		match_assert_valid_real_matrix4x3(THIS_FILE, 742, &projection->world_to_view);
-		match_assert_valid_real_matrix4x3(THIS_FILE, 743, &projection->view_to_world);
+		match_assert_valid_real_matrix4x3(THIS_FILE, 820, &projection->world_to_view);
+		match_assert_valid_real_matrix4x3(THIS_FILE, 821, &projection->view_to_world);
 	}
 
 	projection->world_to_screen_size.i = parameters.viewport_size.i * parameters.projection_coefficients.i * 0.5f;
@@ -445,14 +446,14 @@ void render_camera_build_projection(render_camera const *camera, real_rectangle2
 	}
 
 	{
-		real zn = -clip_plane.d / clip_plane.n.k;
+		real zn = -(clip_plane.d / clip_plane.n.k);
 		real zf = camera->z_far;
-		real z_scale = zf / ((zf - zn) * (1.0f + fabs(clip_plane.n.i / clip_plane.n.k) + fabs(clip_plane.n.j / clip_plane.n.k)));
+		real z_scale = zf / ((zf - zn) * (1.0f + (real)fabs(clip_plane.n.i / clip_plane.n.k) + (real)fabs(clip_plane.n.j / clip_plane.n.k)));
 
 		clip_plane.n.i = z_scale * clip_plane.n.i / clip_plane.n.k;
 		clip_plane.n.j = z_scale * clip_plane.n.j / clip_plane.n.k;
 		clip_plane.n.k = z_scale;
-		clip_plane.d = -z_scale * zn;
+		clip_plane.d = -(z_scale * zn);
 		if (clip_plane.d > 0.0f && camera->z_near == 0.0f)
 		{
 			clip_plane.n.i = -clip_plane.n.i;

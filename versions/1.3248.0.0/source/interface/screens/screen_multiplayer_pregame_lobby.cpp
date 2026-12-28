@@ -2428,9 +2428,9 @@ void c_screen_multiplayer_pregame_lobby::update_map_download_bitmaps(long networ
 		long player_index = network_player_indices[i];
 		long sprite;
 
-		if (user_interface_squad_is_player_valid(player_index) && user_interface_squad_is_player_downloading_map(player_index))
+		if (user_interface_squad_is_player_valid(player_index))
 		{
-			sprite = m_map_download_bitmap_sprite;
+			sprite = user_interface_squad_is_player_downloading_map(player_index) ? m_map_download_bitmap_sprite : 0;
 		}
 		else
 		{

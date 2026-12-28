@@ -42,3 +42,9 @@ bool secure_signature_process_end(s_secure_signature *signature)
 
 	return true;
 }
+
+/* Nothing calls it: the name is ours. */
+bool secure_signature_unused0(void)
+{
+	return false;
+}

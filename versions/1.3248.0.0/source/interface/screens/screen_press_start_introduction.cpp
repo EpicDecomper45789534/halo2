@@ -141,7 +141,7 @@ void c_screen_press_start_introduction::update()
 		sign_in(event);
 	}
 
-	if (!bink_playback_in_progress() && !g_notification_ui_enabled)
+	if (!wmv_playback_in_progress() && !g_notification_ui_enabled)
 	{
 		g_notification_ui_enabled = true;
 		XNotifyDelayUI(0);

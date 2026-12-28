@@ -5979,6 +5979,30 @@ bool c_object_identifier::is_equal(c_object_identifier const *other) const
 	return equal;
 }
 
+long c_object_identifier::find_object_index() const
+{
+	long result = NONE;
+
+	if (get_source() != _object_source_none)
+	{
+		c_object_iterator<object_datum> iterator;
+
+		iterator.begin(FLAG(get_type()), 0);
+
+		while (iterator.next())
+		{
+			c_object_identifier const *loop_identifier = &iterator.get_datum()->object.object_identifier;
+
+			if (is_equal(loop_identifier))
+			{
+				result = iterator.get_index();
+			}
+		}
+	}
+
+	return result;
+}
+
 void object_override_set_shader(long object_index, long shader_index)
 {
 	long override_index = object_override_create(object_index);

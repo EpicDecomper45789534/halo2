@@ -141,7 +141,8 @@ void collision_features_from_line(
 
 			if (normalize2d(&n) != 0.0f)
 			{
-				real d = dot_product2d((real_vector2d const *)point, &n);
+				real_vector2d const *point2d = (real_vector2d const *)point;
+				real d = dot_product2d(point2d, &n);
 				real_point3d points[NUMBER_OF_VERTICES_PER_QUADRILATERAL];
 
 				points[0] = *point;

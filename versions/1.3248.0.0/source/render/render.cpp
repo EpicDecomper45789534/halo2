@@ -359,9 +359,9 @@ void render_frame_pregame(render_window const *window)
 	rasterizer_window_begin(&rasterizer_parameters);
 
 #ifndef TAG_BUILD
-	if (bink_playback_in_progress())
+	if (wmv_playback_in_progress())
 	{
-		bink_playback_render();
+		wmv_playback_render();
 	}
 
 	user_interface_render_begin();
@@ -791,9 +791,9 @@ void render_view(
 	{
 	}
 #ifndef TAG_BUILD
-	else if (bink_playback_in_progress())
+	else if (wmv_playback_in_progress())
 	{
-		bink_playback_render();
+		wmv_playback_render();
 	}
 #endif
 	else

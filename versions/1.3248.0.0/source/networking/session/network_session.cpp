@@ -10821,27 +10821,29 @@ void c_network_session::build_virtual_couch_update(
 	match_assert(THIS_FILE, 10401, message->incremental_update_number==NONE || message->incremental_update_number<message->update_number);
 
 	message->exists = virtual_couch->exists;
-	if (message->exists)
+	if (!message->exists)
 	{
-		if (!baseline_virtual_couch ||
-			memcmp(&virtual_couch->xsession_info, &baseline_virtual_couch->xsession_info, sizeof(virtual_couch->xsession_info)) != 0)
-		{
-			message->session_info_updated = true;
-			message->xsession_info = virtual_couch->xsession_info;
-		}
+		return;
+	}
 
-		match_vassert(THIS_FILE, 10417, virtual_couch->xuid_count<=NUMBEROF(message->xuids), "array overflow");
+	if (!baseline_virtual_couch ||
+		memcmp(&virtual_couch->xsession_info, &baseline_virtual_couch->xsession_info, sizeof(virtual_couch->xsession_info)) != 0)
+	{
+		message->session_info_updated = true;
+		message->xsession_info = virtual_couch->xsession_info;
+	}
 
-		if (!baseline_virtual_couch ||
-			virtual_couch->xuid_count != baseline_virtual_couch->xuid_count ||
-			memcmp(virtual_couch->xuids, baseline_virtual_couch->xuids, virtual_couch->xuid_count * sizeof(virtual_couch->xuids[0])) != 0)
+	match_vassert(THIS_FILE, 10417, virtual_couch->xuid_count<=NUMBEROF(message->xuids), "array overflow");
+
+	if (!baseline_virtual_couch ||
+		virtual_couch->xuid_count != baseline_virtual_couch->xuid_count ||
+		memcmp(virtual_couch->xuids, baseline_virtual_couch->xuids, virtual_couch->xuid_count * sizeof(virtual_couch->xuids[0])) != 0)
+	{
+		message->xuids_updated = true;
+		message->xuid_count = static_cast<short>(virtual_couch->xuid_count);
+		for (long xuid_index = 0; xuid_index < virtual_couch->xuid_count; xuid_index++)
 		{
-			message->xuids_updated = true;
-			message->xuid_count = static_cast<short>(virtual_couch->xuid_count);
-			for (long xuid_index = 0; xuid_index < virtual_couch->xuid_count; xuid_index++)
-			{
-				message->xuids[xuid_index] = virtual_couch->xuids[xuid_index];
-			}
+			message->xuids[xuid_index] = virtual_couch->xuids[xuid_index];
 		}
 	}
 }

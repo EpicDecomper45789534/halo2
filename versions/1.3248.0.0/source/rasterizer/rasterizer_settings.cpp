@@ -729,7 +729,7 @@ void rasterizer_settings_apply(bool force, bool unused)
 
 	if (display_mode_changed)
 	{
-		switch (g_video_settings.display_mode)
+		switch ((unsigned long)g_video_settings.display_mode)
 		{
 		case _rasterizer_settings_display_mode_fullscreen:
 			rasterizer_globals.display_mode = _rasterizer_display_mode_fullscreen;

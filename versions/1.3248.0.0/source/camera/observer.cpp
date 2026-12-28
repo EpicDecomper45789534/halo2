@@ -917,7 +917,7 @@ void observer_update_positions(long user_index)
 			{
 				for (real_index = 0; real_index < observer_parameter_derivative_real_counts[parameter_index]; real_index++)
 				{
-					camera_displacements[real_index] = -velocities[real_index] * observer_globals.dtime;
+					camera_displacements[real_index] = -(velocities[real_index] * observer_globals.dtime);
 				}
 			}
 

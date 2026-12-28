@@ -82,6 +82,20 @@ bool havok_overflow_memory_is_active()
 	return g_havok_memory_globals.overflow_pool_memory != NULL;
 }
 
+/* Two counters that nothing counts up; the names are ours. */
+static long g_havok_memory_count;
+static long g_havok_memory_maximum_count;
+
+void havok_memory_update_maximum_count()
+{
+	g_havok_memory_maximum_count = MAX(g_havok_memory_count, g_havok_memory_maximum_count);
+}
+
+void havok_memory_zero_count()
+{
+	g_havok_memory_count = 0;
+}
+
 bool is_havok_update_memory_initialized()
 {
 	bool const update_memory_initialized = g_havok_memory_globals.overflow_pool_memory != NULL;

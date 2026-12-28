@@ -21,6 +21,7 @@ struct s_game_state_host
 	s_game_state_host_vtable *vtable;
 };
 
+extern bool g_h2a2_cinematic_movie_enabled;
 extern s_game_state_host *g_game_state_host;
 extern void (*g_game_state_after_load_callback)(void);
 bool cache_file_suppresses_weather_callback(void);
@@ -40,6 +41,12 @@ void game_state_call_after_save_procs(long game_state_proc_flags)
 	{
 		after_save_procs[index](game_state_proc_flags);
 	}
+}
+
+/* One of the before_load_procs; the name is ours. */
+void cinematic_movie_disable_before_load(long game_state_proc_flags)
+{
+	g_h2a2_cinematic_movie_enabled = false;
 }
 
 void game_state_call_before_load_procs(long game_state_proc_flags)

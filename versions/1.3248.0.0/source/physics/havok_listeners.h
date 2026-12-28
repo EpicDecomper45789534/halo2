@@ -20,7 +20,7 @@ class hkCollisionListener
 public:
 	virtual void contactPointAddedCallback(hkContactPointAddedEvent &event) = 0;
 	virtual void contactPointRemovedCallback(hkContactPointRemovedEvent &event) = 0;
-	virtual void contactProcessCallback(hkContactProcessEvent &event) = 0;
+	virtual void contactProcessCallback(hkContactProcessEvent &event) {}
 };
 
 class hkWorldPairwiseBackstepFilter : public hkCountedObject

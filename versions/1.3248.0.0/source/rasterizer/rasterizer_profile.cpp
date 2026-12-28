@@ -917,6 +917,22 @@ void rasterizer_profile_increment_shader_changes(void)
 	rasterizer_profile_globals.shader_change_count++;
 }
 
+void rasterizer_profile_artist_mode_display(void)
+{
+}
+
+void rasterizer_profile_frame_end(void)
+{
+}
+
+void rasterizer_profile_begin_shader(long shader_index)
+{
+}
+
+void rasterizer_profile_end_shader(long shader_index)
+{
+}
+
 void rasterizer_profile_set_artist_mode(long artist_mode)
 {
 	if (artist_mode < 0 || artist_mode >= k_rasterizer_profile_artist_mode_count)

@@ -1764,7 +1764,7 @@ bool game_incident_vehicle_travel(long player_index, long vehicle_object_index, 
 	return false;
 }
 
-bool game_incidents_notify_stats_9af0(void)
+bool game_incidents_update_statistics(void)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
 	if (engine && engine->get_listener())
@@ -1775,34 +1775,28 @@ bool game_incidents_notify_stats_9af0(void)
 		players.begin(player_data);
 		while (players.next())
 		{
-			player_datum *player = players.get_datum();
+			long player_index = players.get_index();
+			e_controller_index controller_index = players.get_datum()->controller_index;
 			unsigned __int64 xuid;
-			if (online_get_controller_xuid(player->controller_index, &xuid) && player->configuration.team_index != NONE)
+			player_datum *player;
+			if (online_get_controller_xuid(controller_index, &xuid) && (player = players.get_datum())->configuration.team_index != NONE)
 			{
 				_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
-				long player_index = players.get_index();
+				wchar_t const *user = incident_user_id;
 				c_game_statborg *statborg = game_engine_get_statborg();
-				long player_stat0 = statborg ? statborg->get_player_stat(player_index, 0) : 0;
+				long player_stat = !statborg ? 0 : statborg->get_player_stat(player_index, 0);
 				statborg = game_engine_get_statborg();
-				long player_stat1 = statborg ? statborg->get_player_stat(player_index, 1) : 0;
+				long player_score = !statborg ? 0 : statborg->get_player_full_score(player_index);
 				long team_stat0 = 0;
 				long team_stat1 = 0;
 				if (game_engine_has_teams())
 				{
 					long team_index = game_incidents_get_team_index(player->configuration.team_index);
-					statborg = game_engine_get_statborg();
-					if (statborg)
-					{
-						team_stat0 = statborg->get_team_stat(team_index, 0);
-					}
-					statborg = game_engine_get_statborg();
-					if (statborg)
-					{
-						team_stat1 = statborg->get_team_stat(team_index, 1);
-					}
-					engine->get_listener()->notify_30(incident_user_id, session, timestamp, team_index, NULL);
+					team_stat0 = game_incidents_get_team_stat(team_index, false);
+					team_stat1 = game_incidents_get_team_stat(team_index, true);
+					engine->get_listener()->notify_30(user, session, timestamp, team_index, NULL);
 				}
-				engine->get_listener()->notify_31(incident_user_id, session, player->controller_index, timestamp, player_stat0, player_stat1, team_stat0, team_stat1);
+				engine->get_listener()->notify_31(user, session, controller_index, timestamp, player_stat, player_score, team_stat0, team_stat1);
 			}
 		}
 		return true;
@@ -1821,7 +1815,7 @@ bool game_incidents_set_mission_segment(char const *segment)
 	long segment_index = segment ? engine->get_listener()->get_mission_segment_index(segment) : NONE;
 	void *session = engine->get_listener()->get_session();
 	long game_mode = game_incidents_get_game_mode();
-	byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
+	char difficulty = (char)game_options_get()->campaign_difficulty;
 	if (g_game_incidents_map_index != NONE && g_game_incidents_map_index != segment_index)
 	{
 		c_data_iterator<player_datum> players;
@@ -1832,7 +1826,8 @@ bool game_incidents_set_mission_segment(char const *segment)
 			if (online_get_controller_xuid(players.get_datum()->controller_index, &xuid))
 			{
 				_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
-				engine->get_listener()->mission_segment_end(incident_user_id, g_game_incidents_map_index, session, incident_user_id, game_mode, (char)difficulty, 0, map_id);
+				wchar_t const *user = incident_user_id;
+				engine->get_listener()->mission_segment_end(user, g_game_incidents_map_index, session, user, game_mode, difficulty, 0, map_id);
 			}
 		}
 	}
@@ -1846,7 +1841,8 @@ bool game_incidents_set_mission_segment(char const *segment)
 			if (online_get_controller_xuid(players.get_datum()->controller_index, &xuid))
 			{
 				_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
-				engine->get_listener()->mission_segment_start(incident_user_id, segment_index, session, incident_user_id, game_mode, (char)difficulty, map_id);
+				wchar_t const *user = incident_user_id;
+				engine->get_listener()->mission_segment_start(user, segment_index, session, user, game_mode, difficulty, map_id);
 			}
 		}
 	}

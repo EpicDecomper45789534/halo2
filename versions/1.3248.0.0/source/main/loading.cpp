@@ -180,7 +180,7 @@ bool main_load_map(wchar_t const *map_name, e_map_load_type map_load_type)
 			while (bink_playback_active())
 			{
 				input_update();
-				bink_playback_update();
+				wmv_playback_update();
 				main_loop_pregame(_main_pregame_frame_normal, NULL);
 			}
 

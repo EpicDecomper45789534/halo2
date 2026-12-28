@@ -255,7 +255,9 @@ void c_character_physics_mode_ground_datum::update_internal(s_character_physics_
 				/* never true, it should compare with runtime_downhill_k1 */
 				else if (desired_velocity_direction.k < physics_input->character_physics_definition->ground.runtime_downhill_k0)
 				{
-					desired_velocity_magnitude *= 1.0f + (physics_input->character_physics_definition->ground.downhill_velocity_scale - 1.0f) * (desired_velocity_direction.k - physics_input->character_physics_definition->ground.runtime_downhill_k0) / (physics_input->character_physics_definition->ground.runtime_downhill_k1 - physics_input->character_physics_definition->ground.runtime_downhill_k0);
+					real velocity_scale_minus_one = physics_input->character_physics_definition->ground.downhill_velocity_scale - 1.0f;
+
+					desired_velocity_magnitude *= 1.0f + velocity_scale_minus_one * (desired_velocity_direction.k - physics_input->character_physics_definition->ground.runtime_downhill_k0) / (physics_input->character_physics_definition->ground.runtime_downhill_k1 - physics_input->character_physics_definition->ground.runtime_downhill_k0);
 				}
 				else if (desired_velocity_direction.k >= physics_input->character_physics_definition->ground.runtime_uphill_k1)
 				{
@@ -263,7 +265,9 @@ void c_character_physics_mode_ground_datum::update_internal(s_character_physics_
 				}
 				else if (desired_velocity_direction.k > physics_input->character_physics_definition->ground.runtime_uphill_k0)
 				{
-					desired_velocity_magnitude *= 1.0f + (physics_input->character_physics_definition->ground.uphill_velocity_scale - 1.0f) * (desired_velocity_direction.k - physics_input->character_physics_definition->ground.runtime_uphill_k0) / (physics_input->character_physics_definition->ground.runtime_uphill_k1 - physics_input->character_physics_definition->ground.runtime_uphill_k0);
+					real velocity_scale_minus_one = (physics_input->character_physics_definition->ground.uphill_velocity_scale - 1.0f);
+
+					desired_velocity_magnitude *= 1.0f + velocity_scale_minus_one * (desired_velocity_direction.k - physics_input->character_physics_definition->ground.runtime_uphill_k0) / (physics_input->character_physics_definition->ground.runtime_uphill_k1 - physics_input->character_physics_definition->ground.runtime_uphill_k0);
 				}
 			}
 
@@ -597,7 +601,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 	*primary_contact_point_index = NONE;
 	*bumped_object_index = NONE;
 
-	match_assert(THIS_FILE, 899, linear_velocity_input!=NULL);
+	match_assert(THIS_FILE, 902, linear_velocity_input!=NULL);
 
 	if (has_localized_physics_velocity || physics_input->localized_physics_object_index != NONE)
 	{
@@ -605,7 +609,7 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 		{
 			real_vector3d early_mover_local_space_velocity;
 
-			match_assert(THIS_FILE, 908, physics_input->localized_physics_object_index!=NONE);
+			match_assert(THIS_FILE, 911, physics_input->localized_physics_object_index!=NONE);
 			if (early_mover_local_space_velcotiy(physics_input->localized_physics_object_index, &early_mover_local_space_velocity, true))
 			{
 				subtract_vectors3d(&linear_velocity, &early_mover_local_space_velocity, &linear_velocity);
@@ -811,9 +815,15 @@ bool c_character_physics_mode_ground_datum::calculate_ground_contact(s_character
 			real_point3d const *position = havok_contact_point->get_position();
 			real collision_dot_velocity = -dot_product3d(&linear_velocity, normal);
 
-			if (in_airborne_state && position->z < collision_center_z - k_valid_real_epsilon && collision_dot_velocity > *landing_velocity)
+			if (in_airborne_state)
 			{
-				*landing_velocity = collision_dot_velocity;
+				if (position->z < collision_center_z - k_valid_real_epsilon)
+				{
+					if (collision_dot_velocity > *landing_velocity)
+					{
+						*landing_velocity = collision_dot_velocity;
+					}
+				}
 			}
 		}
 

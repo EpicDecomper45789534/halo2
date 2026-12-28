@@ -34,6 +34,20 @@ struct s_bitstream_secure_map_id
 	byte hash[32];
 };
 
+/* ---------- private code */
+
+/* the name is ours */
+template<typename t_type>
+void clear_rest_of_array(t_type *elements, long maximum_count, long count)
+{
+	long rest_count = maximum_count - count;
+
+	if (rest_count)
+	{
+		csmemset(&elements[count], 0, rest_count * sizeof(t_type));
+	}
+}
+
 /* ---------- globals */
 
 bool const *c_bitstream::m_debug_print_errors;
@@ -1108,9 +1122,9 @@ void c_bitstream::read_string(char const *debug_string, char *string, long max_s
 
 		m_data_error_detected = true;
 	}
-	else if (max_string_size - character_index)
+	else
 	{
-		csmemset(&string[character_index], 0, (max_string_size - character_index) * sizeof(*string));
+		clear_rest_of_array(string, max_string_size, character_index);
 	}
 }
 
@@ -1161,9 +1175,9 @@ void c_bitstream::read_string_wchar(char const *debug_string, wchar_t *string, l
 
 		m_data_error_detected = true;
 	}
-	else if (max_string_size - character_index)
+	else
 	{
-		csmemset(&string[character_index], 0, (max_string_size - character_index) * sizeof(*string));
+		clear_rest_of_array(string, max_string_size, character_index);
 	}
 }
 
@@ -2420,9 +2434,9 @@ void c_bitstream::read_string_utf8(char const *debug_string, char *char_string, 
 
 		m_data_error_detected = true;
 	}
-	else if (max_string_size - character_index)
+	else
 	{
-		csmemset(&char_string[character_index], 0, (max_string_size - character_index) * sizeof(*char_string));
+		clear_rest_of_array((byte *)char_string, max_string_size, character_index);
 	}
 }
 

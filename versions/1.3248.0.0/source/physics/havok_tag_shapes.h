@@ -66,6 +66,9 @@ public:
 	hkConvexShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
 	virtual ~hkConvexShape() {}
 
+	/* a sphere, a capsule and a triangle have one, two and three */
+	virtual int getNumCollisionSpheres() const { return -1; }
+
 	real m_radius;
 };
 

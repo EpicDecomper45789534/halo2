@@ -59,6 +59,12 @@ public:
 extern hkArrayMemory *g_visibility_query_memory;
 
 template<typename T>
+inline void hkDeallocateChunk(T *chunk, int count, int group)
+{
+	g_visibility_query_memory->deallocate(chunk, count * (int)sizeof(T), group);
+}
+
+template<typename T>
 class hkArray
 {
 protected:
@@ -67,6 +73,14 @@ protected:
 	int capacity_and_flags;
 
 public:
+	~hkArray()
+	{
+		if ((capacity_and_flags & 0x80000000) == 0)
+		{
+			hkDeallocateChunk(data, capacity_and_flags & 0x7FFFFFFF, 18);
+		}
+	}
+
 	int getSize() const { return size; }
 	void clear() { size = 0; }
 	T &operator[](int index) { return data[index]; }
@@ -83,15 +97,6 @@ public:
 		this->data = storage;
 		this->size = 0;
 		this->capacity_and_flags = N | 0x80000000;
-	}
-
-	~hkInplaceArray()
-	{
-		if (this->capacity_and_flags >= 0)
-		{
-			int capacity = this->capacity_and_flags & 0x7FFFFFFF;
-			g_visibility_query_memory->deallocate(this->data, capacity * (int)sizeof(T), 18);
-		}
 	}
 };
 

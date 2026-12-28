@@ -16,6 +16,7 @@ FIRST_PERSON_WEAPONS.CPP
 #include "cache/cache_files.h"
 #include "cache/predicted_resources.h"
 #include "camera/director.h"
+#include "camera/observer.h"
 #include "cseries/cseries_errors.h"
 #include "cutscene/cinematics.h"
 #include "effects/effects.h"
@@ -2720,4 +2721,33 @@ void first_person_weapon_handle_message(long unit_index, long weapon_index, e_un
 	{
 		weapon_setup_first_person_emulation(weapon_index, new_state);
 	}
+}
+
+long first_person_weapon_build_models(long user_index, long first_person_object_index, real_point3d const *camera_position, real_vector3d const *camera_forward, real_vector3d const *camera_up, long maximum_model_count, render_first_person_model *models, bool unknown);
+bool mcc_camera_use_centered_crosshair(long user_index);
+void render_camera_adjust_for_centered_crosshair(real_vector3d const *forward, real_vector3d const *up, real_vector3d *adjusted_forward, real_vector3d *adjusted_up, real vertical_field_of_view, real scale);
+extern real g_first_person_weapon_vertical_field_of_view;
+
+/* the name is a guess: the program that hosts the game calls it for each player and draws the models itself */
+
+void first_person_weapons_update_render_models(long user_index)
+{
+	s_observer_result const *camera = observer_get_camera(user_index);
+
+	if (camera == NULL || director_get_perspective(user_index) != _director_perspective_first_person)
+	{
+		return;
+	}
+
+	struct first_person_weapon *first_person_weapon = first_person_weapon_get(user_index);
+	real_vector3d forward = camera->forward;
+	real_vector3d up = camera->up;
+	render_first_person_model models[4];
+
+	if (mcc_camera_use_centered_crosshair(user_index))
+	{
+		render_camera_adjust_for_centered_crosshair(&forward, &up, &forward, &up, g_first_person_weapon_vertical_field_of_view, 1.0f);
+	}
+
+	first_person_weapon_build_models(user_index, first_person_weapon->unit_index, &camera->position, &forward, &up, NUMBEROF(models), models, true);
 }

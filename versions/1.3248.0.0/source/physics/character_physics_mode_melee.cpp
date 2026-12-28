@@ -75,12 +75,8 @@ void c_character_physics_mode_melee_datum::update(s_character_physics_update_out
 
 	if (has_early_mover == true)
 	{
-		velocity.i -= localized_velocity.i;
-		velocity.j -= localized_velocity.j;
-		velocity.k -= localized_velocity.k;
-		target_velocity.i -= localized_velocity.i;
-		target_velocity.j -= localized_velocity.j;
-		target_velocity.k -= localized_velocity.k;
+		subtract_vectors3d(&velocity, &localized_velocity, &velocity);
+		subtract_vectors3d(&target_velocity, &localized_velocity, &target_velocity);
 	}
 
 	limit3d(&target_velocity, maximum_target_speed);
@@ -213,7 +209,7 @@ void c_character_physics_mode_melee_datum::update_internal(s_character_physics_u
 		}
 		else if (m_started_decelerating || target_distance < current_distance_to_decelerate || m_maximum_counter - m_counter <= k_deceleration_ticks + 1.0f)
 		{
-			real desired_ending_speed = (real)(PIN(m_initial_target_velocity_dot_vector * 1.5, 0.75, 3.5) * game_tick_length());
+			real desired_ending_speed = PIN(m_initial_target_velocity_dot_vector * 1.5, 0.75, 3.5) * game_tick_length();
 			real velocity_magnitude = magnitude3d(&current_velocity_per_tick);
 			real const k_sine_5_degrees = 0.087155744f;
 			real_vector3d movement_vector = current_velocity_per_tick;

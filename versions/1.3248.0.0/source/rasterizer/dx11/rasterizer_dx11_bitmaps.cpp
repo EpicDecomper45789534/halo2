@@ -31,6 +31,12 @@ bool rasterizer_allocate_volume_texture(long width, long height, long depth, lon
 bool rasterizer_allocate_cube_texture(long width, long mipmap_count, long usage, long format, void **out_hardware_format);
 extern long rasterizer_current_bitmap_offset;
 
+extern "C"
+{
+	__declspec(dllimport) BOOL WINAPI UnmapViewOfFile(void const *address);
+	__declspec(dllimport) BOOL WINAPI SetEvent(HANDLE event);
+}
+
 /* ---------- inline code */
 
 inline unsigned long align_down(unsigned long value, long alignment_bits)
@@ -46,7 +52,25 @@ inline long align_up(short value, long alignment_bits)
 	return value & (NONE << alignment_bits);
 }
 
+/* ---------- globals */
+
+/* Memory that was once shared with another program. Only the end of it is left; the names are ours. */
+static HANDLE shared_memory_request_event;
+static void *shared_memory;
+static HANDLE shared_memory_mapping;
+static HANDLE shared_memory_finished_event;
+
 /* ---------- code */
+
+void rasterizer_bitmap_shared_memory_dispose(void)
+{
+	UnmapViewOfFile(shared_memory);
+	CloseHandle(shared_memory_mapping);
+	SetEvent(shared_memory_request_event);
+	WaitForSingleObject(shared_memory_finished_event, INFINITE);
+	shared_memory_mapping = NULL;
+	shared_memory = NULL;
+}
 
 /* What this and the next two would do with the pixels of a bitmap that brings its size along is only there for another platform. The names are ours. */
 void rasterizer_bitmap_allocate_native_pixels(bitmap_data *bitmap, long size)
@@ -436,123 +460,6 @@ void rasterizer_bitmap_3d_changed(bitmap_data *bitmap)
 	if (!success)
 	{
 		error(_error_silent, "### ERROR failed to change bitmap %s hardware format: %s", bitmap_type_get_string(_bitmap_type_3d), bitmap_format_get_short_string(bitmap->format));
-	}
-}
-
-static long const face_mapping_table[k_cube_map_faces_count] =
-{
-	0,
-	2,
-	1,
-	3,
-	4,
-	5
-};
-
-/* Loads a mipmap in a format that the device does not know. The name is a guess. */
-static HRESULT rasterizer_bitmap_cube_map_load_converted(ID3D11Texture2D *texture, bitmap_data const *bitmap, long mipmap_index, short face_index)
-{
-	D3D11_TEXTURE2D_DESC desc;
-
-	texture->GetDesc(&desc);
-	if (desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM && desc.Format != DXGI_FORMAT_B8G8R8X8_UNORM)
-	{
-		return E_FAIL;
-	}
-
-	bitmap_data *converted = bitmap_convert_to_a8r8g8b8(bitmap, (short)mipmap_index);
-	if (!converted)
-	{
-		return E_FAIL;
-	}
-
-	long format = converted->format;
-	long width = bitmap_mipmap_get_width(converted, 0);
-	long pitch = width * bitmap_format_get_bits_per_pixel(format) / CHAR_BITS;
-	long size = bitmap_mipmap_get_height(converted, 0) * pitch;
-
-	rasterizer_get_context()->UpdateSubresource(texture, face_mapping_table[face_index] * desc.MipLevels + mipmap_index, NULL, bitmap_cube_map_address(converted, 0, 0, face_index, 0), pitch, size);
-	bitmap_delete(converted);
-
-	return S_OK;
-}
-
-void rasterizer_bitmap_cube_map_changed(bitmap_data *bitmap)
-{
-	bool success = true;
-
-	match_assert(THIS_FILE, 923, bitmap);
-
-	if (*rasterizer_get_device_address() && bitmap->base_address && bitmap->hardware_format)
-	{
-		ID3D11Texture2D *texture = NULL;
-		D3D11_TEXTURE2D_DESC desc;
-
-		((ID3D11ShaderResourceView *)bitmap->hardware_format)->GetResource((ID3D11Resource **)&texture);
-		texture->GetDesc(&desc);
-
-		bool formats_match = desc.Format == rasterizer_bitmap_format_to_native_hardware_format(bitmap->format, 0, false);
-		long bytes_per_block = 1;
-		long block_width = 4;
-
-		switch (bitmap->format)
-		{
-		case _bitmap_format_dxt1:
-			bytes_per_block = 8;
-			break;
-		case _bitmap_format_dxt3:
-			bytes_per_block = 16;
-			break;
-		case _bitmap_format_dxt5:
-			bytes_per_block = 16;
-			break;
-		default:
-			bytes_per_block = bitmap_format_get_bits_per_pixel((long)bitmap->format) / CHAR_BITS;
-			block_width = 1;
-		}
-
-		bool warned = false;
-
-		for (short mipmap_index = 0; success && mipmap_index <= bitmap->mipmap_count; mipmap_index++)
-		{
-			for (short face_index = 0; success && face_index < k_cube_map_faces_count; face_index++)
-			{
-				HRESULT result = S_OK;
-
-				if (formats_match)
-				{
-					rasterizer_get_context()->UpdateSubresource(texture, face_mapping_table[face_index] * desc.MipLevels + mipmap_index, NULL, bitmap_cube_map_address(bitmap, 0, 0, face_index, mipmap_index),
-						bitmap_mipmap_get_width(bitmap, mipmap_index) / block_width * bytes_per_block, bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index) / k_cube_map_faces_count);
-				}
-				else
-				{
-					if (!warned)
-					{
-						warned = true;
-						error(_error_silent, "### WARNING loading from unsupported %s storage format: %s from %s",
-							bitmap_type_get_string(_bitmap_type_cube_map), bitmap_format_get_short_string(bitmap->format), tag_get_name_safe(bitmap->tag_index));
-					}
-					result = rasterizer_bitmap_cube_map_load_converted(texture, bitmap, mipmap_index, face_index);
-				}
-
-				if (FAILED(result))
-				{
-					success = false;
-				}
-				if (!success)
-				{
-					error(_error_silent, "### ERROR loading from %s storage format: %s", bitmap_type_get_string(_bitmap_type_cube_map), bitmap_format_get_short_string(bitmap->format));
-				}
-			}
-		}
-
-		if (texture)
-			texture->Release();
-	}
-
-	if (!success)
-	{
-		error(_error_silent, "### ERROR failed to change bitmap %s hardware format: %s", bitmap_type_get_string(_bitmap_type_cube_map), bitmap_format_get_short_string(bitmap->format));
 	}
 }
 

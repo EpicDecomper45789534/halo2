@@ -108,7 +108,7 @@ static void force_orthogonal(real_vector3d *forward, real_vector3d *up);
 static void render_light_add_parent_biped(c_visibility_collection *collection, long object_index, bool cast_shadows);
 long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_RENDERED_LIGHTMAP_SHADOWS> &shadows, c_index_collection *objects, long depth_range);
 static bool render_lightmap_shadow(long object_index, short unused, real fade);
-static bool obb_visible(s_oriented_bounding_box *obb);
+static __forceinline bool obb_visible(s_oriented_bounding_box *obb);
 void render_lightmap_shadow_calculate_radius(long object_index, real_point3d const *position, real_vector3d const *forward, real *frustum_radius, real *projected_radius);
 static bool render_object_simple_lightmap_shadow_setup(void);
 static void render_object_simple_lightmap_shadow(long object_index, real opacity);
@@ -984,7 +984,7 @@ static bool render_lightmap_shadow(long object_index, short unused, real fade)
 
 					real dot = dot_product3d(global_left3d, &shadow_state.forward);
 
-					if (fabs(dot) < 0.9f)
+					if ((real)fabs(dot) < 0.9f)
 					{
 						cross_product3d(&shadow_state.forward, global_left3d, &shadow_state.up);
 					}
@@ -1040,7 +1040,7 @@ static bool render_lightmap_shadow(long object_index, short unused, real fade)
 
 						c_visibility_collection *camera_collection = visibility_collection_get_global_camera_collection();
 						c_visibility_collection *light_collection = visibility_collection_get_global_light_collection();
-						real radius = sqrt(culling_obb.extents.i * culling_obb.extents.i + culling_obb.extents.j * culling_obb.extents.j + culling_obb.extents.k * culling_obb.extents.k);
+						real radius = sqrtf(culling_obb.extents.i * culling_obb.extents.i + culling_obb.extents.j * culling_obb.extents.j + culling_obb.extents.k * culling_obb.extents.k);
 
 						{
 							long flags = 0;
@@ -1054,7 +1054,7 @@ static bool render_lightmap_shadow(long object_index, short unused, real fade)
 							short projection_count;
 
 							light_build_visibility_projections(state, &geometry, visibility_projections, &projection_count);
-							c_visibility_collection::compute(_visibility_collection_type_lightmap_shadow, flags, visibility_projections, projection_count, &culling_obb.matrix.position, render_light_suppressor_enabled ? radius : 0.5f * radius, camera_collection, false, 0.0f, object->object.location.cluster_index);
+							c_visibility_collection::compute(_visibility_collection_type_lightmap_shadow, flags, visibility_projections, projection_count, &culling_obb.matrix.position, radius, camera_collection, false, 0.0f, object->object.location.cluster_index);
 						}
 
 						light_collection->postprocess_filter_isolate_shadowing_object(object_index, self_shadow, !self_shadow && !cast_on_objects ? 0 : NONE);
@@ -1183,7 +1183,7 @@ void render_lightmap_shadow_calculate_radius(long object_index, real_point3d con
 	}
 }
 
-static bool obb_visible(s_oriented_bounding_box *obb)
+static __forceinline bool obb_visible(s_oriented_bounding_box *obb)
 {
 	enum
 	{
