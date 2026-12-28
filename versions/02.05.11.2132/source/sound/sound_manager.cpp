@@ -1462,8 +1462,8 @@ static bool sound_preempts_sound(long challenger_sound_index, long champion_soun
 
 	match_assert(THIS_FILE, 1791, challenger_sound_index!=champion_sound_index);
 
-	return sound_class_get(challenger_definition->class_index)->priority > sound_class_get(champion_definition->class_index)->priority
-		|| (sound_class_get(challenger_definition->class_index)->priority == sound_class_get(champion_definition->class_index)->priority
+	return sound_classes[challenger_definition->class_index].priority > sound_classes[champion_definition->class_index].priority
+		|| (sound_classes[challenger_definition->class_index].priority == sound_classes[champion_definition->class_index].priority
 			&& source_distance_squared(champion->listener_index, &champion->source) > challenger_distance_squared);
 }
 

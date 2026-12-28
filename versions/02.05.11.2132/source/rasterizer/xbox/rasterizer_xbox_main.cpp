@@ -235,8 +235,11 @@ static s_global_bloom_state global_bloom_state;
 static bool window_continues_previous_window;
 static short previous_window_index;
 static DWORD last_swap_index;
-static short last_texture_width;
-static short last_texture_height;
+extern "C"
+{
+	short last_texture_width;
+	short last_texture_height;
+}
 
 /* ---------- code */
 

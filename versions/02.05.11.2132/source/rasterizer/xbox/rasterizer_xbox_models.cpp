@@ -4,6 +4,7 @@
 #include "cseries/cseries_errors.h"
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "cache/geometry_cache.h"
 #include "game/game_globals.h"
 #include "geometry/geometry_definitions_new.h"
@@ -79,6 +80,14 @@ enum
 enum
 {
 	_debug_view_diffuse_maps = 1
+};
+
+enum
+{
+	_shader_stream_position_bit = 0,
+	_shader_stream_node_weights_bit,
+	_shader_stream_tangent_space_bit,
+	_shader_stream_texcoord_bit
 };
 
 /* ---------- structures */
@@ -2343,4 +2352,108 @@ void rasterize_model_part(long shader_index, long scene_type, long level_of_deta
 
 	render_submit_profile_increment(scene_type, 0, 2);
 	render_submit_profile_add(scene_type, 0, 3, part->indices_length);
+}
+
+bool rasterizer_submit_geometry_section(geometry_section const *section, geometry_section_info const *section_info, long stream_flags)
+{
+	D3DVertexBuffer *skinned_position_buffer= NULL;
+	long vertex_buffer_count= 0;
+	bool success= true;
+
+	if (global_rasterizer_state.model &&
+		global_rasterizer_state.model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index != NONE)
+	{
+		skinned_position_buffer= (D3DVertexBuffer *)rasterizer_memory_get_vertex_buffer(global_rasterizer_state.model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index)->hardware_format;
+	}
+
+	if (section_info->opaque_maximum_nodes_per_vertex == 0 &&
+		section_info->geometry_classification_OLD == _geometry_classification_skinned)
+	{
+		return false;
+	}
+
+	if (global_rasterizer_state.pass_index == _render_layer_transparent ||
+		global_rasterizer_state.pass_index == _render_layer_lightmap_shadow ||
+		global_rasterizer_state.pass_index == _render_layer_stencil_shadow)
+	{
+		return true;
+	}
+
+	if (global_rasterizer_state.pass_index == _render_layer_debug_view)
+	{
+		switch (section_info->geometry_classification_OLD)
+		{
+			case _geometry_classification_world:
+				rasterizer_submit_vertex_shader_code(_vertex_shader_normal_worldspace + 1);
+				break;
+			case _geometry_classification_rigid:
+				rasterizer_submit_vertex_shader_code(_vertex_shader_normal_rigid + 1);
+				break;
+			case _geometry_classification_rigid_boned:
+				rasterizer_submit_vertex_shader_code(_vertex_shader_normal_rigid_boned + 1);
+				break;
+			case _geometry_classification_skinned:
+				switch (section_info->opaque_maximum_nodes_per_vertex)
+				{
+					case 1:
+						rasterizer_submit_vertex_shader_code(_vertex_shader_normal_skinned_1_node + 1);
+						break;
+					case 2:
+						rasterizer_submit_vertex_shader_code(_vertex_shader_normal_skinned_2_nodes + 1);
+						break;
+					case 3:
+						rasterizer_submit_vertex_shader_code(_vertex_shader_normal_skinned_3_nodes + 1);
+						break;
+					case 4:
+						rasterizer_submit_vertex_shader_code(_vertex_shader_normal_skinned_4_nodes + 1);
+						break;
+					default:
+						match_unreachable(THIS_FILE, 0);
+				}
+				break;
+		}
+	}
+
+	if (section_info->geometry_classification_OLD == _geometry_classification_skinned)
+	{
+		rasterizer_submit_stream_and_declaration(
+			skinned_position_buffer,
+			12,
+			12,
+			rasterizer_vertex_get_declaration(1));
+	}
+	else if (section->vertex_buffers_OLD[_geometry_vertex_buffer_position].count > 0)
+	{
+		rasterizer_submit_vertex_buffer(&section->vertex_buffers_OLD[_geometry_vertex_buffer_position]);
+		vertex_buffer_count++;
+	}
+
+	if (TEST_FLAG(stream_flags, _shader_stream_node_weights_bit) &&
+		section_info->geometry_classification_OLD == _geometry_classification_skinned &&
+		section->vertex_buffers_OLD[_geometry_vertex_buffer_position].count > 0)
+	{
+		rasterizer_submit_vertex_buffer(&section->vertex_buffers_OLD[_geometry_vertex_buffer_position]);
+		vertex_buffer_count++;
+	}
+
+	if (TEST_FLAG(stream_flags, _shader_stream_tangent_space_bit) &&
+		section->vertex_buffers_OLD[_geometry_vertex_buffer_tangent_space].count > 0)
+	{
+		rasterizer_submit_vertex_buffer(&section->vertex_buffers_OLD[_geometry_vertex_buffer_tangent_space]);
+		vertex_buffer_count++;
+	}
+
+	if (TEST_FLAG(stream_flags, _shader_stream_texcoord_bit) &&
+		section->vertex_buffers_OLD[_geometry_vertex_buffer_texcoord].count > 0)
+	{
+		rasterizer_submit_vertex_buffer(&section->vertex_buffers_OLD[_geometry_vertex_buffer_texcoord]);
+		vertex_buffer_count++;
+	}
+
+	if (vertex_buffer_count > 0)
+	{
+		rasterizer_submit_stream_and_declaration_flush();
+	}
+
+	return success;
 }

@@ -1661,13 +1661,17 @@ long lights_distant_lighting_at_point(long flags, real_point3d const *position, 
 	real_vector3d const *sample_vectors;
 	short vector_count;
 	short vector_index;
-	real s;
 	real t;
+	real s;
 	long lightmap_group_index;
 	long cluster_index;
-	long part_index;
-	long part_strip_index;
 	long lightmap_triangle_index;
+	long part_strip_index;
+	long part_index;
+	real_point3d cast_point;
+	structure_bsp *structure_bsp;
+	structure_cluster *cluster;
+	bool hit = false;
 
 	*radiosity = default_radiosity;
 
@@ -1684,15 +1688,13 @@ long lights_distant_lighting_at_point(long flags, real_point3d const *position, 
 
 	for (vector_index = 0; vector_index < vector_count; vector_index++)
 	{
-		real_point3d cast_point;
-
 		point_from_line3d(position, &sample_vectors[vector_index], -0.0001f, &cast_point);
 
 		if (global_structure_lightmap_get() &&
 			structure_test_vector(&cast_point, &sample_vectors[vector_index], &sample_point, true, &lightmap_group_index, &cluster_index, &part_index, &part_strip_index, &lightmap_triangle_index, &s, &t))
 		{
-			structure_bsp *structure_bsp = global_structure_bsp_get();
-			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, cluster_index, structure_cluster);
+			structure_bsp = global_structure_bsp_get();
+			cluster = TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, cluster_index, structure_cluster);
 
 			if (!structure_bsp_cluster_data_available(cluster))
 			{
@@ -1701,199 +1703,202 @@ long lights_distant_lighting_at_point(long flags, real_point3d const *position, 
 			}
 			else
 			{
-				structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
-				geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->geometry.parts, part_index, geometry_part);
-				structure_lightmap_group *lightmap_group = TAG_BLOCK_GET_ELEMENT(&global_structure_lightmap_get()->groups, 0, structure_lightmap_group);
+				hit = true;
+				break;
+			}
+		}
+	}
 
-				if (cluster_index >= 0 && cluster_index < lightmap_group->sections.count)
+	if (hit)
+	{
+		structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
+		geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->geometry.parts, part_index, geometry_part);
+		structure_lightmap_group *lightmap_group = TAG_BLOCK_GET_ELEMENT(&global_structure_lightmap_get()->groups, 0, structure_lightmap_group);
+
+		if (cluster_index >= 0 && cluster_index < lightmap_group->sections.count)
+		{
+			structure_lightmap_section *lightmap_section = TAG_BLOCK_GET_ELEMENT(&lightmap_group->sections, cluster_index, structure_lightmap_section);
+
+			if (!structure_lightmap_section_data_available(lightmap_section))
+			{
+				geometry_cache_block_precache(&lightmap_section->block_info);
+				lighting_result = _distant_lighting_result_temporary_failure;
+			}
+			else if (lightmap_section->bitmap_index != NONE)
+			{
+				structure_lightmap_section_data const *lightmap_section_data = structure_lightmap_section_get_cached_data(lightmap_section);
+				geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&structure_bsp->materials, part->material_index, geometry_material);
+				word const *indices = TAG_BLOCK_GET_ELEMENT(&cluster_data->geometry.strip_indices, part->strip_start_index + part_strip_index, word);
+				word const *lightmap_triangle_indices = TAG_BLOCK_GET_ELEMENT(&lightmap_section_data->raw_indices, lightmap_triangle_index * 3, word);
+				long diffuse_map_index = geometry_material_get_diffuse_map_index(material);
+				bitmap_data *diffuse_bitmap = diffuse_map_index != NONE ? bitmap_group_try_and_get_bitmap(diffuse_map_index, 0) : NULL;
+				bitmap_data *lightmap_bitmap = bitmap_group_try_and_get_bitmap(lightmap_group->bitmap_group.index, (short)lightmap_section->bitmap_index);
+				bitmap_data fake_diffuse_bitmap;
+				bitmap_data fake_lightmap_bitmap;
+				bitmap_data *sample_diffuse_bitmap = NULL;
+				bitmap_data *sample_lightmap_bitmap = NULL;
+				byte reverse_winding = part_strip_index & 1;
+
+				if (lightmap_bitmap)
 				{
-					structure_lightmap_section *lightmap_section = TAG_BLOCK_GET_ELEMENT(&lightmap_group->sections, cluster_index, structure_lightmap_section);
+					lighting_result = _distant_lighting_result_success;
 
-					if (!structure_lightmap_section_data_available(lightmap_section))
+					if (!_texture_cache_bitmap_get_hardware_format(lightmap_bitmap, 0, 0.0f))
 					{
-						geometry_cache_block_precache(&lightmap_section->block_info);
+						texture_cache_bitmap_precache(lightmap_bitmap, 0.0f);
 						lighting_result = _distant_lighting_result_temporary_failure;
 					}
-					else if (lightmap_section->bitmap_index != NONE)
+					else if (texture_cache_bitmap_high_resolution_loaded(lightmap_bitmap))
 					{
-						structure_lightmap_section_data const *lightmap_section_data = structure_lightmap_section_get_cached_data(lightmap_section);
-						geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&structure_bsp->materials, part->material_index, geometry_material);
-						word const *indices = TAG_BLOCK_GET_ELEMENT(&cluster_data->geometry.strip_indices, part->strip_start_index + part_strip_index, word);
-						word const *lightmap_triangle_indices = TAG_BLOCK_GET_ELEMENT(&lightmap_section_data->raw_indices, lightmap_triangle_index * 3, word);
-						long diffuse_map_index = geometry_material_get_diffuse_map_index(material);
-						bitmap_data *diffuse_bitmap = diffuse_map_index != NONE ? bitmap_group_try_and_get_bitmap(diffuse_map_index, 0) : NULL;
-						bitmap_data *lightmap_bitmap = bitmap_group_try_and_get_bitmap(lightmap_group->bitmap_group.index, (short)lightmap_section->bitmap_index);
-						byte reverse_winding = part_strip_index & 1;
-						bitmap_data fake_diffuse_bitmap;
-						bitmap_data fake_lightmap_bitmap;
-						bitmap_data *sample_diffuse_bitmap = NULL;
-						bitmap_data *sample_lightmap_bitmap = NULL;
-
-						if (lightmap_bitmap)
+						sample_lightmap_bitmap = lightmap_bitmap;
+					}
+					else
+					{
+						texture_cache_bitmap_high_resolution_precache(lightmap_bitmap);
+						if (rasterizer_build_fake_bitmap_from_texture(_texture_cache_bitmap_get_hardware_format(lightmap_bitmap, 0, 0.0f), &fake_lightmap_bitmap))
 						{
-							lighting_result = _distant_lighting_result_success;
-
-							if (!_texture_cache_bitmap_get_hardware_format(lightmap_bitmap, 0, 0.0f))
-							{
-								texture_cache_bitmap_precache(lightmap_bitmap, 0.0f);
-								lighting_result = _distant_lighting_result_temporary_failure;
-							}
-							else if (texture_cache_bitmap_high_resolution_loaded(lightmap_bitmap))
-							{
-								sample_lightmap_bitmap = lightmap_bitmap;
-							}
-							else
-							{
-								texture_cache_bitmap_high_resolution_precache(lightmap_bitmap);
-								if (rasterizer_build_fake_bitmap_from_texture(_texture_cache_bitmap_get_hardware_format(lightmap_bitmap, 0, 0.0f), &fake_lightmap_bitmap))
-								{
-									lighting_result = 3;
-									sample_lightmap_bitmap = &fake_lightmap_bitmap;
-								}
-							}
-
-							if (diffuse_bitmap)
-							{
-								if (!_texture_cache_bitmap_get_hardware_format(diffuse_bitmap, 0, 0.0f))
-								{
-									texture_cache_bitmap_precache(diffuse_bitmap, 0.0f);
-								}
-								else if (rasterizer_build_fake_bitmap_from_texture(_texture_cache_bitmap_get_hardware_format(diffuse_bitmap, 0, 0.0f), &fake_diffuse_bitmap))
-								{
-									sample_diffuse_bitmap = &fake_diffuse_bitmap;
-								}
-							}
-
-							if (!sample_lightmap_bitmap)
-							{
-								lighting_result = _distant_lighting_result_failure;
-								return lighting_result;
-							}
-							if (lighting_result == _distant_lighting_result_success || lighting_result == 3)
-							{
-								real fake_sunlight;
-								real_vector3d normal = *global_up3d;
-								real_vector3d radiosity_vector = *global_up3d;
-								real_rgb_color fake_direct_illumination = *global_real_rgb_black;
-								real_rgb_color diffuse_color = *global_real_rgb_pink;
-								real_rgb_color lightmap_color;
-								real_point3d triangle_vertices[3];
-
-								if (sample_diffuse_bitmap)
-								{
-									sample_diffuse_texture(cluster, cluster_data, sample_diffuse_bitmap, part_index, part_strip_index, s, t, &diffuse_color);
-								}
-								sample_lightmap(cluster, cluster_data, lightmap_section, lightmap_section_data, sample_lightmap_bitmap, lightmap_triangle_index, s, t, &lightmap_color, &fake_sunlight);
-
-								if (debug_object_lights)
-								{
-									rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[0], &triangle_vertices[0]);
-									rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[1], &triangle_vertices[1]);
-									rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[2], &triangle_vertices[2]);
-									OLD_render_debug_polygon_edges(triangle_vertices, 3, global_real_argb_orange);
-								}
-
-								if (debug_object_lights)
-								{
-									long i;
-
-									for (i = 0; i < 3; i++)
-									{
-										real_vector3d tangent;
-										real_vector3d binormal;
-										real_vector3d vertex_normal;
-
-										rasterizer_debug_get_cluster_tangent_space(cluster, cluster_data, lightmap_triangle_indices[i], &tangent, &binormal, &vertex_normal);
-										OLD_render_debug_vector(true, &triangle_vertices[i], &tangent, 0.1f, global_real_argb_red);
-										OLD_render_debug_vector(true, &triangle_vertices[i], &binormal, 0.1f, global_real_argb_green);
-										OLD_render_debug_vector(true, &triangle_vertices[i], &vertex_normal, 0.1f, global_real_argb_blue);
-									}
-								}
-
-								{
-									real_vector3d triangle_normals[3];
-
-									rasterizer_debug_get_cluster_vertex_normal(cluster, cluster_data, indices[reverse_winding ? 1 : 0], &triangle_normals[0]);
-									rasterizer_debug_get_cluster_vertex_normal(cluster, cluster_data, indices[reverse_winding ? 0 : 1], &triangle_normals[1]);
-									rasterizer_debug_get_cluster_vertex_normal(cluster, cluster_data, indices[2], &triangle_normals[2]);
-									shade_vector3d(&triangle_normals[0], &triangle_normals[1], &triangle_normals[2], s, t, &normal);
-									normalize3d(&normal);
-								}
-
-								{
-									real_rgb_color triangle_direct_illumination[3];
-									pixel32 triangle_pixels[3];
-									long vertex_order[3] = { reverse_winding ? 1 : 0, reverse_winding ? 0 : 1, 2 };
-									long i;
-
-									for (i = 0; i < 3; i++)
-									{
-										if (lightmap_triangle_indices[vertex_order[i]] > 0 && lightmap_triangle_indices[vertex_order[i]] < lightmap_section_data->raw_fake_direct_illumination.count)
-										{
-											rasterizer_debug_get_cluster_fake_direct_illumination(cluster, cluster_data, indices[vertex_order[i]], &triangle_pixels[i]);
-											pixel32_to_real_rgb_color(triangle_pixels[i], &triangle_direct_illumination[i]);
-										}
-										else
-										{
-											triangle_direct_illumination[i] = *global_real_rgb_black;
-										}
-									}
-									shade_vector3d((real_vector3d *)&triangle_direct_illumination[0], (real_vector3d *)&triangle_direct_illumination[1], (real_vector3d *)&triangle_direct_illumination[2], s, t, (real_vector3d *)&fake_direct_illumination);
-
-									if (debug_object_lights)
-									{
-										for (long vertex_index = 0; vertex_index < 3; vertex_index++)
-										{
-											real_argb_color vertex_color;
-
-											vertex_color.alpha = 1.0f;
-											vertex_color.rgb = triangle_direct_illumination[vertex_index];
-											OLD_render_debug_sphere(true, &triangle_vertices[vertex_index], 0.1f, &vertex_color);
-										}
-									}
-								}
-
-								{
-									long i;
-									real_vector3d triangle_radiosity_vectors[3];
-									long triangle_radiosities[3];
-
-									for (i = 0; i < 3; i++)
-									{
-										rasterizer_debug_get_cluster_incident_radiosity(cluster, cluster_data, lightmap_triangle_indices[i], &triangle_radiosities[i]);
-										uncompress_int32_to_real_vector3d(triangle_radiosities[i], &triangle_radiosity_vectors[i]);
-									}
-									shade_vector3d(&triangle_radiosity_vectors[0], &triangle_radiosity_vectors[1], &triangle_radiosity_vectors[2], s, t, &radiosity_vector);
-
-									if (debug_object_lights)
-									{
-										OLD_render_debug_vector(true, &triangle_vertices[0], &triangle_radiosity_vectors[0], 1.0f, global_real_argb_white);
-										OLD_render_debug_vector(true, &triangle_vertices[1], &triangle_radiosity_vectors[1], 1.0f, global_real_argb_white);
-										OLD_render_debug_vector(true, &triangle_vertices[2], &triangle_radiosity_vectors[2], 1.0f, global_real_argb_white);
-									}
-								}
-
-								if (debug_object_lights)
-								{
-									real_argb_color lightmap_color_argb;
-
-									lightmap_color_argb.rgb = lightmap_color;
-									lightmap_color_argb.alpha = 1.0f;
-									OLD_render_debug_point(true, position, 0.5f, &lightmap_color_argb);
-									OLD_render_debug_vector(true, position, &radiosity_vector, 1.0f, &lightmap_color_argb);
-								}
-
-								radiosity->diffuse_color = real_rgb_color_to_pixel32(&diffuse_color);
-								radiosity->lightmap_color = real_rgb_color_to_pixel32(&lightmap_color);
-								radiosity->incident_radiosity_vector = radiosity_vector;
-								radiosity->normal = normal;
-								radiosity->ambient_color = real_rgb_color_to_pixel32(&fake_direct_illumination);
-							}
+							lighting_result = 3;
+							sample_lightmap_bitmap = &fake_lightmap_bitmap;
 						}
 					}
-				}
 
-				break;
+					if (diffuse_bitmap)
+					{
+						if (!_texture_cache_bitmap_get_hardware_format(diffuse_bitmap, 0, 0.0f))
+						{
+							texture_cache_bitmap_precache(diffuse_bitmap, 0.0f);
+						}
+						else if (rasterizer_build_fake_bitmap_from_texture(_texture_cache_bitmap_get_hardware_format(diffuse_bitmap, 0, 0.0f), &fake_diffuse_bitmap))
+						{
+							sample_diffuse_bitmap = &fake_diffuse_bitmap;
+						}
+					}
+
+					if (!sample_lightmap_bitmap)
+					{
+						lighting_result = _distant_lighting_result_failure;
+					}
+					else if (lighting_result == _distant_lighting_result_success || lighting_result == 3)
+					{
+						real fake_sunlight;
+						real_vector3d normal = *global_up3d;
+						real_vector3d radiosity_vector = *global_up3d;
+						real_rgb_color fake_direct_illumination = *global_real_rgb_black;
+						real_rgb_color diffuse_color = *global_real_rgb_pink;
+						real_rgb_color lightmap_color;
+						real_point3d triangle_vertices[3];
+
+						if (sample_diffuse_bitmap)
+						{
+							sample_diffuse_texture(cluster, cluster_data, sample_diffuse_bitmap, part_index, part_strip_index, s, t, &diffuse_color);
+						}
+						sample_lightmap(cluster, cluster_data, lightmap_section, lightmap_section_data, sample_lightmap_bitmap, lightmap_triangle_index, s, t, &lightmap_color, &fake_sunlight);
+
+						if (debug_object_lights)
+						{
+							rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[0], &triangle_vertices[0]);
+							rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[1], &triangle_vertices[1]);
+							rasterizer_debug_get_cluster_vertex_position(cluster, cluster_data, lightmap_triangle_indices[2], &triangle_vertices[2]);
+							OLD_render_debug_polygon_edges(triangle_vertices, 3, global_real_argb_orange);
+						}
+
+						if (debug_object_lights)
+						{
+							long i;
+
+							for (i = 0; i < 3; i++)
+							{
+								real_vector3d tangent;
+								real_vector3d binormal;
+								real_vector3d vertex_normal;
+
+								rasterizer_debug_get_cluster_tangent_space(cluster, cluster_data, lightmap_triangle_indices[i], &tangent, &binormal, &vertex_normal);
+								OLD_render_debug_vector(true, &triangle_vertices[i], &tangent, 0.1f, global_real_argb_red);
+								OLD_render_debug_vector(true, &triangle_vertices[i], &binormal, 0.1f, global_real_argb_green);
+								OLD_render_debug_vector(true, &triangle_vertices[i], &vertex_normal, 0.1f, global_real_argb_blue);
+							}
+						}
+
+						{
+							real_vector3d triangle_normals[3];
+
+							rasterizer_debug_get_cluster_vertex_normal(cluster, cluster_data, indices[reverse_winding ? 1 : 0], &triangle_normals[0]);
+							rasterizer_debug_get_cluster_vertex_normal(cluster, cluster_data, indices[reverse_winding ? 0 : 1], &triangle_normals[1]);
+							rasterizer_debug_get_cluster_vertex_normal(cluster, cluster_data, indices[2], &triangle_normals[2]);
+							shade_vector3d(&triangle_normals[0], &triangle_normals[1], &triangle_normals[2], s, t, &normal);
+							normalize3d(&normal);
+						}
+
+						{
+							real_rgb_color triangle_direct_illumination[3];
+							pixel32 triangle_pixels[3];
+							long vertex_order[3] = { reverse_winding ? 1 : 0, reverse_winding ? 0 : 1, 2 };
+							long i;
+
+							for (i = 0; i < 3; i++)
+							{
+								if (lightmap_triangle_indices[vertex_order[i]] > 0 && lightmap_triangle_indices[vertex_order[i]] < lightmap_section_data->raw_fake_direct_illumination.count)
+								{
+									rasterizer_debug_get_cluster_fake_direct_illumination(cluster, cluster_data, indices[vertex_order[i]], &triangle_pixels[i]);
+									pixel32_to_real_rgb_color(triangle_pixels[i], &triangle_direct_illumination[i]);
+								}
+								else
+								{
+									triangle_direct_illumination[i] = *global_real_rgb_black;
+								}
+							}
+							shade_vector3d((real_vector3d *)&triangle_direct_illumination[0], (real_vector3d *)&triangle_direct_illumination[1], (real_vector3d *)&triangle_direct_illumination[2], s, t, (real_vector3d *)&fake_direct_illumination);
+
+							if (debug_object_lights)
+							{
+								for (long vertex_index = 0; vertex_index < 3; vertex_index++)
+								{
+									real_argb_color vertex_color;
+
+									vertex_color.alpha = 1.0f;
+									vertex_color.rgb = triangle_direct_illumination[vertex_index];
+									OLD_render_debug_sphere(true, &triangle_vertices[vertex_index], 0.1f, &vertex_color);
+								}
+							}
+						}
+
+						{
+							long i;
+							real_vector3d triangle_radiosity_vectors[3];
+							long triangle_radiosities[3];
+
+							for (i = 0; i < 3; i++)
+							{
+								rasterizer_debug_get_cluster_incident_radiosity(cluster, cluster_data, lightmap_triangle_indices[i], &triangle_radiosities[i]);
+								uncompress_int32_to_real_vector3d(triangle_radiosities[i], &triangle_radiosity_vectors[i]);
+							}
+							shade_vector3d(&triangle_radiosity_vectors[0], &triangle_radiosity_vectors[1], &triangle_radiosity_vectors[2], s, t, &radiosity_vector);
+
+							if (debug_object_lights)
+							{
+								OLD_render_debug_vector(true, &triangle_vertices[0], &triangle_radiosity_vectors[0], 1.0f, global_real_argb_white);
+								OLD_render_debug_vector(true, &triangle_vertices[1], &triangle_radiosity_vectors[1], 1.0f, global_real_argb_white);
+								OLD_render_debug_vector(true, &triangle_vertices[2], &triangle_radiosity_vectors[2], 1.0f, global_real_argb_white);
+							}
+						}
+
+						if (debug_object_lights)
+						{
+							real_argb_color lightmap_color_argb;
+
+							lightmap_color_argb.rgb = lightmap_color;
+							lightmap_color_argb.alpha = 1.0f;
+							OLD_render_debug_point(true, position, 0.5f, &lightmap_color_argb);
+							OLD_render_debug_vector(true, position, &radiosity_vector, 1.0f, &lightmap_color_argb);
+						}
+
+						radiosity->diffuse_color = real_rgb_color_to_pixel32(&diffuse_color);
+						radiosity->lightmap_color = real_rgb_color_to_pixel32(&lightmap_color);
+						radiosity->incident_radiosity_vector = radiosity_vector;
+						radiosity->normal = normal;
+						radiosity->ambient_color = real_rgb_color_to_pixel32(&fake_direct_illumination);
+					}
+				}
 			}
 		}
 	}

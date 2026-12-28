@@ -1020,9 +1020,7 @@ static byte render_visibility_compute_box_flags(real_rectangle3d const *bounds)
 
 		for (band_index = 0; band_index < render_visibility.depth_band_count - 1; band_index++)
 		{
-			real band_distance = render_visibility.depth_band_distances[band_index];
-
-			if (distance_squared <= band_distance * band_distance)
+			if (distance_squared <= render_visibility.depth_band_distances[band_index] * render_visibility.depth_band_distances[band_index])
 			{
 				break;
 			}
@@ -1231,48 +1229,57 @@ public:
 									real_rectangle2d_clamp_bounds((real_rectangle2d *)&intersection->lit_bounds, &render_visible_light.region.projections[0]->volume.frustum_bounds);
 								}
 
-								if (object_unmarked_secondary(object_index))
 								{
-									if (m_find_lit)
-									{
-										object_mark(object_index);
-										global_profile_objects_lit++;
-									}
-									object_mark_secondary(object_index);
-									global_profile_objects_shadow_casting++;
+									object_datum *mark_object = object_get(object_index);
+									long magic = mark_object->object.magic_number;
+									long secondary_magic = magic & 0xFFFF0000;
 
-									if (render_visible_light.object_count < MAXIMUM_LIT_OBJECTS)
+									if (secondary_magic != global_object_marker_secondary)
 									{
-										long lit_object_index = render_visible_light.object_count++;
-
-										render_visible_light.object_indices[lit_object_index] = object_index;
 										if (m_find_lit)
 										{
-											BIT_VECTOR_SET_FLAG(render_visible_light.object_lit_bitvector, lit_object_index, true);
+											if ((magic & 0x0000FFFF) != global_object_marker_primary)
+											{
+												mark_object->object.magic_number = (magic & 0xFFFF0000) | global_object_marker_primary;
+											}
+											global_profile_objects_lit++;
 										}
-										if (casts_shadows && m_casts_shadows && object_casts_shadow)
+										object_mark_secondary(object_index);
+										global_profile_objects_shadow_casting++;
+
+										if (render_visible_light.object_count < MAXIMUM_LIT_OBJECTS)
 										{
-											BIT_VECTOR_SET_FLAG(render_visible_light.object_shadow_casting_bitvector, lit_object_index, true);
+											long lit_object_index = render_visible_light.object_count++;
+
+											render_visible_light.object_indices[lit_object_index] = object_index;
+											if (m_find_lit)
+											{
+												BIT_VECTOR_SET_FLAG(render_visible_light.object_lit_bitvector, lit_object_index, true);
+											}
+											if (casts_shadows && m_casts_shadows && object_casts_shadow)
+											{
+												BIT_VECTOR_SET_FLAG(render_visible_light.object_shadow_casting_bitvector, lit_object_index, true);
+											}
+
+											{
+												real_rectangle3d object_bounds;
+												bool carmack_reverse;
+
+												set_real_rectangle3d(&object_bounds, object_center.x - radius, object_center.x + radius, object_center.y - radius, object_center.y + radius, object_center.z - radius, object_center.z + radius);
+												carmack_reverse = render_visibility_classify_point_in_shadow_volume(&render_visibility.projection.basis_to_world.origin, k_carmack_reverse_near_plane_distance, &render_visible_light.projections[0].basis_to_world.origin, &object_bounds);
+												BIT_VECTOR_SET_FLAG(render_visible_light.object_carmack_reverse_bitvector, lit_object_index, carmack_reverse);
+											}
 										}
-
+										else
 										{
-											real_rectangle3d object_bounds;
-											bool carmack_reverse;
-
-											set_real_rectangle3d(&object_bounds, object_center.x - radius, object_center.x + radius, object_center.y - radius, object_center.y + radius, object_center.z - radius, object_center.z + radius);
-											carmack_reverse = render_visibility_classify_point_in_shadow_volume(&render_visibility.projection.basis_to_world.origin, k_carmack_reverse_near_plane_distance, &render_visible_light.projections[0].basis_to_world.origin, &object_bounds);
-											BIT_VECTOR_SET_FLAG(render_visible_light.object_carmack_reverse_bitvector, lit_object_index, carmack_reverse);
+											match_vwarn(THIS_FILE, 1477, false, "exceeded MAXIMUM_LIT_OBJECTS");
+											return;
 										}
 									}
-									else
+									else if (m_find_lit)
 									{
-										match_vwarn(THIS_FILE, 1477, false, "exceeded MAXIMUM_LIT_OBJECTS");
-										return;
+										match_vwarn(THIS_FILE, 1485, false, "visit_object_index() is angry");
 									}
-								}
-								else if (m_find_lit)
-								{
-									match_vwarn(THIS_FILE, 1485, false, "visit_object_index() is angry");
 								}
 								break;
 							}

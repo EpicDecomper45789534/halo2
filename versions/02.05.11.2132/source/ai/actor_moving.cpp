@@ -1187,7 +1187,6 @@ void actor_move_calculate_movement(long actor_index, real_vector3d const *desire
 					break;
 				default:
 					match_halt(THIS_FILE, 1470);
-					break;
 				}
 
 				scale_vector3d(&throttle, maximum_throttle, &throttle);

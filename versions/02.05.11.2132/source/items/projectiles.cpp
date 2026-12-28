@@ -292,7 +292,7 @@ bool projectile_update(long projectile_index)
 		if (projectile->projectile.target_object_index != NONE && projectile_definition->projectile.guided_angular_velocity > 0.0f)
 		{
 			object_datum *target_object = object_get(projectile->projectile.target_object_index);
-			real guided_angular_velocity = projectile_definition->projectile.guided_angular_velocity * SECONDS_PER_TICK;
+			real guided_angular_velocity = (projectile_definition->projectile.guided_angular_velocity * SECONDS_PER_TICK);
 			real_point3d target_point;
 			real_vector3d projectile_to_target;
 			real_vector3d axis;

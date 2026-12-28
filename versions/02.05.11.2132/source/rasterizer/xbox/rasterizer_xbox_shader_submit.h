@@ -66,7 +66,6 @@ void rasterizer_submit_stipple(real stipple_value);
 void rasterizer_submit_texture_stage_state(unsigned long texture_stage, unsigned long state, unsigned long value);
 void rasterizer_submit_stream_and_declaration_flush(void);
 void rasterizer_shader_override_texture_cached_state(long texture_stage_index, long bitmap_group_index, long bitmap_index);
-void rasterizer_shader_set_default_texture(long texture_stage, long type, long usage);
 void rasterizer_shader_set_texture(long texture_stage_index, s_shader_setup_texture const *setup_texture);
 void rasterizer_shader_submit(s_shader_setup_data const *data);
 void rasterizer_shader_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, real projected_size, long check_mode, long check_pass, bool check_flag);

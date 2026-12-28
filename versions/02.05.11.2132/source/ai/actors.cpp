@@ -2206,30 +2206,28 @@ static void actor_input_update(
 	else
 	{
 		character_general_properties *general_properties = character_definition_general_properties_get(actor->meta.character_definition_index);
-		unit_datum *actor_unit;
-		vehicle_datum *vehicle;
 		match_assert(THIS_FILE, 3185, general_properties);
-		actor_unit = unit_get(actor->meta.unit_index);
+		unit_datum *actor_unit = unit_get(actor->meta.unit_index);
+		vehicle_datum *vehicle = NULL;
+		long parent_index = actor_unit->object.parent_object_index;
+		object_datum *parent = parent_index == NONE ? NULL : object_get(parent_index);
+		actor_input_sample_position(actor_index, actor->meta.unit_index, &actor->input.position);
 		{
 			real_point3d center_of_mass;
-			long parent_index = actor_unit->object.parent_object_index;
-			object_datum *parent = parent_index == NONE ? NULL : object_get(parent_index);
-			actor_input_sample_position(actor_index, actor->meta.unit_index, &actor->input.position);
 			unit_get_center_of_mass(actor->meta.unit_index, &center_of_mass);
 			actor->input.underwater = scenario_location_underwater(&actor->input.position.body_location, &center_of_mass, NULL);
-			actor->state.flying = TEST_FLAG(general_properties->flags, _character_general_flying_bit);
-			vehicle = NULL;
-			if (parent && parent->object.type == _object_type_vehicle)
-			{
-				vehicle = (vehicle_datum *)parent;
-				actor->input.vehicle_index = parent_index;
-			}
-			else if (actor_unit->object.type == _object_type_vehicle)
-			{
-				vehicle = (vehicle_datum *)actor_unit;
-				actor->input.vehicle_index = actor->meta.unit_index;
-				vehicle->unit.driver_object_index = actor->meta.unit_index;
-			}
+		}
+		actor->state.flying = TEST_FLAG(general_properties->flags, _character_general_flying_bit);
+		if (parent && parent->object.type == _object_type_vehicle)
+		{
+			vehicle = (vehicle_datum *)parent;
+			actor->input.vehicle_index = parent_index;
+		}
+		else if (actor_unit->object.type == _object_type_vehicle)
+		{
+			vehicle = (vehicle_datum *)actor_unit;
+			actor->input.vehicle_index = actor->meta.unit_index;
+			vehicle->unit.driver_object_index = actor->meta.unit_index;
 		}
 		if (vehicle)
 		{

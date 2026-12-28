@@ -528,15 +528,33 @@ bool unit_update(long unit_index)
 
 				state_name = gunner_unit->object.animation.get_state_name();
 
-				if ((state_name != _string_id_enter ||
-					(anim = gunner_unit->object.animation.get_animation()) == NULL ||
-					gunner_unit->object.animation.get_frame_index() > animation_key_frame_index(anim)) &&
-					(state_name != _string_id_exit ||
-					(anim = gunner_unit->object.animation.get_animation()) == NULL ||
-					gunner_unit->object.animation.get_frame_index() < animation_key_frame_index(anim)))
 				{
-					unit->unit.control_flags |= gunner_unit->unit.control_flags & UNIT_CONTROL_GUNNER_MASK;
-					unit->unit.primary_trigger = gunner_unit->unit.primary_trigger;
+					bool enter_or_exit_blocked = false;
+
+					if (state_name == _string_id_enter)
+					{
+						anim = gunner_unit->object.animation.get_animation();
+
+						if (anim && gunner_unit->object.animation.get_frame_index() <= animation_key_frame_index(anim))
+						{
+							enter_or_exit_blocked = true;
+						}
+					}
+					else if (state_name == _string_id_exit)
+					{
+						anim = gunner_unit->object.animation.get_animation();
+
+						if (anim && gunner_unit->object.animation.get_frame_index() >= animation_key_frame_index(anim))
+						{
+							enter_or_exit_blocked = true;
+						}
+					}
+
+					if (!enter_or_exit_blocked)
+					{
+						unit->unit.control_flags |= gunner_unit->unit.control_flags & UNIT_CONTROL_GUNNER_MASK;
+						unit->unit.primary_trigger = gunner_unit->unit.primary_trigger;
+					}
 				}
 			}
 		}
@@ -3089,30 +3107,28 @@ static bool unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 		long state_name = died ? _string_id_landing_dead : _string_id_h_ping;
 		bool interrupt;
 
-		if (died && unit->object.type == _object_type_biped)
-		{
-			biped_datum *biped = biped_get(unit_index);
-			biped_definition *biped_definition = biped_definition_get(biped->definition_index);
-
-			if (TEST_FLAG(biped->biped.flags, _biped_airborne_bit) && !TEST_FLAG(biped_definition->biped.flags, _biped_has_no_dying_airborne_bit))
-			{
-				state_name = _string_id_airborne_dead;
-			}
-		}
-
-		interrupt = false;
-
 		if (died)
 		{
+			if (unit->object.type == _object_type_biped)
+			{
+				biped_datum *biped = biped_get(unit_index);
+				biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+
+				if (TEST_FLAG(biped->biped.flags, _biped_airborne_bit) && !TEST_FLAG(biped_definition->biped.flags, _biped_has_no_dying_airborne_bit))
+				{
+					state_name = _string_id_airborne_dead;
+				}
+			}
+
 			interrupt = true;
 		}
-		else if (!TEST_FLAG(unit->object.damage_flags, _object_dead_bit) &&
-			unit->object.parent_object_index == NONE &&
-			(unit_animation_state_interruptable(unit_index, state_name) ||
-			(unit->object.animation.get_state_name() == _string_id_h_ping &&
-			unit->object.animation.get_frame_time() > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks)))
+		else
 		{
-			interrupt = true;
+			interrupt = !TEST_FLAG(unit->object.damage_flags, _object_dead_bit) &&
+				unit->object.parent_object_index == NONE &&
+				(unit_animation_state_interruptable(unit_index, state_name) ||
+				(unit->object.animation.get_state_name() == _string_id_h_ping &&
+				unit->object.animation.get_frame_time() > unit_definition->unit.runtime_hard_ping_minimum_interrupt_ticks));
 		}
 
 		if (interrupt)
@@ -3152,10 +3168,11 @@ static bool unit_animation_ping_or_kill(long unit_index, bool died, bool feign_d
 
 					if (TEST_FLAG(unit_definition->unit.flags, _unit_is_destroyed_after_dying_bit))
 					{
-						unit_destroy(unit_index);
+						object_destroy(unit_index);
 					}
 
 					unit_test_spawning(unit_index);
+
 					result = true;
 				}
 
@@ -3272,9 +3289,9 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 		damage_definition *damage_definition = &damage_effect_definition->damage;
 		unit_datum *damage_owner_unit;
 		real total_damage = shield_damage + body_damage;
-		bool died;
-		bool feign_death;
-		bool died_flying;
+		bool died = TEST_FLAG(being_damaged_flags, _object_being_damaged_body_depleted_bit);
+		bool feign_death = false;
+		bool died_flying = false;
 
 #ifdef DEBUG
 		if (debug_damage_taken && unit->unit.player_index != NONE)
@@ -3298,10 +3315,6 @@ void unit_damage_aftermath(long unit_index, damage_data *damage_data, unsigned l
 			console_printf("p%d: body %.2f shld %.2f from %s %s", DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index), body_damage, shield_damage, attacker_name, effect_name);
 		}
 #endif
-
-		died = TEST_FLAG(being_damaged_flags, _object_being_damaged_body_depleted_bit);
-		feign_death = false;
-		died_flying = false;
 
 		{
 			real recent_damage = unit->object.recent_body_damage + unit->object.recent_shield_damage;

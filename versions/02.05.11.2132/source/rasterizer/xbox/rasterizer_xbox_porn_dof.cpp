@@ -274,14 +274,11 @@ static void rasterizer_dof_supablur(
 			long destination= last_step ? target : step_index > 0 ? temporary_target2 : temporary_target1;
 			long source= first_step ? source_target : step_index > 0 ? temporary_target1 : temporary_target2;
 
-			real clamped_blend_x= PIN(blend, 0.0f, 1.0f);
-			real clamped_blend_y= PIN(blend, 0.0f, 1.0f);
-
 			filter_copy(
 				&filter,
 				last_step,
-				clamped_blend_x * filter_scale,
-				clamped_blend_y * filter_scale,
+				PIN(blend, 0.0f, 1.0f) * filter_scale,
+				PIN(blend, 0.0f, 1.0f) * filter_scale,
 				source,
 				destination,
 				source_scale,
@@ -316,10 +313,22 @@ static void filter_copy(
 	real_rgb_color const *color2,
 	real_rgb_color const *color3)
 {
-	s_filter_pass_parameters parameters= { filter, skip_filter, filter_scale_x, filter_scale_y, source, destination, source_scale, destination_scale, color0, color1, color2, color3 };
+	s_filter_pass_parameters parameters;
 	real_rectangle2d bounds;
 	fullscreen_quad_callback setup;
 
+	parameters.filter= filter;
+	parameters.filter_scale_x= filter_scale_x;
+	parameters.filter_scale_y= filter_scale_y;
+	parameters.source= source;
+	parameters.destination= destination;
+	parameters.source_scale= source_scale;
+	parameters.destination_scale= destination_scale;
+	parameters.color0= color0;
+	parameters.skip_filter= skip_filter;
+	parameters.color1= color1;
+	parameters.color2= color2;
+	parameters.color3= color3;
 	set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
 	switch (mode)
 	{
@@ -479,13 +488,15 @@ static bool bloom_composite_pass_setup(void *data)
 		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
 		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
 		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-		unsigned long src_blend= D3DBLEND_CONSTANTCOLOR;
 		if (stencilshadow_control.unknown20)
 		{
-			src_blend= D3DBLEND_INVDESTCOLOR;
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
 		}
-		rasterizer_submit_renderstate(D3DRS_SRCBLEND, src_blend);
-		rasterizer_submit_renderstate(D3DRS_BLENDCOLOR, real_rgb_color_to_pixel32(parameters->color3));
+		else
+		{
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_CONSTANTCOLOR);
+			rasterizer_submit_renderstate(D3DRS_BLENDCOLOR, real_rgb_color_to_pixel32(parameters->color3));
+		}
 		if (global_frame_parameters.frame_type != 6)
 		{
 			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ONE);

@@ -896,6 +896,8 @@ static void environment_debug_view_begin_pass(void)
 
 static bool environment_debug_view_begin_cluster(structure_cluster const *cluster, structure_cluster_data const *cluster_data)
 {
+	rasterizer_submit_geometry_section(&cluster_data->geometry, &cluster->section_info, rasterizer_get_light_type());
+
 	if (rasterizer_debug_options.debug_view == _debug_view_diffuse_maps)
 	{
 		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);

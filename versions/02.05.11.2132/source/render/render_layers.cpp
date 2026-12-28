@@ -432,6 +432,8 @@ static bool render_layer_texaccum(bool begin)
 
 static bool render_layer_lightmap(bool begin)
 {
+	bool result = true;
+
 	if (begin)
 	{
 		rasterizer_profile_begin(_rasterizer_profile_lightmap);
@@ -444,7 +446,7 @@ static bool render_layer_lightmap(bool begin)
 		rasterizer_unset_hack_palette(0);
 	}
 
-	return true;
+	return result;
 }
 
 static bool render_layer_lightmap_shadow(bool begin)
@@ -646,6 +648,8 @@ static bool render_layer_stencil_shadow(bool begin)
 
 static bool render_layer_shadow_buffer_generate(bool begin)
 {
+	bool result = true;
+
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
@@ -656,11 +660,13 @@ static bool render_layer_shadow_buffer_generate(bool begin)
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
 
-	return true;
+	return result;
 }
 
 static bool render_layer_shadow_buffer_apply(bool begin)
 {
+	bool result = true;
+
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
@@ -671,7 +677,7 @@ static bool render_layer_shadow_buffer_apply(bool begin)
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
 
-	return true;
+	return result;
 }
 
 static bool render_layer_lightaccum(bool begin)
@@ -757,6 +763,8 @@ static bool render_layer_lightaccum_specular(bool begin)
 
 static bool render_layer_overlay(bool begin)
 {
+	bool result = true;
+
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
@@ -768,7 +776,7 @@ static bool render_layer_overlay(bool begin)
 		global_rasterizer_state.pass_index = _render_layer_none;
 	}
 
-	return true;
+	return result;
 }
 
 static bool render_layer_transparent(bool begin)
@@ -825,7 +833,15 @@ static bool render_layer_error_report(bool begin)
 
 static bool render_layer_debug_view(bool begin)
 {
-	return true;
+	bool result = true;
+
+	if (begin)
+	{
+		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
+	}
+
+	return result;
 }
 
 #else // _XBOX

@@ -2150,6 +2150,7 @@ static void object_damage_shield(long object_index, c_damage_resistance_wrapper 
 		real one_over_maximum_shield_vitality = maximum_shield_vitality > 0.0f ? 1.0f / maximum_shield_vitality : 0.0f;
 		s_global_material_definition *shield_material = global_get_material(damage_wrapper->get_global_shield_material_index());
 		real shield_damage_multiplier = 1.0f;
+		real excess_damage;
 
 		total_damage -= shield_damage;
 
@@ -2194,7 +2195,7 @@ static void object_damage_shield(long object_index, c_damage_resistance_wrapper 
 		{
 			if (object->object.shield_vitality < 0.0f)
 			{
-				real excess_damage = (-object->object.shield_vitality) * maximum_shield_vitality;
+				excess_damage = (-object->object.shield_vitality) * maximum_shield_vitality;
 
 				if (excess_damage > 0.0f && shield_damage_multiplier > _real_epsilon)
 				{

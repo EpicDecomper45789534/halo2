@@ -375,7 +375,6 @@ bool weapon_update(long weapon_index)
 			short fractional_rounds_recharged = magazine_definition->rounds_recharged_per_second % TICKS_PER_SECOND;
 
 			magazine->rounds_loaded += rounds_recharged;
-
 			magazine->rounds_fractional_recharged += fractional_rounds_recharged;
 
 			if (magazine->rounds_fractional_recharged >= TICKS_PER_SECOND)
