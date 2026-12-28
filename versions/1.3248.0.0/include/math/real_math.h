@@ -1227,11 +1227,11 @@ inline real_vector3d *cross_product3d(real_vector3d const *a, real_vector3d cons
 
 inline double_vector3d *cross_product3d(double_vector3d const *a, double_vector3d const *b, double_vector3d *result)
 {
-	double k = a->n[0] * b->n[1] - a->n[1] * b->n[0];
-	double j = a->n[2] * b->n[0] - a->n[0] * b->n[2];
-	result->n[0] = a->n[1] * b->n[2] - a->n[2] * b->n[1];
-	result->n[1] = j;
-	result->n[2] = k;
+	double k = a->i * b->j - a->j * b->i;
+	double j = a->k * b->i - a->i * b->k;
+	result->i = a->j * b->k - a->k * b->j;
+	result->j = j;
+	result->k = k;
 	return result;
 }
 
