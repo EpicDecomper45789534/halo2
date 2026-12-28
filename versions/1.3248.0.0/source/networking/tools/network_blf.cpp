@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "memory/byte_swapping.h"
+#include "memory/static_arrays.h"
 #include "networking/tools/network_blf.h"
 
 #include <new>
@@ -25,6 +26,10 @@ extern "C"
 	__declspec(dllimport) unsigned long __stdcall ntohl(unsigned long netlong);
 	__declspec(dllimport) unsigned short __stdcall ntohs(unsigned short netshort);
 }
+
+/* memory/crc.h; MCC takes size_t */
+void crc_new(unsigned long *crc_reference);
+void crc_checksum_buffer(unsigned long *crc_reference, void const *buffer, size_t buffer_size);
 
 /* ---------- code */
 
@@ -603,6 +608,149 @@ bool blf_find_chunk_and_eof(
 	if (out_must_byte_swap != NULL)
 	{
 		*out_must_byte_swap = must_byte_swap;
+	}
+
+	return success;
+}
+
+bool blf_verify_end_of_file_chunk(
+	byte *buffer,
+	long buffer_count,
+	byte must_byte_swap,
+	byte *eof_chunk_buffer,
+	long authentication_type)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 614, buffer);
+	match_assert(THIS_FILE, 615, buffer_count >= sizeof(s_blf_chunk_end_of_file));
+	match_assert(THIS_FILE, 616, eof_chunk_buffer);
+
+	s_blf_chunk_end_of_file const *eof_chunk = (s_blf_chunk_end_of_file const *)eof_chunk_buffer;
+	long chunk_type = SWAP4((unsigned long)eof_chunk->header.chunk_type);
+	long total_file_size = SWAP4((unsigned long)eof_chunk->total_file_size);
+	c_enum<e_blf_authentication_type, byte, _blf_authentication_type_none, k_blf_authentication_type_count> chunk_authentication_type;
+	chunk_authentication_type = (e_blf_authentication_type)eof_chunk->authentication_type;
+
+	match_assert(THIS_FILE, 622, chunk_type == s_blf_chunk_end_of_file::k_chunk_type);
+
+	if (authentication_type == chunk_authentication_type)
+	{
+		switch (chunk_authentication_type)
+		{
+		case _blf_authentication_type_none:
+			if (buffer_count >= sizeof(s_blf_chunk_end_of_file))
+			{
+				if (total_file_size != buffer_count - (long)sizeof(s_blf_chunk_end_of_file))
+				{
+					error(_error_silent, "network:blf: non-authenticated blf buffer had incorrect or unexpected total_file_size (%ld != %ld)", buffer_count, total_file_size);
+				}
+			}
+			else
+			{
+				error(_error_silent, "network:blf: non-authenticated blf buffer had incorrect size (was #%ld, expected at least #%ld)", buffer_count, sizeof(s_blf_chunk_end_of_file));
+			}
+			success = true;
+			break;
+
+		case _blf_authentication_type_crc:
+			if (buffer_count >= sizeof(s_blf_chunk_end_of_file_with_crc))
+			{
+				if (total_file_size == buffer_count - (long)sizeof(s_blf_chunk_end_of_file_with_crc))
+				{
+					long bytes_to_checksum = (long)(eof_chunk_buffer - buffer);
+					if (bytes_to_checksum >= 1 && bytes_to_checksum <= buffer_count - sizeof(s_blf_chunk_end_of_file_with_crc))
+					{
+						unsigned long checksum;
+						crc_new(&checksum);
+						crc_checksum_buffer(&checksum, buffer, bytes_to_checksum);
+						unsigned long expected_checksum = ((s_blf_chunk_end_of_file_with_crc const *)eof_chunk_buffer)->checksum;
+						if (must_byte_swap)
+						{
+							expected_checksum = SWAP4(expected_checksum);
+						}
+						if (expected_checksum == checksum)
+						{
+							success = true;
+						}
+						else
+						{
+							error(_error_silent, "network:blf: crc authenticated blf buffer had incorrect checksum (#%ld != #%ld)", expected_checksum, checksum);
+						}
+					}
+					else
+					{
+						error(_error_silent, "network:blf: crc authenticated blf buffer had incorrect or unexpected size to checksum (%ld != %ld)", buffer_count, total_file_size);
+					}
+				}
+				else
+				{
+					error(_error_silent, "network:blf: crc authenticated blf buffer had incorrect or unexpected total_file_size (%ld != %ld)", buffer_count, total_file_size);
+				}
+			}
+			else
+			{
+				error(_error_silent, "network:blf: crc authenticated blf buffer had incorrect size (was #%ld, expected at least #%ld)", buffer_count, sizeof(s_blf_chunk_end_of_file_with_crc));
+			}
+			break;
+
+		case _blf_authentication_type_sha1:
+			if (buffer_count >= sizeof(s_blf_chunk_end_of_file_with_sha1))
+			{
+				if (total_file_size == buffer_count - (long)sizeof(s_blf_chunk_end_of_file_with_sha1))
+				{
+					long bytes_to_checksum = (long)(eof_chunk_buffer - buffer);
+					if (bytes_to_checksum >= 1 && bytes_to_checksum <= buffer_count - sizeof(s_blf_chunk_end_of_file_with_sha1))
+					{
+						match_vassert(THIS_FILE, 724, false, "I'm not taking the time to pull in SHA1 support, go away");
+					}
+					else
+					{
+						error(_error_silent, "network:blf: sha1 authenticated blf buffer had incorrect or unexpected size to checksum (%ld != %ld)", buffer_count, total_file_size);
+					}
+				}
+				else
+				{
+					error(_error_silent, "network:blf: sha1 authenticated blf buffer had incorrect or unexpected total_file_size (%ld != %ld)", buffer_count, total_file_size);
+				}
+			}
+			else
+			{
+				error(_error_silent, "network:blf: sha1 authenticated blf buffer had incorrect size (was #%ld, expected at least #%ld)", buffer_count, sizeof(s_blf_chunk_end_of_file_with_sha1));
+			}
+			success = false;
+			break;
+
+		case _blf_authentication_type_rsa:
+			if (buffer_count >= sizeof(s_blf_chunk_end_of_file_with_rsa))
+			{
+				if (total_file_size == buffer_count - (long)sizeof(s_blf_chunk_end_of_file_with_rsa))
+				{
+					long bytes_to_checksum = (long)(eof_chunk_buffer - buffer);
+					if (bytes_to_checksum >= 1 && bytes_to_checksum <= buffer_count - sizeof(s_blf_chunk_end_of_file_with_rsa))
+					{
+						success = true;
+					}
+					else
+					{
+						error(_error_silent, "network:blf: rsa authenticated blf buffer had incorrect or unexpected size to checksum (%ld != %ld)", buffer_count, total_file_size);
+					}
+				}
+				else
+				{
+					error(_error_silent, "network:blf: rsa authenticated blf buffer had incorrect or unexpected total_file_size (%ld != %ld)", buffer_count, total_file_size);
+				}
+			}
+			else
+			{
+				error(_error_silent, "network:blf: rsa authenticated blf buffer had incorrect size (was #%ld, expected at least #%ld)", buffer_count, sizeof(s_blf_chunk_end_of_file_with_rsa));
+			}
+			break;
+		}
+	}
+	else
+	{
+		error(_error_silent, "network:blf: eof chunk authentication type %d doesn't match the supplied one %d", eof_chunk->authentication_type, authentication_type);
 	}
 
 	return success;
