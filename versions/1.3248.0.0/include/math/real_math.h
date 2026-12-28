@@ -768,7 +768,8 @@ extern short const global_projection3d_inverse_mappings[3][2][3];
 /* The vector helpers name the coordinates (v->i), they do not index them (v->n[0]): that decides the order of operands in the functions that they are inlined into.
    The few files that define REAL_MATH_COORDINATES_BY_INDEX need the other form of three of them, why is not known.
    physics/impacts.cpp also defines REAL_MATH_SUBTRACT_BY_NAME: it needs the indexed form of scale_vector3d, but the named
-   form of subtract_vectors3d. */
+   form of subtract_vectors3d. render/render_cameras.cpp defines REAL_MATH_NORMAL_BY_INDEX for valid_real_normal3d, which
+   all other files need in the named form. */
 
 inline real sine(real angle)
 {
@@ -1585,7 +1586,11 @@ inline bool valid_real_vector3d(real_vector3d const *v)
 
 inline bool valid_real_normal3d(real_vector3d const *n)
 {
+#ifdef REAL_MATH_NORMAL_BY_INDEX
+	return valid_realcmp(n->n[0] * n->n[0] + n->n[1] * n->n[1] + n->n[2] * n->n[2], 1.0f);
+#else
 	return valid_realcmp(magnitude_squared3d(n), 1.0f);
+#endif
 }
 
 #ifdef TAG_BUILD

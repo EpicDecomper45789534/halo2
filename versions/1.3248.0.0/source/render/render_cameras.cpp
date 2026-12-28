@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#define REAL_MATH_NORMAL_BY_INDEX
 
 /* ---------- headers */
 
