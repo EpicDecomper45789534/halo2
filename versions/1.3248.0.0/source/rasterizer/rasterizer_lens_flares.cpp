@@ -1,5 +1,4 @@
 #include "mcc/vista.h"
-#define REAL_MATH_COORDINATES_BY_INDEX
 
 /* ---------- headers */
 
@@ -21,7 +20,7 @@
 #include "rasterizer/rasterizer_widgets.h"
 #include "rasterizer/dx9/rasterizer_dx9_lens_flares.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
-#include "rasterizer/dx11/rasterizer_dx11_constants.inl"
+#include "rasterizer/dx11/rasterizer_dx11_set_constants.inl"
 #include "rasterizer/dx11/rasterizer_dx11_context.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
@@ -306,7 +305,7 @@ long rasterizer_lens_flares_draw(long rasterizer_target)
 
 	rasterizer_get_context()->PSSetShader(lens_flare_pixel_shaders[_shader_lens_flare0], NULL, 0);
 
-	real_vector4d old_ps_constants[2] = { 0.0f };
+	__declspec(align(16)) real_vector4d old_ps_constants[2] = { 0.0f };
 
 	g_rasterizer_lens_flare_globals.z_buffer_enabled = false;
 	if (!global_rasterizer_state.first_person)
@@ -314,7 +313,7 @@ long rasterizer_lens_flares_draw(long rasterizer_target)
 		g_rasterizer_lens_flare_globals.sun_count = 0;
 	}
 	rasterizer_occlusion_iterate(render.player_window_index, k_lens_flare_outer_occlusion_attachment_types, NULL, 0, false, rasterizer_lens_flare_draw_func);
-	g_pixel_shader_constants.set(k_lens_flare_pixel_shader_constant, old_ps_constants, NUMBEROF(old_ps_constants));
+	rasterizer_set_pixel_shader_constants(k_lens_flare_pixel_shader_constant, old_ps_constants, NUMBEROF(old_ps_constants), true);
 	rasterizer_widget_end();
 
 	rasterizer_profile_insert_section_end();
@@ -536,7 +535,8 @@ static long rasterizer_lens_flare_submit_d3d_visibility_test_func(void const *oc
 				{
 					return 0;
 				}
-				point_from_line3d(&global_window_parameters.camera.position, &camera_to_sun, global_window_parameters.camera.z_far / distance, &position);
+				scale_vector3d(&camera_to_sun, global_window_parameters.camera.z_far / distance, &camera_to_sun);
+				point_from_line3d(&global_window_parameters.camera.position, &camera_to_sun, 1.0f, &position);
 			}
 
 			if (rasterizer_debug_options.lens_flares_occlusion_debug)
@@ -619,7 +619,7 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 	real marker_scale;
 	real game_time = game_time_get_safe_in_seconds();
 
-	if (rasterizer_occlusion_is_first_person(occlusion) != global_rasterizer_state.first_person)
+	if (global_rasterizer_state.first_person != rasterizer_occlusion_is_first_person(occlusion))
 	{
 		return 0;
 	}
@@ -672,7 +672,7 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 					real falloff_scale = 1.0f / (lens_flare->runtime_cosine_falloff_angle - lens_flare->runtime_cosine_cutoff_angle);
 					real falloff_offset = -falloff_scale * lens_flare->runtime_cosine_cutoff_angle;
 
-					corona_brightness *= PIN(-dot_product3d(&forward, &eye_to_corona_vector) * falloff_scale + falloff_offset, 0.0f, 1.0f);
+					corona_brightness *= PIN(-dot_product3d(&eye_to_corona_vector, &forward) * falloff_scale + falloff_offset, 0.0f, 1.0f);
 				}
 
 				corona_brightness *= PIN(external_brightness, 0.0f, 1.0f);
@@ -785,7 +785,6 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 							failed = rasterizer_widget_set_texture(0, lens_flare->bitmap.index, reflection->bitmap_index, 0);
 							if (!failed)
 							{
-								real_vector4d tint_factor[2];
 
 								if (TEST_BIT(reflection->flags, _lens_flare_reflection_occluded_by_solid_objects_bit))
 								{
@@ -801,15 +800,12 @@ static long rasterizer_lens_flare_draw_func(void const *occlusion, void *user_da
 									g_rasterizer_lens_flare_globals.z_buffer_enabled = false;
 								}
 
-								tint_factor[0].i = reflection_color.red;
-								tint_factor[0].j = reflection_color.green;
-								tint_factor[0].k = reflection_color.blue;
-								tint_factor[0].l = reflection_brightness;
-								tint_factor[1].i = 0.0f;
-								tint_factor[1].j = 0.0f;
-								tint_factor[1].k = 0.0f;
-								tint_factor[1].l = PIN(1.0f - reflection->modulation_factor, 0.0f, 1.0f);
-								g_pixel_shader_constants.set(k_lens_flare_pixel_shader_constant, tint_factor, NUMBEROF(tint_factor));
+								real_vector4d tint_factor[2] =
+								{
+									{ reflection_color.red, reflection_color.green, reflection_color.blue, reflection_brightness },
+									{ 0.0f, 0.0f, 0.0f, PIN(1.0f - reflection->modulation_factor, 0.0f, 1.0f) }
+								};
+								rasterizer_set_pixel_shader_constants(k_lens_flare_pixel_shader_constant, tint_factor, NUMBEROF(tint_factor), true);
 
 								rasterizer_widget_draw_sprite3d_rotated(&reflection_position,
 									reflection_scale.i * reflection_radius,

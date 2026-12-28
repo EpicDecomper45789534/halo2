@@ -736,6 +736,8 @@ void c_shader_constants<size>::initialize(void)
 		rasterizer_d3d_call_end();
 }
 
+template bool c_shader_constants<32>::set(unsigned int index, void const *values, unsigned int count);
+
 void rasterizer_initialize_shader_constants(void)
 {
 	g_vertex_shader_constants.initialize();

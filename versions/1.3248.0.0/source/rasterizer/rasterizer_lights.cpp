@@ -272,6 +272,64 @@ void rasterizer_build_light_constants(light_state const *light_state, light_defi
 	}
 }
 
+void rasterizer_light_debug(light_datum const *light, light_state const *state, light_definition const *definition, light_geometry const *geometry, rasterizer_light_constants const *constants, bitmap_data const *gel_bitmap, real gel_aspect_ratio)
+{
+	if (!light_type_is_spherical(geometry->geometry_type))
+	{
+		real_vector3d unit_skew_vector;
+		long slice_count = 32;
+		long slice_index;
+
+		slice_count = PIN(real_to_long_round(geometry->frustum.cutoff_distance / 0.4f), 10, 500);
+		unit_skew_vector = geometry->intermediate.frustum.skew;
+		normalize3d(&unit_skew_vector);
+
+		if (geometry->geometry_type != _light_type_orthogonal)
+		{
+			render_debug_line(true, &state->position, &global_rasterizer_state.light.constants.position, global_real_argb_white);
+		}
+
+		for (slice_index = 0; slice_index < slice_count; slice_index++)
+		{
+			real depth = ((real)slice_index / (real)(slice_count - 1)) * geometry->frustum.cutoff_distance;
+			real fade = (geometry->frustum.cutoff_distance - depth) / (geometry->frustum.cutoff_distance - geometry->frustum.falloff_distance);
+			real slice_width = geometry->intermediate.frustum.projection.i * 2.0f * depth + geometry->intermediate.frustum.size.i;
+			real vertical_size = geometry->intermediate.frustum.inverse_aspect * slice_width;
+			long point_index;
+			real_point3d v[4];
+			real_argb_color color;
+
+			color.red = color.green = color.blue = PIN(fade, 0.0f, 1.0f);
+			color.alpha = 1.0f;
+
+			for (point_index = 0; point_index < 4; point_index++)
+			{
+				long const itab[4] = { 0, 1, 3, 2 };
+
+				point_from_line3d(&state->position, &unit_skew_vector, depth, &v[point_index]);
+				/* an original bug: the width goes along basis_right and the height along up, not the other way around */
+				point_from_line3d(&v[point_index], &state->up, (0.5f * ((itab[point_index] & 1) ? 1.0f : -1.0f)) * slice_width, &v[point_index]);
+				point_from_line3d(&v[point_index], &geometry->intermediate.basis_right, (0.5f * ((itab[point_index] & 2) ? 1.0f : -1.0f)) * vertical_size, &v[point_index]);
+			}
+
+			render_debug_polygon_edges(v, 4, &color);
+		}
+	}
+	else
+	{
+		real radius = MAX(geometry->spherical.diffuse_radius, geometry->spherical.specular_radius);
+		real_rectangle3d light_box;
+
+		light_box.x0 = state->position.x - radius;
+		light_box.y0 = state->position.y - radius;
+		light_box.z0 = state->position.z - radius;
+		light_box.x1 = state->position.x + radius;
+		light_box.y1 = state->position.y + radius;
+		light_box.z1 = state->position.z + radius;
+		render_debug_box_outline(true, &light_box, global_real_argb_white);
+	}
+}
+
 void rasterizer_light_begin(long light_index, light_state const *state, light_definition const *light_definition, light_geometry const *geometry, real shadow_extrusion, bool cast_shadows, real light_scale)
 {
 	light_datum const *light = light_index == NONE ? NULL : DATUM_GET(light_data, light_index, light_datum const);
@@ -405,4 +463,18 @@ void rasterizer_light_begin(long light_index, light_state const *state, light_de
 
 	global_rasterizer_state.light.cast_shadows = cast_shadows;
 	rasterizer_light_submit();
+}
+
+void rasterizer_light_end(void)
+{
+	match_assert(THIS_FILE, 833, global_rasterizer_state.light.valid);
+
+	global_rasterizer_state.light.valid = false;
+
+	if (stencilshadow_control.scissor_enable)
+	{
+		rasterizer_set_z_clipping(false, 0.0f, 0.0f);
+	}
+
+	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
 }
