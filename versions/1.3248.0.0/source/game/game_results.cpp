@@ -2993,7 +2993,12 @@ struct s_shell_player_entry_stub
 /* the first part is s_shell_player_sub_settings of the shell */
 struct s_postgame_player_appearance
 {
-	s_postgame_player_appearance() throw();
+	s_postgame_player_appearance() throw() :
+		values{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
+	{
+	}
+
+	s_postgame_player_appearance(s_player_appearance player_appearance);
 
 	long values[27];
 	s_shell_player_entry_stub entries[32];
@@ -3093,6 +3098,8 @@ struct s_shell_game_engine
 };
 
 extern void *shell_get_game_engine(void);
+bool shell_flag_4(void);
+long game_incidents_translate_medal(e_game_results_medal medal);
 void postgame_results_populate(s_postgame_game_results *out_results, c_game_results const *in_results);
 void postgame_results_finalize_slayer_medal(s_postgame_game_results *results);
 long game_engine_choose_winner_index(void);
@@ -3238,15 +3245,30 @@ void game_results_finalize(void)
 	}
 }
 
-/* noinline can go as soon as postgame_results_populate, which calls it as well, stands in this file */
-__declspec(noinline) s_postgame_player_appearance::s_postgame_player_appearance() throw() :
-	values{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
+/* the numbers of the collection for ours; the names of these functions are ours */
+
+static long postgame_game_end_reason(long reason)
 {
+	switch (reason)
+	{
+	case 1: return 1;
+	case 2: return 2;
+	case 3: return 3;
+	case 4: return 4;
+	case 5: return 5;
+	case 6: return 6;
+	case 7: return 7;
+	case 9: return 11;
+	case 10: return 12;
+	case 11: return 13;
+	case 12: return 14;
+	case 13: return 15;
+	case 14: return 16;
+	default: return 0;
+	}
 }
 
-/* the numbers of the collection for ours, for postgame_results_populate; the name is ours */
-
-long postgame_statistic_from_game_results_statistic(long statistic)
+static long postgame_statistic_from_game_results_statistic(long statistic)
 {
 	switch (statistic)
 	{
@@ -3265,6 +3287,227 @@ long postgame_statistic_from_game_results_statistic(long statistic)
 	default: return NONE;
 	}
 }
+
+static long postgame_weapon_statistic_from_damage_statistic(long statistic)
+{
+	switch (statistic)
+	{
+	case _game_results_damage_statistic_kills: return _postgame_weapon_statistic_kills;
+	case _game_results_damage_statistic_deaths: return _postgame_weapon_statistic_deaths;
+	case _game_results_damage_statistic_betrayals: return _postgame_weapon_statistic_betrayals;
+	case _game_results_damage_statistic_suicides: return _postgame_weapon_statistic_suicides;
+	case _game_results_damage_statistic_headshots: return _postgame_weapon_statistic_headshots;
+	default: return NONE;
+	}
+}
+
+static long postgame_weapon_from_tracked_damage_type(long damage_type)
+{
+	switch (damage_type)
+	{
+	case _game_results_tracked_damage_unknown: return 1;
+	case _game_results_tracked_damage_falling_damage: return 73;
+	case _game_results_tracked_damage_collision_damage: return 74;
+	case _game_results_tracked_damage_melee: return 75;
+	case _game_results_tracked_damage_explosion: return 76;
+	case _game_results_tracked_damage_magnum_pistol: return 12;
+	case _game_results_tracked_damage_plasma_pistol: return 24;
+	case _game_results_tracked_damage_needler: return 25;
+	case _game_results_tracked_damage_smg: return 106;
+	case _game_results_tracked_damage_plasma_rifle: return 98;
+	case _game_results_tracked_damage_battle_rifle: return 16;
+	case _game_results_tracked_damage_carbine: return 29;
+	case _game_results_tracked_damage_shotgun: return 15;
+	case _game_results_tracked_damage_sniper_rifle: return 17;
+	case _game_results_tracked_damage_beam_rifle: return 30;
+	case _game_results_tracked_damage_brute_plasma_rifle: return 99;
+	case _game_results_tracked_damage_rocket_launcher: return 18;
+	case _game_results_tracked_damage_flak_cannon: return 33;
+	case _game_results_tracked_damage_brute_shot: return 101;
+	case _game_results_tracked_damage_disintegrator: return 102;
+	case _game_results_tracked_damage_sentinel_beam: return 103;
+	case _game_results_tracked_damage_sentinel_rpg: return 119;
+	case _game_results_tracked_damage_energy_blade: return 27;
+	case _game_results_tracked_damage_frag_grenade: return 20;
+	case _game_results_tracked_damage_plasma_grenade: return 28;
+	case _game_results_tracked_damage_flag: return 79;
+	case _game_results_tracked_damage_bomb: return 80;
+	case _game_results_tracked_damage_ball: return 82;
+	case _game_results_tracked_damage_human_turret: return 86;
+	case _game_results_tracked_damage_plasma_turret: return 89;
+	case _game_results_tracked_damage_banshee: return 39;
+	case _game_results_tracked_damage_ghost: return 34;
+	case _game_results_tracked_damage_mongoose: return 46;
+	case _game_results_tracked_damage_scorpion: return 51;
+	case _game_results_tracked_damage_spectre_driver: return 104;
+	case _game_results_tracked_damage_spectre_gunner: return 105;
+	case _game_results_tracked_damage_warthog_driver: return 47;
+	case _game_results_tracked_damage_warthog_gunner: return 48;
+	case _game_results_tracked_damage_wraith: return 37;
+	case _game_results_tracked_damage_tank: return 92;
+	case _game_results_tracked_damage_bomb_explosion: return 81;
+	case _game_results_tracked_damage_unused1: return 49;
+	case _game_results_tracked_damage_unused2: return 50;
+	default: return 0;
+	}
+}
+
+s_postgame_player_appearance::s_postgame_player_appearance(s_player_appearance player_appearance) :
+	s_postgame_player_appearance()
+{
+	for (s_shell_player_entry_stub &entry : entries)
+	{
+		entry.values[0] = NONE;
+		entry.values[1] = NONE;
+	}
+
+	colors[0] = player_appearance.change_color_index[0] + 489;
+	colors[1] = player_appearance.change_color_index[1] + 489;
+	colors[2] = player_appearance.change_color_index[2] + 489;
+	if (player_appearance.player_character_type == _player_character_type_elite)
+	{
+		elite = true;
+		values[26] = player_appearance.pose;
+	}
+	else
+	{
+		elite = false;
+		values[25] = player_appearance.pose;
+	}
+}
+
+/* without this setting the function gets a security cookie that the original does not have; with it for the whole file the next function gets one */
+#pragma strict_gs_check(push, on)
+void postgame_results_populate(s_postgame_game_results *out_results, c_game_results const *in_results)
+{
+	char player_name[32]; /* nothing reads it; the frame of the original shows an unused array, too */
+
+	player_name[0] = 0;
+	memset(out_results, 0, sizeof(*out_results));
+
+	out_results->game_type = postgame_game_end_reason(in_results->unknown0);
+	out_results->start_time = in_results->start_time;
+	out_results->finish_time = in_results->finish_time;
+	out_results->unreliable = in_results->unreliable;
+	out_results->matchmade = shell_flag_4();
+
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		s_game_results_player_data const *player_data = &in_results->players[player_index];
+		s_postgame_player *player = &out_results->players[player_index];
+
+		player->exists = player_data->exists;
+		player->unknown2C = player_data->configuration.team_index;
+		player->unknown28 = player_data->configuration.team_index;
+		player->identifier = player_data->identifier;
+		player->unknown18 = player_data->configuration.team_index;
+		player->unknown30 = player_data->standing;
+		player->unknown34 = player_data->score;
+		player->seconds_played = game_ticks_to_seconds((real)player_data->ticks_played);
+		player->appearance = s_postgame_player_appearance(player_data->configuration.appearance);
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		out_results->teams[team_index].exists = in_results->teams[team_index].exists;
+		out_results->teams[team_index].standing = in_results->teams[team_index].standing;
+		out_results->teams[team_index].score = in_results->teams[team_index].score;
+	}
+
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		for (long statistic = 0; statistic < k_game_results_statistic_count; statistic++)
+		{
+			long postgame_statistic = postgame_statistic_from_game_results_statistic(statistic);
+
+			if (postgame_statistic >= 0 && postgame_statistic < k_postgame_team_statistic_count)
+			{
+				out_results->player_statistics[player_index].statistics[postgame_statistic] += in_results->statistics.player[player_index].statistics[statistic].value;
+			}
+		}
+
+		long *score = &out_results->player_statistics[player_index].statistics[_postgame_statistic_game_type_score];
+
+		switch (current_game_variant()->game_engine_index)
+		{
+		case _game_engine_type_ctf:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_ctf_flag_grabs].value;
+			break;
+		case _game_engine_type_oddball:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_oddball_time_with_ball].value / 2;
+			break;
+		case _game_engine_type_king:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_king_unused2].value;
+			break;
+		case _game_engine_type_juggernaut:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_juggernaut_kills_as_juggernaut].value;
+			break;
+		case _game_engine_type_territories:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_territories_taken].value;
+			break;
+		case _game_engine_type_assault:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_ctf_bomb_plants].value;
+			break;
+		case _game_engine_type_vip:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_unused4].value;
+			break;
+		case _game_engine_type_infection:
+			*score = in_results->statistics.player[player_index].statistics[_game_results_statistic_infection_time_as_human].value;
+			break;
+		}
+
+		for (long medal = 0; medal < k_game_results_medal_count; medal++)
+		{
+			long postgame_medal = game_incidents_translate_medal((e_game_results_medal)medal);
+
+			if (postgame_medal >= 0 && postgame_medal < k_postgame_translated_medal_count)
+			{
+				out_results->player_statistics[player_index].medals[postgame_medal] += in_results->statistics.player[player_index].medals[medal].value;
+			}
+		}
+
+		for (long damage_type = 0; damage_type < k_game_results_tracked_damage_count; damage_type++)
+		{
+			long weapon_index = postgame_weapon_from_tracked_damage_type(damage_type);
+
+			out_results->player_statistics[player_index].weapons[weapon_index].used = true;
+			for (long statistic = 0; statistic < k_game_results_damage_statistic_count; statistic++)
+			{
+				long weapon_statistic = postgame_weapon_statistic_from_damage_statistic(statistic);
+
+				if (weapon_statistic >= 0 && weapon_statistic < k_postgame_weapon_statistic_count)
+				{
+					out_results->player_statistics[player_index].weapons[weapon_index].statistics[weapon_statistic] += in_results->statistics.player[player_index].damage[damage_type].statistics[statistic].value;
+				}
+			}
+		}
+
+		for (long other_player_index = 0; other_player_index < k_maximum_players; other_player_index++)
+		{
+			for (long statistic = 0; statistic < k_game_results_player_vs_player_statistic_count; statistic++)
+			{
+				if (statistic >= 0 && statistic < NUMBEROF(out_results->player_versus_player[player_index][other_player_index].statistics))
+				{
+					out_results->player_versus_player[player_index][other_player_index].statistics[statistic] = in_results->statistics.player_vs_player[player_index][other_player_index].statistics[statistic].value;
+				}
+			}
+		}
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		for (long statistic = 0; statistic < k_game_results_statistic_count; statistic++)
+		{
+			long postgame_statistic = postgame_statistic_from_game_results_statistic(statistic);
+
+			if (postgame_statistic >= 0 && postgame_statistic < k_postgame_team_statistic_count)
+			{
+				out_results->team_statistics[team_index][postgame_statistic] = in_results->statistics.team[team_index].statistics[statistic].value;
+			}
+		}
+	}
+}
+#pragma strict_gs_check(pop)
 
 /* a medal for the winners of a slayer game who are at least 20 kills ahead of the next */
 void postgame_results_finalize_slayer_medal(s_postgame_game_results *results)
