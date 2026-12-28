@@ -506,7 +506,7 @@ bool c_network_session::create_session(
 		}
 		m_session_parameters.maximum_player_count = k_network_maximum_players_per_session;
 		m_session_parameters.start_mode = _network_game_start_mode_none;
-		m_session_parameters.mcc_campaign_id = k_empty_campaign_id;
+		m_session_parameters.game.mcc_campaign_id = k_empty_campaign_id;
 		m_session_parameters.game.next_game_count = 1;
 		m_session_parameters.game.next_game[0].mcc_map_id = k_empty_map_id;
 		m_session_parameters.game.next_game[0].map_id = _map_id_none;
@@ -3780,10 +3780,10 @@ bool c_network_session::handle_parameters_request(
 
 				if (message->map_valid)
 				{
-					if (m_session_parameters.mcc_campaign_id != message->mcc_campaign_id ||
+					if (m_session_parameters.game.mcc_campaign_id != message->mcc_campaign_id ||
 						wcsncmp(m_session_parameters.game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path)) != 0)
 					{
-						m_session_parameters.mcc_campaign_id = message->mcc_campaign_id;
+						m_session_parameters.game.mcc_campaign_id = message->mcc_campaign_id;
 						csstrnzcpy(m_session_parameters.game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path));
 						changed = true;
 					}
@@ -8182,7 +8182,7 @@ bool c_network_session::leader_request_parameters_set_custom_map(s_map_id const 
 				transport_secure_identifier_to_string(&m_session_id),
 				map_id->map_name));
 
-			m_session_parameters.mcc_campaign_id = k_empty_campaign_id;
+			m_session_parameters.game.mcc_campaign_id = k_empty_campaign_id;
 			m_session_parameters.game.next_game[0].mcc_map_id = k_empty_map_id;
 			m_session_parameters.game.next_game[0].map_id = _map_id_none;
 			memset(m_session_parameters.game.scenario_path, 0, sizeof(m_session_parameters.game.scenario_path));
@@ -8242,7 +8242,7 @@ bool c_network_session::leader_request_parameters_set_map(
 				halo_guid_to_string(mcc_map_id),
 				scenario_path));
 
-			m_session_parameters.mcc_campaign_id = mcc_campaign_id;
+			m_session_parameters.game.mcc_campaign_id = mcc_campaign_id;
 			m_session_parameters.game.next_game[0].mcc_map_id = mcc_map_id;
 			m_session_parameters.game.next_game[0].map_id = (e_map_id)legacy_map_id_from_guid(mcc_map_id);
 			csstrnzcpy(m_session_parameters.game.scenario_path, scenario_path, NUMBEROF(m_session_parameters.game.scenario_path));
@@ -9338,7 +9338,7 @@ bool c_network_session::preflight_parameters_update(
 
 		if (message->map_valid)
 		{
-			session_parameters->mcc_campaign_id = message->mcc_campaign_id;
+			session_parameters->game.mcc_campaign_id = message->mcc_campaign_id;
 			session_parameters->game.campaign_id = campaign_id_from_guid(message->mcc_campaign_id);
 			csstrnzcpy(session_parameters->game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path));
 			session_parameters->game.next_game_count = message->map_count;
@@ -10172,7 +10172,7 @@ bool c_network_session::get_map(s_halo_guid *mcc_campaign_id, s_halo_guid *mcc_m
 		m_session_parameters.game.next_game[0].mcc_map_id.is_valid() &&
 		m_session_parameters.game.scenario_path[0] != L'\0')
 	{
-		*mcc_campaign_id = m_session_parameters.mcc_campaign_id;
+		*mcc_campaign_id = m_session_parameters.game.mcc_campaign_id;
 		*mcc_map_id = m_session_parameters.game.next_game[0].mcc_map_id;
 		*scenario_path = m_session_parameters.game.scenario_path;
 		result = true;
@@ -10193,7 +10193,7 @@ bool c_network_session::get_map(e_campaign_id *campaign_id, e_map_id *map_id, wc
 		m_session_parameters.game.next_game[0].mcc_map_id.data3 == 0x8888 && !m_session_parameters.game.next_game[0].mcc_map_id.tail() &&
 		m_session_parameters.game.scenario_path[0] != L'\0')
 	{
-		*campaign_id = campaign_id_from_guid(m_session_parameters.mcc_campaign_id);
+		*campaign_id = campaign_id_from_guid(m_session_parameters.game.mcc_campaign_id);
 		*map_id = (e_map_id)legacy_map_id_from_guid(m_session_parameters.game.next_game[0].mcc_map_id);
 		*scenario_path = m_session_parameters.game.scenario_path;
 		result = true;
@@ -11408,7 +11408,7 @@ void c_network_session::build_parameters_update(
 		!game_maps_equal(parameters->game.next_game, baseline_parameters->game.next_game, parameters->game.next_game_count))
 	{
 		message->map_valid = true;
-		message->mcc_campaign_id = parameters->mcc_campaign_id;
+		message->mcc_campaign_id = parameters->game.mcc_campaign_id;
 		csstrnzcpy(message->scenario_path, parameters->game.scenario_path, NUMBEROF(message->scenario_path));
 		message->map_count = parameters->game.next_game_count;
 		for (long map_index = 0; map_index < message->map_count; map_index++)
