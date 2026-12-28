@@ -528,6 +528,7 @@ static bool control_is_active(long game_control, byte const *button_frames, game
 	return false;
 }
 
+/* NOT MATCHED YET: right size, two operands and one pair of registers differ (notes: 0x36b and the loop at 0x819). It stands here because the functions that expand or call it only match with it. */
 void player_control_get_controller_input(long input_user_index, e_controller_index input_controller_index, real world_seconds_elapsed, real game_seconds_elapsed, gamepad_state const **out_input_state, input_blob *input)
 {
 	s_game_globals_player_control const *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
@@ -1506,7 +1507,6 @@ void player_control_build_action(long player_index, real world_seconds_elapsed, 
 	input_blob input;
 	bool input_inhibited;
 
-/* NOT MATCHED YET: right size, two operands and one pair of registers differ (notes: 0x36b and the loop at 0x819). It stands here because the functions that expand or call it only match with it. */
 	player_control_get_controller_input(player->user_index, player->controller_index, world_seconds_elapsed, game_seconds_elapsed, &gamepad, &input);
 
 	input_inhibited = director_inhibited_input(player->user_index);
