@@ -618,12 +618,7 @@ public:
 		csmemcpy(m_flags, bits, BIT_VECTOR_SIZE_IN_LONGS(count) * sizeof(unsigned long));
 	}
 
-	long highest_bit_set_in_range(long count) const
-	{
-		match_assert(STATIC_ARRAYS_H, 2238, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
-
-		return bit_vector_highest_bit_set(m_flags, count);
-	}
+	long highest_bit_set_in_range(long count) const;
 
 	long count_bits_set() const;
 
@@ -652,6 +647,14 @@ template<long t_type_maximum_count>
 long c_static_flags<t_type_maximum_count>::count_bits_set() const
 {
 	return bit_vector_count_bits(m_flags, t_type_maximum_count);
+}
+
+template<long t_type_maximum_count>
+long c_static_flags<t_type_maximum_count>::highest_bit_set_in_range(long count) const
+{
+	match_assert(STATIC_ARRAYS_H, 2238, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
+
+	return bit_vector_highest_bit_set(m_flags, count);
 }
 
 template<long t_type_maximum_count>
