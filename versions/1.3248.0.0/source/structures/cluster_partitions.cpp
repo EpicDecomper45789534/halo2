@@ -13,6 +13,7 @@
 #include "structures/structure_bsp_definitions.h"
 #include "structures/structures.h"
 
+#undef memcpy
 #undef memset
 #pragma intrinsic(memset)
 
@@ -196,6 +197,13 @@ long cluster_partition_get_first_cluster(cluster_partition const *partition, lon
 long cluster_partition_get_next_cluster(cluster_partition const *partition, long *reference_index)
 {
 	return reference_list_get_next_datum_index(partition->cluster_reference_data, reference_index);
+}
+
+void cluster_partition_copy(cluster_partition *destination, cluster_partition const *source)
+{
+	memcpy(destination->cluster_first_data_references, source->cluster_first_data_references, global_structure_bsp_get()->clusters.count * sizeof(long));
+	reference_list_copy(destination->cluster_reference_data, source->cluster_reference_data);
+	reference_list_copy(destination->data_reference_data, source->data_reference_data);
 }
 
 /* ---------- private code */

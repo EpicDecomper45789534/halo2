@@ -171,6 +171,38 @@ void physics_variable_update(
 	physics_variable_position_update(position, position_definition, cyclical_position, *speed, dt);
 }
 
+bool physics_variable_update_seek(
+	real *position,
+	real *speed,
+	physics_variable const *definition,
+	bool cyclical_position,
+	real desired_position,
+	real magnitude,
+	real dt)
+{
+	bool success = true;
+	physics_variable_position const *position_definition = &definition->position;
+	physics_variable_speed const *speed_definition = &definition->speed;
+	real direction = physics_variable_position_get_seek_direction(*position, position_definition, cyclical_position, desired_position);
+
+	if (direction != 0.0f)
+	{
+		physics_variable_speed_update(speed, speed_definition, direction * magnitude, dt);
+		physics_variable_position_update(position, position_definition, cyclical_position, *speed, dt);
+		if (direction != physics_variable_position_get_seek_direction(*position, position_definition, cyclical_position, desired_position))
+		{
+			*position = desired_position;
+			*speed = 0.0f;
+		}
+		else
+		{
+			success = false;
+		}
+	}
+
+	return success;
+}
+
 /* ---------- private code */
 
 static real physics_variable_position_get_seek_direction(
