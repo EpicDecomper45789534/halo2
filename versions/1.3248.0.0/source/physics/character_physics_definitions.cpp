@@ -71,3 +71,8 @@ hkShape const *character_physics_definition_get_shape(s_character_physics_defini
 
 	return shape;
 }
+
+/* the name is a guess, after havok_vehicle_physics_definition_release */
+void character_physics_definition_release(s_character_physics_definition *character_physics_definition)
+{
+}

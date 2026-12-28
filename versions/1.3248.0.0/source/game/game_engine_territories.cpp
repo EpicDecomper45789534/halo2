@@ -762,3 +762,8 @@ long c_territories_engine::parse_multiplayer_string_token(wchar_t const *token, 
 }
 
 #pragma pop_macro("memset")
+
+void territory_transparent_render_proc(byte *data)
+{
+	render_submit_render_transparent(data, widgets_render_build_default, territory_opaque_render_proc);
+}

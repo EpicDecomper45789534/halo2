@@ -20,6 +20,21 @@ void c_dx9_mouse_cursor::set_bitmap(long bitmap_index)
 	m_bitmap_index = bitmap_index;
 }
 
+void c_dx9_mouse_cursor::update(long bitmap_index, real dt)
+{
+	m_bitmaps[bitmap_index].frame_time += dt * m_frame_rate;
+
+	short frame_index = (short)m_bitmaps[bitmap_index].frame_time;
+
+	if (frame_index >= m_bitmaps[bitmap_index].frame_count)
+	{
+		frame_index = 0;
+		m_bitmaps[bitmap_index].frame_time = 0.0f;
+	}
+
+	m_bitmaps[bitmap_index].frame_index = frame_index;
+}
+
 void c_dx9_mouse_cursor::dispose_bitmaps()
 {
 }

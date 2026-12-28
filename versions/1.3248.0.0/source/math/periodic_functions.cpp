@@ -1,5 +1,8 @@
 #include "math/periodic_functions.h"
 
+typedef struct _iobuf FILE;
+extern "C" int fprintf(FILE *stream, char const *format, ...);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\periodic_functions.cpp"
 
 enum
@@ -717,6 +720,48 @@ unsigned char transition_function_tables[k_transition_functions_count][FUNCTION_
 };
 
 /* ---------- public code */
+
+void byte_table_writer(FILE *stream, void *ptr, long i, long j)
+{
+	unsigned char const *bp = (unsigned char const *)ptr;
+	long x;
+	long y;
+	long values_per_line = 4;
+
+	fprintf(stream, "{\n");
+
+	for (x = 0; x < i; x++)
+	{
+		fprintf(stream, "\t{\n\t\t");
+
+		for (y = 0; y < j; y++)
+		{
+			fprintf(stream, "%d", *bp);
+			bp++;
+
+			if (y + 1 < j)
+			{
+				fprintf(stream, ",");
+			}
+
+			if (values_per_line - 1 == y % values_per_line)
+			{
+				fprintf(stream, "\n\t\t");
+			}
+		}
+
+		fprintf(stream, "\n\t}");
+
+		if (x + 1 < i)
+		{
+			fprintf(stream, ",");
+		}
+
+		fprintf(stream, "\n");
+	}
+
+	fprintf(stream, "};\n");
+}
 
 void periodic_functions_initialize(void)
 {

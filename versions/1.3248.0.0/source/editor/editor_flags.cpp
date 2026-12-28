@@ -80,6 +80,11 @@ static c_static_string<32> g_valid_flag_substring;
 
 /* ---------- code */
 
+bool operator==(real_point3d const &a, real_point3d const &b)
+{
+	return memcmp(&a, &b, sizeof(a)) == 0;
+}
+
 void editor_set_default_flag_name(char const *new_name)
 {
 	g_default_flag_name.set(new_name);
@@ -499,7 +504,7 @@ long editor_flag_find_next_at_position(long index, real_point3d const *point)
 		{
 			editor_comment_definition const *comment_flag = &all_comment_flags[comment_index];
 
-			if (!memcmp(&comment_flag->position, point, sizeof(*point)))
+			if (comment_flag->position == *point)
 			{
 				result = comment_index;
 			}

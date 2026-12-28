@@ -355,6 +355,16 @@ void editor_camera_new(s_flying_camera *camera, long local_player_index)
 	editor_camera_result.up = *global_up3d;
 }
 
+void editor_camera_bump_speed(void)
+{
+	static long index = 0;
+
+	index++;
+	index %= NUMBEROF(speed_multiples);
+	speed = (real)speed_multiples[index];
+	terminal_printf(global_real_argb_white, "speed is now x%f", speed);
+}
+
 int editor_camera_get_speed(void)
 {
 	return (int)speed;
