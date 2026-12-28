@@ -100,7 +100,9 @@ class hkPhantom;
 class hkConstraint;
 class hkSimulationIsland;
 class hkCollidable;
+class hkWorld;
 class hkWorldDeletionListener;
+class hkWorldPairwiseBackstepFilter;
 class hkBaseObject
 {
 public:
@@ -294,6 +296,14 @@ private:
 };
 static_assert(sizeof(hkMaterial) == 0xC);
 
+enum hkRigidBodyDeactivatorType
+{
+	DEACTIVATOR_INVALID = 0,
+	DEACTIVATOR_NEVER,
+	DEACTIVATOR_SPATIAL
+};
+
+class hkRigidBodyDeactivator;
 class hkRigidBodyCinfo;
 class hkRigidBody : public hkEntity
 {
@@ -320,8 +330,27 @@ public:
 		return m_material;
 	}
 
+	long getMotionType() const
+	{
+		return motion->get_motion_type();
+	}
+
+	hkBool isFixed() const
+	{
+		return hkBool(fixed != 0);
+	}
+
+	hkRigidBodyDeactivator *getDeactivator() const
+	{
+		return m_deactivator;
+	}
+
+	void getCinfo(hkRigidBodyCinfo &construction_info) const;
+	void setDeactivator(hkRigidBodyDeactivatorType type);
+
 	hkMaterial m_material;
-	byte unknown8C[0xF8 - 0x8C];
+	hkRigidBodyDeactivator *m_deactivator;
+	byte unknown98[0xF8 - 0x98];
 };
 static_assert(sizeof(hkRigidBody) == 0xF8);
 
@@ -335,9 +364,21 @@ static_assert(offsetof(hkEntity, simulation_island) == 0x78);
 class hkSimulationIsland
 {
 public:
-	byte opaque[0x50];
+	byte unknown00[0x30];
+	hkWorld *world;
+	byte unknown38[0x50 - 0x38];
 	hkEntity **entities;
 	long entity_count;
+
+	hkWorld *getWorld() const
+	{
+		return world;
+	}
+
+	hkArray<hkEntity *> const &getEntities() const
+	{
+		return *reinterpret_cast<hkArray<hkEntity *> const *>(&entities);
+	}
 };
 
 struct hkStepInfo
@@ -363,6 +404,7 @@ public:
 	void removePhantom(hkPhantom *phantom);
 	void addConstraint(hkConstraint *constraint);
 	hkBool removeConstraint(hkConstraint *constraint);
+	hkWorldPairwiseBackstepFilter *getPairwiseBackstepFilter();
 	hkRigidBody *getFixedRigidBody();
 	void addWorldDeletionListener(hkWorldDeletionListener *listener);
 	void removeWorldDeletionListener(hkWorldDeletionListener *listener);
