@@ -788,7 +788,7 @@ void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_use
 {
 	match_assert(THIS_FILE, 889, temporary_user_state);
 
-	memset(&temporary_user_state->has_unit, 0, sizeof(s_new_hud_temporary_user_state) - offsetof(s_new_hud_temporary_user_state, has_unit));
+	memset(temporary_user_state, 0, sizeof(s_new_hud_temporary_user_state));
 	temporary_user_state->unit_hud_index = NONE;
 	temporary_user_state->seat_hud_index = NONE;
 	temporary_user_state->parent_weapon_hud_index = NONE;
@@ -997,7 +997,7 @@ void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_use
 		}
 		else
 		{
-			memset(&temporary_user_state->game_mode, 0, offsetof(s_new_hud_temporary_user_state, territory_thetas) + sizeof(temporary_user_state->territory_thetas) - offsetof(s_new_hud_temporary_user_state, game_mode));
+			memset(&temporary_user_state->game_engine_valid, 0, offsetof(s_new_hud_temporary_user_state, territory_thetas) + sizeof(temporary_user_state->territory_thetas) - offsetof(s_new_hud_temporary_user_state, game_engine_valid));
 			temporary_user_state->game_engine_valid = true;
 			temporary_user_state->game_mode = game_is_cooperative() ? _hud_game_mode_campaign_coop : _hud_game_mode_campaign_solo;
 		}
