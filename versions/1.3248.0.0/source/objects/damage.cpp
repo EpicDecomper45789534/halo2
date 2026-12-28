@@ -3165,7 +3165,7 @@ real compute_total_damage(s_damage_data *damage_data, s_damage_effect_definition
 		}
 	}
 
-	if ((cheat.chevy || (game_is_multiplayer() && current_game_variant()->game_engine_flags.test(_game_engine_unknown15_bit)))
+	if ((cheat.chevy || (game_is_multiplayer() && current_game_variant()->game_engine_flags.test(_game_engine_indestructible_vehicles_bit)))
 		&& TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_vehicle))
 	{
 		total_damage = 0.0f;

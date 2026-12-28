@@ -958,7 +958,7 @@ void vip_unknown3_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_variant.vip.flags - (char *)&variant;
-	conversion_factor->flag_bit = _vip_variant_unknown3_bit;
+	conversion_factor->flag_bit = _vip_variant_motion_sensor_bit;
 }
 
 void vip_unknown4_type_and_offset_function(
@@ -1046,7 +1046,7 @@ void infection_unknown3_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_variant.infection.flags - (char *)&variant;
-	conversion_factor->flag_bit = _infection_variant_unknown3_bit;
+	conversion_factor->flag_bit = _infection_variant_motion_sensor_bit;
 }
 
 /* an original bug: the parameter in place of the flag. The processor takes the bit modulo 32, so it works */
@@ -1113,7 +1113,7 @@ void unknown15_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_flags - (char *)&variant;
-	conversion_factor->flag_bit = _game_engine_unknown15_bit;
+	conversion_factor->flag_bit = _game_engine_indestructible_vehicles_bit;
 }
 
 void vehicle_traits_movement_gravity_type_and_offset_function(

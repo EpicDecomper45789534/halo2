@@ -107,11 +107,11 @@ enum e_game_engine_flags
 	_game_engine_players_extra_damage_bit,
 	_game_engine_players_damage_resistant_bit,
 	_game_engine_force_even_teams_bit,
-	_game_engine_unknown15_bit,
+	_game_engine_indestructible_vehicles_bit,
 	_game_engine_infinite_ammo_bit,
 	_game_engine_unknown17_bit,
 	_game_engine_bottomless_clip_bit,
-	_game_engine_unknown19_bit,
+	_game_engine_special_variant_bit,
 	k_game_engine_flag_count
 };
 
@@ -192,7 +192,7 @@ enum e_vip_variant_flags
 	_vip_variant_invisible_bit = 0,
 	_vip_variant_damage_resistant_bit,
 	_vip_variant_extra_damage_bit,
-	_vip_variant_unknown3_bit,
+	_vip_variant_motion_sensor_bit,
 	_vip_variant_unknown4_bit,
 	_vip_variant_team_damage_resistant_bit,
 	_vip_variant_team_invisible_bit,
@@ -205,7 +205,7 @@ enum e_infection_variant_flags
 	_infection_variant_invisible_bit = 0,
 	_infection_variant_damage_resistant_bit,
 	_infection_variant_extra_damage_bit,
-	_infection_variant_unknown3_bit,
+	_infection_variant_motion_sensor_bit,
 	k_infection_variant_flag_count
 };
 

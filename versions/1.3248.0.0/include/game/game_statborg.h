@@ -85,6 +85,7 @@ public:
 	long get_player_last_killed_player_index(long player_index);
 	bool get_player_comeback_kill(long player_index);
 	short get_player_full_score(long player_index);
+	long get_last_kill_player_index(void) const { return m_last_kill_player_index; }
 	void player_added(long player_index);
 	void player_left(long player_index);
 	void player_rejoined(long player_index);
