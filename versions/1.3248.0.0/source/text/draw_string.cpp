@@ -24,6 +24,7 @@ extern "C" void *memcpy(void *, void const *, size_t);
 #include "text/font_cache.h"
 #include "text/font_group.h"
 #include "text/host_font.h"
+#include "text/std_vector.h"
 #include "text/unicode.h"
 
 /* ---------- constants */
@@ -202,7 +203,7 @@ static bool use_host_fonts()
 	return engine && engine->get_setting(6, &enabled, 0) && enabled;
 }
 
-char const *font_get_name(e_font_id font)
+static char const *font_get_name(e_font_id font)
 {
 	switch (font)
 	{
@@ -639,6 +640,47 @@ bool precache_utf32_string_for_font(utf32 const *string, e_font_id font, real sc
 			result = precache_wchar_string_for_font(text, font, scale);
 		}
 	}
+	return result;
+}
+
+bool is_private_use_icon(wchar_t character);
+
+/* Hands a character of our own font to the host's; the name is ours. */
+bool host_font_add_character(wchar_t character, e_font_id font, long size, real scale, s_text_game_engine *engine);
+
+bool precache_wchar_string_for_font(wchar_t const *string, e_font_id font, real scale)
+{
+	bool result = false;
+
+	if (use_host_fonts())
+	{
+		s_text_game_engine *engine = static_cast<s_text_game_engine *>(shell_get_game_engine());
+		size_t length = ustrlen(string);
+		long size = font_get_size(font);
+		bool characters_available = true;
+		s_std_wchar_vector characters;
+
+		characters.reserve(length);
+
+		for (size_t index = 0; index < length; index++)
+		{
+			wchar_t character = string[index];
+
+			if (!characters.contains(character))
+			{
+				if (is_private_use_icon(character) && !engine->has_font_character(character, size, scale, font_get_name(font)))
+				{
+					characters_available &= host_font_add_character(character, font, size, scale, engine);
+				}
+
+				characters.push_back(character);
+			}
+		}
+
+		result = engine->precache_string(string, size, scale, font_get_name(font));
+		result &= characters_available;
+	}
+
 	return result;
 }
 
