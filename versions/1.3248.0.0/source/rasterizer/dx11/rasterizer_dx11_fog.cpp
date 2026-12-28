@@ -447,6 +447,8 @@ static bool rasterizer_fog_apply_get_register(long register_index, real_rectangl
 
 static bool rasterizer_patchy_fog_composite_setup(void *data)
 {
+	bool adjust_layer_animations= false;
+
 	rasterizer_set_target(_rasterizer_target_active_camo, 0, false);
 
 	s_patchy_fog_definition const *definition= (s_patchy_fog_definition const *)tag_get(PATCHY_FOG_DEFINITION_TAG, global_window_parameters.fog.patchy_fog_definition_index);
@@ -481,6 +483,14 @@ static bool rasterizer_patchy_fog_composite_setup(void *data)
 		patchy_fog_globals.layers[2].color,
 		patchy_fog_globals.layers[3].color
 	};
+
+	/* The compiler drops this block; its content is ours. The original mentions l before j here in code that is dropped as well:
+	   that gives the order of the comparisons in the expanded setter. */
+	if (adjust_layer_animations)
+	{
+		layer_animations[0].l= 0.0f;
+		layer_animations[0].j= 0.0f;
+	}
 
 	rasterizer_set_pixel_shader_constants(0, layer_animations, k_patchy_fog_layer_count, true);
 	if (!patchy_fog_globals.separate_layers)
