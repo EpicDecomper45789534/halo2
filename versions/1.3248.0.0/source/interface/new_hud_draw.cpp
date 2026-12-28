@@ -383,7 +383,7 @@ long new_hud_get_input_index(string_id name)
 }
 
 /* the name is ours */
-static inline bool new_hud_is_input_infinite(string_id name, c_static_flags<k_hud_widget_input_count> flags)
+bool new_hud_is_input_infinite(string_id name, c_static_flags<k_hud_widget_input_count> flags)
 {
 	bool infinite = false;
 	long input_index = new_hud_get_input_index(name);
