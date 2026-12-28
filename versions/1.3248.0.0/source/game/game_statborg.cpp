@@ -593,6 +593,363 @@ void c_game_statborg::record_damage(long object_index, real damage, long damage_
 {
 }
 
+/* the name is a guess */
+
+static inline bool player_vehicle_was_destroyed(long player_index)
+{
+	if (unit_is_in_vehicle(player_get(player_index)->unit_index))
+	{
+		unit_datum *unit = unit_get(player_get(player_index)->unit_index);
+
+		if (unit->object.parent_object_index != NONE)
+		{
+			unit_datum *vehicle = unit_get(unit->object.parent_object_index);
+
+			if (vehicle && (vehicle->object.body_vitality < 0.0f || vehicle->object.body_damage_decay_timer != NONE))
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+void c_game_statborg::record_kill(long object_index, long damage_owner_player_index, long damage_owner_object_index, short damage_owner_team_index, byte damage_reporting_info, real damage)
+{
+	if (m_track_stats)
+	{
+		long dead_player_index = player_index_from_unit_index(object_index);
+		long dead_team_index = NONE;
+		long killer_team_index = NONE;
+		long killing_player_index = NONE;
+		byte killing_player_damage_reporting_info = damage_reporting_info;
+
+		if (dead_player_index != NONE)
+		{
+			dead_team_index = player_get(dead_player_index)->configuration.team_index;
+		}
+
+		{
+			real const k_multiple_kill_time_seconds = 4.0f;
+			real const k_kill_credit_time_seconds = 6.0f;
+			long multiple_kill_cutoff = game_time_get() - game_seconds_to_ticks_round(k_multiple_kill_time_seconds);
+			long kill_credit_cutoff = game_time_get() - game_seconds_to_ticks_round(k_kill_credit_time_seconds);
+			real const k_assist_percentage = 0.4f;
+			long const k_assist_time_seconds = 6;
+			unit_datum *dead_unit = unit_get(object_index);
+			short most_damaging_attacker_index;
+
+			{
+				bool damage_recorded = false;
+
+				for (long attacker_index = 0; attacker_index < k_maximum_unit_attackers; attacker_index++)
+				{
+					if (damage_owner_player_index != NONE && dead_unit->unit.attackers[attacker_index].damage_owner_player_index == damage_owner_player_index)
+					{
+						damage_recorded = true;
+					}
+				}
+
+				if (!game_statborg_reported_record_kill)
+				{
+					error(_error_silent, "c_game_statborg::record_kill: this code exist");
+					game_statborg_reported_record_kill = true;
+				}
+
+				bool suicide = damage_owner_player_index != NONE && dead_player_index != NONE && damage_owner_player_index == dead_player_index;
+
+				if (!damage_recorded && !suicide)
+				{
+					error(_error_silent, "c_game_statborg::record_kill: call unit_record_damage");
+					unit_record_damage(object_index, damage, NONE, false, damage_owner_player_index, damage_owner_team_index, damage_owner_object_index, damage_reporting_info);
+				}
+			}
+
+			{
+				real most_damaging_attacker_inflicted;
+				short shooter_attacker_index = NONE;
+				bool count_other_attackers = true;
+				unit_attacker *attacker;
+				short attacker_index;
+
+				if (damage_owner_player_index != NONE && game_team_is_enemy(dead_team_index, damage_owner_team_index))
+				{
+					count_other_attackers = false;
+				}
+
+				most_damaging_attacker_index = NONE;
+				most_damaging_attacker_inflicted = -k_real_max;
+
+				for (attacker_index = 0, attacker = dead_unit->unit.attackers; attacker_index < k_maximum_unit_attackers; attacker_index++, attacker++)
+				{
+					if (attacker->damage_owner_player_index != NONE)
+					{
+						bool consider_attacker = false;
+
+						if (attacker->damage_owner_player_index == damage_owner_player_index)
+						{
+							shooter_attacker_index = attacker_index;
+							consider_attacker = true;
+						}
+						else if (count_other_attackers)
+						{
+							player_datum *attacker_player = player_try_and_get(attacker->damage_owner_player_index);
+
+							consider_attacker = attacker_player && game_team_is_enemy(dead_team_index, attacker_player->configuration.team_index);
+						}
+
+						if (consider_attacker && attacker->game_time_stamp > kill_credit_cutoff && attacker->damage_inflicted > most_damaging_attacker_inflicted)
+						{
+							most_damaging_attacker_index = attacker_index;
+							most_damaging_attacker_inflicted = attacker->damage_inflicted;
+						}
+					}
+				}
+
+				if (most_damaging_attacker_index == NONE)
+				{
+					most_damaging_attacker_index = shooter_attacker_index;
+				}
+			}
+
+			{
+				bool friendly_fire = false;
+				real assist_damage_cutoff = 0.0f;
+				long assist_player_indices[5];
+				long assist_player_count = 0;
+				long friendly_assist_player_indices[5];
+				long friendly_assist_player_count = 0;
+
+				if (most_damaging_attacker_index != NONE)
+				{
+					unit_attacker *attacker = &dead_unit->unit.attackers[most_damaging_attacker_index];
+
+					killing_player_damage_reporting_info = dead_unit->unit.attacker_damage_reporting_infos[most_damaging_attacker_index];
+					if (datum_try_and_get(player_data, attacker->damage_owner_player_index))
+					{
+						killing_player_index = attacker->damage_owner_player_index;
+						assist_damage_cutoff = k_assist_percentage * attacker->damage_inflicted;
+					}
+				}
+
+				if (killing_player_index != NONE && killing_player_index == damage_owner_player_index)
+				{
+					killing_player_damage_reporting_info = damage_reporting_info;
+				}
+
+				if (killing_player_index == NONE && datum_try_and_get(player_data, damage_owner_player_index))
+				{
+					killing_player_index = damage_owner_player_index;
+					killing_player_damage_reporting_info = damage_reporting_info;
+				}
+
+				if (killing_player_index != NONE)
+				{
+					player_datum *killing_player = player_get(killing_player_index);
+
+					killer_team_index = killing_player->configuration.team_index;
+					if (game_team_is_enemy(dead_team_index, killing_player->configuration.team_index) && dead_player_index != NONE)
+					{
+						game_results_insert_kill_event(killing_player_index, dead_player_index, killing_player_damage_reporting_info);
+						record_player_kill(killing_player_index, dead_player_index, multiple_kill_cutoff, killing_player_damage_reporting_info);
+
+						s_game_engine_event_data event_data;
+
+						game_engine_initialize_event(_game_engine_event_type_player, _game_engine_player_event_kill, &event_data);
+						game_engine_set_event_cause_player_and_team(killing_player_index, &event_data);
+						game_engine_set_event_effect_player_and_team(dead_player_index, &event_data);
+						event_data.damage_reporting_info = killing_player_damage_reporting_info;
+						game_engine_send_event(&event_data);
+					}
+					else
+					{
+						friendly_fire = true;
+						killing_player->friendly_fire_kills += 1;
+					}
+				}
+
+				if (assist_damage_cutoff > 0.0f && dead_player_index != NONE)
+				{
+					short assist_time_ticks = (short)game_seconds_integer_to_ticks(k_assist_time_seconds);
+					long const &game_time = game_time_get();
+					long assist_cutoff = game_time - assist_time_ticks;
+					unit_attacker *attacker;
+					short attacker_index;
+
+					for (attacker_index = 0, attacker = dead_unit->unit.attackers; attacker_index < k_maximum_unit_attackers; attacker_index++, attacker++)
+					{
+						if (attacker->damage_owner_player_index != NONE)
+						{
+							player_datum *assisting_player = player_try_and_get(attacker->damage_owner_player_index);
+
+							if (assisting_player &&
+								attacker->damage_owner_player_index != killing_player_index &&
+								attacker->game_time_stamp > assist_cutoff &&
+								(attacker->damage_owner_player_index == damage_owner_player_index || attacker->damage_inflicted > assist_damage_cutoff))
+							{
+								if (game_team_is_enemy(dead_team_index, assisting_player->configuration.team_index))
+								{
+									match_assert(THIS_FILE, 991, assist_player_count<NUMBEROF(assist_player_indices));
+									assist_player_indices[assist_player_count++] = attacker->damage_owner_player_index;
+								}
+								else
+								{
+									match_assert(THIS_FILE, 996, friendly_assist_player_count<NUMBEROF(friendly_assist_player_indices));
+									friendly_assist_player_indices[friendly_assist_player_count++] = attacker->damage_owner_player_index;
+								}
+							}
+						}
+					}
+				}
+
+				if (killing_player_index != NONE && dead_player_index != NONE)
+				{
+					player_datum *killing_player = player_get(killing_player_index);
+
+					if (game_team_is_enemy(dead_team_index, killing_player->configuration.team_index) && killing_player->unit_index != NONE)
+					{
+						long parent_object_index = object_get_ultimate_parent(killing_player->unit_index);
+
+						if (TEST_FLAG(_object_mask_unit, object_get_type(parent_object_index)))
+						{
+							unit_datum *parent_unit = unit_get(parent_object_index);
+
+							if (parent_unit->unit.motion_control_unit_index != NONE && parent_unit->unit.motion_control_unit_index != killing_player->unit_index)
+							{
+								unit_datum *driver_unit = unit_get(parent_unit->unit.motion_control_unit_index);
+
+								if (driver_unit->unit.player_index != NONE)
+								{
+									player_datum *assisting_player = player_get(driver_unit->unit.player_index);
+
+									if (game_team_is_enemy(dead_team_index, assisting_player->configuration.team_index) && assist_player_count < NUMBEROF(assist_player_indices))
+									{
+										game_engine_send_medal_event(driver_unit->unit.player_index, NONE, _game_results_medal_new_drive_vehicle_and_have_passenger_kill_opponent);
+									}
+								}
+							}
+						}
+					}
+				}
+
+				if (dead_player_index != NONE)
+				{
+					if (game_engine_debug_statborg)
+					{
+						char buff[1024];
+
+						damage_reporting_get_description(killing_player_damage_reporting_info, buff, NUMBEROF(buff));
+						console_printf("someone died from %s", buff);
+					}
+					game_engine_player_killed(killing_player_index, dead_player_index, friendly_fire, killing_player_damage_reporting_info, killing_player_index == damage_owner_player_index);
+				}
+
+				if (dead_player_index != NONE && killing_player_index != NONE)
+				{
+					long killing_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+					long dead_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+
+					game_results_player_vs_player_statistic_increment(killing_player_absolute_index, dead_player_absolute_index, _game_results_player_vs_player_statistic_kills, 1);
+					game_results_player_vs_player_statistic_increment(dead_player_absolute_index, killing_player_absolute_index, _game_results_player_vs_player_statistic_deaths, 1);
+				}
+
+				for (long assist_index = 0; assist_index < assist_player_count; assist_index++)
+				{
+					long other_assist_index;
+					bool duplicate = false;
+
+					for (other_assist_index = 0; other_assist_index < assist_index; other_assist_index++)
+					{
+						if (assist_player_indices[assist_index] == assist_player_indices[other_assist_index])
+						{
+							duplicate = true;
+							break;
+						}
+					}
+
+					if (!duplicate)
+					{
+						long assisting_player_index = assist_player_indices[assist_index];
+
+						record_player_assist(assisting_player_index);
+						game_engine_send_medal_event(assisting_player_index, NONE, player_vehicle_was_destroyed(dead_player_index) ? _game_results_medal_new_assist_player_in_destroying_vehicle : _game_results_medal_new_assist_player_in_achieving_kill);
+
+						s_game_engine_event_data event_data;
+
+						game_engine_initialize_event(_game_engine_event_type_player, _game_engine_player_event_assist, &event_data);
+						game_engine_set_event_cause_player_and_team(assisting_player_index, &event_data);
+						game_engine_set_event_effect_player_and_team(dead_player_index, &event_data);
+						event_data.damage_reporting_info = killing_player_damage_reporting_info;
+						game_engine_send_event(&event_data);
+					}
+				}
+
+				for (long friendly_assist_index = 0; friendly_assist_index < friendly_assist_player_count; friendly_assist_index++)
+				{
+					long other_friendly_assist_index;
+					bool duplicate = false;
+
+					for (other_friendly_assist_index = 0; other_friendly_assist_index < friendly_assist_index; other_friendly_assist_index++)
+					{
+						if (friendly_assist_player_indices[friendly_assist_index] == friendly_assist_player_indices[other_friendly_assist_index])
+						{
+							duplicate = true;
+							break;
+						}
+					}
+
+					if (!duplicate)
+					{
+						long assisting_player_index = friendly_assist_player_indices[friendly_assist_index];
+
+						record_player_friendly_assist(dead_player_index, assisting_player_index);
+
+						s_game_engine_event_data event_data;
+
+						game_engine_initialize_event(_game_engine_event_type_player, _game_engine_player_event_assist, &event_data);
+						game_engine_set_event_cause_player_and_team(friendly_assist_player_indices[friendly_assist_index], &event_data);
+						game_engine_set_event_effect_player_and_team(dead_player_index, &event_data);
+						event_data.damage_reporting_info = killing_player_damage_reporting_info;
+						game_engine_send_event(&event_data);
+					}
+				}
+			}
+		}
+
+		if (dead_player_index != NONE)
+		{
+			bool suicide = damage_owner_player_index == dead_player_index;
+			bool betrayal = false;
+
+			if (game_engine_has_teams() && !suicide && killing_player_index != NONE && dead_team_index != NONE && killer_team_index != NONE && dead_team_index == killer_team_index)
+			{
+				betrayal = true;
+
+				s_game_engine_event_data event_data;
+
+				game_engine_initialize_event(_game_engine_event_type_player, _game_engine_player_event_betrayal, &event_data);
+				game_engine_set_event_cause_player_and_team(killing_player_index, &event_data);
+				game_engine_set_event_effect_player_and_team(dead_player_index, &event_data);
+				event_data.damage_reporting_info = killing_player_damage_reporting_info;
+				game_engine_send_event(&event_data);
+			}
+			record_player_death(dead_player_index, killing_player_index, suicide, betrayal, killing_player_damage_reporting_info);
+
+			s_game_engine_event_data event_data;
+
+			game_engine_initialize_event(_game_engine_event_type_player, _game_engine_player_event_death, &event_data);
+			if (killing_player_index != NONE)
+			{
+				game_engine_set_event_cause_player_and_team(killing_player_index, &event_data);
+			}
+			game_engine_set_event_effect_player_and_team(dead_player_index, &event_data);
+			event_data.damage_reporting_info = killing_player_damage_reporting_info;
+			game_engine_send_event(&event_data);
+		}
+	}
+}
+
 void c_game_statborg::record_player_kill(long killing_player_index, long dead_player_index, long multiple_kill_cutoff, byte damage_reporting_info)
 {
 	e_game_results_tracked_damage_type tracked_damage_type = game_results_tracked_damage_type_from_damage_reporting_info(damage_reporting_info);
@@ -754,7 +1111,7 @@ void c_game_statborg::record_player_death(long dead_player_index, long killing_p
 {
 	e_game_results_tracked_damage_type tracked_damage_type = game_results_tracked_damage_type_from_damage_reporting_info(killer_damage_reporting_info);
 	long killing_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
-	long dead_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+	unsigned long dead_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
 
 	adjust_player_stat(dead_player_index, _statborg_entry_deaths, 1, _game_results_statistic_deaths, true);
 	game_results_damage_statistic_increment(dead_player_absolute_index, _game_results_damage_statistic_deaths, tracked_damage_type, 1);
