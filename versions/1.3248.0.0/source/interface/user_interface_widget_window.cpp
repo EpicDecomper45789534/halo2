@@ -1104,6 +1104,19 @@ void c_screen_widget::delete_special_widgets(long first_index, long last_index)
 	}
 }
 
+void c_screen_widget::set_special_widgets_visible(bool visible, long first_index, long last_index)
+{
+	for (long i = first_index; i <= last_index; i++)
+	{
+		c_user_interface_widget *widget = m_special_widgets[i];
+
+		if (widget != NULL)
+		{
+			widget->set_visible(visible);
+		}
+	}
+}
+
 c_user_interface_widget *c_screen_widget::get_special_widget_at_cursor()
 {
 	point2d cursor;
