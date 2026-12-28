@@ -277,3 +277,5 @@ void c_animation_data::flag_nodes_used_by_animation(c_static_flags<k_max_nodes_p
 		}
 	}
 }
+
+template unsigned long *c_static_flags<k_max_nodes_per_animation>::get_writable_bits_direct();

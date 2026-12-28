@@ -1292,5 +1292,11 @@ bool is_string_literal(char const *string)
 	return string >= g_read_only_data_start && string <= g_read_only_data_end;
 }
 
+/* false on this platform; the name is a guess, it stands between is_string_literal and memmove_guarded in the alphabetical order */
+bool is_xbox_platform(void)
+{
+	return false;
+}
+
 c_flags<e_language, word, k_language_count> g_voice_languages(0xFF);
 c_flags<e_language, word, k_language_count> g_text_languages(0xEFF);

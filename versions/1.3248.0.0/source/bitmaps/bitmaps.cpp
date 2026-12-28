@@ -1652,3 +1652,8 @@ long bitmap_size_get_total_pixel_size(short width, short height, short depth, sh
 
 	return pixel_size;
 }
+
+void bitmap_byte_swap_pixels(bitmap_data *bitmap)
+{
+	return;
+}

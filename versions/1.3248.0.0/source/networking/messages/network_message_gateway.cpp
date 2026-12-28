@@ -86,6 +86,12 @@ unsigned long c_network_message_gateway::get_last_receive_time() const
 	return m_last_receive_time;
 }
 
+/* the name is ours */
+void c_network_message_gateway::update_last_receive_time()
+{
+	m_last_receive_time = network_time_get();
+}
+
 bool c_network_message_gateway::receive_out_of_band_packet(
 	transport_address const *incoming_address,
 	c_bitstream *packet)

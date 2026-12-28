@@ -69,6 +69,13 @@ public:
 	hkConvexSweepShape(hkConvexShape const *child_shape, hkRigidBody *rigid_body, real maximum_linear_velocity);
 	void updateFromCinfo(hkConvexSweepShapeCinfo const &construction_info);
 
-	byte unknown08[0x50 - 8];
+	hkShape const *getChildShape() const
+	{
+		return m_childShape;
+	}
+
+	byte unknown08[0x40 - 8];
+	hkShape const *m_childShape;
+	byte unknown48[8];
 };
 static_assert(sizeof(hkConvexSweepShape) == 0x50);

@@ -196,6 +196,7 @@ struct s_game_system
 
 int __cdecl sort_controllers_ascending(void const *p1, void const *p2);
 
+long game_engine_round_time_get(void);
 void determinism_debug_manager_initialize(void);
 void determinism_debug_manager_dispose(void);
 void determinism_debug_manager_initialize_for_new_map(void);
@@ -1085,6 +1086,19 @@ void game_pvs_scripted_set_object(long object_index)
 	{
 		game_globals->pvs_activation_type = _game_pvs_activation_object;
 		game_globals->pvs_activation.object_index = object_index;
+	}
+}
+
+/* the round ends this long after now; the name is a guess */
+void game_set_round_end_delay(long seconds)
+{
+	if (seconds)
+	{
+		game_globals->options.game_variant.round_time_limit = (long)(game_ticks_to_seconds((real)game_engine_round_time_get()) + (real)seconds);
+	}
+	else
+	{
+		game_globals->options.game_variant.round_time_limit = 0;
 	}
 }
 

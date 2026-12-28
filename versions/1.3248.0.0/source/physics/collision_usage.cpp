@@ -166,6 +166,21 @@ void collision_log_begin_frame(void)
 	}
 }
 
+#pragma push_macro("memcpy")
+#undef memcpy
+void collision_log_end_frame(void)
+{
+	short time_period_index;
+
+	memcpy(collision_usage_last_frame_buffer, collision_usage_this_frame_buffer, sizeof(collision_usage_this_frame_buffer));
+
+	for (time_period_index = 0; time_period_index < NUMBEROF(collision_usage_this_frame_buffer); time_period_index++)
+	{
+		collision_usage_this_frame_buffer[time_period_index].reset_upon_next_use = true;
+	}
+}
+#pragma pop_macro("memcpy")
+
 void collision_log_begin_period(short time_period)
 {
 	short current_period = collision_log_get_current_period();

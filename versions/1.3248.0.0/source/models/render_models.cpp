@@ -173,6 +173,13 @@ bool render_model_check_shadow_manifold_by_section_pair(long render_model_index,
 	return !BIT_VECTOR_TEST_FLAG((dword const *)match_assert_return(THIS_FILE, 196, addr), pair_index);
 }
 
+bool render_model_check_shadow_manifold(long render_model_index, char const *region_permutation_indices)
+{
+	bool result = true;
+
+	return result;
+}
+
 void render_model_apply_two_bone_ik(long hand_render_model_index, long hand_node_index, real_matrix4x3 *hand_marker_matrix, real_matrix4x3 *grip_marker_matrix, real scale, long node_matrices_count, real_matrix4x3 *node_matrices)
 {
 	render_model_definition const *hand_render_model = render_model_definition_get(hand_render_model_index);

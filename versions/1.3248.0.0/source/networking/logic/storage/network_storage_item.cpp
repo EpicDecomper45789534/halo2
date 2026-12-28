@@ -223,6 +223,11 @@ bool c_network_storage_item_interface::ready() const
 	return valid() && TEST_BIT(m_state_flags, _network_storage_item_state_ready_bit);
 }
 
+void c_network_storage_item_interface::clear_ready_flag()
+{
+	SET_BIT(m_state_flags, _network_storage_item_state_ready_bit, false);
+}
+
 bool c_network_storage_item_interface::locked() const
 {
 	return m_current_action != _network_storage_item_idle || !valid();

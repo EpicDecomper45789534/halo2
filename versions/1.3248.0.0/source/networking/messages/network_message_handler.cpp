@@ -1563,6 +1563,13 @@ void c_network_message_handler::h2a2_send_session(
 }
 
 #pragma intrinsic(memset)
+void c_network_message_handler::handle_directed_search(
+	transport_address const *incoming_address,
+	s_network_message_directed_search const *message)
+{
+	h2a2_send_session(incoming_address);
+}
+
 void c_network_message_handler::handle_out_of_band_message(
 	transport_address const *incoming_address,
 	long message_type,
@@ -1593,7 +1600,7 @@ void c_network_message_handler::handle_out_of_band_message(
 		break;
 	case _network_message_directed_search:
 		match_assert(THIS_FILE, 155, message_storage_size==sizeof(s_network_message_directed_search));
-		h2a2_send_session(incoming_address);
+		handle_directed_search(incoming_address, (s_network_message_directed_search const *)message_storage);
 		break;
 	case _network_message_broadcast_reply:
 		match_assert(THIS_FILE, 156, message_storage_size==sizeof(s_network_message_broadcast_reply));

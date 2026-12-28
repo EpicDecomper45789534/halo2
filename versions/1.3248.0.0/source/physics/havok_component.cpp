@@ -11,6 +11,7 @@
 #include "objects/objects.h"
 #include "objects/crates.h"
 #include "cseries/allocation.h"
+#include <exception>
 #include <new>
 #include "physics/character_physics.h"
 #include "physics/character_physics_mode_sentinel.h"
@@ -267,6 +268,34 @@ c_havok_component::c_havok_component(long object_index) :
 	match_assert(THIS_FILE, 791, object_index != NONE);
 	match_assert(THIS_FILE, 792, object_get(object_index) != NULL);
 	match_assert(THIS_FILE, 793, !IS_HAVOK_COMPONENT_VELOCITY_CLIPPING_TIME_ACTIVE(m_last_velocity_clipped_tick));
+}
+
+c_havok_component::~c_havok_component()
+{
+	match_assert(THIS_FILE, 801, havok_can_modify_state());
+
+	if (TEST_BIT(m_flags, _connected_to_world_bit))
+	{
+		try
+		{
+			disconnect_from_havok_world();
+		}
+		catch (std::exception const &le)
+		{
+			match_vassert(THIS_FILE, 812, false, le.what());
+		}
+	}
+	clear_rigid_bodies();
+
+	if (m_bodies_in_phantom != NULL)
+	{
+		delete m_bodies_in_phantom;
+		m_bodies_in_phantom = NULL;
+	}
+
+	match_assert(THIS_FILE, 829, m_simple_shape_phantom==NULL);
+	match_assert(THIS_FILE, 830, m_aabb_phantom==NULL);
+	match_assert(THIS_FILE, 831, m_impact_array_index==NONE);
 }
 
 void c_havok_component::DEBUG_validate()
@@ -1110,7 +1139,7 @@ struct s_havok_motion_full
 	virtual void vslot_50() = 0;
 	virtual void vslot_58() = 0;
 	virtual void vslot_60() = 0;
-	virtual void vslot_68() = 0;
+	virtual void getInertiaInvLocal(hkMatrix3 &inertia) = 0;
 	virtual void vslot_70() = 0;
 	virtual void vslot_78() = 0;
 	virtual void vslot_80() = 0;
@@ -1168,12 +1197,60 @@ real calculate_havok_shape_bounding_sphere_radius(hkShape const *shape);
 void hkVector4_from_real_point3d(hkVector4 *vector, real_point3d const *point);
 void hkVector4_from_real_vector3d(hkVector4 *vector, real_vector3d const *src);
 
+void c_havok_component::get_rigid_body_inverse_inertia_tensor(long rigid_body_index, real_matrix3x3 *inverse_inertia_tensor)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	s_hk_matrix3_local havok_inverse_inertia;
+	reinterpret_cast<s_havok_rigid_body_full *>(rigid_body)->motion->getInertiaInvLocal(*reinterpret_cast<hkMatrix3 *>(&havok_inverse_inertia));
+	matrix3x3_from_hkMatrix3(inverse_inertia_tensor, reinterpret_cast<hkMatrix3 const *>(&havok_inverse_inertia));
+}
+
 void c_havok_component::get_rigid_body_inertia_tensor(long rigid_body_index, real_matrix3x3 *inertia_tensor)
 {
 	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
 	s_hk_matrix3_local havok_inertia;
 	reinterpret_cast<s_havok_rigid_body_full *>(rigid_body)->motion->getInertiaLocal(*reinterpret_cast<hkMatrix3 *>(&havok_inertia));
 	matrix3x3_from_hkMatrix3(inertia_tensor, reinterpret_cast<hkMatrix3 const *>(&havok_inertia));
+}
+
+bool c_havok_component::rigid_body_is_shape_current_shape(long rigid_body_index, hkShape const *shape)
+{
+	s_havok_rigid_body_full const *rigid_body = reinterpret_cast<s_havok_rigid_body_full const *>(get_rigid_body(rigid_body_index));
+	if (rigid_body->shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
+	{
+		hkConvexSweepShape const *sweep_shape = static_cast<hkConvexSweepShape const *>(rigid_body->shape);
+		return sweep_shape == shape || sweep_shape->getChildShape() == shape;
+	}
+	else
+	{
+		return rigid_body->shape == shape;
+	}
+}
+
+hkRigidBody *c_havok_component::DEBUG_get_rigid_body(long rigid_body_index)
+{
+	return get_rigid_body(rigid_body_index);
+}
+
+hkSimpleShapePhantom *c_havok_component::get_simple_shape_phantom()
+{
+	return is_connected_to_world() ? m_simple_shape_phantom : NULL;
+}
+
+hkAabbPhantom *c_havok_component::get_aabb_phantom()
+{
+	return is_connected_to_world() ? m_aabb_phantom : NULL;
+}
+
+/* the name is ours */
+long c_havok_component::get_body_in_phantom_count() const
+{
+	if (!m_bodies_in_phantom)
+	{
+		return 0;
+	}
+
+	return m_bodies_in_phantom->getSize();
 }
 
 real c_havok_component::rigid_body_calculate_radius(long rigid_body_index)

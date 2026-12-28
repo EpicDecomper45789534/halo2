@@ -169,6 +169,7 @@ public:
 	bool next(void);
 	player_datum *get_datum(void);
 	long get_index(void);
+	short get_absolute_index(void);
 
 private:
 	c_data_iterator<player_datum> m_player_iterator;
@@ -181,6 +182,7 @@ public:
 	bool next(void);
 	player_datum *get_datum(void);
 	long get_index(void);
+	short get_absolute_index(void);
 
 private:
 	c_data_iterator<player_datum> m_player_iterator;

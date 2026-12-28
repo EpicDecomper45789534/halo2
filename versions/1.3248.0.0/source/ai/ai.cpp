@@ -366,6 +366,11 @@ void ai_dispose_from_old_structure_bsp(void)
 	}
 }
 
+void ai_initialize_for_saved_game(long game_state_proc_flags)
+{
+	g_actor_firing_position_hash.set_functions(firing_position_ref_hash_function, firing_position_ref_hash_compare);
+}
+
 void ai_globals_initialize(void)
 {
 	memset(ai_globals, 0, sizeof(ai_globals_type));
@@ -1950,6 +1955,11 @@ void ai_handle_deleted_object(long deleted_object_index)
 	}
 }
 
+void ai_handle_squad_editing(void)
+{
+	ai_reset();
+}
+
 void ai_reset(void)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -1976,11 +1986,44 @@ void ai_reset(void)
 	}
 }
 
+void ai_handle_squad_addition(long squad_index)
+{
+	ai_handle_squad_editing();
+}
+
+void ai_handle_squad_deletion(unsigned long const *deleted_squads_bit_vector)
+{
+	ai_handle_squad_editing();
+}
+
+void ai_handle_squad_group_addition(long squad_group_index)
+{
+	ai_handle_squad_editing();
+}
+
+void ai_handle_squad_group_deletion(unsigned long const *deleted_squad_groups_bitvector)
+{
+	ai_handle_squad_editing();
+}
+
 void ai_handle_orders_addition(long unused, long order_index)
 {
 	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
 	match_assert(THIS_FILE, 2684, orders);
 	orders->enter_script_index = NONE;
+}
+
+void ai_handle_orders_deletion(long unused, unsigned long const *deleted_orders_bit_vector)
+{
+	ai_reset();
+}
+
+void ai_handle_zone_addition(long new_zone_index)
+{
+}
+
+void ai_handle_zone_deletion(unsigned long const *deleted_zones_bit_vector)
+{
 }
 
 bool ai_handle_script_verification(bool suppress_errors)
@@ -2023,6 +2066,14 @@ bool ai_handle_script_verification(bool suppress_errors)
 	return success;
 }
 
+void ai_handle_firing_position_move(short zone_index, short firing_position_index, real_vector3d const *surface_normal)
+{
+}
+
+void ai_handle_well_point_move(short well_index, short point_index, real_vector3d const *surface_normal)
+{
+}
+
 void ai_handle_ai_point_move(real_point3d *point_in, ai_point3d *ai_point_out)
 {
 	if (global_structure_bsp_index >= 0 && global_structure_bsp_index < global_scenario_get()->ai_pathfinding_data.count)
@@ -2043,6 +2094,10 @@ void ai_handle_ai_point_move(real_point3d *point_in, ai_point3d *ai_point_out)
 	{
 		error(_error_silent, "AI WARNING: No pathfinding data for structure bsp %d", global_structure_bsp_index);
 	}
+}
+
+void ai_handle_cs_data_point_move(short point_set_index, short point_index)
+{
 }
 
 void ai_handle_unit_effect(long owner_unit_index, e_sound_type effect_type, e_ai_sound_volume volume)
@@ -2092,6 +2147,10 @@ void ai_handle_unit_effect(long owner_unit_index, e_sound_type effect_type, e_ai
 
 		profile_exit();
 	}
+}
+
+void ai_handle_enter_vehicle(long unit_index, long vehicle_index)
+{
 }
 
 void ai_handle_weapon_trade(long actor_index, long player_index, long old_weapon_index, long new_weapon_index)

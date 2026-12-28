@@ -1666,6 +1666,10 @@ void animation_graph_flag_deterministic_nodes(long animation_graph_index, c_stat
 	}
 }
 
+void precache_animation_by_name(long animation_graph_index, string_id animation_name)
+{
+}
+
 /* the animations are no longer loaded from the disk while the game runs, only these functions are left of that */
 
 bool c_model_animation_graph::build_model_mapping_table(long model_index, long *model_node_count, long *model_node_indices_to_animation_node_indices, size_t model_node_indices_to_animation_node_indices_count) const

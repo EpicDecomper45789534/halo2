@@ -69,6 +69,27 @@ class MccTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     list(mcc.object_functions(path))
 
+    def test_label_in_the_parent_of_a_catch_block(self):
+        # The funclet: lea rax, [$LN5]; ret. $LN5 stands at offset 9 of the parent, a run of nops.
+        parent, funclet = b"\x90" * 15 + b"\xc3", b"\x48\x8d\x05\x00\x00\x00\x00\xc3"
+        names = [("?f@@YAXXZ", 0, 1, 0x20), ("$LN5", 9, 1, 0), ("?catch$4@?0??f@@YAXXZ@4HA", 0, 2, 0x20)]
+        base = 20 + 2 * 40
+        sections = struct.pack("<8s6I2HI", b".text$mn", 0, 0, 16, base, 0, 0, 0, 0, 0x60501020)
+        sections += struct.pack("<8s6I2HI", b".text$x", 0, 0, 8, base + 16, base + 24, 0, 1, 0, 0x60501020)
+        strings, symbols = bytes(4), b""
+        for name, offset, section, kind in names:
+            symbols += struct.pack("<2I", 0, len(strings)) + struct.pack("<IhH2B", offset, section, kind, 3, 0)
+            strings += name.encode() + b"\0"
+        data = struct.pack("<2H3I2H", 0x8664, 2, 0, base + 34, len(names), 0, 0) + sections + parent + funclet
+        data += struct.pack("<IIH", 3, 1, 4) + symbols + struct.pack("<I", len(strings)) + strings[4:]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.obj"
+            path.write_bytes(data)
+            addresses = {"?f@@YAXXZ": 0x180001000, names[2][0]: 0x180002000}
+            linked = dict(mcc.linked_functions(path, addresses, set(addresses), 0x180000000))
+        self.assertEqual(linked[names[2][0]][3:7], struct.pack("<i", 0x180001009 - 0x180002007))
+        self.assertEqual(linked["?f@@YAXXZ"], parent)
+
     def test_pooled_literal_must_match_even_with_correct_displacement(self):
         header = struct.pack("<2H3I2H", 0x8664, 2, 0, 122, 2, 0, 0)
         section = struct.Struct("<8s6I2HI")

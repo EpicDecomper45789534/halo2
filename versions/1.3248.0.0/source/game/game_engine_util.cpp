@@ -1475,6 +1475,16 @@ player_datum *c_player_with_unit_iterator::get_datum()
 	return m_player_iterator.m_datum;
 }
 
+short c_player_in_game_iterator::get_absolute_index()
+{
+	return DATUM_INDEX_TO_ABSOLUTE_INDEX(m_player_iterator.m_iterator.index);
+}
+
+short c_player_with_unit_iterator::get_absolute_index()
+{
+	return DATUM_INDEX_TO_ABSOLUTE_INDEX(m_player_iterator.m_iterator.index);
+}
+
 c_game_engine const *current_game_engine(void)
 {
 	match_assert(THIS_FILE, 2553, game_engine_globals->game_engine_index>=0 && game_engine_globals->game_engine_index<k_number_of_game_engine_types);

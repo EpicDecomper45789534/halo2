@@ -17,6 +17,8 @@
 #include "memory/data.h"
 #include "saved_games/game_variant.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_scoring.cpp"
@@ -69,6 +71,11 @@ static long game_engine_scoring_get_player_compound_rank_from_score_list(long pl
 static long game_engine_scoring_get_team_compound_rank_from_score_list(long team_index, s_game_engine_score_list *list);
 
 /* ---------- public code */
+
+void game_engine_scoring_initialize_for_new_round(void)
+{
+	memset(&game_engine_globals->round_scoring_list, 0, sizeof(game_engine_globals->round_scoring_list));
+}
 
 long game_engine_scoring_get_player_compound_rank(long player_index, long scoring_type, short excluded_team_index)
 {
@@ -183,6 +190,13 @@ void game_engine_scoring_update_leaders_make_dirty(void)
 bool game_engine_scoring_update_leaders_is_dirty(void)
 {
 	return TEST_FLAG(game_engine_globals->flags, _game_engine_scoring_update_leaders_dirty_bit);
+}
+
+void game_engine_scoring_send_to_data_mine(void)
+{
+	s_game_engine_score_list new_list;
+
+	game_engine_scoring_build_score_list(&new_list, _game_engine_scoring_type_end_game, false);
 }
 
 /* ---------- private code */

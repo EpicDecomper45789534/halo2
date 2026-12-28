@@ -201,6 +201,10 @@ void liquid_delete(long liquid_index)
 	}
 }
 
+void liquid_render(long object_index, long liquid_index)
+{
+}
+
 void liquid_render_submit(short collection_type, long liquid_index)
 {
 	if (g_liquid_data && g_liquid_data->valid && collection_type == _visibility_collection_type_camera && liquid_index != NONE)

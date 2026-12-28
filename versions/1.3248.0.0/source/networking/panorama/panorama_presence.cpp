@@ -215,6 +215,21 @@ void panorama_presence_set_variant(s_game_variant const *variant)
 	}
 }
 
+void panorama_presence_set_map(e_map_id map_id)
+{
+	long map = panorama_presence_get_multiplayer_map(map_id);
+
+	if (map != 0)
+	{
+		XUserSetContext(0, _presence_context_multiplayer_map, map);
+	}
+}
+
+void panorama_presence_set_custom_map(s_map_id const *custom_map_id)
+{
+	XUserSetContext(0, _presence_context_multiplayer_map, 0);
+}
+
 void panorama_presence_set_campaign_map(e_map_id map_id)
 {
 	long map = panorama_presence_get_campaign_map(map_id);

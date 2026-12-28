@@ -1358,6 +1358,18 @@ void object_type_fix_transform(long object_index, real_point3d *position, real_v
 	}
 }
 
+e_object_type object_type_search_from_name(char const *tag_name)
+{
+	e_object_type object_type = _object_type_none;
+
+	if (object_type == _object_type_none)
+	{
+		object_type = _object_type_scenery;
+	}
+
+	return object_type;
+}
+
 
 
 

@@ -174,6 +174,10 @@ void flocks_dispose_from_old_structure_bsp(void)
 	}
 }
 
+void flock_render(flock_definition const *flock)
+{
+}
+
 static long flock_new(long flock_definition_index)
 {
 	long flock_index = datum_new(flocks_data);

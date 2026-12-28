@@ -83,6 +83,14 @@ void s_blf_chunk_start_of_file::initialize(void)
 	memset(pad, 0, sizeof(pad));
 }
 
+void s_blf_chunk_start_of_file::initialize_byte_swapped(void)
+{
+	header.setup(k_chunk_type, sizeof(*this), k_version_major, k_version_minor);
+	byte_order_mark = SWAP2(k_byte_order_mark);
+	memset(name, 0, sizeof(name));
+	memset(pad, 0, sizeof(pad));
+}
+
 s_blf_chunk_end_of_file::s_blf_chunk_end_of_file(void)
 {
 	initialize();
@@ -182,6 +190,77 @@ long s_blf_chunk_end_of_file_with_sha1::get_total_file_size(void) const
 void s_blf_chunk_end_of_file_with_sha1::set_total_file_size(long size)
 {
 	total_file_size = htonl(size);
+}
+
+s_blf_chunk_author::s_blf_chunk_author(void)
+{
+	initialize();
+}
+
+void s_blf_chunk_author::initialize(void)
+{
+	header.setup(k_chunk_type, sizeof(*this), k_version_major, k_version_minor);
+	memset(program_name, 0, sizeof(program_name));
+	program_build_number = 0;
+	memset(program_build_string, 0, sizeof(program_build_string));
+	memset(author_name, 0, sizeof(author_name));
+}
+
+s_blf_chunk_compressed_data::s_blf_chunk_compressed_data(void)
+{
+	initialize();
+}
+
+void s_blf_chunk_compressed_data::initialize(void)
+{
+	header.setup(k_chunk_type, sizeof(*this), k_version_major, k_version_minor);
+	compression_type = 0;
+	uncompressed_size = 0;
+}
+
+long s_blf_chunk_compressed_data::get_uncompressed_size(void) const
+{
+	return ntohl(uncompressed_size);
+}
+
+void s_blf_chunk_compressed_data::set_uncompressed_size(long size)
+{
+	uncompressed_size = htonl(size);
+}
+
+s_blf_chunk_content_header::s_blf_chunk_content_header(void)
+{
+	initialize();
+}
+
+void s_blf_chunk_content_header::initialize(void)
+{
+	header.setup(k_chunk_type, sizeof(*this), k_version_major, k_version_minor);
+	build_number = 0;
+	map_minor_version = 0;
+	metadata.initialize();
+}
+
+void s_blf_chunk_content_header::initialize_content(
+	long user_index,
+	long file_type,
+	wchar_t const *name,
+	wchar_t const *description,
+	unsigned __int64 size_in_bytes)
+{
+	initialize();
+	metadata.initialize(user_index, file_type, name, description, size_in_bytes);
+}
+
+s_blf_chunk_partial::s_blf_chunk_partial(void)
+{
+	initialize();
+}
+
+void s_blf_chunk_partial::initialize(void)
+{
+	header.setup(k_chunk_type, sizeof(*this), k_version_major, k_version_minor);
+	offset = 0;
 }
 
 long blf_eof_chunk_size(

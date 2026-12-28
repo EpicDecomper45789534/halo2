@@ -248,7 +248,7 @@ bool shell_has_external_host(void);
 void game_state_unknown_180cf80f0(void);
 void h2a2_sub_180cd6d50(void);
 void ice_cream_flavor_update(void);
-void main_unknown_180dbe420(void);
+void collision_log_end_frame(void);
 void main_unknown_180cf9af0(void);
 void game_time_set_rally_point(void);
 void main_unknown_180ce4e80(void);
@@ -779,7 +779,7 @@ void main_loop_body(void)
 	}
 
 	main_verify_memory();
-	main_unknown_180dbe420();
+	collision_log_end_frame();
 
 	if (main_loop_exit_callback != NULL)
 	{

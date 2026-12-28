@@ -1191,3 +1191,5 @@ unsigned long check_animation_frame_range_for_events(c_model_animation_graph con
 
 	return event_flags;
 }
+
+template unsigned long const *c_static_flags<k_max_nodes_per_animation>::get_bits_direct() const;

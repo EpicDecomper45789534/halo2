@@ -41,6 +41,11 @@ static long scenery_get_lightmap_object_index(c_object_identifier *object_identi
 
 /* ---------- public code */
 
+void scenery_initialize_for_new_structure_bsp(long scenery_index)
+{
+	scenery_initialize_lightmap_object_index(scenery_index);
+}
+
 short scenery_pathfinding_policy(long scenery_definition_index, s_scenario_scenery *scenery_placement)
 {
 	short result = _pathfinding_policy_none;

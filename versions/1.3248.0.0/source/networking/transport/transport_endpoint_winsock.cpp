@@ -431,6 +431,12 @@ bool transport_endpoint_test(transport_endpoint *endpoint, transport_address con
 	return success;
 }
 
+/* the name is ours: the program that has loaded the game carries everything but the connection for debugging */
+bool transport_endpoint_uses_network_host(transport_endpoint const *endpoint)
+{
+	return g_network_host && (endpoint->port != 4600 || endpoint->type != _transport_type_tcp);
+}
+
 void transport_endpoint_disconnect(transport_endpoint *endpoint)
 {
 	match_assert(THIS_FILE, 537, endpoint != NULL);

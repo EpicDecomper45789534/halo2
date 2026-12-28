@@ -50,6 +50,7 @@ static real const k_device_position_epsilon = 0.000001f;
 long device_group_new(real desired_value, unsigned long flags);
 static void create_initial_device_groups(void);
 static void clear_device_animation_control(s_device_animation_control *control);
+static void device_group_delete(long device_group_index);
 bool update_device_animation_control(long device_index, s_device_animation_control *control, c_animation_manager const *animation_manager, c_animation_channel *animation_channel, real frame_pos_in, real *frame_pos_out);
 void setup_device_animation_control(s_device_animation_control *control, real target_pos, real total_time, real acceleration_time, real deceleration_time, real start_velocity, real end_velocity);
 bool device_setup_position_animation_channel(long device_index, string_id animation_name);
@@ -103,6 +104,11 @@ void devices_initialize_for_new_map(void)
 	create_initial_device_groups();
 }
 
+void devices_dispose_from_old_map(void)
+{
+	data_make_invalid(device_groups_data);
+}
+
 bool device_new(long device_index, object_placement_data *data, bool *out_of_memory)
 {
 	device_datum *device = device_get(device_index);
@@ -113,6 +119,22 @@ bool device_new(long device_index, object_placement_data *data, bool *out_of_mem
 	clear_device_animation_control(&device->device.position_track);
 	clear_device_animation_control(&device->device.overlay_track);
 	return true;
+}
+
+void device_unplace(long device_index)
+{
+	device_datum *device = device_get(device_index);
+	device_group_delete(device->device.power_group_index);
+	device->device.power_group_index = NONE;
+	device_group_delete(device->device.position_group_index);
+	device->device.position_group_index = NONE;
+	clear_device_animation_control(&device->device.position_track);
+	clear_device_animation_control(&device->device.overlay_track);
+}
+
+void device_delete(long device_index)
+{
+	device_unplace(device_index);
 }
 
 bool device_update(long device_index)
@@ -873,6 +895,19 @@ long device_group_new(real desired_value, unsigned long flags)
 	}
 
 	return group_index;
+}
+
+static void device_group_delete(long device_group_index)
+{
+	if (device_group_index != NONE)
+	{
+		device_group_datum const *device_group = device_group_get(device_group_index);
+
+		if (TEST_BIT(device_group->flags, _device_group_runtime_bit))
+		{
+			datum_delete(device_groups_data, device_group_index);
+		}
+	}
 }
 
 static void create_initial_device_groups(void)

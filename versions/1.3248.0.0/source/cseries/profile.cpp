@@ -25,6 +25,16 @@ void profile_exit(void)
 {
 }
 
+/* Nobody calls these two; the program shows only that their names stand between profile_exit and profile_get_time. */
+
+void profile_frame_start(void)
+{
+}
+
+void profile_frame_end(void)
+{
+}
+
 __int64 profile_get_time(void)
 {
 	__int64 time;

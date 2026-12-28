@@ -103,6 +103,7 @@ struct s_depth_of_field_parameters
 
 void rasterizer_copy_surface(ID3D11RenderTargetView *src, RECT const *src_rect, ID3D11RenderTargetView *dst, RECT const *dst_rect);
 void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *src, RECT const *src_rect, short dst_target, RECT const *dst_rect);
+void rasterizer_fullscreen_quad_draw_far(long rasterizer_target, long framebuffer_blend_function, long color_write_enable, bool z_enable, bool z_write_enable, real z, unsigned long const *color, long stage_count, bool target_bounds);
 ID3D11Buffer *rasterizer_fullscreen_quad_get_vertex_buffer(void);
 ID3D11RenderTargetView *rasterizer_get_target_surface(short rasterizer_target, short mipmap_index);
 void new_hud_get_anchor_position(long anchor, real_point2d *position, bool ignore_crosshair_offset);
@@ -111,7 +112,6 @@ void rasterizer_get_texture_resolution(long stage_index, long *resolution_x, lon
 bool rasterizer_submit_viewport(D3D11_VIEWPORT const *viewport);
 
 void rasterizer_bloom_override_globals_reset(void);
-long rasterizer_supablur_pass(real amount, real intensity, real box_factor, long source_target, long destination_target, bool set_default_pixel_shader, bool full_target, real max_factor, real max_factor_alpha);
 static bool depth_of_field_begin_callback(void *data);
 static bool depth_of_field_get_register_callback(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
 
@@ -275,6 +275,113 @@ void rasterizer_bloom_override_max_factor_alpha(real max_factor_alpha)
 inline void rasterizer_submit_pixel_shader_constants(unsigned int first_register, void const *constants, unsigned int count)
 {
 	g_pixel_shader_constants.set(first_register, constants, count);
+}
+
+static real gaussian_distribution(real const &x, real const &y, real const &deviation)
+{
+	real weight;
+	real variance= deviation * deviation;
+
+	weight= 1.0f / sqrtf(2.0f * _pi * variance);
+	weight*= expf(-(x * x + y * y) / (2.0f * variance));
+
+	return weight;
+}
+
+/* One pass of rasterizer_supablur. Returns the target that holds the result. */
+long rasterizer_supablur_pass(
+	real amount,
+	real intensity,
+	real box_factor,
+	long source_target,
+	long destination_target,
+	bool set_default_pixel_shader,
+	bool full_target,
+	real max_factor,
+	real max_factor_alpha)
+{
+	if (rasterizer_globals.bloom_quality == _bloom_quality_off)
+	{
+		return source_target;
+	}
+
+	rasterizer_set_texture_stage_usage(0, _texture_stage_usage_target_linear);
+	rasterizer_set_target_as_texture(0, (short)source_target, 0);
+	rasterizer_set_target((short)destination_target, 0, false);
+
+	if (set_default_pixel_shader)
+	{
+		long width;
+		long height;
+
+		if (!rasterizer_target_get_resolution(source_target, &width, &height))
+		{
+			match_vassert(THIS_FILE, 274, false, "could not get the rasterizer target resolution");
+			width= 1;
+			height= 1;
+		}
+
+		long sample_count= 0;
+		real texel_width= intensity / width;
+		real texel_height= intensity / height;
+		real alpha= PIN(max_factor_alpha * 0.5f + 0.5f, 0.0f, 1.0f);
+
+		if (rasterizer_globals.bloom_quality == _bloom_quality_low)
+		{
+			rasterizer_get_context()->PSSetShader(porn_dof_pixel_shaders[_shader_supablur_4_samples], NULL, 0);
+			texel_width*= 0.5f;
+			texel_height*= 0.5f;
+			real_vector4d filter_kernel[4]=
+			{
+				{ -texel_width, -texel_height, 0.25f, alpha },
+				{ texel_width, -texel_height, 0.25f, alpha },
+				{ texel_width, texel_height, 0.25f, alpha },
+				{ -texel_width, texel_height, 0.25f, alpha }
+			};
+
+			rasterizer_submit_pixel_shader_constants(0, filter_kernel, NUMBEROF(filter_kernel));
+		}
+		else
+		{
+			rasterizer_get_context()->PSSetShader(porn_dof_pixel_shaders[_shader_supablur_16_samples], NULL, 0);
+
+			real_vector4d filter_kernel[16]= { 0.0f };
+			real total_weight= 0.0f;
+
+			for (long row= 0; row < 4; row++)
+			{
+				for (long column= 0; column < 4; column++)
+				{
+					real i= column - 1.5f;
+					real j= row - 1.5f;
+
+					filter_kernel[sample_count].i= i * texel_width;
+					filter_kernel[sample_count].j= j * texel_height;
+					filter_kernel[sample_count].l= 1.0f;
+
+					real weight= gaussian_distribution(i, j, 1.0f);
+
+					filter_kernel[sample_count].k= weight;
+					total_weight+= weight;
+					sample_count++;
+				}
+			}
+
+			real scale= 1.0f / total_weight;
+
+			for (long sample_index= 0; sample_index < sample_count; sample_index++)
+			{
+				filter_kernel[sample_index].k*= scale;
+				filter_kernel[sample_index].l= filter_kernel[sample_index].k;
+			}
+
+			rasterizer_submit_pixel_shader_constants(0, filter_kernel, NUMBEROF(filter_kernel));
+		}
+	}
+
+	rasterizer_fullscreen_quad_draw_far(destination_target, _shader_framebuffer_blend_function_none, D3DCOLORWRITEENABLE_ALL, false, false, 1.0f, NULL, 1, true);
+
+	return destination_target;
 }
 
 long rasterizer_supablur(

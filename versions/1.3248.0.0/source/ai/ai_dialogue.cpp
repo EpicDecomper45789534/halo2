@@ -1905,6 +1905,11 @@ static long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_global
 	return result;
 }
 
+bool reply_filter_close(long original_unit_index, ai_information_packet *communication, long reply_actor_index)
+{
+	return true;
+}
+
 static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, struct team_dialogue_state *team_dialogue_state, short vocalization_index)
 {
 	struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3504, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
@@ -1965,6 +1970,13 @@ char const *dialogue_priority_get_name(short priority)
 #endif
 
 	return name;
+}
+
+short dialogue_priority_get_by_name(char const *speech_priority_name)
+{
+	short speech_priority = 0;
+
+	return speech_priority;
 }
 
 short dialogue_priority_get_by_name(char const *speech_priority_name);

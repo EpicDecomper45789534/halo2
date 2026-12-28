@@ -334,6 +334,12 @@ void network_memory_simulation_dispose(
 {
 }
 
+bool network_memory_shared_initialized(
+	void)
+{
+	return network_shared_memory_globals.pool != NULL;
+}
+
 void network_memory_shared_initialize(
 	e_map_memory_configuration memory_configuration)
 {

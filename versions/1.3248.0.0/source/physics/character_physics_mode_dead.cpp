@@ -477,6 +477,11 @@ void c_character_physics_mode_dead_datum::exit_localized_resting_physics(long ob
 	}
 }
 
+long c_character_physics_mode_dead_datum::get_localized_resting_physics_object()
+{
+	return m_localized_resting_physics_node_index;
+}
+
 void c_character_physics_mode_dead_datum::set_death_node_acceleration(long death_node_index, real_vector3d const *death_node_acceleration)
 {
 	m_death_node_index = death_node_index;
