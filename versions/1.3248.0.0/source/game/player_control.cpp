@@ -593,7 +593,7 @@ void player_control_get_controller_input(long input_user_index, e_controller_ind
 			{
 				c_static_wchar_string<512> command;
 
-				command.set(EMPTY_STRING);
+				command.set(L"/");
 				command.append(text_entry_get_commands()[1]);
 				command.append(L" ");
 				text_chat_widget->set_text(command.get_string());
