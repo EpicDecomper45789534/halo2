@@ -688,7 +688,7 @@ long fog_build_cluster_queue(long cluster_index, real_point3d const *camera_posi
 	cluster_queue[cluster_write_index].distance = 0.0f;
 	cluster_queue[cluster_write_index].remixed_fog_index = NONE;
 	cluster_to_queue_indices[cluster_index] = (short)cluster_write_index++;
-	BIT_VECTOR_SET_FLAG(visited_cluster_bitvector, cluster_index, true);
+	BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 487, visited_cluster_bitvector), cluster_index, true);
 
 	while (cluster_read_index < cluster_write_index)
 	{
@@ -715,7 +715,7 @@ long fog_build_cluster_queue(long cluster_index, real_point3d const *camera_posi
 			{
 				real distance = structure_distance_to_portal(global_structure_bsp, portal, camera_position);
 
-				if (BIT_VECTOR_TEST_FLAG(visited_cluster_bitvector, neighbor_cluster_index))
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 517, visited_cluster_bitvector), neighbor_cluster_index))
 				{
 					long queue_index = cluster_to_queue_indices[neighbor_cluster_index];
 					s_fog_cluster_queue_entry *queue_entry = &cluster_queue[queue_index];
@@ -731,7 +731,7 @@ long fog_build_cluster_queue(long cluster_index, real_point3d const *camera_posi
 					cluster_queue[cluster_write_index].distance = distance;
 					cluster_queue[cluster_write_index].remixed_fog_index = NONE;
 					cluster_to_queue_indices[neighbor_cluster_index] = (short)cluster_write_index++;
-					BIT_VECTOR_SET_FLAG(visited_cluster_bitvector, neighbor_cluster_index, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 534, visited_cluster_bitvector), neighbor_cluster_index, true);
 				}
 			}
 		}
