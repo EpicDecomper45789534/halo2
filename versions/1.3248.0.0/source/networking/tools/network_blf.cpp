@@ -415,6 +415,193 @@ bool blf_find_chunk(
 	return found;
 }
 
+bool blf_find_chunk_and_eof(
+	c_blf_buffer const &buffer,
+	long desired_chunk_type,
+	short desired_version_major,
+	bool *out_must_byte_swap,
+	long *out_chunk_size,
+	byte **out_found_chunk_data,
+	long *out_found_chunk_data_size,
+	short *out_found_chunk_version_minor,
+	byte **out_eof_chunk,
+	long *out_authentication_type)
+{
+	bool success = false;
+	bool must_byte_swap = false;
+	size_t buffer_count = buffer.size();
+	byte *buffer_data = buffer.get_elements(0, 1);
+
+	if (out_chunk_size != NULL)
+	{
+		*out_chunk_size = NONE;
+	}
+	if (out_eof_chunk != NULL)
+	{
+		*out_eof_chunk = NULL;
+	}
+	if (out_authentication_type != NULL)
+	{
+		*out_authentication_type = _blf_authentication_type_none;
+	}
+
+	if (blf_read_start_of_file_chunk(buffer_data, (long)buffer_count, (byte *)&must_byte_swap, NULL))
+	{
+		bool eof_before_chunk = false;
+
+		if (desired_chunk_type != NONE &&
+			desired_version_major != NONE &&
+			desired_chunk_type != s_blf_chunk_end_of_file::k_chunk_type)
+		{
+			bool eof_chunk = false;
+
+			if (blf_find_chunk(
+				buffer_data,
+				(long)buffer_count,
+				must_byte_swap,
+				desired_chunk_type,
+				desired_version_major,
+				out_chunk_size,
+				out_found_chunk_data,
+				out_found_chunk_data_size,
+				out_found_chunk_version_minor,
+				&eof_chunk) &&
+				eof_chunk)
+			{
+				eof_before_chunk = true;
+			}
+		}
+
+		if (eof_before_chunk)
+		{
+			success = false;
+		}
+		else
+		{
+			long eof_chunk_size = 0;
+			byte *eof_chunk_data = NULL;
+			long eof_chunk_data_size = 0;
+			short eof_chunk_version_minor = 0;
+			bool eof_chunk = false;
+
+			if (blf_find_chunk(
+				buffer_data,
+				(long)buffer_count,
+				must_byte_swap,
+				s_blf_chunk_end_of_file::k_chunk_type,
+				s_blf_chunk_end_of_file::k_version_major,
+				&eof_chunk_size,
+				&eof_chunk_data,
+				&eof_chunk_data_size,
+				&eof_chunk_version_minor,
+				&eof_chunk) &&
+				eof_chunk)
+			{
+				s_blf_chunk_end_of_file *chunk = (s_blf_chunk_end_of_file *)(eof_chunk_data - sizeof(s_blf_header));
+
+				if (out_eof_chunk != NULL)
+				{
+					*out_eof_chunk = (byte *)chunk;
+				}
+				if (out_authentication_type != NULL)
+				{
+					*out_authentication_type = chunk->authentication_type;
+				}
+				success = true;
+			}
+			else
+			{
+				error(_error_silent, "networking:blf: find_chunk_and_eof failed to find EOF");
+				success = false;
+			}
+		}
+	}
+	else
+	{
+		error(_error_silent, "networking:blf: find_chunk_and_eof failed to verify start");
+	}
+
+	if (out_must_byte_swap != NULL)
+	{
+		*out_must_byte_swap = must_byte_swap;
+	}
+
+	return success;
+}
+
+byte *blf_extract_verified_chunk(
+	byte *buffer,
+	long buffer_count,
+	long desired_chunk_type,
+	short desired_version_major,
+	long authentication_type,
+	long *out_chunk_data_size)
+{
+	bool verified = false;
+	byte *found_chunk_data = NULL;
+
+	if (out_chunk_data_size != NULL)
+	{
+		*out_chunk_data_size = 0;
+	}
+
+	if (buffer_count >= sizeof(s_blf_chunk_start_of_file) + sizeof(s_blf_header) + sizeof(s_blf_chunk_end_of_file))
+	{
+		byte must_byte_swap;
+		unsigned long start_of_file_size;
+
+		if (blf_read_start_of_file_chunk(buffer, buffer_count, &must_byte_swap, &start_of_file_size))
+		{
+			byte *chunk = buffer + (long)start_of_file_size;
+
+			while (true)
+			{
+				long chunk_size;
+				byte *chunk_data;
+				long chunk_data_size;
+				bool eof_chunk;
+
+				if (!blf_read_for_known_chunk(
+					chunk,
+					(long)(buffer - chunk) + buffer_count,
+					must_byte_swap,
+					desired_chunk_type,
+					desired_version_major,
+					&chunk_size,
+					&chunk_data,
+					&chunk_data_size,
+					NULL,
+					&eof_chunk))
+				{
+					break;
+				}
+
+				if (chunk_data != NULL)
+				{
+					found_chunk_data = chunk_data;
+					if (out_chunk_data_size != NULL)
+					{
+						*out_chunk_data_size = chunk_data_size;
+					}
+				}
+
+				if (eof_chunk)
+				{
+					if (blf_verify_end_of_file_chunk(buffer, buffer_count, must_byte_swap, chunk, authentication_type))
+					{
+						verified = true;
+					}
+					break;
+				}
+
+				chunk += chunk_size;
+			}
+		}
+	}
+
+	return verified ? found_chunk_data : NULL;
+}
+
 c_blf_buffer_writer::c_blf_buffer_writer(
 	byte *buffer,
 	unsigned long buffer_bytes) :

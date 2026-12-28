@@ -121,6 +121,26 @@ struct s_blf_chunk_end_of_file_with_sha1
 static_assert(sizeof(s_blf_chunk_end_of_file_with_sha1) == 0x111);
 #pragma pack(pop)
 
+/* a file in memory: one of the wrapped arrays, with a count of 64 bits */
+class c_blf_buffer
+{
+public:
+	size_t size(void) const
+	{
+		return m_size;
+	}
+
+	byte *get_elements(size_t offset, size_t size) const
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\wrapped_arrays.h", 721, IN_RANGE_INCLUSIVE(offset+size, 0, this->size()));
+		return m_elements + offset;
+	}
+
+private:
+	byte *m_elements;
+	size_t m_size;
+};
+
 /* writes the first and the last chunk of a file in memory */
 class c_blf_buffer_writer
 {
@@ -139,6 +159,7 @@ private:
 
 long blf_eof_chunk_size(long authentication_type);
 bool blf_find_chunk(byte *buffer, long buffer_count, bool must_byte_swap, long desired_chunk_type, short desired_version_major, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, bool *out_eof_chunk);
+bool blf_find_chunk_and_eof(c_blf_buffer const &buffer, long desired_chunk_type, short desired_version_major, bool *out_must_byte_swap, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, byte **out_eof_chunk, long *out_authentication_type);
 bool blf_read_for_known_chunk(byte *buffer, long buffer_count, bool must_byte_swap, long desired_chunk_type, short desired_version_major, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, bool *out_eof_chunk);
 bool blf_read_start_of_file_chunk(byte *buffer, long buffer_count, byte *out_must_byte_swap, unsigned long *out_chunk_size);
 bool blf_verify_end_of_file_chunk(byte *buffer, long buffer_count, byte must_byte_swap, byte *eof_chunk_buffer, long authentication_type);
