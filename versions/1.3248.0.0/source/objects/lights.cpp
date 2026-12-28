@@ -1285,7 +1285,7 @@ void light_build_intermediate_geometry(light_state const *state, light_definitio
 	geometry->intermediate.valid = true;
 }
 
-__forceinline real lights_plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point)
+inline real lights_plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point)
 {
 	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1749, plane && point);
 	return (plane->n.j * point->y + plane->n.i * point->x + plane->n.k * point->z) - plane->d;

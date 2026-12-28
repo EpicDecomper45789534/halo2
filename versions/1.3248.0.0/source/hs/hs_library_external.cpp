@@ -298,7 +298,7 @@ static inline real_vector3d *hs_vector_from_points3d(real_point3d const *a, real
 	return result;
 }
 
-static __forceinline real hs_distance_squared3d(real_point3d const *a, real_point3d const *b)
+static inline real hs_distance_squared3d(real_point3d const *a, real_point3d const *b)
 {
 	real_vector3d v;
 

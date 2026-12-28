@@ -38,7 +38,7 @@ bool runtime_leanable_wall_alignment(pathfinding_data *pf_data, long link_index,
 
 /* ---------- code */
 
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 
 bool runtime_cornering_get_info(
 	pathfinding_data *pf_data,
