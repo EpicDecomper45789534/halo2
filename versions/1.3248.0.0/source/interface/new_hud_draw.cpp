@@ -613,6 +613,330 @@ void new_hud_draw_text_widget(
 	}
 }
 
+void new_hud_draw_bitmap_widget(
+	long user_index,
+	s_new_hud_temporary_user_state *state,
+	s_hud_bitmap_widget_definition const *definition,
+	real *input_values)
+{
+	if (definition->shader.index != NONE && definition->bitmap.index != NONE)
+	{
+		long bitmap_index;
+		long width;
+		long height;
+		real_rectangle2d texture_bounds;
+		real theta = 0.0f;
+
+		new_hud_get_bitmap_widget_bitmap_data(user_index, state, definition, &bitmap_index, &width, &height, &texture_bounds);
+		if (bitmap_index != NONE)
+		{
+			bool is_already_handled = false;
+			real_point2d offset = { 0.0f, 0.0f };
+			real_vector2d effect_scale = { 1.0f, 1.0f };
+			real_point2d position;
+			s_new_hud_anchor_override anchor_override;
+			real scale;
+
+			memcpy(new_hud_global_shader_data.input_values, input_values, sizeof(real) * k_hud_widget_input_count);
+			new_hud_apply_widget_effect(user_index, state, &definition->effects, &offset, &effect_scale, &theta);
+
+			width = (long)((real)width * effect_scale.i);
+			height = (long)((real)height * effect_scale.j);
+
+			if (_hud_widget_anchor_crosshair == definition->anchor)
+			{
+				scale = new_hud_screen_scale;
+				if (g_reticles_bitmap_index == definition->bitmap.index)
+				{
+					scale *= 0.5f;
+				}
+			}
+			else
+			{
+				scale = new_hud_scale;
+			}
+
+			if (new_hud_get_anchor_override(definition->anchor, &anchor_override))
+			{
+				scale *= anchor_override.scale;
+			}
+
+			word special_hud_type = definition->special_hud_type;
+
+			new_hud_get_anchor_position(definition->anchor, &position, special_hud_type == _special_hud_type_territory_meter);
+
+			point2d widget_offset;
+			real_point2d registration_point;
+
+			widget_offset.x = definition->fullscreen_offset.x;
+			widget_offset.y = definition->fullscreen_offset.y;
+			registration_point.x = definition->fullscreen_registration_point.x;
+			registration_point.y = definition->fullscreen_registration_point.y;
+
+			if (g_bomb_meter_bitmap_index == definition->bitmap.index)
+			{
+				switch (new_hud_get_current_user_size(definition->anchor))
+				{
+				case _hud_size_halfscreen:
+					widget_offset.x = definition->halfscreen_offset.x;
+					widget_offset.y = definition->halfscreen_offset.y;
+					registration_point.x = definition->halfscreen_registration_point.x;
+					registration_point.y = definition->halfscreen_registration_point.y;
+					break;
+				case _hud_size_quarterscreen:
+					widget_offset.x = definition->quarterscreen_offset.x;
+					widget_offset.y = definition->quarterscreen_offset.y;
+					registration_point.x = definition->quarterscreen_registration_point.x;
+					registration_point.y = definition->quarterscreen_registration_point.y;
+					break;
+				}
+			}
+			else if (special_hud_type == _special_hud_type_territory_meter)
+			{
+				switch (new_hud_get_current_user_size(definition->anchor))
+				{
+				case _hud_size_fullscreen:
+					widget_offset.y = 360;
+					break;
+				case _hud_size_halfscreen:
+					widget_offset.y = 260;
+					break;
+				case _hud_size_quarterscreen:
+					widget_offset.y = 270;
+					break;
+				}
+			}
+
+			real x = (real)widget_offset.x + offset.x;
+			x = (x - (texture_bounds.x1 - texture_bounds.x0) * (real)width * registration_point.x + texture_bounds.x0) * scale;
+			position.x += x;
+
+			real y = (real)widget_offset.y + offset.y;
+			y = (y - (texture_bounds.y1 - texture_bounds.y0) * (real)height * registration_point.y + texture_bounds.y0) * scale;
+			position.y += y;
+
+			if (TEST_BIT(definition->flags, _hud_bitmap_widget_flip_horizontally_bit))
+			{
+				real temp = texture_bounds.x0;
+				texture_bounds.x0 = texture_bounds.x1;
+				texture_bounds.x1 = temp;
+			}
+
+			if (TEST_BIT(definition->flags, _hud_bitmap_widget_flip_vertically_bit))
+			{
+				real temp = texture_bounds.y0;
+				texture_bounds.y0 = texture_bounds.y1;
+				texture_bounds.y1 = temp;
+			}
+
+			switch (definition->special_hud_type)
+			{
+			case _special_hud_type_scoreboard_player_emblem:
+				if (shell_get_game_engine() != NULL && state->friendly_player_index != NONE)
+				{
+					rectangle2d rect;
+
+					rect.x0 = (short)position.x;
+					rect.y0 = (short)position.y;
+					rect.x1 = (short)((real)rect.x0 + (real)width * scale);
+					rect.y1 = (short)((real)rect.y0 + (real)height * scale);
+					new_hud_draw_host_emblem(state->friendly_player_index, &rect, 1.0f);
+					is_already_handled = true;
+				}
+				else
+				{
+					set_global_hud_emblem_player_index(state->friendly_player_index);
+					new_hud_global_shader_data.color0 = state->friendly_color;
+				}
+				break;
+			case _special_hud_type_scoreboard_other_player_emblem:
+				if (shell_get_game_engine() != NULL && state->enemy_player_index != NONE)
+				{
+					rectangle2d rect;
+
+					rect.x0 = (short)position.x;
+					rect.y0 = (short)position.y;
+					rect.x1 = (short)((real)rect.x0 + (real)width * scale);
+					rect.y1 = (short)((real)rect.y0 + (real)height * scale);
+					new_hud_draw_host_emblem(state->enemy_player_index, &rect, 1.0f);
+					is_already_handled = true;
+				}
+				else
+				{
+					set_global_hud_emblem_player_index(state->enemy_player_index);
+					new_hud_global_shader_data.color0 = state->enemy_color;
+				}
+				break;
+			case _special_hud_type_scoreboard_player_score_meter:
+				new_hud_global_shader_data.color0 = state->friendly_color;
+				new_hud_global_shader_data.color1 = state->friendly_color;
+				break;
+			case _special_hud_type_scoreboard_other_player_score_meter:
+				new_hud_global_shader_data.color0 = state->enemy_color;
+				new_hud_global_shader_data.color1 = state->enemy_color;
+				break;
+			case _special_hud_type_unit_shield_meter:
+				{
+					is_already_handled = true;
+					s_new_hud_persistent_user_state *persistent_user_data = new_hud_get_persistent_user_state(user_index);
+					long const max_layers = 4;
+					pixel32 const masterchief_dark_color = 0x000055AA;
+					pixel32 const masterchief_color = 0x000078F0;
+					pixel32 const elite_dark_color = 0x0045059A;
+					pixel32 const elite_color1 = 0x009C46C1;
+					pixel32 const overshield_colors[5] =
+					{
+						0x00000000,
+						0x00FF0000,
+						0x0000FF00,
+						0x00FFFF00,
+						0x007F00FF,
+					};
+					long layer_index;
+					pixel32 const *overshield_color = overshield_colors;
+
+					for (layer_index = 0; layer_index <= max_layers; layer_index++)
+					{
+						real shield_damage_time;
+						real brightness;
+						bool base_layer = layer_index == 0;
+						real layer_offset = (real)layer_index;
+						real new_shield = PIN(state->shield_vitality - layer_offset, 0.0f, 1.0f);
+						real previous = PIN(persistent_user_data->last_shield - layer_offset, 0.0f, 1.0f);
+						bool flashing = previous > new_shield;
+						shield_damage_time = flashing ? persistent_user_data->shield_damage_time : -1.0f;
+						brightness = shield_damage_time < 0.0f ? 0.0f : PIN(1.0f - shield_damage_time, 0.0f, 1.0f);
+						real_rgb_color flash_color = *global_real_rgb_white;
+
+						flash_color.red *= brightness;
+						flash_color.green *= brightness;
+						flash_color.blue *= brightness;
+
+						if (!flashing)
+						{
+							previous = new_shield;
+						}
+
+						if (new_shield <= 0.0f && previous <= 0.0f)
+						{
+							break;
+						}
+
+						new_hud_global_shader_data.input_values[0] = previous;
+						new_hud_global_shader_data.input_values[1] = new_shield;
+						new_hud_global_shader_data.color0 = flash_color;
+
+						pixel32 dark_color;
+						pixel32 light_color;
+
+						if (base_layer)
+						{
+							if (new_hud_use_elite_hud(user_index))
+							{
+								light_color = elite_color1;
+								dark_color = elite_dark_color;
+							}
+							else
+							{
+								light_color = masterchief_color;
+								dark_color = masterchief_dark_color;
+							}
+						}
+						else
+						{
+							light_color = *overshield_color;
+							dark_color = *overshield_color;
+						}
+
+						pixel32_to_real_rgb_color(dark_color, &new_hud_global_shader_data.color1);
+						pixel32_to_real_rgb_color(light_color, &new_hud_global_shader_data.color2);
+
+						new_hud_draw_bitmap(position, (short)width, (short)height, scale, theta, definition->bitmap.index, bitmap_index, &texture_bounds, definition->shader.index);
+						overshield_color++;
+					}
+				}
+				break;
+			case _special_hud_type_territory_meter:
+				{
+					is_already_handled = true;
+					if (state->territory_count > 0)
+					{
+						real spacing = (real)(width + 1) * scale;
+						real_point2d territory_position = position;
+						real centering_offset = (0.5f * spacing) * (real)(state->territory_count - 1);
+
+						territory_position.x -= centering_offset;
+						new_hud_global_shader_data.color1 = *global_real_rgb_black;
+
+						for (long territory_index = 0; territory_index < state->territory_count; territory_index++)
+						{
+							pixel32_to_real_rgb_color(state->territory_colors[territory_index], &new_hud_global_shader_data.color0);
+							new_hud_global_shader_data.input_values[0] = state->territory_thetas[territory_index];
+							new_hud_draw_bitmap(territory_position, (short)width, (short)height, scale, theta, definition->bitmap.index, bitmap_index, &texture_bounds, definition->shader.index);
+							territory_position.x += spacing;
+						}
+					}
+				}
+				break;
+			}
+
+			if (TEST_BIT(definition->flags, _hud_bitmap_widget_stretch_bit))
+			{
+				position.x -= 9.0f * ((real)width * scale);
+				position.y -= 9.0f * ((real)height * scale);
+				texture_bounds.x0 -= (texture_bounds.x1 - texture_bounds.x0) * 9.0f;
+				texture_bounds.y0 -= (texture_bounds.y1 - texture_bounds.y0) * 9.0f;
+				scale *= 10.0f;
+			}
+
+			if (!is_already_handled)
+			{
+				new_hud_draw_bitmap(position, (short)width, (short)height, scale, theta, definition->bitmap.index, bitmap_index, &texture_bounds, definition->shader.index);
+
+				if (TEST_BIT(definition->flags, _hud_bitmap_widget_mirror_horizontally_bit))
+				{
+					real_rectangle2d mirrored_bounds;
+					real_point2d mirrored_position = position;
+
+					mirrored_bounds.y0 = texture_bounds.y0;
+					mirrored_bounds.y1 = texture_bounds.y1;
+					mirrored_bounds.x0 = texture_bounds.x1;
+					mirrored_bounds.x1 = texture_bounds.x0;
+					mirrored_position.x += (real)width * scale;
+					new_hud_draw_bitmap(mirrored_position, (short)width, (short)height, scale, theta, definition->bitmap.index, bitmap_index, &mirrored_bounds, definition->shader.index);
+				}
+
+				if (TEST_BIT(definition->flags, _hud_bitmap_widget_mirror_vertically_bit))
+				{
+					real_rectangle2d mirrored_bounds;
+					real_point2d mirrored_position = position;
+
+					mirrored_bounds.y0 = texture_bounds.y1;
+					mirrored_bounds.y1 = texture_bounds.y0;
+					mirrored_bounds.x0 = texture_bounds.x0;
+					mirrored_bounds.x1 = texture_bounds.x1;
+					mirrored_position.y += (real)height * scale;
+					new_hud_draw_bitmap(mirrored_position, (short)width, (short)height, scale, theta, definition->bitmap.index, bitmap_index, &mirrored_bounds, definition->shader.index);
+				}
+
+				if (TEST_BIT(definition->flags, _hud_bitmap_widget_mirror_horizontally_bit) && TEST_BIT(definition->flags, _hud_bitmap_widget_mirror_vertically_bit))
+				{
+					real_rectangle2d mirrored_bounds;
+					real_point2d mirrored_position = position;
+
+					mirrored_bounds.y0 = texture_bounds.y1;
+					mirrored_bounds.y1 = texture_bounds.y0;
+					mirrored_bounds.x0 = texture_bounds.x1;
+					mirrored_bounds.x1 = texture_bounds.x0;
+					mirrored_position.x += (real)width * scale;
+					mirrored_position.y += (real)height * scale;
+					new_hud_draw_bitmap(mirrored_position, (short)width, (short)height, scale, theta, definition->bitmap.index, bitmap_index, &mirrored_bounds, definition->shader.index);
+				}
+			}
+		}
+	}
+}
+
 void new_hud_draw_emblem_in_rect(
 	rectangle2d *rect,
 	long shader_index,

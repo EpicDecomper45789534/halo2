@@ -199,6 +199,11 @@ void new_hud_initialize(void)
 	new_hud_draw_initialize();
 }
 
+void new_hud_dispose(void)
+{
+	new_hud_draw_dispose();
+}
+
 void new_hud_initialize_for_new_map(void)
 {
 	memset(new_hud_globals, 0, sizeof(s_new_hud_internal_globals));
@@ -525,29 +530,63 @@ void new_hud_get_anchor_position(long anchor, real_point2d *position, bool ignor
 	new_hud_get_anchor_position_ex(anchor, 0, position, ignore_crosshair_offset);
 }
 
-struct s_mcc_hud_anchor_override
+/* the program that hosts the game, as far as this file needs it; the names are ours */
+
+#define HOST_SLOT(index) virtual void unknown_##index() = 0
+#define HOST_SLOTS(tens) \
+	HOST_SLOT(tens##0); HOST_SLOT(tens##1); HOST_SLOT(tens##2); HOST_SLOT(tens##3); HOST_SLOT(tens##4); \
+	HOST_SLOT(tens##5); HOST_SLOT(tens##6); HOST_SLOT(tens##7); HOST_SLOT(tens##8); HOST_SLOT(tens##9)
+
+struct s_new_hud_layout_host
 {
-	long anchor;
-	real scale;
-	real_point2d offset;
+	HOST_SLOTS(0); HOST_SLOTS(1); HOST_SLOTS(2); HOST_SLOTS(3); HOST_SLOTS(4);
+	HOST_SLOTS(5); HOST_SLOTS(6); HOST_SLOTS(7); HOST_SLOTS(8);
+	HOST_SLOT(90); HOST_SLOT(91); HOST_SLOT(92); HOST_SLOT(93);
+	virtual bool uses_own_layout() = 0;
+	virtual bool get_element_anchor(long element_index, long *out_anchor) = 0;
+	virtual bool get_element_transform(long element_index, real *out_x, real *out_y, real *out_scale) = 0;
 };
 
-static bool new_hud_get_anchor_override(long element_id, s_mcc_hud_anchor_override *out_override)
+#undef HOST_SLOTS
+#undef HOST_SLOT
+
+/* nothing calls it, its name is a guess */
+
+bool new_hud_host_uses_own_layout(void)
 {
-	void *engine = shell_get_game_engine();
-	if (engine == NULL)
+	bool result = false;
+
+	if (shell_get_game_engine() != NULL)
 	{
-		return false;
+		s_new_hud_layout_host *host = (s_new_hud_layout_host *)shell_get_game_engine();
+
+		result = host->uses_own_layout();
 	}
 
-	typedef bool (__fastcall *t_get_anchor)(void *, long, long *);
-	typedef bool (__fastcall *t_get_transform)(void *, long, real *, real *, real *);
-	void **vtable = *(void ***)engine;
-	t_get_anchor get_anchor = (t_get_anchor)vtable[0x2f8 / 8];
-	t_get_transform get_transform = (t_get_transform)vtable[0x300 / 8];
+	return result;
+}
 
-	return get_anchor(engine, element_id, &out_override->anchor) &&
-		get_transform(engine, element_id, &out_override->offset.x, &out_override->offset.y, &out_override->scale);
+bool new_hud_get_anchor_override_ex(long element_index, s_new_hud_anchor_override *out_override)
+{
+	bool result = false;
+	void *engine = shell_get_game_engine();
+
+	if (engine != NULL)
+	{
+		s_new_hud_layout_host *host = (s_new_hud_layout_host *)engine;
+
+		result = host->get_element_anchor(element_index, &out_override->anchor);
+		result &= result && host->get_element_transform(element_index, &out_override->offset.x, &out_override->offset.y, &out_override->scale);
+	}
+
+	return result;
+}
+
+bool new_hud_get_anchor_override(long anchor, s_new_hud_anchor_override *out_override)
+{
+	long const anchor_to_element[11] = { 7, 2, 1, 0, 9, 9, 0, 0, 0, 0, 16 };
+
+	return new_hud_get_anchor_override_ex(anchor_to_element[anchor], out_override);
 }
 
 void new_hud_get_anchor_position_ex(long anchor, long element_id, real_point2d *position, bool ignore_crosshair_offset)
@@ -558,8 +597,8 @@ void new_hud_get_anchor_position_ex(long anchor, long element_id, real_point2d *
 		element_id = anchor_to_element[anchor];
 	}
 
-	s_mcc_hud_anchor_override anchor_override;
-	bool has_override = new_hud_get_anchor_override(element_id, &anchor_override);
+	s_new_hud_anchor_override anchor_override;
+	bool has_override = new_hud_get_anchor_override_ex(element_id, &anchor_override);
 
 	if (has_override)
 	{
@@ -685,6 +724,10 @@ apply_override:
 		position->x += anchor_override.offset.x * scale;
 		position->y += anchor_override.offset.y * scale;
 	}
+}
+
+void new_hud_build_temporary_user_state_flags(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
+{
 }
 
 void new_hud_build_temporary_user_state(long user_index, s_new_hud_temporary_user_state *temporary_user_state)
@@ -2009,6 +2052,16 @@ static void new_hud_render_text_chat(s_new_hud_persistent_user_state *user_state
 
 			widget->render(NULL);
 		}
+	}
+}
+
+void new_hud_text_chat_handle_event(s_event_record *event)
+{
+	c_text_entry_widget_in_game *widget = new_hud_globals->user_states[0].text_chat.widget;
+
+	if (widget != NULL)
+	{
+		widget->handle_event(event);
 	}
 }
 

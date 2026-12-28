@@ -243,7 +243,7 @@ void scripted_hud_show_ammo(bool show);
 
 /* new in 2007; the names are ours */
 c_text_entry_widget_in_game *new_hud_get_text_chat_widget(void);
-bool new_hud_text_chat_handle_event(s_event_record *event);
+void new_hud_text_chat_handle_event(s_event_record *event);
 
 /* ---------- globals */
 

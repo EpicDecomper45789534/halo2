@@ -144,7 +144,7 @@ bool dpad_button_tabbed(byte button_frames, unsigned short button_msec);
 void event_manager_tab(e_controller_index controller_index, point2d const *vector, unsigned long now, e_controller_component component, bool suppress);
 void event_manager_scroll(e_controller_index controller_index, bool up);
 static void event_manager_button_pressed(e_controller_index controller_index, byte button);
-bool new_hud_text_chat_handle_event(s_event_record *event); /* new_hud.cpp */
+void new_hud_text_chat_handle_event(s_event_record *event); /* new_hud.cpp */
 bool text_entry_scenario_is_multiplayer(void); /* user_interface_widget_text_entry.cpp */
 bool user_interface_update_mouse_focus(void); /* user_interface.cpp */
 extern bool g_waiting_for_key_to_bind; /* screen_advanced_keyboard_settings.cpp */
@@ -522,6 +522,11 @@ inline s_user_interface_controller *user_interface_controller_get(e_controller_i
 	match_vassert(THIS_FILE, 196, controller_index >= 0 && controller_index < k_number_of_controllers, "invalid controller index!");
 
 	return &g_user_interface_controller_globals.controllers[controller_index];
+}
+
+void user_interface_controller_event_manager_suppress(bool suppress)
+{
+	g_user_interface_controller_globals.suppress_events = suppress;
 }
 
 void user_interface_controller_dispose(void)
