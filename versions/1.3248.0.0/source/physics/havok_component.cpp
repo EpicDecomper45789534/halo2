@@ -2126,6 +2126,111 @@ bool c_havok_component::rigid_body_calculate_fixed_position_along_z(long rigid_b
 	return result;
 }
 
+void c_havok_component::c_rigid_body::update_conveyor_belt_state(long rigid_body_index, c_havok_component *havok_component)
+{
+	match_assert(THIS_FILE, 6486, havok_component!=NULL);
+	match_assert(THIS_FILE, 6487, havok_can_modify_state());
+
+	long const max_conveyor_surface_count = 3;
+	long conveyor_surface_material_indices[max_conveyor_surface_count];
+	long conveyor_surface_count = 0;
+	long contact_point_count = 0;
+	real_vector3d normal = *global_zero_vector3d;
+	for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+	{
+		c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
+		if (contact_point->get_rigid_body_index_a() == rigid_body_index && contact_point->is_conveyor_surface() && conveyor_surface_count < max_conveyor_surface_count)
+		{
+			collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&global_collision_bsp_get()->surfaces, contact_point->get_contact_surfce_index(), collision_surface);
+			bool found = false;
+
+			match_assert(THIS_FILE, 6508, conveyor_surface_count<max_conveyor_surface_count);
+
+			for (long conveyor_surface_index = 0; conveyor_surface_index < conveyor_surface_count; conveyor_surface_index++)
+			{
+				match_assert(THIS_FILE, 6512, conveyor_surface_index<max_conveyor_surface_count);
+				match_assert(THIS_FILE, 6513, surface);
+
+				if (surface->material_index == conveyor_surface_material_indices[conveyor_surface_index])
+				{
+					found = true;
+					break;
+				}
+			}
+
+			if (!found)
+			{
+				match_assert(THIS_FILE, 6524, surface);
+				add_vectors3d(&normal, contact_point->get_normal(), &normal);
+
+				match_assert(THIS_FILE, 6526, IN_RANGE(conveyor_surface_count, 0, max_conveyor_surface_count-1));
+
+				conveyor_surface_material_indices[conveyor_surface_count++] = surface->material_index;
+			}
+		}
+	}
+
+	if (!conveyor_surface_count)
+	{
+		havok_entity_set_surface_velocity_vector(get_rigid_body(), NULL);
+		reinterpret_cast<hkVector4 *>(m_conveyor_belt_velocity)->setZero4();
+		m_conveyor_belt_state = _conveyor_belt_state_none;
+	}
+	else
+	{
+		normalize3d_with_default(&normal, global_up3d);
+		for (long contact_point_index = 0; contact_point_index < havok_component->get_contact_point_count(); contact_point_index++)
+		{
+			c_havok_contact_point *contact_point = havok_component->get_contact_point(contact_point_index);
+			if (contact_point->get_rigid_body_index_a() == rigid_body_index && !contact_point->is_conveyor_surface())
+			{
+				real const k_blocking_contact_dot = 0.25f;
+				if (dot_product3d(&normal, contact_point->get_normal()) > k_blocking_contact_dot)
+				{
+					contact_point_count++;
+				}
+			}
+		}
+
+		real conveyor_speed = 0.0f;
+		real_vector3d conveyor_belt_velocity = *global_zero_vector3d;
+		for (long conveyor_surface_index = 0; conveyor_surface_index < conveyor_surface_count; conveyor_surface_index++)
+		{
+			real_vector3d net_vector;
+			if (!calculate_conveyor_surface_velocity(conveyor_surface_material_indices[conveyor_surface_index], &net_vector))
+			{
+				net_vector = *global_zero_vector3d;
+			}
+			add_vectors3d(&conveyor_belt_velocity, &net_vector, &conveyor_belt_velocity);
+			conveyor_speed += magnitude3d(&net_vector);
+		}
+		normalize3d(&conveyor_belt_velocity);
+
+		match_assert(THIS_FILE, 6578, conveyor_surface_count>0);
+
+		real conveyor_speed_scale = havok_component->automatic_conveyor_motion_disabled() ? 1.0f : k_automatic_conveyor_speed_scale;
+		scale_vector3d(&conveyor_belt_velocity, conveyor_speed_scale * conveyor_speed / conveyor_surface_count, &conveyor_belt_velocity);
+		hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(m_conveyor_belt_velocity), &conveyor_belt_velocity);
+		if (!contact_point_count)
+		{
+			m_conveyor_belt_state = _conveyor_belt_state_stopped;
+			if (havok_component->automatic_conveyor_motion_disabled())
+			{
+				havok_entity_set_surface_velocity_vector(get_rigid_body(), NULL);
+			}
+			else
+			{
+				havok_entity_set_surface_velocity_vector(get_rigid_body(), reinterpret_cast<hkVector4 *>(m_conveyor_belt_velocity));
+			}
+		}
+		else
+		{
+			m_conveyor_belt_state = _conveyor_belt_state_moving;
+			havok_entity_set_surface_velocity_vector(get_rigid_body(), NULL);
+		}
+	}
+}
+
 void c_havok_component::process_contact_point(hkContactProcessEvent *contact_point_process_event, long havok_component_index_a, long havok_component_index_b, long rigid_body_index_a, long rigid_body_index_b, bool touches_environment_s3d)
 {
 	match_assert(THIS_FILE, 1753, havok_can_modify_state());
