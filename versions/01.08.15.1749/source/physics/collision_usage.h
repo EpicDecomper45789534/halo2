@@ -13,19 +13,9 @@ enum
 	_collision_function_vector_objects,
 	_collision_function_features_in_sphere,
 	_collision_function_model_vector,
-	_collision_function_object_bsp_vector,
-	_collision_function_structure_bsp_vector,
-	_collision_function_object_bsp_sphere,
-	_collision_function_structure_bsp_sphere,
+	_collision_function_bsp_vector,
+	_collision_function_bsp_sphere,
 	NUMBER_OF_COLLISION_FUNCTION_TYPES
-};
-
-enum
-{
-	_collision_period_game_tick = 0,
-	_collision_period_render_frame,
-	_collision_period_player_input,
-	NUMBER_OF_COLLISION_TIME_PERIODS
 };
 
 enum
@@ -34,11 +24,8 @@ enum
 	_collision_user_ai_look,
 	_collision_user_ai_lineofsight,
 	_collision_user_ai_comms,
-	_collision_user_ai_lineoffire,
-	_collision_user_ai_melee,
 	_collision_user_aim_assist,
 	_collision_user_bipeds,
-	_collision_user_melee,
 	_collision_user_decals,
 	_collision_user_area_damage,
 	_collision_user_items,
@@ -48,67 +35,20 @@ enum
 	_collision_user_structure_lighting,
 	_collision_user_sounds,
 	_collision_user_vehicles,
-	_collision_user_limp_body_physics,
-	_collision_user_objects,
-	_collision_user_ui,
-	_collision_user_debugging,
 	NUMBER_OF_COLLISION_USER_TYPES
 };
-
-enum
-{
-	MAXIMUM_COLLISION_USER_STACK_DEPTH = 32
-};
-
-/* ---------- macros */
-
-#ifdef DEBUG
-#define collision_log_begin_user(file, line, user) \
-	match_assert(file, line, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH); \
-	global_current_collision_users[global_current_collision_user_depth++] = (user)
-#define collision_log_end_user(file, line) \
-	match_assert(file, line, global_current_collision_user_depth > 1); \
-	global_current_collision_user_depth--
-
-#define collision_log_begin_function(function) \
-	collision_log_usage(function); \
-	{ \
-		static __int64 collision_start_time; \
-		collision_log_start_time(&collision_start_time)
-#define collision_log_end_function(function) \
-		collision_log_end_time(function, collision_start_time); \
-	}
-#else
-#define collision_log_begin_user(file, line, user)
-#define collision_log_end_user(file, line)
-#define collision_log_begin_function(function) \
-	{
-#define collision_log_end_function(function) \
-	}
-#endif
 
 /* ---------- prototypes */
 
 void collision_log_initialize(void);
-void collision_log_enable(boolean enable);
-void collision_log_begin_period(short time_period);
-void collision_log_continue_period(short time_period);
-void collision_log_end_period(void);
+void collision_log_reset(void);
 void collision_log_render(void);
-void collision_log_start_time(__int64 *start_time);
-void collision_log_end_time(short collision_function, __int64 start_time);
-void collision_log_usage(short collision_function);
-void collision_log_display(char *buffer);
+void collision_log_usage(short collision_user, short collision_function);
 
 /* ---------- globals */
 
-extern boolean global_collision_log_enable;
-extern short global_current_collision_user_depth;
-extern short global_current_collision_users[MAXIMUM_COLLISION_USER_STACK_DEPTH];
-extern boolean collision_log_detailed;
-extern boolean collision_log_extended;
-extern boolean collision_log_render_enable;
-extern boolean collision_log_time;
-extern boolean collision_log_totals_only;
+extern boolean collision_log_usage_enable;
+extern boolean collision_log_detailed_usage_enable;
+extern short global_current_collision_user;
 
 #endif

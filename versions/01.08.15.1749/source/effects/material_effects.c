@@ -93,9 +93,8 @@ void material_effect_new(long effects_definition_index, short effect_index, shor
 				sound_location.position = point;
 				sound_location.forward = *normal;
 				sound_location.translational_velocity = *global_zero_vector3d;
-				sound_location.game_location = *location;
 
-				unattached_impulse_sound_new(material->sound.index, &sound_location, scale);
+				unattached_impulse_sound_new(material->sound.index, &sound_location, location, scale);
 			}
 
 #ifdef DEBUG
@@ -124,11 +123,9 @@ void material_effect_new_from_point(long effects_definition_index, short effect_
 		vector.j = global_down3d->j * 0.3f;
 		vector.k = global_down3d->k * 0.3f;
 
-		if (collision_test_vector(0xC2A0, &point, &vector, NONE, &collision))
+		if (collision_test_vector(0x6150, &point, &vector, NONE, &collision))
 		{
-			short material_index = scenario_location_underwater(&collision.location, &collision.point, NULL) ? _material_effect_material_water : collision.material_type;
-
-			material_effect_new(effects_definition_index, effect_index, material_index, &collision.point, &collision.plane.n, &collision.location, scale);
+			material_effect_new(effects_definition_index, effect_index, collision.material_type, &collision.point, &collision.plane.n, &collision.location, scale);
 		}
 #ifdef DEBUG
 		else if (debug_material_effects)

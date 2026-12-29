@@ -17,6 +17,7 @@ void playlist_profile_delete(long saved_game_file_index);
 void playlist_profiles_enumerate_available_to_local_player_index(short local_player_index, unsigned short *count, long *indices);
 void playlist_profile_save(long saved_game_file_index, struct game_variant *variant);
 
+boolean playlist_profile_is_default(long saved_game_file_index);
 void playlist_profiles_initialize(void);
 void playlist_profiles_dispose(void);
 boolean playlist_profile_get_from_path(char const *full_path, struct game_variant *variant);

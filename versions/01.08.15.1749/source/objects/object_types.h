@@ -98,11 +98,8 @@ void object_type_render_debug(long object_index);
 short object_definition_index_to_object_type(long definition_index);
 struct tag_block *scenario_get_object_type_scenario_datums(struct scenario *scenario, short object_type, long *element_size);
 struct tag_block *scenario_get_object_type_scenario_palette(struct scenario *scenario, short object_type);
-void object_types_disconnect_from_structure_bsp(void);
-void object_types_place_objects(boolean create_objects);
 void object_types_place_all(struct scenario *scenario);
 void object_names_postprocess(struct scenario *scenario, boolean for_editing);
-void object_types_reconnect_to_structure_bsp(void);
 long object_type_synchronize(long object_index, struct scenario_object_datum *datum, struct tag_block *palette, short object_type, short scenario_datum_index);
 
 #endif

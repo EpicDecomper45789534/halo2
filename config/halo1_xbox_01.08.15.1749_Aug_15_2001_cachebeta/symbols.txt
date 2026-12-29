@@ -131,6 +131,10 @@ _extra_blbits = 0x00262B50 trees.obj size:0x4C
 _temporary = 0x0043FCA0 <common> size:0x100
 
 # bink_playback.obj
+constant 0x400000 bink_playback.obj
+_bink_bitmap = 0x0038C1A8 bink_playback.obj size:0x30
+_bink_texture_header = 0x0038C1D8 bink_playback.obj size:0x14
+_bink_globals = 0x0038C1F0 bink_playback.obj size:0xA8
 _bink_memory_available = 0x002E34F8 bink_playback.obj size:0x4
 _bink_pointer_list = 0x0038C168 bink_playback.obj size:0x40
 _bink_pointer_count = 0x0038C298 bink_playback.obj size:0x8
@@ -606,8 +610,10 @@ _hs_string_data_definition = 0x002CD904 hs_scenario_definitions.obj size:0x10
 _hs_compile_globals = 0x0030FFA0 hs_compile.obj size:0x12C
 
 # sound_dsound_xbox.obj
+_heinous_asspain = 0x00378010 sound_dsound_xbox.obj size:0x1
+constant 0x400000 sound_dsound_xbox.obj
+constant 0x4A0000 sound_dsound_xbox.obj
 _interrupt_error_buffer = 0x00378018 sound_dsound_xbox.obj size:0x100
-_dsound_globals = 0x00397818 sound_dsound_xbox.obj size:0x948
 
 # <common>
 _combined_pas = 0x0039F0C0 <common> size:0x40
@@ -985,9 +991,15 @@ _bits_per_channel_a4r4g4b4 = 0x002C605C bitmaps_quantitize.obj size:0x8
 _extract_data = 0x002EBAEC bitmap_extract.obj size:0x2C
 
 # physical_memory_map.obj
+constant 0x34F000 physical_memory_map.obj
+constant 0x3AF000 physical_memory_map.obj
+constant 0x400000 physical_memory_map.obj
 _physical_memory_map_globals = 0x0038B18C physical_memory_map.obj size:0x10
 
 # xbox_texture_cache.obj
+?bitmaps@?7??texture_cache_debug_render@@9@9 = 0x0038B2B0 xbox_texture_cache.obj size:0xB00
+_texture_cache_debug_options = 0x0038BDC0 xbox_texture_cache.obj size:0x2
+?last_stab_time@?O@??_texture_cache_bitmap_get_hardware_format@@9@9 = 0x0038BDC4 xbox_texture_cache.obj size:0x4
 ?table@?1??bitmap_format_to_d3d_format@@9@9 = 0x002975E0 xbox_texture_cache.obj size:0x48
 ?table@?1??bitmap_format_to_d3d_linear_format@@9@9 = 0x00297628 xbox_texture_cache.obj size:0x48
 _xbox_texture_cache_globals = 0x0038BDB0 xbox_texture_cache.obj size:0x10
@@ -1001,8 +1013,16 @@ _xbox_sound_cache_globals = 0x0038B2A0 xbox_sound_cache.obj size:0xC
 # cache_files.obj
 _cache_file_globals = 0x003844E8 cache_files.obj size:0x80C
 
+# cache_files_windows.obj
+_cache_file_globals = 0x003858F0 cache_files_windows.obj size:0x5898
+
 # cache_files_decompress_windows.obj
-_timing_start_times = 0x00384E10 cache_files_decompress_windows.obj size:0x48
+_timing_totals = 0x00384DF8 cache_files_decompress_windows.obj size:0x18
+_timing_start_times = 0x00384E10 cache_files_decompress_windows.obj size:0x30
+_decompressor_globals = 0x00384E40 cache_files_decompress_windows.obj size:0xAB0
+_error_message = 0x00384CF8 cache_files_decompress_windows.obj size:0x100
+constant 0x40000 cache_files_decompress_windows.obj
+constant 0x400000 cache_files_decompress_windows.obj
 
 # unit_dialogue.obj
 ?next_variant_index@?7??unit_dialogue_determine_variant@@9@9 = 0x003844DC unit_dialogue.obj size:0x4
@@ -1182,7 +1202,7 @@ _debug_obstacles = 0x002EAE58 path_obstacle_avoidance.obj size:0xC08
 # <common>
 _global_ai_debug_drawstack_last_position = 0x0043FE30 <common> size:0xC
 _global_ai_debug_drawstack_next_position = 0x0043FE40 <common> size:0xC
-_ai_debug = 0x0043FE60 <common> size:0x85B2C
+_ai_debug = 0x0043FE60 <common> size:0x86870
 
 # ai_debug.obj
 _global_ai_debug_firing_position_color_count = 0x002A09F0 ai_debug.obj size:0x4
@@ -1824,3 +1844,94 @@ _message_server_graceful_game_exit_postgame_packet = 0x002D6A10 network_messages
 _message_client_remove_player_request_postgame_packet = 0x002D6A4C network_messages.obj size:0x14
 _message_client_switch_to_pregame_packet = 0x002D6A74 network_messages.obj size:0x14
 _message_client_graceful_game_exit_postgame_packet = 0x002D6A9C network_messages.obj size:0x14
+
+# first_person_weapons.obj
+_first_person_weapons = 0x00310718 first_person_weapons.obj size:0x4
+
+# collision_usage.obj
+_global_collision_function_names = 0x002D85F8 collision_usage.obj size:0x18
+
+# collisions.obj
+?offsets@?4??collision_fix_pill@@9@9 = 0x002D8658 collisions.obj size:0xCC
+
+# rasterizer_xbox.obj
+_global_d3d_texture_render_primary = 0x0031AB04 rasterizer_xbox.obj size:0x8
+_global_d3d_surface_render_primary_z = 0x0031AB10 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_render_secondary = 0x0031AB14 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_secondary_z = 0x0031AB20 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_shadow_primary = 0x0031AB24 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_shadow_secondary = 0x0031AB2C rasterizer_xbox.obj size:0x4
+_global_d3d_texture_sun_glow_primary = 0x0031AB34 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_sun_glow_secondary = 0x0031AB3C rasterizer_xbox.obj size:0x4
+_global_d3d_texture_water = 0x0031AB44 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_unknown7 = 0x0031AB58 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_unknown7 = 0x0031AB5C rasterizer_xbox.obj size:0x4
+_global_d3d_surface_unknown8 = 0x0031AB70 rasterizer_xbox.obj size:0x10
+_global_d3d_texture_render_primary_z = 0x0031AB80 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_primary_z_as_target = 0x0031AB84 rasterizer_xbox.obj size:0x4
+
+# leaf_map.obj
+_map_leaf_face_vertex_block_fields = 0x002DBD84 leaf_map.obj size:0x18
+
+# playlist_profile.obj
+_default_playlist_profile_build_procs = 0x002E34A0 playlist_profile.obj size:0x50
+_default_playlist_profiles = 0x0038BE88 playlist_profile.obj size:0x50
+
+# <common>
+_dsound_globals = 0x0039F020 <common> size:0x98
+
+# sound_dsound_xbox.obj
+_platform_sound_dsound = 0x002DAD38 sound_dsound_xbox.obj size:0x2C
+
+# rasterizer_xbox_environment_fog.obj
+_local_fog_pass = 0x00321E60 rasterizer_xbox_environment_fog.obj size:0x4
+
+# input_abstraction.obj
+_input_abstraction_globals = 0x003100E0 input_abstraction.obj size:0xB0
+?time_of_first_device_insertion@?1??input_abstraction_update_device_changes@@9@9 = 0x00310190 input_abstraction.obj size:0x4
+
+# ui_widget_event_handler_functions.obj
+_solo_level_map_names = 0x002D1C00 ui_widget_event_handler_functions.obj size:0x28
+_multiplayer_level_map_names = 0x002D1C28 ui_widget_event_handler_functions.obj size:0x34
+
+# main.obj
+_debug_frame_rate_throttle = 0x002D31DA main.obj size:0x1
+?halted@?1??halt_and_catch_fire@@9@9 = 0x00312492 main.obj size:0x2
+
+# scenery.obj
+_scenery_unknown = 0x00313174 scenery.obj size:0x2
+
+# rasterizer_xbox.obj
+_current_vertex_shader_index = 0x002D8760 rasterizer_xbox.obj size:0x4
+
+# rasterizer_xbox_decals.obj
+_local_bitmap_group_index = 0x0031AB9C rasterizer_xbox_decals.obj size:0x4
+_local_bitmap_index = 0x0031ABA0 rasterizer_xbox_decals.obj size:0x4
+_local_framebuffer_blend_function = 0x0031ABA4 rasterizer_xbox_decals.obj size:0x4
+_local_filthy_decal_fog_hack_enabled = 0x0031ABB2 rasterizer_xbox_decals.obj size:0x1
+
+# rasterizer_xbox_dynavobgeom.obj
+_transparent_geometry_warning_issued = 0x00321C92 rasterizer_xbox_dynavobgeom.obj size:0x1
+
+# rasterizer_xbox_widgets.obj
+?warned@?1??_rasterizer_widget_submit@@9@9 = 0x003223C3 rasterizer_xbox_widgets.obj size:0x1
+
+# structure_render.obj
+?profile_section_render_structure_specular_lights@?2??structure_render_specular_light@@9@9 = 0x002DE330 structure_render.obj size:0x5F8
+?profile_section_render_structure_specular_lights_draw@?8??structure_render_specular_light@@9@9 = 0x002DE928 structure_render.obj size:0x5F8
+?profile_section_render_structure_diffuse_lights@?2??structure_render_diffuse_light@@9@9 = 0x002DEF20 structure_render.obj size:0x5F8
+?profile_section_render_structure_diffuse_lights_draw@?8??structure_render_diffuse_light@@9@9 = 0x002DF518 structure_render.obj size:0x5F8
+?profile_section_render_structure_shadows@?2??structure_render_shadow@@9@9 = 0x002DFB10 structure_render.obj size:0x5F8
+?profile_section_render_structure_shadows_draw@?6??structure_render_shadow@@9@9 = 0x002E0108 structure_render.obj size:0x5F8
+
+# sound_manager.obj
+_sound_track_crossfade_seconds = 0x00290390 sound_manager.obj size:0x4
+_sound_inaudible_fade_out_seconds = 0x00290394 sound_manager.obj size:0x4
+_sound_audible_fade_in_seconds = 0x00290398 sound_manager.obj size:0x4
+_sound_dialog_fade_out_seconds = 0x0029039C sound_manager.obj size:0x4
+
+# sound_preferences.obj
+_default_sound_preferences = 0x002DB380 sound_preferences.obj size:0x204
+
+# spheroids.obj
+_spheroid_globals = 0x002F9860 spheroids.obj size:0x18

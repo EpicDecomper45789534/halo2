@@ -152,10 +152,7 @@ long antenna_new(
 							struct bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, 0, struct bitmap_group_sprite);
 							struct bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(definition->texture.index, sprite->bitmap_index);
 
-							if (bitmap)
-							{
-								vertex->sprite_scale = vertex_definition->length_to_next / (bitmap->width * (sprite->bounds.x1 - sprite->bounds.x0) - bitmap_group->sprite_spacing * 2.0f - 1.0f);
-							}
+							vertex->sprite_scale = vertex_definition->length_to_next / (bitmap->width * (sprite->bounds.x1 - sprite->bounds.x0) - bitmap_group->sprite_spacing * 2.0f - 1.0f);
 						}
 					}
 				}

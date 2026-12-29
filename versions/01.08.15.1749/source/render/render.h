@@ -37,7 +37,6 @@ struct location;
 struct render_fog
 {
 	word fog_definition_flags;
-	word runtime_flags;
 	real_rgb_color atmospheric_color;
 	real atmospheric_maximum_density;
 	real atmospheric_minimum_distance;
@@ -49,7 +48,6 @@ struct render_fog
 	real planar_maximum_distance;
 	real planar_maximum_depth;
 	struct fog_screen const *screen;
-	real screen_external_intensity;
 };
 
 struct render_window
@@ -107,10 +105,9 @@ void render_initialize_for_new_map(void);
 void render_dispose_from_old_map(void);
 void render_dispose(void);
 void render_frame_pregame(struct render_window const *window, struct bitmap_data *screenshot_bitmap);
-void render_frame_present(long unknown, struct bitmap_data *screenshot_bitmap);
 boolean render_location_visible(struct location const *location);
 struct rendered_cluster *rendered_cluster_get(short rendered_cluster_index);
-void render_frame(struct render_window const *windows, short window_count, point2d const *screenshot_page_index, point2d const *screenshot_index, struct bitmap_data *screenshot_bitmap, real time_delta_since_tick_sec);
+void render_frame(struct render_window const *windows, short window_count, point2d const *screenshot_index, point2d const *screenshot_count, struct bitmap_data *screenshot_bitmap, real time_delta_since_tick_sec);
 extern boolean render_contrails_enabled;
 extern boolean render_particles_enabled;
 extern boolean render_particle_systems_enabled;

@@ -631,7 +631,7 @@ static void ai_scripting_kill_internal(long ai_index, boolean silent)
 		ai_index_actor_iterator_new(ai_index, &iterator);
 		while (ai_index_actor_iterator_next(&iterator))
 		{
-			actor_kill(iterator.iterator.index, silent, FALSE);
+			actor_kill(iterator.iterator.index, silent);
 		}
 	}
 }

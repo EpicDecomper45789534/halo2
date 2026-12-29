@@ -265,7 +265,7 @@ void actor_stimulus_prop_acknowledged(
 
 	if (prop->player && prop->enemy && !prop->dead && actor->meta.type != _actor_type_mounted_weapon && cheat.medusa)
 	{
-		actor_kill(actor_index, FALSE, TRUE);
+		actor_kill(actor_index, FALSE);
 	}
 
 	return;

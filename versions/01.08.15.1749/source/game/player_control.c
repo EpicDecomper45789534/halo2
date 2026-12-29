@@ -1065,24 +1065,6 @@ static void handle_one_player_input(short local_player_index, real seconds_elaps
 		{
 			player_control_modify_desired_angles(local_player_index, input.facing_delta.yaw, input.facing_delta.pitch);
 		}
-
-		if (unit->object.parent_object_index == NONE)
-		{
-			if (player_ui_autolevel_enabled(local_player_index) && fabs(player->throttle.i) > 0.5f && input.facing_delta.pitch < 0.0001f && player->magnetism_level < 0.0001f)
-			{
-				player->autolevel_ticks = (char)PIN(player->autolevel_ticks + 1, 0, 127);
-				player->use_autolevel = player->autolevel_ticks > constants->minimum_autolevel_enabled_ticks;
-			}
-			else
-			{
-				player->autolevel_ticks = 0;
-				player->use_autolevel = FALSE;
-			}
-		}
-		else
-		{
-			player->use_autolevel = FALSE;
-		}
 	}
 
 	player->control_flags = input.unit_control_flags;
@@ -1119,9 +1101,6 @@ boolean player_control_update(real seconds_elapsed)
 	short local_player_index;
 
 	profile_enter(profile_section_player_control_update);
-#ifdef DEBUG
-	collision_log_begin_period(_collision_period_player_input);
-#endif
 	update_client_queue_push();
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
@@ -1129,9 +1108,6 @@ boolean player_control_update(real seconds_elapsed)
 		handle_one_player_input(local_player_index, seconds_elapsed);
 	}
 
-#ifdef DEBUG
-	collision_log_end_period();
-#endif
 	profile_exit(profile_section_player_control_update);
 
 	return FALSE;

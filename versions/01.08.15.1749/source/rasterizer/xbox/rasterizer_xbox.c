@@ -62,6 +62,7 @@ enum
 	RASTERIZER_TARGET_RENDER_SECONDARY_HEIGHT = 240,
 	RASTERIZER_TARGET_WATER_SIZE = 128,
 	RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS = 4,
+	RASTERIZER_TARGET_UNKNOWN_SIZE = 64,
 	RASTERIZER_TARGET_SHADOW_PRIMARY_SIZE = 128,
 	RASTERIZER_TARGET_SHADOW_SECONDARY_SIZE = 128,
 	RASTERIZER_TARGET_SUN_GLOW_SIZE = 64
@@ -152,6 +153,11 @@ static IDirect3DSurface8 *global_d3d_surface_render_secondary;
 static IDirect3DSurface8 *global_d3d_surface_render_secondary_z;
 static IDirect3DTexture8 *global_d3d_texture_water;
 static IDirect3DSurface8 *global_d3d_surface_water[RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS];
+static IDirect3DTexture8 *global_d3d_texture_unknown7;
+static IDirect3DSurface8 *global_d3d_surface_unknown7;
+static IDirect3DTexture8 *global_d3d_texture_unknown8[NUMBER_OF_UNKNOWN_TARGETS];
+static IDirect3DSurface8 *global_d3d_surface_unknown8[NUMBER_OF_UNKNOWN_TARGETS];
+static HWND global_present_target_window;
 static IDirect3DTexture8 *global_d3d_texture_shadow_primary;
 static IDirect3DSurface8 *global_d3d_surface_shadow_primary;
 static IDirect3DTexture8 *global_d3d_texture_shadow_secondary;
@@ -161,7 +167,6 @@ static IDirect3DSurface8 *global_d3d_surface_sun_glow_primary;
 static IDirect3DTexture8 *global_d3d_texture_sun_glow_secondary;
 static IDirect3DSurface8 *global_d3d_surface_sun_glow_secondary;
 
-static boolean local_window_is_continuation;
 
 IDirect3DDevice8 *global_d3d_device = NULL;
 D3DCAPS8 global_d3d_caps;
@@ -295,15 +300,12 @@ void _rasterizer_windows_end(void)
 	match_assert(THIS_FILE, 1174, global_d3d_device);
 }
 
-void _rasterizer_frame_end(void)
+void _rasterizer_frame_end(struct bitmap_data *screenshot_bitmap)
 {
 	boolean success = TRUE;
 	short index;
 
 	match_assert(THIS_FILE, 1193, global_d3d_device);
-
-	rasterizer_profile_frame_end();
-	rasterizer_frame_statistics_end();
 
 	for (index = 0; index < RASTERIZER_MAXIMUM_TEXTURE_STAGES; index++)
 	{
@@ -316,6 +318,56 @@ void _rasterizer_frame_end(void)
 	}
 
 	RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetIndices(global_d3d_device, NULL, 0));
+
+	if (screenshot_bitmap && screenshot_bitmap->base_address)
+	{
+		if ((screenshot_bitmap->format == _bitmap_format_a8r8g8b8 || screenshot_bitmap->format == _bitmap_format_x8r8g8b8) &&
+			screenshot_bitmap->mipmap_count == 0 &&
+			screenshot_bitmap->width == rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0 &&
+			screenshot_bitmap->height == rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0)
+		{
+			IDirect3DSurface8 *d3d_backbuffer = NULL;
+			D3DSURFACE_DESC d3d_surface_desc;
+
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_GetBackBuffer(global_d3d_device, 0, D3DBACKBUFFER_TYPE_MONO, &d3d_backbuffer));
+			RASTERIZER_XBOX_CALL(IDirect3DSurface8_GetDesc(d3d_backbuffer, &d3d_surface_desc));
+
+			if (d3d_surface_desc.Size == d3d_surface_desc.Height * d3d_surface_desc.Width * 4)
+			{
+				D3DLOCKED_RECT d3d_locked_rect;
+
+				IDirect3DSurface8_LockRect(d3d_backbuffer, &d3d_locked_rect, NULL, D3DLOCK_TILED | D3DLOCK_READONLY);
+
+				if (d3d_locked_rect.pBits)
+				{
+					csmemcpy(screenshot_bitmap->base_address, d3d_locked_rect.pBits, bitmap_mipmap_get_pixel_data_size(screenshot_bitmap, 0));
+					RASTERIZER_XBOX_CALL(IDirect3DSurface8_UnlockRect(d3d_backbuffer));
+				}
+				else
+				{
+					error(_error_silent, "### ERROR rasterizer_frame_end: failed to lock backbuffer surface");
+					success = FALSE;
+				}
+			}
+			else
+			{
+				error(_error_silent, "### ERROR rasterizer_frame_end: failed to get backbuffer surface");
+				success = FALSE;
+			}
+		}
+		else
+		{
+			error(_error_silent, "### ERROR rasterizer_frame_end: invalid bitmap");
+			success = FALSE;
+		}
+	}
+
+	RASTERIZER_XBOX_CALL(IDirect3DDevice8_Present(global_d3d_device, NULL, NULL, global_present_target_window, NULL));
+
+	rasterizer_globals.frame_index++;
+
+	rasterizer_profile_frame_end();
+	rasterizer_frame_statistics_end();
 
 	if (!success)
 	{
@@ -1014,7 +1066,7 @@ boolean _rasterizer_initialize(void)
 		rasterizer_globals.frame_bounds.x1 = 592;
 		rasterizer_globals.frame_bounds.y0 = 36;
 		rasterizer_globals.frame_bounds.y1 = 444;
-		rasterizer_globals.unknown_18 = 1;
+		rasterizer_globals.frame_index = 1;
 
 		csmemset(&d3d_present_parameters, 0, sizeof(d3d_present_parameters));
 		d3d_present_parameters.Flags = D3DPRESENTFLAG_LOCKABLE_BACKBUFFER;
@@ -1026,30 +1078,7 @@ boolean _rasterizer_initialize(void)
 		d3d_present_parameters.BackBufferWidth = rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
 		d3d_present_parameters.BackBufferHeight = rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
 
-		switch (rasterizer_globals.refresh_rate)
-		{
-		default:
-			if (rasterizer_globals.refresh_rate)
-			{
-				error(_error_silent, "### ERROR unsupported refresh rate (%dHz), switching to default", rasterizer_globals.refresh_rate);
-				rasterizer_globals.refresh_rate = 0;
-			}
-			d3d_present_parameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
-			global_frame_rate_throttle = TRUE;
-			break;
-		case 60:
-			d3d_present_parameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-			global_frame_rate_throttle = TRUE;
-			break;
-		case 30:
-			d3d_present_parameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_TWO;
-			global_frame_rate_throttle = TRUE;
-			break;
-		case NONE:
-			d3d_present_parameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
-			global_frame_rate_throttle = FALSE;
-			break;
-		}
+		d3d_present_parameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
 
 		RASTERIZER_XBOX_CALL(IDirect3D8_CreateDevice(d3d, D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, NULL, RASTERIZER_DEVICE_CREATION_FLAGS, &d3d_present_parameters, &global_d3d_device));
 
@@ -1106,7 +1135,7 @@ boolean _rasterizer_initialize(void)
 					success = FALSE;
 				}
 
-				global_d3d_surface_render_primary_z_as_target = (IDirect3DSurface8 *)match_malloc(THIS_FILE, 459, sizeof(IDirect3DSurface8));
+				global_d3d_surface_render_primary_z_as_target = (IDirect3DSurface8 *)match_malloc(THIS_FILE, 459, sizeof(IDirect3DBaseTexture8));
 				if (global_d3d_surface_render_primary_z_as_target)
 				{
 					*global_d3d_surface_render_primary_z_as_target = *global_d3d_surface_render_primary;
@@ -1141,25 +1170,6 @@ boolean _rasterizer_initialize(void)
 				global_d3d_texture_render_secondary_z = NULL;
 				global_d3d_surface_render_secondary_z = NULL;
 
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_CreateTexture(global_d3d_device, RASTERIZER_TARGET_WATER_SIZE, RASTERIZER_TARGET_WATER_SIZE, RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &global_d3d_texture_water));
-				if (!global_d3d_texture_water)
-				{
-					success = FALSE;
-				}
-
-				{
-					short mipmap_index;
-
-					for (mipmap_index = 0; success && mipmap_index < RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS; mipmap_index++)
-					{
-						RASTERIZER_XBOX_CALL(IDirect3DTexture8_GetSurfaceLevel(global_d3d_texture_water, mipmap_index, &global_d3d_surface_water[mipmap_index]));
-						if (!global_d3d_surface_water[mipmap_index])
-						{
-							success = FALSE;
-						}
-					}
-				}
-
 				RASTERIZER_XBOX_CALL(IDirect3DDevice8_CreateTexture(global_d3d_device, RASTERIZER_TARGET_SHADOW_PRIMARY_SIZE, RASTERIZER_TARGET_SHADOW_PRIMARY_SIZE, 1, D3DUSAGE_RENDERTARGET, D3DFMT_R5G6B5, D3DPOOL_DEFAULT, &global_d3d_texture_shadow_primary));
 				RASTERIZER_XBOX_CALL(IDirect3DTexture8_GetSurfaceLevel(global_d3d_texture_shadow_primary, 0, &global_d3d_surface_shadow_primary));
 				if (!global_d3d_texture_shadow_primary || !global_d3d_surface_shadow_primary)
@@ -1185,8 +1195,43 @@ boolean _rasterizer_initialize(void)
 				RASTERIZER_XBOX_CALL(IDirect3DTexture8_GetSurfaceLevel(global_d3d_texture_sun_glow_secondary, 0, &global_d3d_surface_sun_glow_secondary));
 				if (!global_d3d_texture_sun_glow_secondary || !global_d3d_surface_sun_glow_secondary)
 				{
-					error(_error_silent, "### ERROR failed to create offscreen surface(s)");
 					success = FALSE;
+				}
+
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_CreateTexture(global_d3d_device, RASTERIZER_TARGET_WATER_SIZE, RASTERIZER_TARGET_WATER_SIZE, RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &global_d3d_texture_water));
+				if (!global_d3d_texture_water)
+				{
+					success = FALSE;
+				}
+
+				{
+					short mipmap_index;
+
+					for (mipmap_index = 0; success && mipmap_index < RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS; mipmap_index++)
+					{
+						RASTERIZER_XBOX_CALL(IDirect3DTexture8_GetSurfaceLevel(global_d3d_texture_water, mipmap_index, &global_d3d_surface_water[mipmap_index]));
+						if (!global_d3d_surface_water[mipmap_index])
+						{
+							success = FALSE;
+						}
+					}
+				}
+
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_CreateTexture(global_d3d_device, RASTERIZER_TARGET_UNKNOWN_SIZE, RASTERIZER_TARGET_UNKNOWN_SIZE, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &global_d3d_texture_unknown7));
+				RASTERIZER_XBOX_CALL(IDirect3DTexture8_GetSurfaceLevel(global_d3d_texture_unknown7, 0, &global_d3d_surface_unknown7));
+				if (!global_d3d_texture_unknown7 || !global_d3d_surface_unknown7)
+				{
+					success = FALSE;
+				}
+
+				for (index = 0; index < NUMBER_OF_UNKNOWN_TARGETS; index++)
+				{
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_CreateTexture(global_d3d_device, RASTERIZER_TARGET_UNKNOWN_SIZE, RASTERIZER_TARGET_UNKNOWN_SIZE, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &global_d3d_texture_unknown8[index]));
+					RASTERIZER_XBOX_CALL(IDirect3DTexture8_GetSurfaceLevel(global_d3d_texture_unknown8[index], 0, &global_d3d_surface_unknown8[index]));
+					if (!global_d3d_texture_unknown8[index] || !global_d3d_surface_unknown8[index])
+					{
+						success = FALSE;
+					}
 				}
 
 				if (!success)
@@ -1254,7 +1299,6 @@ void _rasterizer_frame_begin(struct rasterizer_frame_begin_parameters const *par
 {
 	match_assert(THIS_FILE, 845, global_d3d_device);
 
-	rasterizer_globals.z_near = rasterizer_get_near_clip_distance();
 	global_frame_parameters.game_time_sec = parameters->game_time_sec;
 
 	rasterizer_profile_frame_begin();
@@ -1353,92 +1397,6 @@ void _rasterizer_window_set_fog(struct render_fog const *fog)
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_FOGCOLOR, real_rgb_color_to_pixel32(&global_window_parameters.fog.atmospheric_color));
 }
 
-void _rasterizer_present(struct bitmap_data *screenshot_bitmap, long unknown)
-{
-	boolean success = TRUE;
-
-	match_assert(THIS_FILE, 1686, global_d3d_device);
-
-	if (screenshot_bitmap && screenshot_bitmap->base_address)
-	{
-		point2d const *tile = (point2d const *)unknown;
-		rectangle2d bounds = rasterizer_globals.screen_bounds;
-
-		if (tile)
-		{
-			short width = rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
-			short height = bounds.y1 - bounds.y0;
-
-			bounds.x0 = tile->x * width;
-			bounds.y0 = tile->y * height;
-			bounds.x1 = bounds.x0 + width;
-			bounds.y1 = bounds.y0 + height;
-		}
-
-		if ((screenshot_bitmap->format == _bitmap_format_a8r8g8b8 || screenshot_bitmap->format == _bitmap_format_x8r8g8b8) &&
-			screenshot_bitmap->mipmap_count == 0 &&
-			bounds.x0 >= 0 &&
-			bounds.y0 >= 0 &&
-			bounds.x1 <= screenshot_bitmap->width &&
-			bounds.y1 <= screenshot_bitmap->height)
-		{
-			IDirect3DSurface8 *d3d_backbuffer = NULL;
-			D3DSURFACE_DESC d3d_surface_desc;
-
-			IDirect3DDevice8_GetBackBuffer(global_d3d_device, 0, D3DBACKBUFFER_TYPE_MONO, &d3d_backbuffer);
-			IDirect3DSurface8_GetDesc(d3d_backbuffer, &d3d_surface_desc);
-
-			if (d3d_surface_desc.Size == d3d_surface_desc.Height * d3d_surface_desc.Width * 4)
-			{
-				D3DLOCKED_RECT d3d_locked_rect;
-
-				IDirect3DSurface8_LockRect(d3d_backbuffer, &d3d_locked_rect, NULL, D3DLOCK_TILED | D3DLOCK_READONLY);
-
-				if (d3d_locked_rect.pBits)
-				{
-					short screen_width = rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
-					short screen_height = rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
-					short y;
-
-					match_assert(THIS_FILE, 1729, d3d_locked_rect.Pitch==bitmap_format_get_bits_per_pixel(screenshot_bitmap->format)*screen_width/CHAR_BITS);
-
-					for (y = 0; y < screen_height; y++)
-					{
-						void *destination = bitmap_2d_address(screenshot_bitmap, bounds.x0, (short)(bounds.y0 + y), 0);
-
-						csmemcpy(destination, (byte *)d3d_locked_rect.pBits + y * d3d_locked_rect.Pitch, d3d_locked_rect.Pitch);
-					}
-
-					IDirect3DSurface8_UnlockRect(d3d_backbuffer);
-				}
-				else
-				{
-					error(_error_silent, "### ERROR rasterizer_present: failed to lock backbuffer surface");
-					success = FALSE;
-				}
-			}
-			else
-			{
-				error(_error_silent, "### ERROR rasterizer_present: failed to get backbuffer surface");
-				success = FALSE;
-			}
-		}
-		else
-		{
-			error(_error_silent, "### ERROR rasterizer_present: invalid bitmap");
-			success = FALSE;
-		}
-	}
-
-	RASTERIZER_XBOX_CALL(IDirect3DDevice8_Present(global_d3d_device, NULL, NULL, window_globals.hWndPresentTarget, NULL));
-	rasterizer_globals.unknown_18++;
-
-	if (!success)
-	{
-		error(_error_silent, "### ERROR rasterizer_present failed");
-	}
-}
-
 void rasterizer_set_framebuffer_blend_function(short framebuffer_blend_function)
 {
 	static DWORD const source_blend[] =
@@ -1509,10 +1467,23 @@ void rasterizer_set_target(short target, short mipmap_index, pixel32 clear_color
 		d3d_surface = global_d3d_surface_water[mipmap_index];
 		match_assert(THIS_FILE, 1810, d3d_surface);
 		break;
-	case _rasterizer_target_render_primary_z:
+	case _rasterizer_target_unknown7:
 		match_assert(THIS_FILE, 1813, mipmap_index==0);
-		d3d_surface = global_d3d_surface_render_primary_z_as_target;
+		d3d_surface = global_d3d_surface_unknown7;
 		match_assert(THIS_FILE, 1815, d3d_surface);
+		break;
+	case _rasterizer_target_unknown8:
+	case _rasterizer_target_unknown9:
+	case _rasterizer_target_unknown10:
+	case _rasterizer_target_unknown11:
+		match_assert(THIS_FILE, 1821, mipmap_index==0);
+		d3d_surface = global_d3d_surface_unknown8[target - _rasterizer_target_unknown8];
+		match_assert(THIS_FILE, 1823, d3d_surface);
+		break;
+	case _rasterizer_target_render_primary_z:
+		match_assert(THIS_FILE, 1826, mipmap_index==0);
+		d3d_surface = global_d3d_surface_render_primary_z_as_target;
+		match_assert(THIS_FILE, 1828, d3d_surface);
 		break;
 	default:
 		match_vassert(THIS_FILE, 1831, FALSE, "### ERROR unsupported rasterizer target");
@@ -1566,7 +1537,7 @@ void rasterizer_set_target_as_texture(short stage, short target, short max_mipma
 	switch (target)
 	{
 	case _rasterizer_target_render_primary:
-		d3d_texture = global_d3d_texture_render_primary[rasterizer_globals.unknown_18 & 1];
+		d3d_texture = global_d3d_texture_render_primary[rasterizer_globals.frame_index & 1];
 		match_assert(THIS_FILE, 1910, max_mipmap==0);
 		if (!d3d_texture->Data)
 		{
@@ -1580,7 +1551,7 @@ void rasterizer_set_target_as_texture(short stage, short target, short max_mipma
 			d3d_texture->Format = SCREEN_HEADER_FORMAT;
 			RASTERIZER_XBOX_CALL(IDirect3DSurface8_Release(d3d_backbuffer));
 		}
-		d3d_texture = global_d3d_texture_render_primary[rasterizer_globals.unknown_18 & 1];
+		d3d_texture = global_d3d_texture_render_primary[rasterizer_globals.frame_index & 1];
 		break;
 	case _rasterizer_target_render_secondary:
 		match_assert(THIS_FILE, 1952, max_mipmap==0);
@@ -1606,8 +1577,19 @@ void rasterizer_set_target_as_texture(short stage, short target, short max_mipma
 		match_assert(THIS_FILE, 1972, max_mipmap>=0 && max_mipmap<=RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS);
 		d3d_texture = (IDirect3DBaseTexture8 *)global_d3d_texture_water;
 		break;
-	case _rasterizer_target_render_primary_z:
+	case _rasterizer_target_unknown7:
 		match_assert(THIS_FILE, 1976, max_mipmap==0);
+		d3d_texture = (IDirect3DBaseTexture8 *)global_d3d_texture_unknown7;
+		break;
+	case _rasterizer_target_unknown8:
+	case _rasterizer_target_unknown9:
+	case _rasterizer_target_unknown10:
+	case _rasterizer_target_unknown11:
+		match_assert(THIS_FILE, 1983, max_mipmap==0);
+		d3d_texture = (IDirect3DBaseTexture8 *)global_d3d_texture_unknown8[target - _rasterizer_target_unknown8];
+		break;
+	case _rasterizer_target_render_primary_z:
+		match_assert(THIS_FILE, 1987, max_mipmap==0);
 		d3d_texture = global_d3d_texture_render_primary_z;
 		break;
 	default:
@@ -1669,7 +1651,7 @@ void rasterizer_secondary_render_target_debug(rectangle2d const *bounds)
 		SetRenderStateSmart(D3DRS_ZENABLE, FALSE);
 		SetRenderStateSmart(D3DRS_ZBIAS, 0);
 
-		rasterizer_set_vertex_shader_permutation(4, 8, 0);
+		rasterizer_set_vertex_shader_permutation(35, 8, 0);
 
 		width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
 		height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
@@ -1793,8 +1775,6 @@ void rasterizer_set_stencil_mode(short stencil_mode)
 
 void _rasterizer_window_begin(struct rasterizer_window_begin_parameters const *parameters)
 {
-	static short local_window_index;
-
 	pixel32 clear_color;
 
 	match_assert(THIS_FILE, 918, parameters);
@@ -1802,19 +1782,11 @@ void _rasterizer_window_begin(struct rasterizer_window_begin_parameters const *p
 
 	global_window_parameters = *parameters;
 
-	/* the split screen windows that follow a window of the whole screen are drawn into it */
-	local_window_is_continuation = local_window_index != NONE && parameters->window_index == NONE;
-	local_window_index = parameters->window_index;
-
-	if (!local_window_is_continuation)
-	{
-		rasterizer_memory_pool_begin();
-		rasterizer_dynamic_geometry_begin();
-		rasterizer_transparent_geometry_begin();
-		rasterizer_environment_fog_screen_window_begin();
-		rasterizer_lights_begin();
-	}
-
+	rasterizer_memory_pool_begin();
+	rasterizer_dynamic_geometry_begin();
+	rasterizer_transparent_geometry_begin();
+	rasterizer_environment_fog_screen_window_begin();
+	rasterizer_lights_begin();
 	rasterizer_water_set_visibility_for_window(FALSE);
 	rasterizer_active_camouflage_set_visibility(FALSE);
 	rasterizer_profile_window_begin();
@@ -1847,11 +1819,6 @@ void _rasterizer_window_end(void)
 {
 	match_assert(THIS_FILE, 1127, global_d3d_device);
 
-	if ((short)main_get_window_count() > 1 && !rasterizer_debug_options.pad3)
-	{
-		IDirect3DDevice8_Clear(global_d3d_device, 0, NULL, D3DCLEAR_TARGET_A, 0, 1.0f, 0);
-	}
-
 	if (global_window_parameters.has_mirror)
 	{
 		rectangle2d bounds;
@@ -1869,16 +1836,13 @@ void _rasterizer_window_end(void)
 		rasterizer_frame_statistics_draw();
 	}
 
-	if (!local_window_is_continuation)
-	{
-		rasterizer_memory_pool_end();
-		rasterizer_dynamic_geometry_end();
-		rasterizer_transparent_geometry_end();
-		rasterizer_environment_fog_screen_window_end();
-		rasterizer_lights_end();
-		rasterizer_debug_end();
-		rasterizer_debug_begin();
-	}
+	rasterizer_memory_pool_end();
+	rasterizer_dynamic_geometry_end();
+	rasterizer_transparent_geometry_end();
+	rasterizer_environment_fog_screen_window_end();
+	rasterizer_lights_end();
+	rasterizer_debug_end();
+	rasterizer_debug_begin();
 
 	rasterizer_profile_window_end();
 	IDirect3DDevice8_EndScene(global_d3d_device);

@@ -24,7 +24,7 @@ enum
 {
 	_rasterizer_vertex_register_texcoord = 4,
 	_rasterizer_vertex_register_color = 9,
-	_rasterizer_vertex_shader_screen2 = 4,
+	_rasterizer_vertex_shader_screen2 = 35,
 	_rasterizer_vertex_type_screen = 8,
 	_rasterizer_target_motion_sensor = 4,
 	VSH_CONSTANTS__SCREENPROJ_OFFSET = -68,

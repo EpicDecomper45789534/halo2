@@ -28,7 +28,7 @@ enum
 {
 	NUMBER_OF_CACHED_MAP_FILES = 11,
 	NUMBER_OF_CACHE_FILES_ON_DISK = 20,
-	MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS = 0x200,
+	MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS = 0x80,
 
 	CACHE_FILE_SECTOR_SIZE = 0x200,
 	CACHE_FILE_THREAD_STACK_SIZE = 0x4000,
@@ -38,8 +38,8 @@ enum
 };
 
 #define SOLO_CACHE_FILE_SIZE 0xb400000
-#define MULTIPLAYER_CACHE_FILE_SIZE 0x2F00000
-#define USER_INTERFACE_CACHE_FILE_SIZE 0x2300000
+#define MULTIPLAYER_CACHE_FILE_SIZE 0x2300000
+#define USER_INTERFACE_CACHE_FILE_SIZE 0x4B00000
 
 enum
 {
@@ -61,19 +61,16 @@ struct cached_map_file
 
 struct cache_request
 {
-	OVERLAPPED overlapped;
-	long size;
-	void *buffer;
 	boolean blocking;
 	boolean pending;
-	boolean running;
+	boolean *completion_flag;
+	long offset;
+	long size;
+	void *buffer;
 };
 
 /* ---------- prototypes */
 
-static void cached_map_issue_async_request(BOOL (WINAPI *async_request_function)(HANDLE, void *, DWORD, OVERLAPPED *, LPOVERLAPPED_COMPLETION_ROUTINE),
-	HANDLE file, OVERLAPPED *overlapped, void *buffer, long size, long offset, boolean volatile *completion_flag, LPOVERLAPPED_COMPLETION_ROUTINE completion_routine);
-static boolean cached_map_block_on_async_request(boolean volatile *completion_flag);
 static struct cache_request *cache_request_get(short request_index);
 static short cache_request_next_free_index(void);
 static void cache_requests_flush(void);
@@ -83,17 +80,12 @@ static HANDLE cached_map_file_get_handle(short map_file_index);
 static long cached_map_file_get_size(short map_file_index);
 static void cached_map_file_get_path(short map_file_index, char *path);
 static void cache_file_windows_thread_wake(void);
-static void WINAPI cache_file_read_io_completion_routine(DWORD error_code, DWORD bytes_transferred, OVERLAPPED *overlapped);
-static void WINAPI cache_file_blocking_io_completion_routine(DWORD error_code, DWORD bytes_transferred, OVERLAPPED *overlapped);
 static void scenario_name_to_cache_file_path(char const *scenario_name, char *path);
 static boolean cache_file_read_header_from_dvd(char const *scenario_name, struct cache_file_header *header);
-static void cached_map_issue_async_read(HANDLE file, OVERLAPPED *overlapped, void *buffer, long size, long offset, boolean volatile *completion_flag, LPOVERLAPPED_COMPLETION_ROUTINE completion_routine);
-static void cached_map_issue_async_write(HANDLE file, OVERLAPPED *overlapped, void *buffer, long size, long offset, boolean volatile *completion_flag, LPOVERLAPPED_COMPLETION_ROUTINE completion_routine);
 static void cached_map_files_delete(short map_file_index);
-static void cached_map_file_set_modification_date(short map_file_index);
 static void cached_map_file_read_header(short map_file_index);
 static short cached_map_files_find_map(char const *scenario_name);
-static short cached_map_files_find_free_map(short scenario_type, long size);
+static short cached_map_files_find_free_map(long size);
 static DWORD WINAPI cache_file_windows_thread_proc(void);
 static void cached_map_files_open_all(void);
 static void cache_file_windows_thread_create(void);
@@ -105,12 +97,13 @@ static struct
 	struct cached_map_file map_files[NUMBER_OF_CACHED_MAP_FILES];
 	boolean copy_in_progress;
 	short copying_map_file_index;
-	char copying_map_name[32];
 	short open_map_file_index;
 	HANDLE sleep_event;
 	HANDLE thread;
 	struct cache_request *requests;
 } cache_file_globals;
+
+boolean never_use_cached_map_files = FALSE;
 
 /* ---------- public code */
 
@@ -125,64 +118,6 @@ void cache_files_dispose(
 }
 
 /* ---------- private code */
-
-static void cached_map_issue_async_request(
-	BOOL (WINAPI *async_request_function)(HANDLE, void *, DWORD, OVERLAPPED *, LPOVERLAPPED_COMPLETION_ROUTINE),
-	HANDLE file,
-	OVERLAPPED *overlapped,
-	void *buffer,
-	long size,
-	long offset,
-	boolean volatile *completion_flag,
-	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine)
-{
-	match_assert(THIS_FILE, 384, async_request_function);
-	match_assert(THIS_FILE, 385, file!=INVALID_HANDLE_VALUE);
-	match_assert(THIS_FILE, 386, overlapped);
-	match_assert(THIS_FILE, 387, buffer);
-	match_assert(THIS_FILE, 388, completion_flag);
-	match_assert(THIS_FILE, 389, completion_routine);
-
-	csmemset(overlapped, 0, sizeof(OVERLAPPED));
-	overlapped->Offset = offset;
-	overlapped->OffsetHigh = 0;
-	overlapped->hEvent = (HANDLE)completion_flag;
-
-	SleepEx(0, TRUE);
-	SetLastError(0);
-
-	while (!async_request_function(file, buffer, size, overlapped, completion_routine))
-	{
-		DWORD error_code = GetLastError();
-
-		match_vassert(THIS_FILE, 416,
-			error_code==ERROR_NOT_ENOUGH_MEMORY || error_code==ERROR_NO_SYSTEM_RESOURCES || error_code==ERROR_INVALID_USER_BUFFER,
-			csprintf(temporary, "Read/WriteFileEx() returned #%d", GetLastError()));
-
-		SleepEx(0, TRUE);
-		SetLastError(0);
-	}
-
-	return;
-}
-
-static boolean cached_map_block_on_async_request(
-	boolean volatile *completion_flag)
-{
-	boolean result = FALSE;
-
-	while (!*completion_flag)
-	{
-		if (SleepEx(CACHE_FILE_BLOCK_TIMEOUT_MILLISECONDS, TRUE) != WAIT_IO_COMPLETION)
-		{
-			break;
-		}
-	}
-
-	result = *completion_flag;
-
-	return result;
-}
 
 static struct cache_request *cache_request_get(
 	short request_index)
@@ -211,6 +146,7 @@ static short cache_request_next_free_index(
 
 		if (!overflowed)
 		{
+			error(_error_silent, "### BLOCKING ON CACHE REQUEST BUFFER OVERFLOW");
 			overflowed = TRUE;
 		}
 	}
@@ -254,13 +190,8 @@ boolean cache_files_precache_in_progress(
 boolean cache_files_precache_is_copying_map(
 	char const *name)
 {
-	if (cache_file_globals.copying_map_file_index != NONE &&
-		csstrcmp(cache_file_globals.copying_map_name, tag_name_strip_path(name)) == 0)
-	{
-		return TRUE;
-	}
-
-	return FALSE;
+	return cache_file_globals.copying_map_file_index != NONE &&
+		!csstrcmp(cached_map_file_get(cache_file_globals.copying_map_file_index)->header.name, tag_name_strip_path(name));
 }
 
 void cache_files_precache_map_queue_end(
@@ -327,39 +258,6 @@ static void cache_file_windows_thread_wake(
 	return;
 }
 
-static void WINAPI cache_file_read_io_completion_routine(
-	DWORD error_code,
-	DWORD bytes_transferred,
-	OVERLAPPED *overlapped)
-{
-	struct cache_request *finished_request;
-
-	match_assert(THIS_FILE, 1015, error_code==ERROR_SUCCESS);
-
-	finished_request = (struct cache_request *)overlapped;
-	match_assert(THIS_FILE, 1016, bytes_transferred==finished_request->size);
-	match_assert(THIS_FILE, 1017, finished_request->overlapped.hEvent);
-
-	*(boolean *)finished_request->overlapped.hEvent = TRUE;
-	finished_request->pending = FALSE;
-	finished_request->running = FALSE;
-
-	return;
-}
-
-static void WINAPI cache_file_blocking_io_completion_routine(
-	DWORD error_code,
-	DWORD bytes_transferred,
-	OVERLAPPED *overlapped)
-{
-	match_assert(THIS_FILE, 1033, error_code==ERROR_SUCCESS);
-	match_assert(THIS_FILE, 1034, overlapped->hEvent);
-
-	*(boolean *)overlapped->hEvent = TRUE;
-
-	return;
-}
-
 static void scenario_name_to_cache_file_path(
 	char const *scenario_name,
 	char *path)
@@ -405,15 +303,12 @@ short cache_file_read(
 	}
 
 	*completion_flag_reference = FALSE;
-	csmemset(request, 0, sizeof(OVERLAPPED));
-	request->overlapped.hEvent = completion_flag_reference;
 	request->size = size;
-	request->overlapped.OffsetHigh = 0;
-	request->overlapped.Offset = offset;
+	request->completion_flag = completion_flag_reference;
+	request->offset = offset;
 	request->buffer = buffer;
 	request->pending = TRUE;
 	request->blocking = blocking;
-	request->running = FALSE;
 	cache_file_windows_thread_wake();
 
 	return request_index;
@@ -433,7 +328,6 @@ static boolean cache_file_read_header_from_dvd(
 	char const *scenario_name,
 	struct cache_file_header *header)
 {
-	boolean result = FALSE;
 	char path[256];
 	HANDLE file;
 
@@ -445,45 +339,14 @@ static boolean cache_file_read_header_from_dvd(
 
 		if (ReadFile(file, header, sizeof(struct cache_file_header), &bytes_read, NULL) &&
 			bytes_read == sizeof(struct cache_file_header) &&
+			CloseHandle(file) &&
 			cache_file_header_verify(header, path, TRUE))
 		{
-			result = TRUE;
+			return TRUE;
 		}
-
-		CloseHandle(file);
 	}
 
-	return result;
-}
-
-static void cached_map_issue_async_read(
-	HANDLE file,
-	OVERLAPPED *overlapped,
-	void *buffer,
-	long size,
-	long offset,
-	boolean volatile *completion_flag,
-	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine)
-{
-	cached_map_issue_async_request((BOOL (WINAPI *)(HANDLE, void *, DWORD, OVERLAPPED *, LPOVERLAPPED_COMPLETION_ROUTINE))ReadFileEx,
-		file, overlapped, buffer, size, offset, completion_flag, completion_routine);
-
-	return;
-}
-
-static void cached_map_issue_async_write(
-	HANDLE file,
-	OVERLAPPED *overlapped,
-	void *buffer,
-	long size,
-	long offset,
-	boolean volatile *completion_flag,
-	LPOVERLAPPED_COMPLETION_ROUTINE completion_routine)
-{
-	cached_map_issue_async_request((BOOL (WINAPI *)(HANDLE, void *, DWORD, OVERLAPPED *, LPOVERLAPPED_COMPLETION_ROUTINE))WriteFileEx,
-		file, overlapped, buffer, size, offset, completion_flag, completion_routine);
-
-	return;
+	return FALSE;
 }
 
 /* ---------- public code */
@@ -496,8 +359,6 @@ void cache_file_block_until_not_busy(
 	do
 	{
 		short request_index;
-
-		SleepEx(0, TRUE);
 
 		busy = FALSE;
 		for (request_index = 0; request_index < MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS; request_index++)
@@ -588,7 +449,6 @@ void structure_bsp_header_deregister_vertex_buffers(
 {
 	short index;
 
-	rasterizer_globals.current_lock_operation = _rasterizer_lock_vertex_buffer_deregister;
 
 	for (index = 0; index < header->vertex_buffer_count; index++)
 	{
@@ -600,7 +460,6 @@ void structure_bsp_header_deregister_vertex_buffers(
 		IDirect3DVertexBuffer8_BlockUntilNotBusy((D3DVertexBuffer *)header->lightmap_vertex_buffers + index);
 	}
 
-	rasterizer_globals.current_lock_operation = 0;
 
 	return;
 }
@@ -636,13 +495,16 @@ short cache_files_precache_map_status(
 	switch (cache_copy_get_status(progress))
 	{
 	case 0:
+		match_halt(THIS_FILE, 685);
+		break;
+
 	case 1:
-		result = 2;
+		match_halt(THIS_FILE, 690);
 		break;
 
 	case 2:
 		cached_map_file_invalidate(cache_file_globals.copying_map_file_index);
-		result = 2;
+		match_halt(THIS_FILE, 697);
 		break;
 
 	case 3:
@@ -654,7 +516,7 @@ short cache_files_precache_map_status(
 		break;
 
 	default:
-		match_halt(THIS_FILE, 697);
+		match_halt(THIS_FILE, 709);
 		break;
 	}
 
@@ -663,45 +525,37 @@ short cache_files_precache_map_status(
 
 /* ---------- private code */
 
-static void cached_map_file_set_modification_date(
-	short map_file_index)
-{
-	struct cached_map_file *map_file = cached_map_file_get(map_file_index);
-	SYSTEMTIME system_time;
-
-	GetSystemTime(&system_time);
-	SystemTimeToFileTime(&system_time, &map_file->last_modification_date);
-	SetFileTime(map_file->handle, &map_file->last_modification_date, NULL, NULL);
-
-	return;
-}
-
 static void cached_map_file_read_header(
 	short map_file_index)
 {
 	struct cached_map_file *map_file = cached_map_file_get(map_file_index);
 	char path[256];
-	boolean volatile done;
-	OVERLAPPED overlapped;
+	WIN32_FILE_ATTRIBUTE_DATA attributes;
+	DWORD bytes_read;
 
 	cached_map_file_get_path(map_file_index, path);
-	GetFileTime(map_file->handle, &map_file->last_modification_date, NULL, NULL);
+	if (GetFileAttributesExA(path, GetFileExInfoStandard, &attributes))
+	{
+		csmemcpy(&map_file->last_modification_date, &attributes.ftLastWriteTime, sizeof(FILETIME));
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 754, FALSE, csprintf(temporary, "couldn't get last modification date (#%d)", GetLastError()));
+		cached_map_file_invalidate(map_file_index);
+	}
 
-	done = FALSE;
-	cached_map_issue_async_read(map_file->handle, &overlapped, &map_file->header, sizeof(struct cache_file_header), 0, &done,
-		cache_file_blocking_io_completion_routine);
-	cached_map_block_on_async_request(&done);
-	if (done)
+	if (SetFilePointer(map_file->handle, 0, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
+		ReadFile(map_file->handle, &map_file->header, sizeof(struct cache_file_header), &bytes_read, NULL) &&
+		bytes_read == sizeof(struct cache_file_header))
 	{
 		if (!cache_file_header_verify(&map_file->header, path, FALSE))
 		{
 			csmemset(&map_file->header, 0, sizeof(struct cache_file_header));
-			csmemset(&map_file->last_modification_date, NONE, sizeof(FILETIME));
 		}
 	}
 	else
 	{
-		match_vassert(THIS_FILE, 754, FALSE, csprintf(temporary, "couldn't read header from cache file (#%d)", GetLastError()));
+		match_vassert(THIS_FILE, 780, FALSE, csprintf(temporary, "couldn't read header from cache file (#%d)", GetLastError()));
 		cached_map_file_invalidate(map_file_index);
 	}
 
@@ -725,57 +579,27 @@ static short cached_map_files_find_map(
 }
 
 static short cached_map_files_find_free_map(
-	short scenario_type,
 	long size)
 {
 	short best_map_file_index = NONE;
 	struct cached_map_file *best_map_file;
-	short first_map_file_index;
-	short last_map_file_index;
 	short map_file_index;
 
-	switch (scenario_type)
+	for (map_file_index = 0; map_file_index < NUMBER_OF_CACHED_MAP_FILES; map_file_index++)
 	{
-	case 0:
-		first_map_file_index = _cached_map_file_solo_first;
-		last_map_file_index = _cached_map_file_solo_last;
-		break;
+		struct cached_map_file *map_file = cached_map_file_get(map_file_index);
 
-	case 1:
-		first_map_file_index = _cached_map_file_multiplayer_first;
-		last_map_file_index = _cached_map_file_multiplayer_last;
-		break;
-
-	case 2:
-		first_map_file_index = _cached_map_file_user_interface;
-		last_map_file_index = _cached_map_file_user_interface;
-		break;
-
-	default:
-		match_halt(THIS_FILE, 1121);
-		break;
-	}
-
-	for (map_file_index = first_map_file_index; map_file_index <= last_map_file_index; map_file_index++)
-	{
-		if (cache_file_globals.open_map_file_index != map_file_index)
+		if (cached_map_file_get_size(map_file_index) > size)
 		{
-			struct cached_map_file *map_file = cached_map_file_get(map_file_index);
-
-			if (cached_map_file_get_size(map_file_index) > size)
+			if (best_map_file_index == NONE ||
+				cached_map_file_get_size(map_file_index) < cached_map_file_get_size(best_map_file_index) ||
+				CompareFileTime(&best_map_file->last_modification_date, &map_file->last_modification_date) > 0)
 			{
-				if (best_map_file_index == NONE ||
-					cached_map_file_get_size(map_file_index) < cached_map_file_get_size(best_map_file_index) ||
-					CompareFileTime(&best_map_file->last_modification_date, &map_file->last_modification_date) < 0)
-				{
-					best_map_file_index = map_file_index;
-					best_map_file = map_file;
-				}
+				best_map_file_index = map_file_index;
+				best_map_file = map_file;
 			}
 		}
 	}
-
-	match_assert(THIS_FILE, 1149, cache_file_globals.open_map_file_index!=best_map_file_index);
 
 	return best_map_file_index;
 }
@@ -785,40 +609,53 @@ static DWORD WINAPI cache_file_windows_thread_proc(
 {
 	while (TRUE)
 	{
-		if (WaitForSingleObjectEx(cache_file_globals.sleep_event, INFINITE, TRUE) != WAIT_IO_COMPLETION)
+		WaitForSingleObject(cache_file_globals.sleep_event, INFINITE);
+
+		while (TRUE)
 		{
-			while (TRUE)
+			struct cache_request *best_request = NULL;
+			short request_index;
+			HANDLE file;
+			DWORD bytes_read;
+
+			for (request_index = 0; request_index < MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS; request_index++)
 			{
-				struct cache_request *best_request = NULL;
-				short request_index;
-				HANDLE file;
+				struct cache_request *request = cache_request_get(request_index);
 
-				for (request_index = 0; request_index < MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS; request_index++)
+				if (request->pending)
 				{
-					struct cache_request *request = cache_request_get(request_index);
-
-					if (request->pending && !request->running)
+					if (!best_request ||
+						best_request->blocking > request->blocking ||
+						(best_request->blocking == request->blocking && best_request->offset > request->offset))
 					{
-						if (!best_request ||
-							(best_request->blocking > request->blocking &&
-							best_request->overlapped.Offset > request->overlapped.Offset))
-						{
-							best_request = request;
-						}
+						best_request = request;
 					}
 				}
-
-				if (!best_request)
-				{
-					break;
-				}
-
-				file = cached_map_file_get_handle(cache_file_globals.open_map_file_index);
-				match_assert(THIS_FILE, 955, !best_request->running);
-				best_request->running = TRUE;
-				cached_map_issue_async_read(file, &best_request->overlapped, best_request->buffer, best_request->size,
-					best_request->overlapped.Offset, (boolean *)best_request->overlapped.hEvent, cache_file_read_io_completion_routine);
 			}
+
+			if (!best_request)
+			{
+				break;
+			}
+
+			file = cached_map_file_get_handle(cache_file_globals.open_map_file_index);
+			if (SetFilePointer(file, best_request->offset, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER)
+			{
+				if (!ReadFile(file, best_request->buffer, best_request->size, &bytes_read, NULL) ||
+					bytes_read != best_request->size)
+				{
+					match_vassert(THIS_FILE, 946, FALSE, csprintf(temporary, "ReadFile(%08x, %08x, %d) read %d and returned %d",
+						file, best_request->buffer, best_request->size, bytes_read, GetLastError()));
+				}
+			}
+			else
+			{
+				match_vassert(THIS_FILE, 951, FALSE, csprintf(temporary, "SetFilePointer(%08x, %08x) returned %d",
+					file, best_request->offset, GetLastError()));
+			}
+
+			*best_request->completion_flag = TRUE;
+			best_request->pending = FALSE;
 		}
 	}
 }
@@ -860,7 +697,6 @@ static void cached_map_files_open_all(
 	for (map_file_index = 0; map_file_index < NUMBER_OF_CACHED_MAP_FILES; map_file_index++)
 	{
 		struct cached_map_file *map_file = cached_map_file_get(map_file_index);
-		boolean success = FALSE;
 		char path[256];
 		long size;
 		HANDLE file;
@@ -868,22 +704,13 @@ static void cached_map_files_open_all(
 		cached_map_file_get_path(map_file_index, path);
 		size = cached_map_file_get_size(map_file_index);
 
-		file = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING, NULL);
-		if (file == INVALID_HANDLE_VALUE)
+		file = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+		if (file != INVALID_HANDLE_VALUE)
 		{
-			match_vassert(THIS_FILE, 566, FALSE, csprintf(temporary, "couldn't open or create new cache file (#%d)", GetLastError()));
-		}
-		else
-		{
-			if (GetLastError() == ERROR_ALREADY_EXISTS && GetFileSize(file, NULL) == size)
-			{
-				success = TRUE;
-			}
-			else
+			if (GetLastError() != ERROR_ALREADY_EXISTS || GetFileSize(file, NULL) != size)
 			{
 				char sector[0x800];
-				boolean volatile done;
-				OVERLAPPED overlapped;
+				DWORD bytes_written;
 
 				if (!deleted_files)
 				{
@@ -891,52 +718,25 @@ static void cached_map_files_open_all(
 					deleted_files = TRUE;
 				}
 
-				done = FALSE;
-				cached_map_issue_async_write(file, &overlapped, sector, sizeof(sector), 0, &done,
-					cache_file_blocking_io_completion_routine);
-				cached_map_block_on_async_request(&done);
-
-				if (done &&
-					SetFilePointer(file, size, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
-					SetEndOfFile(file))
+				csmemset(sector, 0, sizeof(sector));
+				if (!WriteFile(file, sector, sizeof(sector), &bytes_written, NULL) ||
+					SetFilePointer(file, size, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER ||
+					!SetEndOfFile(file) ||
+					bytes_written != sizeof(sector))
 				{
-					success = TRUE;
-				}
-				else
-				{
-					success = FALSE;
-					match_vassert(THIS_FILE, 761, FALSE, csprintf(temporary, "setup for new cache file failed (#%d)", GetLastError()));
+					match_vassert(THIS_FILE, 566, FALSE, csprintf(temporary, "setup for new cache file failed (#%d)", GetLastError()));
 					CloseHandle(file);
 					file = INVALID_HANDLE_VALUE;
 				}
 			}
 		}
+		else
+		{
+			match_vassert(THIS_FILE, 578, FALSE, csprintf(temporary, "couldn't open or create new cache file (#%d)", GetLastError()));
+		}
 
 		map_file->handle = file;
-
-		if (success)
-		{
-			struct cache_file_header dvd_header;
-			struct cache_file_header *header = &cached_map_file_get(map_file_index)->header;
-
-			cached_map_file_read_header(map_file_index);
-
-			if (csstrcmp(header->build_number, BUILD_NUMBER))
-			{
-				success = FALSE;
-			}
-
-			if (!cache_file_read_header_from_dvd(header->name, &dvd_header) ||
-				header->checksum != dvd_header.checksum)
-			{
-				success = FALSE;
-			}
-		}
-
-		if (!success)
-		{
-			csmemset(&map_file->header, 0, sizeof(struct cache_file_header));
-		}
+		cached_map_file_read_header(map_file_index);
 	}
 
 	return;
@@ -955,13 +755,9 @@ boolean cache_files_precache_map_begin(
 	boolean fatal)
 {
 	char const *name = tag_name_strip_path(scenario_name);
-	boolean result = FALSE;
+	boolean started = FALSE;
 
-	if (cached_map_files_find_map(tag_name_strip_path(scenario_name)) != NONE)
-	{
-		result = TRUE;
-	}
-	else
+	if (never_use_cached_map_files || cached_map_files_find_map(name) == NONE)
 	{
 		struct cache_file_header header;
 
@@ -969,32 +765,26 @@ boolean cache_files_precache_map_begin(
 		{
 			long buffer_size = cache_copy_buffer_size(fatal);
 			void *buffer = texture_cache_steal_memory(buffer_size);
-			short map_file_index = cached_map_files_find_free_map(header.scenario_type, header.size);
+			short map_file_index = cached_map_files_find_free_map(header.size);
 			char path[256];
 			struct cached_map_file *map_file = cached_map_file_get(map_file_index);
 
 			csmemset(&map_file->header, 0, sizeof(struct cache_file_header));
 			cache_file_globals.copy_in_progress = TRUE;
 			cache_file_globals.copying_map_file_index = map_file_index;
-			csstrncpy(cache_file_globals.copying_map_name, name, 31);
-			cache_file_globals.copying_map_name[31] = 0;
+			csstrncpy(map_file->header.name, name, 31);
 			sprintf(path, "d:\\maps\\%s.map", name);
-			error(_error_silent, "starting precaching of map '%s'", name);
 			cache_copy_begin(buffer, buffer_size, cached_map_file_get_handle(map_file_index),
 				cached_map_file_get_size(map_file_index), path);
-			result = TRUE;
+			started = TRUE;
 		}
 		else
 		{
 			error(_error_silent, "couldn't find map '%s' on the DVD", name);
-			if (fatal)
-			{
-				display_error_damaged_media();
-			}
 		}
 	}
 
-	return result;
+	return !started;
 }
 
 void cache_files_precache_map_end(
@@ -1004,7 +794,6 @@ void cache_files_precache_map_end(
 
 	cache_copy_end();
 	texture_cache_return_memory();
-	cached_map_file_set_modification_date(cache_file_globals.copying_map_file_index);
 	cached_map_file_read_header(cache_file_globals.copying_map_file_index);
 	cache_file_globals.copy_in_progress = FALSE;
 	cache_file_globals.copying_map_file_index = NONE;

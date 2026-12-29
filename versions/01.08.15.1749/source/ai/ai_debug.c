@@ -1233,7 +1233,7 @@ void ai_debug_update(void)
 				real_vector3d vector;
 				struct collision_result collision;
 
-				ai_profile.meters[_ai_meter_collision_vector].current_count++;
+				ai_debug.meters[_ai_meter_collision_vector].current_count++;
 				vector.i = global_down3d->i * 1000.0f;
 				vector.j = global_down3d->j * 1000.0f;
 				vector.k = global_down3d->k * 1000.0f;
@@ -4032,10 +4032,10 @@ static void ai_debug_render_actor(
 			if (actor->meta.unit_index != NONE)
 			{
 				sprintf(detail_buffer + csstrlen(detail_buffer), "body|t%3.2f|t[0.0,%3.2f]|nshield|t%3.2f|t[0.0,%3.2f]|n|n",
-					object_get_actual_body_vitality(actor->meta.unit_index, FALSE),
-					object_get_maximum_body_vitality(actor->meta.unit_index, FALSE),
-					object_get_actual_shield_vitality(actor->meta.unit_index, FALSE),
-					object_get_maximum_shield_vitality(actor->meta.unit_index, FALSE));
+					object_get_actual_body_vitality(actor->meta.unit_index),
+					object_get_maximum_body_vitality(actor->meta.unit_index),
+					object_get_actual_shield_vitality(actor->meta.unit_index),
+					object_get_maximum_shield_vitality(actor->meta.unit_index));
 			}
 
 			sprintf(detail_buffer + csstrlen(detail_buffer), "|ntype|tstate|tvis|taud|tlos|ttarget|tlook|n");

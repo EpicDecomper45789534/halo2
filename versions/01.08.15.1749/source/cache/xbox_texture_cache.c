@@ -38,20 +38,12 @@ XBOX_TEXTURE_CACHE.C
 
 enum
 {
-	MAXIMUM_CACHED_TEXTURES = 0x580,
+	MAXIMUM_CACHED_TEXTURES = 0x2c0,
 
-	TEXTURE_CACHE_PAGE_SIZE_BITS = 14,
+	TEXTURE_CACHE_PAGE_SIZE_BITS = 15,
 	TEXTURE_CACHE_PAGE_SIZE = 1 << TEXTURE_CACHE_PAGE_SIZE_BITS,
-	TEXTURE_CACHE_PAGE_COUNT = 0x580,
+	TEXTURE_CACHE_PAGE_COUNT = 0x2c0,
 	TEXTURE_CACHE_SIZE = TEXTURE_CACHE_PAGE_COUNT * TEXTURE_CACHE_PAGE_SIZE,
-
-	/* Stolen memory is surrounded by pages that cannot be written. */
-#ifdef DEBUG
-	TEXTURE_CACHE_GUARD_PAGE_COUNT = 0x41,
-#else
-	TEXTURE_CACHE_GUARD_PAGE_COUNT = 1,
-#endif
-	TEXTURE_CACHE_GUARD_SIZE = TEXTURE_CACHE_GUARD_PAGE_COUNT * TEXTURE_CACHE_PAGE_SIZE,
 
 	TEXTURE_CACHE_STAB_INTERVAL_MILLISECONDS = 10000,
 
@@ -63,8 +55,8 @@ enum
 struct texture_datum
 {
 	short identifier;
-	short request_index;
-	boolean available;
+	unsigned short request_index;
+	boolean volatile available;
 	boolean used;
 	struct bitmap_data *bitmap;
 	D3DBaseTexture hardware_format;
@@ -172,18 +164,14 @@ void *texture_cache_steal_memory(
 	long size)
 {
 	long page_count = size / TEXTURE_CACHE_PAGE_SIZE + 1;
-	long remaining_page_count = TEXTURE_CACHE_PAGE_COUNT - 2 * TEXTURE_CACHE_GUARD_PAGE_COUNT - page_count;
-	byte *guard_address = (byte *)physical_memory_get_texture_cache_base_address() + remaining_page_count * TEXTURE_CACHE_PAGE_SIZE;
-	byte *stolen_address = guard_address + TEXTURE_CACHE_GUARD_SIZE;
-	byte *end_address = stolen_address + page_count * TEXTURE_CACHE_PAGE_SIZE;
+	long remaining_page_count = TEXTURE_CACHE_PAGE_COUNT - page_count;
+	byte *stolen_address = (byte *)physical_memory_get_texture_cache_base_address() + remaining_page_count * TEXTURE_CACHE_PAGE_SIZE;
 
 	match_assert(THIS_FILE, 296, remaining_page_count>0);
 	match_assert(THIS_FILE, 297, !xbox_texture_cache_globals.stolen_memory);
 
 	lruv_resize(xbox_texture_cache_globals.cache, remaining_page_count);
 	XPhysicalProtect(stolen_address, page_count * TEXTURE_CACHE_PAGE_SIZE, PAGE_READWRITE);
-	XPhysicalProtect(guard_address, TEXTURE_CACHE_GUARD_SIZE, PAGE_READONLY);
-	XPhysicalProtect(end_address, TEXTURE_CACHE_GUARD_SIZE, PAGE_READONLY);
 	xbox_texture_cache_globals.stolen_memory = TRUE;
 
 	return stolen_address;
@@ -256,9 +244,17 @@ static boolean compare(
 void texture_cache_flush(
 	void)
 {
+	struct data_iterator iterator;
+	struct texture_datum *texture;
+
 	IDirect3DDevice8_KickPushBuffer(global_d3d_device);
 	IDirect3DDevice8_IsBusy(global_d3d_device);
-	lruv_flush(xbox_texture_cache_globals.cache);
+
+	data_iterator_new(&iterator, xbox_texture_cache_globals.textures);
+	while ((texture = (struct texture_datum *)data_iterator_next(&iterator)) != NULL)
+	{
+		texture_cache_bitmap_delete(texture->bitmap);
+	}
 
 	return;
 }
@@ -332,15 +328,6 @@ void *_texture_cache_bitmap_get_hardware_format(
 					}
 
 					hardware_format = &texture->hardware_format;
-				}
-				else
-				{
-					if (system_milliseconds() - sound_render_time() > 132)
-					{
-						sound_idle();
-					}
-
-					SwitchToThread();
 				}
 			} while (!hardware_format && block);
 		}
@@ -460,7 +447,7 @@ static boolean texture_cache_start_loading_bitmap(
 		texture->bitmap = bitmap;
 		texture_cache_initialize_hardware_format(bitmap, &texture->hardware_format);
 		texture->request_index = cache_file_read(bitmap->tag_index, bitmap->pixels_offset, bitmap->pixels_size, base_address,
-			&texture->available, block);
+			(boolean *)&texture->available, block);
 
 		return TRUE;
 	}
@@ -544,7 +531,6 @@ void texture_cache_debug_render(
 		struct data_iterator iterator;
 		struct texture_datum *texture;
 		short bitmap_count = 0;
-		long font_index;
 		short tab_stops[2];
 		long bitmap_index;
 
@@ -558,14 +544,9 @@ void texture_cache_debug_render(
 		}
 		qsort_4byte(bitmaps, bitmap_count, compare);
 
-		font_index = interface_get_tag_index(_interface_font_terminal);
 		tab_stops[0] = rasterizer_globals.frame_bounds.x0;
 		tab_stops[1] = rasterizer_globals.frame_bounds.x0 + 110;
 		draw_string_set_tab_stops(tab_stops, 2);
-		if (font_index != NONE)
-		{
-			draw_string_set_font(font_index);
-		}
 
 		for (bitmap_index = bitmap_count - 1; bitmap_index >= 0; bitmap_index--)
 		{

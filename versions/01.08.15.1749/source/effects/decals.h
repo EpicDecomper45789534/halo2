@@ -36,7 +36,7 @@ struct decal_datum
 	real_point3d position;
 	long creation_time;
 	char sequence_index;
-	char unused_was_frames_remaining;
+	char frames_remaining;
 	char sprite_index;
 	char bitmap_index;
 	real lifetime;

@@ -192,7 +192,7 @@ short sound_definition_next_permutation(struct sound_definition *definition, sho
 
 __inline long sound_samples_per_second(short sample_rate)
 {
-	match_assert("c:\\halo\\source\\sound\\sound_definitions.h", 309, sample_rate>=0 && sample_rate<NUMBER_OF_SOUND_SAMPLE_RATES);
+	match_assert("c:\\halo\\source\\sound\\sound_definitions.h", 307, sample_rate>=0 && sample_rate<NUMBER_OF_SOUND_SAMPLE_RATES);
 
 	return sound_sample_rate_samples_per_second[sample_rate];
 }

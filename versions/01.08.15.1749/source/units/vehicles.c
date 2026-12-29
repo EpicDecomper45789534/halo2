@@ -892,6 +892,8 @@ static void create_pelican_effect(
 			power = thruster_index < hover_count ? vehicle->vehicle.hover : vehicle->vehicle.thrust;
 			scale_vector3d(&direction, power * 6.0f + 2.0f, &vector);
 
+			global_current_collision_user = _collision_user_vehicles;
+
 			if (collision_test_vector(_collision_test_environment_flags, &thruster->matrix.position, &vector, vehicle_index, &collision))
 			{
 				char const *fake_marker_names[3];
@@ -912,6 +914,8 @@ static void create_pelican_effect(
 
 				effect_new_unattached_from_markers(vehicle_definition->vehicle.effect.index, NONE, NULL, NUMBEROF(fake_marker_names), fake_marker_names, fake_marker_points, fake_marker_forwards, 1.0f - collision.t, 1.0f - collision.t, NULL, NULL, TRUE);
 			}
+
+			global_current_collision_user = _collision_user_unknown;
 		}
 	}
 }

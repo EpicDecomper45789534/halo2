@@ -252,7 +252,7 @@ void _rasterizer_screen_effect(
 			match_vassert(THIS_FILE, 217, !parameters->convolution_mask, "blur effect cannot specify convolution mask");
 		}
 
-		rasterizer_set_vertex_shader_permutation(38, _rasterizer_vertex_type_dynamic_screen, 0);
+		rasterizer_set_vertex_shader_permutation(0, _rasterizer_vertex_type_dynamic_screen, 0);
 
 		for (pass = 0; pass < pass_count; pass++)
 		{
@@ -787,7 +787,7 @@ void _rasterizer_screen_flash(
 		SetRenderStateSmart(D3DRS_ZENABLE, FALSE);
 		SetRenderStateSmart(D3DRS_ZBIAS, 0);
 
-		rasterizer_set_vertex_shader_permutation(4, _rasterizer_vertex_type_dynamic_screen, 0);
+		rasterizer_set_vertex_shader_permutation(35, _rasterizer_vertex_type_dynamic_screen, 0);
 
 		{
 			short width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;

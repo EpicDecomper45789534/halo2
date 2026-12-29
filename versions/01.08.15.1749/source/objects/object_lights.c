@@ -46,10 +46,9 @@ OBJECT_LIGHTS.C
 
 enum
 {
-	MAXIMUM_LIGHTS_PER_MAP = 896,
-	MAXIMUM_LIGHTS_PER_SCENE = 128,
+	MAXIMUM_LIGHTS_PER_MAP = 768,
+	MAXIMUM_LIGHTS_PER_SCENE = 64,
 	MAXIMUM_LENS_FLARES_PER_SCENE = 8,
-	MAXIMUM_LIGHT_CLUSTERS = 512,
 	MAXIMUM_LIGHTS_PER_POINT = 2,
 	NUMBER_OF_LIGHTMAP_SAMPLE_RAYCASTS_SIDEWAYS = 4,
 	NUMBER_OF_STATIC_LIGHTING_SAMPLES = 4
@@ -62,14 +61,6 @@ enum
 	_point_light_connects_to_map_bit,
 	_point_light_connected_to_map_bit,
 	_point_light_attached_to_first_person_weapon_bit
-};
-
-/* lights_distant_lighting_at_point() */
-enum
-{
-	_distant_lighting_raycast_sideways_bit = 0,
-	_distant_lighting_block_on_textures_bit,
-	_distant_lighting_artificially_bright_bit
 };
 
 /* ---------- macros */
@@ -134,18 +125,9 @@ struct lights_globals_definition
 	short lens_flare_count;
 };
 
-struct lights_game_globals_definition
-{
-	boolean render_lights;
-	byte pad[3];
-};
-
 /* ---------- prototypes */
 
-static boolean should_render_lights(void);
-static short light_build_cluster_array(long light_index, short maximum_count, short *cluster_indices);
 static real light_attenuation(real radius, real distance);
-static void brighten_real_rgb_color(real_rgb_color *color, real fraction);
 static long cluster_get_first_light(long *state, short cluster_index);
 static long cluster_get_next_light(long *state);
 static void light_marker_begin(void);
@@ -154,18 +136,18 @@ static boolean light_mark(long light_index);
 static void light_marker_end(void);
 static void render_debug_light(long light_index);
 static void find_point_lights_for_object_in_cluster(long object_index, short cluster_index, real_point3d const *point, real radius, long *light_indices, real *light_brightness, real *light_attenuations, short *light_count, short maximum_count);
-static void build_distant_lights(long flags, real_vector3d const *surface_normal, real_rgb_color const *diffuse_color, real_vector3d const *radiosity_normal, real radiosity_accuracy, real_rgb_color const *lightmap_color, struct render_lighting *lighting);
-static void light_compute_bounding_sphere(long light_index, boolean maximum, real_point3d *position, real *radius, boolean specular, boolean lens_flare);
+static void build_distant_lights(real_vector3d const *surface_normal, real_rgb_color const *diffuse_color, real_vector3d const *radiosity_normal, real radiosity_accuracy, real_rgb_color const *lightmap_color, struct render_lighting *lighting);
+static void light_compute_bounding_sphere(long light_index, boolean maximum, real_point3d *position, boolean specular, boolean lens_flare, real *radius);
 static void light_get_bounding_sphere(long light_index, real_point3d *position, real *radius);
 
 /* ---------- globals */
 
 real object_light_ambient_base = 0.03f;
-real object_light_ambient_scale = 0.4f;
+real object_light_ambient_scale = 0.2f;
 real object_light_secondary_scale = 1.0f;
 boolean object_light_interpolate = TRUE;
 
-struct lights_game_globals_definition *lights_game_globals = NULL;
+boolean render_lights = TRUE;
 
 boolean debug_lights;
 boolean debug_object_lights;
@@ -180,7 +162,7 @@ static struct render_lighting const default_object_lighting =
 	0,
 	{
 		{ { 1.0f, 1.0f, 1.0f }, { -0.577f, -0.577f, -0.577f } },
-		{ { 0.4f, 0.4f, 0.5f }, { 0.0f, 0.0f, 1.0f } }
+		{ { 0.4f, 0.4f, 0.5f }, { 1.0f, 0.0f, 0.0f } }
 	},
 	0,
 	0,
@@ -244,27 +226,10 @@ __inline void sample_diffuse_texture(
 	pixel32_to_real_rgb_color(bitmap_2d_get_pixel(bitmap, &diffuse_uv, 0.3f), diffuse_sample);
 }
 
-static boolean should_render_lights(
-	void)
-{
-	if (lights_game_globals->render_lights)
-	{
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
 void lights_initialize(
 	void)
 {
 	light_data = game_state_data_new("lights", MAXIMUM_LIGHTS_PER_MAP, sizeof(struct point_light));
-	lights_game_globals = (struct lights_game_globals_definition *)game_state_malloc("lights globals", NULL, sizeof(struct lights_game_globals_definition));
-
-	match_assert(THIS_FILE, 194, light_data);
-	match_assert(THIS_FILE, 195, lights_game_globals);
-
-	lights_game_globals->render_lights = TRUE;
 
 	if (light_data)
 	{
@@ -286,7 +251,6 @@ void lights_initialize_for_new_map(
 	void)
 {
 	data_make_valid(light_data);
-	lights_game_globals->render_lights = TRUE;
 	cluster_partition_make_valid(&light_cluster_partition);
 }
 
@@ -297,14 +261,6 @@ void lights_dispose_from_old_map(
 	cluster_partition_make_invalid(&light_cluster_partition);
 }
 
-boolean lights_enable(
-	boolean enable)
-{
-	lights_game_globals->render_lights = enable;
-
-	return enable;
-}
-
 void light_delete(
 	long light_index)
 {
@@ -312,26 +268,6 @@ void light_delete(
 
 	cluster_partition_disconnect(&light_cluster_partition, light_index, &light->first_cluster_reference_index);
 	datum_delete(light_data, light_index);
-}
-
-static short light_build_cluster_array(
-	long light_index,
-	short maximum_count,
-	short *cluster_indices)
-{
-	struct point_light *light = DATUM_GET(light_data, light_index, struct point_light);
-	long reference_index;
-	short count = 0;
-	short cluster_index;
-
-	for (cluster_index = (short)cluster_partition_get_first_cluster(&light_cluster_partition, &reference_index, light->first_cluster_reference_index);
-		count < maximum_count && cluster_index != NONE;
-		cluster_index = (short)cluster_partition_get_next_cluster(&light_cluster_partition, &reference_index))
-	{
-		cluster_indices[count++] = cluster_index;
-	}
-
-	return count;
 }
 
 real object_get_self_illumination(
@@ -403,7 +339,7 @@ void light_particle(
 				struct structure_surface *surface = NULL;
 
 				if (lightmap_bitmap &&
-					((block && texture_cache_bitmap_load(lightmap_bitmap)) || _texture_cache_bitmap_get_hardware_format(lightmap_bitmap, FALSE, FALSE)))
+					((block && _texture_cache_bitmap_get_hardware_format(lightmap_bitmap, TRUE, TRUE)) || _texture_cache_bitmap_get_hardware_format(lightmap_bitmap, FALSE, FALSE)))
 				{
 					surface = TAG_BLOCK_GET_ELEMENT(&structure->surfaces, surface_index, struct structure_surface);
 					sample_lightmap(material, lightmap_bitmap, surface, s, t, light_color);
@@ -413,7 +349,7 @@ void light_particle(
 				}
 
 				if (diffuse_bitmap &&
-					((block && texture_cache_bitmap_load(diffuse_bitmap)) || _texture_cache_bitmap_get_hardware_format(diffuse_bitmap, FALSE, FALSE)))
+					((block && _texture_cache_bitmap_get_hardware_format(diffuse_bitmap, TRUE, TRUE)) || _texture_cache_bitmap_get_hardware_format(diffuse_bitmap, FALSE, FALSE)))
 				{
 					if (!surface)
 					{
@@ -463,27 +399,6 @@ static real light_attenuation(
 	return 1.0f - (distance * distance) / (radius * radius);
 }
 
-static void brighten_real_rgb_color(
-	real_rgb_color *color,
-	real fraction)
-{
-	real maximum_component = MAX(color->red, MAX(color->green, color->blue));
-	real color_scale = 1.0f + fraction;
-
-	if (maximum_component * color_scale > 1.0f)
-	{
-		color_scale = 1.0f / maximum_component;
-	}
-	else if (maximum_component * color_scale < fraction)
-	{
-		color_scale = fraction / maximum_component;
-	}
-
-	color->red *= color_scale;
-	color->green *= color_scale;
-	color->blue *= color_scale;
-}
-
 static long cluster_get_first_light(
 	long *state,
 	short cluster_index)
@@ -510,8 +425,6 @@ static boolean light_unmarked(
 {
 	struct point_light *light = DATUM_GET(light_data, light_index, struct point_light);
 
-	match_assert(THIS_FILE, 1647, lights_globals.marker_initialized);
-
 	if (light->marker != lights_globals.marker)
 	{
 		return TRUE;
@@ -524,7 +437,6 @@ static boolean light_mark(
 	long light_index)
 {
 	struct point_light *light = DATUM_GET(light_data, light_index, struct point_light);
-	match_assert(THIS_FILE, 1663, lights_globals.marker_initialized);
 
 	if (light->marker != lights_globals.marker)
 	{
@@ -553,7 +465,6 @@ static void render_debug_light(
 		real radius = definition->geometry.radius_modifier_upper_bound * definition->geometry.radius;
 		real_argb_color color = *global_real_argb_orange;
 
-		render_debug_sphere(TRUE, &light->position, definition->geometry.lens_flare_radius, global_real_argb_white);
 		render_debug_sphere(TRUE, &light->position, light->radius, &color);
 
 		color.red *= 0.8f;
@@ -616,8 +527,6 @@ static void find_point_lights_for_object_in_cluster(
 	long light_index;
 	long state;
 
-	match_assert(THIS_FILE, 1348, lights_globals.marker_initialized);
-
 	for (light_index = cluster_get_first_light(&state, cluster_index); light_index != NONE; light_index = cluster_get_next_light(&state))
 	{
 		if (light_unmarked(light_index))
@@ -625,13 +534,13 @@ static void find_point_lights_for_object_in_cluster(
 			struct point_light *light = DATUM_GET(light_data, light_index, struct point_light);
 
 			if (light->rasterizer_light_index != NONE &&
-				(light->object_index != object_index || !TEST_FLAG(light_definition_get(light->definition_index)->flags, _light_ignore_parent_object_bit)))
+				(light->object_index != object_index || !TEST_FLAG(light->flags, _light_ignore_parent_object_bit)))
 			{
 				real distance = distance3d(&light->position, point);
 
 				if (distance < radius + light->radius)
 				{
-					real attenuation = light_attenuation(light->radius, distance);
+					real attenuation = light_attenuation(light->radius, MAX(distance - radius, 0.0f));
 					real brightness = real_rgb_color_brightness(&light->color) * attenuation;
 					short slot;
 
@@ -674,7 +583,6 @@ static void find_point_lights_for_object_in_cluster(
 }
 
 static void build_distant_lights(
-	long flags,
 	real_vector3d const *surface_normal,
 	real_rgb_color const *diffuse_color,
 	real_vector3d const *radiosity_normal,
@@ -684,9 +592,8 @@ static void build_distant_lights(
 {
 	real brightness = real_rgb_color_brightness(lightmap_color);
 
-	lighting->ambient_color.red = object_light_ambient_scale * lightmap_color->red + object_light_ambient_base;
-	lighting->ambient_color.green = object_light_ambient_scale * lightmap_color->green + object_light_ambient_base;
-	lighting->ambient_color.blue = object_light_ambient_scale * lightmap_color->blue + object_light_ambient_base;
+	lighting->ambient_color.red = lighting->ambient_color.green = lighting->ambient_color.blue =
+		object_light_ambient_scale * brightness + object_light_ambient_base;
 
 	lighting->distant_light_count = 2;
 
@@ -698,7 +605,7 @@ static void build_distant_lights(
 	lighting->distant_lights[1].color.blue = object_light_secondary_scale * diffuse_color->blue * brightness;
 	lighting->distant_lights[1].direction = *surface_normal;
 
-	lighting->reflection_tint_color.alpha = PIN(brightness * 1.5f + 0.25f, 0.0f, 1.0f);
+	lighting->reflection_tint_color.alpha = PIN(real_rgb_color_brightness(lightmap_color) * 1.5f + 0.25f, 0.0f, 1.0f);
 	lighting->reflection_tint_color.red = PIN(diffuse_color->red * 3.0f + 0.5f, 0.0f, 1.0f);
 	lighting->reflection_tint_color.green = PIN(diffuse_color->green * 3.0f + 0.5f, 0.0f, 1.0f);
 	lighting->reflection_tint_color.blue = PIN(diffuse_color->blue * 3.0f + 0.5f, 0.0f, 1.0f);
@@ -735,30 +642,21 @@ static void build_distant_lights(
 		lighting->shadow_color.green = PIN(1.0f - lighting->distant_lights[0].color.green * 1.3f + ambient, object_light_ambient_base, 1.0f);
 		lighting->shadow_color.blue = PIN(1.0f - lighting->distant_lights[0].color.blue * 1.3f + ambient, object_light_ambient_base, 1.0f);
 	}
-
-	if (TEST_FLAG(flags, _distant_lighting_artificially_bright_bit))
-	{
-		brighten_real_rgb_color(&lighting->ambient_color, 0.2f);
-		brighten_real_rgb_color(&lighting->distant_lights[0].color, 0.3f);
-		brighten_real_rgb_color(&lighting->distant_lights[1].color, 0.2f);
-		brighten_real_rgb_color(&lighting->reflection_tint_color.rgb, 0.5f);
-		lighting->reflection_tint_color.alpha = 1.0f;
-	}
 }
 
 static void light_compute_bounding_sphere(
 	long light_index,
 	boolean maximum,
 	real_point3d *position,
-	real *radius,
 	boolean specular,
-	boolean lens_flare)
+	boolean lens_flare,
+	real *radius)
 {
 	struct point_light *light = DATUM_GET(light_data, light_index, struct point_light);
 	struct light_definition *definition = light_definition_get(light->definition_index);
 	real distance = maximum ? definition->geometry.radius_modifier_upper_bound * definition->geometry.radius : light->radius;
 
-	if (!TEST_FLAG(definition->flags, _light_no_specular_bit) && (specular || maximum))
+	if (specular || (maximum && !TEST_FLAG(definition->flags, _light_no_specular_bit)))
 	{
 		distance *= definition->geometry.specular_radius_multiplier;
 	}
@@ -795,20 +693,19 @@ static void light_get_bounding_sphere(
 	real_point3d *position,
 	real *radius)
 {
-				light_compute_bounding_sphere(light_index, TRUE, position, radius, TRUE, TRUE);
+				light_compute_bounding_sphere(light_index, TRUE, position, TRUE, TRUE, radius);
 }
 
 void lights_render_diffuse(
 	void)
 {
-	short cluster_indices[MAXIMUM_LIGHT_CLUSTERS];
 	real_point3d point;
 	real radius;
 	short scene_light_index;
 
 	rasterizer_environment_diffuse_lights_begin();
 
-	if (should_render_lights())
+	if (render_lights)
 	{
 		for (scene_light_index = 0; scene_light_index < lights_globals.light_count; scene_light_index++)
 		{
@@ -818,16 +715,8 @@ void lights_render_diffuse(
 			{
 				boolean first_person = TEST_FLAG(light->flags, _point_light_attached_to_first_person_weapon_bit) &&
 					TEST_FLAG(light_definition_get(light->definition_index)->flags, _light_no_first_person_shadow_bit);
-				short cluster_count = 0;
-
-				if (!first_person)
-				{
-					cluster_count = light_build_cluster_array(lights_globals.light_indices[scene_light_index], MAXIMUM_LIGHT_CLUSTERS, cluster_indices);
-				}
-
-				light_compute_bounding_sphere(lights_globals.light_indices[scene_light_index], FALSE, &point, &radius, FALSE, FALSE);
-				structure_render_diffuse_light((struct rasterizer_light_submit_parameters const *)light->rasterizer_light_index, &point, radius,
-					cluster_count, first_person ? NULL : cluster_indices);
+				light_compute_bounding_sphere(lights_globals.light_indices[scene_light_index], FALSE, &point, FALSE, FALSE, &radius);
+				structure_render_diffuse_light((struct rasterizer_light_submit_parameters const *)light->rasterizer_light_index, &point, radius, first_person);
 			}
 		}
 	}
@@ -838,14 +727,13 @@ void lights_render_diffuse(
 void lights_render_specular(
 	void)
 {
-	short cluster_indices[MAXIMUM_LIGHT_CLUSTERS];
 	real_point3d point;
 	real radius;
 	short scene_light_index;
 
 	rasterizer_environment_specular_lights_begin();
 
-	if (should_render_lights())
+	if (render_lights)
 	{
 		for (scene_light_index = 0; scene_light_index < lights_globals.light_count; scene_light_index++)
 		{
@@ -856,16 +744,8 @@ void lights_render_specular(
 			{
 				boolean first_person = TEST_FLAG(light->flags, _point_light_attached_to_first_person_weapon_bit) &&
 					TEST_FLAG(light_definition_get(light->definition_index)->flags, _light_no_first_person_shadow_bit);
-				short cluster_count = 0;
-
-				if (!first_person)
-				{
-					cluster_count = light_build_cluster_array(lights_globals.light_indices[scene_light_index], MAXIMUM_LIGHT_CLUSTERS, cluster_indices);
-				}
-
-				light_compute_bounding_sphere(lights_globals.light_indices[scene_light_index], FALSE, &point, &radius, TRUE, FALSE);
-				structure_render_specular_light((struct rasterizer_light_submit_parameters const *)light->rasterizer_light_index, &point, radius,
-					cluster_count, first_person ? NULL : cluster_indices);
+				light_compute_bounding_sphere(lights_globals.light_indices[scene_light_index], FALSE, &point, TRUE, FALSE, &radius);
+				structure_render_specular_light((struct rasterizer_light_submit_parameters const *)light->rasterizer_light_index, &point, radius, first_person);
 			}
 		}
 	}
@@ -918,9 +798,7 @@ void lights_illumination_at_point(
 		short light_count = 0;
 		short light_number;
 
-		light_marker_begin();
 		find_point_lights_for_object_in_cluster(NONE, location->cluster_index, point, 0.0f, light_indices, light_brightness, light_attenuations, &light_count, MAXIMUM_LIGHTS_PER_POINT);
-		light_marker_end();
 
 		for (light_number = 0; light_number < light_count; light_number++)
 		{
@@ -970,9 +848,10 @@ void lights_prepare_for_object_dynamic(
 }
 
 boolean lights_distant_lighting_at_point(
-	long flags,
 	real_point3d const *position,
-	struct render_lighting *lighting)
+	struct render_lighting *lighting,
+	boolean block_on_textures,
+	boolean raycast_sideways)
 {
 	boolean success = FALSE;
 	struct structure_bsp *structure = global_structure_bsp_get();
@@ -990,7 +869,7 @@ boolean lights_distant_lighting_at_point(
 		*lighting = default_object_lighting;
 	}
 
-	if (TEST_FLAG(flags, _distant_lighting_raycast_sideways_bit))
+	if (raycast_sideways)
 	{
 		sample_vectors = lightmap_sample_raycast_sideways;
 		vector_count = NUMBER_OF_LIGHTMAP_SAMPLE_RAYCASTS_SIDEWAYS;
@@ -1031,8 +910,8 @@ boolean lights_distant_lighting_at_point(
 						(short)(material->permutation_index % bitmap_group_get(environment->environment.diffuse.base_map.index)->bitmaps.count));
 
 					if (lightmap_bitmap && diffuse_bitmap &&
-						texture_cache_bitmap_load(lightmap_bitmap) &&
-						texture_cache_bitmap_load(diffuse_bitmap))
+						_texture_cache_bitmap_get_hardware_format(lightmap_bitmap, TRUE, TRUE) &&
+						_texture_cache_bitmap_get_hardware_format(diffuse_bitmap, TRUE, TRUE))
 					{
 						real_rgb_color diffuse_color;
 						real_rgb_color lightmap_color;
@@ -1073,7 +952,7 @@ boolean lights_distant_lighting_at_point(
 						}
 #endif
 
-						build_distant_lights(flags, &surface_normal, &diffuse_color, &radiosity_normal, radiosity_accuracy, &lightmap_color, lighting);
+						build_distant_lights(&surface_normal, &diffuse_color, &radiosity_normal, radiosity_accuracy, &lightmap_color, lighting);
 						success = TRUE;
 					}
 				}
@@ -1113,24 +992,23 @@ void light_reconnect_to_map(
 
 	if (TEST_FLAG(light->flags, _point_light_connects_to_map_bit))
 	{
-		real_point3d center;
-		real radius;
+		real radius = definition->geometry.radius_modifier_upper_bound * definition->geometry.radius;
 		struct location location;
-
-		light_compute_bounding_sphere(light_index, TRUE, &center, &radius, TRUE, TRUE);
 
 		match_assert(THIS_FILE, 1194, !TEST_FLAG(light->flags, _point_light_connected_to_map_bit));
 
-		if (light->object_index != NONE && object_try_and_get(light->object_index))
+		scenario_location_from_point(&location, &light->position);
+		if (location.cluster_index == NONE && light->object_index != NONE && object_try_and_get(light->object_index))
 		{
 			object_get_location(light->object_index, &location);
 		}
-		else
+
+		if (!TEST_FLAG(definition->flags, _light_no_specular_bit))
 		{
-			scenario_location_from_point(&location, &center);
+			radius *= definition->geometry.specular_radius_multiplier;
 		}
 
-		cluster_partition_reconnect(&light_cluster_partition, light_index, &light->first_cluster_reference_index, &center, radius, &location);
+		cluster_partition_reconnect(&light_cluster_partition, light_index, &light->first_cluster_reference_index, &light->position, radius, &location);
 		SET_FLAG(light->flags, _point_light_connected_to_map_bit, TRUE);
 	}
 }
@@ -1323,8 +1201,7 @@ void lights_preprocess_scene(
 				{
 					struct unit_datum *unit = unit_get(unit_index);
 
-					if (unit->unit.active_camouflage > 0.0f &&
-						!TEST_FLAG(light_definition_get(light->definition_index)->flags, _light_dont_fade_active_camouflage_bit))
+					if (unit->unit.active_camouflage > 0.0f)
 					{
 						fade = 1.0f - unit->unit.active_camouflage;
 						light->color.red *= fade;
@@ -1458,21 +1335,11 @@ void lights_prepare_for_object_static(
 	struct render_lighting *lighting)
 {
 	struct object_datum *object = object_get(object_index);
-	long flags = 0;
 	boolean success;
 
 	match_assert(THIS_FILE, 896, lighting);
 
-	if (TEST_FLAG(object->object.flags, 15))
-	{
-		flags = FLAG(_distant_lighting_raycast_sideways_bit);
-	}
-	if (TEST_FLAG(object_definition_get(object->definition_index)->object.flags, 2))
-	{
-		flags |= FLAG(_distant_lighting_artificially_bright_bit);
-	}
-
-	success = lights_distant_lighting_at_point(flags, &object->object.bounding_sphere_center, lighting);
+	success = lights_distant_lighting_at_point(&object->object.bounding_sphere_center, lighting, FALSE, TEST_FLAG(object->object.flags, 15));
 
 	if (!TEST_FLAG(object->object.flags, 14))
 	{
@@ -1499,7 +1366,7 @@ void lights_prepare_for_object_static(
 			sample_point.y = (TEST_FLAG(sample_index, 1) ? _one_over_root2 : -_one_over_root2) * object->object.bounding_sphere_radius + object->object.bounding_sphere_center.y;
 			sample_point.z = object->object.bounding_sphere_center.z;
 
-			if (lights_distant_lighting_at_point(flags, &sample_point, &sample))
+			if (lights_distant_lighting_at_point(&sample_point, &sample, TRUE, TEST_FLAG(object->object.flags, 15)))
 			{
 				sample_count++;
 

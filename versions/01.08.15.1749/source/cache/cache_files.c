@@ -25,12 +25,14 @@ CACHE_FILES.C
 #define THIS_FILE "c:\\halo\\SOURCE\\cache\\cache_files.c"
 
 #define BUILD_NUMBER "01.08.15.1749"
+#define CACHE_FILE_TAGS_HEADER_SIGNATURE k_cache_file_tags_header_signature
 #define STRUCTURE_BSP_TAG 'sbsp'
 #define TAG_CACHE_BASE_ADDRESS ((void *)0x803af000)
 
 /* ---------- prototypes */
 
 static struct cache_file_tag_instance *cache_file_tag_instance_get(long tag_index);
+static void cache_file_read_blocking(long offset, long size, void *address);
 
 /* ---------- globals */
 
@@ -41,6 +43,23 @@ static struct
 	struct cache_file_tags_header *tags_header;
 	struct cache_file_structure_bsp_header *structure_bsp_header;
 } cache_file_globals;
+
+/* ---------- private code */
+
+__inline static void cache_file_read_blocking(
+	long offset,
+	long size,
+	void *address)
+{
+	boolean volatile done;
+
+	cache_file_read(NONE, offset, size, address, (boolean *)&done, TRUE);
+	while (!done)
+	{
+	}
+
+	return;
+}
 
 /* ---------- public code */
 
@@ -101,9 +120,7 @@ long tag_loaded(
 
 		for (index = 0; index < cache_file_globals.tags_header->tag_count; index++)
 		{
-			struct cache_file_tag_instance *instance = &global_tag_instances[index];
-
-			if (group_tag == instance->group_tag && !_stricmp(name, instance->name))
+			if (group_tag == global_tag_instances[index].group_tag && !_stricmp(name, global_tag_instances[index].name))
 			{
 				tag_index = global_tag_instances[index].tag_index;
 				break;
@@ -330,23 +347,13 @@ long scenario_tags_load(
 
 		if (cache_file_header_verify(&cache_file_globals.header, scenario_name, TRUE))
 		{
-			boolean done;
-
 #ifdef DEBUG
 			csmemset(address, 0xcd, k_tag_cache_size);
 #endif
-			cache_file_read(NONE, cache_file_globals.header.tags_offset, cache_file_globals.header.tags_size, address, &done, TRUE);
-			while (!done)
-			{
-				SwitchToThread();
-			}
+			cache_file_read_blocking(cache_file_globals.header.tags_offset, cache_file_globals.header.tags_size, address);
 
 			cache_file_globals.tags_header = (struct cache_file_tags_header *)address;
-			match_vassert(THIS_FILE, 67, cache_file_globals.tags_header->signature == k_cache_file_tags_header_signature,
-				csprintf(temporary, "signature is '%c%c%c%c', should be '%c%c%c%c'",
-					((char const *)&cache_file_globals.tags_header->signature)[3], ((char const *)&cache_file_globals.tags_header->signature)[2],
-					((char const *)&cache_file_globals.tags_header->signature)[1], ((char const *)&cache_file_globals.tags_header->signature)[0],
-					't', 'a', 'g', 's'));
+			match_assert(THIS_FILE, 79, cache_file_globals.tags_header->signature==CACHE_FILE_TAGS_HEADER_SIGNATURE);
 			global_tag_instances = cache_file_globals.tags_header->tag_instances;
 			tags_header_register_vertex_and_index_buffers(cache_file_globals.tags_header);
 			cache_file_globals.tags_loaded = TRUE;
@@ -364,23 +371,11 @@ boolean scenario_structure_bsp_load(
 #ifdef DEBUG
 	byte *address = (byte *)physical_memory_get_tag_cache_base_address();
 #endif
-	boolean done;
 
 #ifdef DEBUG
 	csmemset(address + cache_file_globals.header.tags_size, 0xcd, k_tag_cache_size - cache_file_globals.header.tags_size);
 #endif
-	cache_file_read(NONE, reference->offset, reference->size, reference->address, &done, TRUE);
-	while (!done)
-	{
-		unsigned long render_time;
-
-		SwitchToThread();
-		render_time = sound_render_time();
-		if (system_milliseconds() - render_time > 33)
-		{
-			sound_idle();
-		}
-	}
+	cache_file_read_blocking(reference->offset, reference->size, reference->address);
 
 	cache_file_globals.structure_bsp_header = (struct cache_file_structure_bsp_header *)reference->address;
 	match_assert(THIS_FILE, 143, cache_file_globals.structure_bsp_header->signature==CACHE_FILE_STRUCTURE_BSP_HEADER_SIGNATURE);

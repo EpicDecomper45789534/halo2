@@ -592,7 +592,6 @@ static void render_dynamic_quad(struct model_vertex_uncompressed *vertices, long
 	long triangle_buffer_index;
 	long vertex_buffer_index;
 
-	rasterizer_globals.current_lock_operation = 9;
 	triangle_buffer_index = rasterizer_dynamic_triangles_new(2);
 	vertex_buffer_index = rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_model_compressed, 4);
 
@@ -675,7 +674,6 @@ static void render_dynamic_quad(struct model_vertex_uncompressed *vertices, long
 		rasterizer_dynamic_vertices_delete(vertex_buffer_index);
 	}
 
-	rasterizer_globals.current_lock_operation = 0;
 }
 
 static unsigned short *king_get_score_string(long player_index, unsigned short *buffer)

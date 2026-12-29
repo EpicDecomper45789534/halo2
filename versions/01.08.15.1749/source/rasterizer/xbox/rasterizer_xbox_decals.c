@@ -305,7 +305,7 @@ void _rasterizer_decals_begin(
 			}
 		}
 
-		rasterizer_set_vertex_shader_permutation(1, _rasterizer_vertex_type_decal, 0);
+		rasterizer_set_vertex_shader_permutation(2, _rasterizer_vertex_type_decal, 0);
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);

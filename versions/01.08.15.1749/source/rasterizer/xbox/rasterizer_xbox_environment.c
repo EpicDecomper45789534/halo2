@@ -102,9 +102,9 @@ void _rasterizer_environment_lightmap_begin(
 			local_lightmap_missing= TRUE;
 		}
 
-		if (rasterizer_globals.lightmap_mode>0)
+		if (rasterizer_debug_options.lightmap_mode>0)
 		{
-			if (rasterizer_globals.lightmap_mode==2)
+			if (rasterizer_debug_options.lightmap_mode==2)
 			{
 				local_lightmap_ambient_color.red= local_lightmap_ambient_color.green= local_lightmap_ambient_color.blue= rasterizer_debug_options.lightmap_ambient;
 			}
@@ -249,7 +249,7 @@ void _rasterizer_environment_lightmap_draw(
 				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZWRITEENABLE, TRUE);
 				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
 
-				rasterizer_set_vertex_shader_permutation(37, vertex_buffer->type, vector_modes[mode].vertex_shader_permutation_index);
+				rasterizer_set_vertex_shader_permutation(27, vertex_buffer->type, vector_modes[mode].vertex_shader_permutation_index);
 
 				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 				pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(use_vector_map ? PS_TEXTUREMODES_PROJECT2D : PS_TEXTUREMODES_CUBEMAP,
@@ -308,7 +308,7 @@ void _rasterizer_environment_lightmap_draw(
 		match_assert(THIS_FILE, 347, vertex_buffer);
 		shader_environment= (struct shader_environment const *)shader_get_and_verify_type(shader, _shader_type_environment);
 
-		rasterizer_set_vertex_shader_permutation(16, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
+		rasterizer_set_vertex_shader_permutation(11, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
 
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE,
 			TEST_FLAG(shader_environment->environment.flags, _shader_environment_alpha_tested_bit) && rasterizer_debug_options.environment_alpha_testing_enabled);
@@ -441,7 +441,7 @@ void _rasterizer_environment_lightmap_draw(
 
 		pixel_shader.definition.PSFinalCombinerConstant0= real_rgb_color_to_pixel32(&shader_environment->environment.diffuse.material_color);
 
-		switch (rasterizer_globals.lightmap_mode)
+		switch (rasterizer_debug_options.lightmap_mode)
 		{
 		case 1:
 			{
@@ -685,7 +685,7 @@ void _rasterizer_environment_diffuse_light_draw(
 		shader_environment= (struct shader_environment const *)shader_get_and_verify_type(shader, _shader_type_environment);
 		match_assert(THIS_FILE, 830, vertex_buffer);
 
-		rasterizer_set_vertex_shader_permutation(49, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
+		rasterizer_set_vertex_shader_permutation(6, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
 		rasterizer_set_texture(0, 0, 3,
 			TEST_FLAG(shader_environment->environment.flags, _shader_environment_bump_map_is_specular_mask_bit) ? NONE : shader_environment->environment.diffuse.bump_map.index,
 			shader_permutation_index);
@@ -793,7 +793,7 @@ void _rasterizer_environment_diffuse_texture_draw(
 		shader_environment= (struct shader_environment const *)shader_get_and_verify_type(shader, _shader_type_environment);
 		match_assert(THIS_FILE, 994, vertex_buffer);
 
-		rasterizer_set_vertex_shader_permutation(40, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
+		rasterizer_set_vertex_shader_permutation(33, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
 
 		base_map_size= *rasterizer_set_texture(0, 0, 1, shader_environment->environment.diffuse.base_map.index, shader_permutation_index);
 		IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
@@ -1239,7 +1239,7 @@ void _rasterizer_environment_specular_light_draw(
 		{
 			match_assert(THIS_FILE, 1644, vertex_buffer);
 
-			rasterizer_set_vertex_shader_permutation(21, vertex_buffer->type, local_specular_light_permutation);
+			rasterizer_set_vertex_shader_permutation(22, vertex_buffer->type, local_specular_light_permutation);
 			rasterizer_set_texture(0, 0, 3, shader_environment->environment.diffuse.bump_map.index, shader_permutation_index);
 			IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
 			IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
@@ -1338,7 +1338,7 @@ void _rasterizer_environment_specular_lightmaps_begin(
 
 	rasterizer_profile_begin(12);
 
-	if (!rasterizer_debug_options.drawing_mode && rasterizer_debug_options.draw_environment_specular_lightmaps && !rasterizer_globals.lightmap_mode)
+	if (!rasterizer_debug_options.drawing_mode && rasterizer_debug_options.draw_environment_specular_lightmaps && !rasterizer_debug_options.lightmap_mode)
 	{
 		rasterizer_set_texture_direct(2, global_rasterizer_data->vector_normalization.index, 0);
 		IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
@@ -1438,7 +1438,7 @@ void _rasterizer_environment_specular_lightmap_draw(
 	match_assert(THIS_FILE, 1914, global_d3d_device);
 
 	if (!rasterizer_debug_options.drawing_mode && rasterizer_debug_options.draw_environment_specular_lightmaps &&
-		!rasterizer_globals.lightmap_mode && !local_lightmap_missing)
+		!rasterizer_debug_options.lightmap_mode && !local_lightmap_missing)
 	{
 		struct shader_environment const *shader_environment;
 
@@ -1448,7 +1448,7 @@ void _rasterizer_environment_specular_lightmap_draw(
 		if (shader_environment->environment.specular.brightness>0.0f &&
 			TEST_FLAG(shader_environment->environment.specular.flags, _shader_environment_specular_lightmap_bit))
 		{
-			rasterizer_set_vertex_shader_permutation(21, vertex_buffer->type, 2);
+			rasterizer_set_vertex_shader_permutation(22, vertex_buffer->type, 2);
 			rasterizer_set_texture(0, 0, 3, shader_environment->environment.diffuse.bump_map.index, shader_permutation_index);
 			IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
 			IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
@@ -1548,7 +1548,7 @@ void _rasterizer_environment_reflection_lightmap_masks_begin(
 	rasterizer_profile_begin(13);
 
 	if (!rasterizer_debug_options.drawing_mode && rasterizer_debug_options.draw_environment_reflection_lightmap_masks &&
-		rasterizer_debug_options.draw_environment_reflections && !rasterizer_globals.lightmap_mode)
+		rasterizer_debug_options.draw_environment_reflections && !rasterizer_debug_options.lightmap_mode)
 	{
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
@@ -1582,7 +1582,7 @@ void _rasterizer_environment_reflection_lightmap_mask_begin(
 	match_assert(THIS_FILE, 2119, global_d3d_device);
 
 	if (!rasterizer_debug_options.drawing_mode && rasterizer_debug_options.draw_environment_reflection_lightmap_masks &&
-		rasterizer_debug_options.draw_environment_reflections && !rasterizer_globals.lightmap_mode)
+		rasterizer_debug_options.draw_environment_reflections && !rasterizer_debug_options.lightmap_mode)
 	{
 		if (lightmap)
 		{
@@ -1612,7 +1612,7 @@ void _rasterizer_environment_reflection_lightmap_mask_draw(
 	match_assert(THIS_FILE, 2162, global_d3d_device);
 
 	if (!rasterizer_debug_options.drawing_mode && rasterizer_debug_options.draw_environment_reflection_lightmap_masks &&
-		rasterizer_debug_options.draw_environment_reflections && !rasterizer_globals.lightmap_mode && !local_lightmap_missing)
+		rasterizer_debug_options.draw_environment_reflections && !rasterizer_debug_options.lightmap_mode && !local_lightmap_missing)
 	{
 		struct shader_environment const *shader_environment;
 
@@ -1623,7 +1623,7 @@ void _rasterizer_environment_reflection_lightmap_mask_draw(
 			shader_environment->environment.reflection.view_parallel_brightness>0.0f) &&
 			shader_environment->environment.reflection.lightmap_brightness_scale<1.0f)
 		{
-			rasterizer_set_vertex_shader_permutation(58, vertex_buffer->type, 0);
+			rasterizer_set_vertex_shader_permutation(17, vertex_buffer->type, 0);
 
 			{
 				real_vector4d vsh_constants[3];
@@ -1737,7 +1737,7 @@ void _rasterizer_environment_reflection_mirror_draw(
 			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZFUNC, D3DCMP_EQUAL);
 			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZWRITEENABLE, FALSE);
 			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
-			rasterizer_set_vertex_shader_permutation(51, vertex_buffer->type, 0);
+			rasterizer_set_vertex_shader_permutation(18, vertex_buffer->type, 0);
 
 			{
 				real_vector4d vsh_constants[3];
@@ -1897,7 +1897,7 @@ void _rasterizer_environment_reflection_draw(
 			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZFUNC, D3DCMP_EQUAL);
 			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZWRITEENABLE, FALSE);
 			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
-			rasterizer_set_vertex_shader_permutation(42, vertex_buffer->type, reflection_type);
+			rasterizer_set_vertex_shader_permutation(15, vertex_buffer->type, reflection_type);
 
 			{
 				real_vector4d vsh_constants[3];
@@ -1975,7 +1975,7 @@ void _rasterizer_environment_reflection_draw(
 				TEST_FLAG(shader_environment->environment.flags, _shader_environment_bump_map_is_specular_mask_bit) ? PS_REGISTER_T0 : PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			rasterizer_set_pixel_shader(&pixel_shader);
 			rasterizer_draw_dynamic_triangles_static_vertices2(dynamic_triangle_buffer_index, first_triangle_index, triangle_count, vertex_buffer,
-				vertex_buffer + (rasterizer_globals.lightmap_mode && reflection_type==2));
+				vertex_buffer + (rasterizer_debug_options.lightmap_mode && reflection_type==2));
 
 			if (rasterizer_debug_options.statistics_mode==2)
 			{
@@ -2071,11 +2071,7 @@ void _rasterizer_environment_transparent_geometry_submit(
 			group->z_sort= -dot_product3d(&global_window_parameters.camera.forward, &vector);
 			group->centroid= *centroid;
 			group->plane= plane ? *plane : zero_plane;
-			group->prev_group_presorted_index= NONE;
-			group->next_group_presorted_index= NONE;
 			group->model_base_map_scale.i= group->model_base_map_scale.j= 1.0f;
-			group->active_camouflage_transparent_source_object_index= 0;
-			group->cortana_hack= FALSE;
 			group->node_matrices= NULL;
 			group->node_matrix_count= 0;
 			group->lighting= (struct render_lighting const *)rasterizer_memory_alloc_const(render_lighting, sizeof(struct render_lighting));
@@ -2092,13 +2088,12 @@ void _rasterizer_environment_transparent_geometry_submit(
 				match_assert(THIS_FILE, 2773, !TEST_FLAG(geometry_flags, _rasterizer_geometry_no_queue_bit));
 
 				group->geometry_flags|= FLAG(_rasterizer_geometry_no_queue_bit);
-				rasterizer_transparent_geometry_group_draw(group, FALSE);
-				rasterizer_transparent_geometry_set_group_pending_status(group, TRUE);
+				rasterizer_transparent_geometry_group_draw(group);
 				group->geometry_flags&= ~FLAG(_rasterizer_geometry_no_queue_bit);
 			}
 			else if (no_queue)
 			{
-				rasterizer_transparent_geometry_group_draw(group, FALSE);
+				rasterizer_transparent_geometry_group_draw(group);
 			}
 
 			if (rasterizer_debug_options.statistics_mode==2)

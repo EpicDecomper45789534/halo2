@@ -36,7 +36,6 @@ struct light_volume_datum
 /* ---------- prototypes */
 
 static struct light_volume_frame *light_volume_interpolate_frames(struct light_volume_definition const *definition, long object_index);
-static real pow1(real value, real exponent);
 static void light_volume_render(long object_index, long light_volume_index);
 
 /* ---------- globals */
@@ -151,18 +150,6 @@ static struct light_volume_frame *light_volume_interpolate_frames(
 	return result;
 }
 
-static real pow1(
-	real value,
-	real exponent)
-{
-	if (exponent != 1.0f)
-	{
-		value = (real)pow(value, exponent);
-	}
-
-	return value;
-}
-
 static void light_volume_render(
 	long object_index,
 	long light_volume_index)
@@ -214,7 +201,7 @@ static void light_volume_render(
 
 				for (i = 0; i < count; i++)
 				{
-					real t = pow1((real)i / (real)(count - 1), frame->offset_exponent);
+					real t = (real)pow((real)i / (real)(count - 1), frame->offset_exponent);
 					real radius_fraction;
 					real radius;
 					real color_fraction;
@@ -222,10 +209,10 @@ static void light_volume_render(
 					real_point3d position;
 					real_argb_color color;
 
-					radius_fraction = pow1(t, frame->radius_exponent);
+					radius_fraction = (real)pow(t, frame->radius_exponent);
 					radius = (1.0f - radius_fraction) * frame->radius_hither + radius_fraction * frame->radius_yon;
-					color_fraction = pow1(t, frame->color_exponent);
-					brightness_fraction = pow1(t, frame->brightness_exponent);
+					color_fraction = (real)pow(t, frame->color_exponent);
+					brightness_fraction = (real)pow(t, frame->brightness_exponent);
 					point_from_line3d(&marker.matrix.position, &marker.matrix.forward, t * frame->length + frame->offset_from_marker, &position);
 					rgb_colors_interpolate(&color.rgb, definition->flags & 3, &frame->color_hither.rgb, &frame->color_yon.rgb, color_fraction);
 					color.alpha = (1.0f - brightness_fraction) * frame->color_hither.alpha + frame->color_yon.alpha * brightness_fraction;
@@ -251,8 +238,7 @@ void light_volume_submit(
 		struct light_volume_datum *light_volume = DATUM_GET(light_volume_globals.light_volume_data, light_volume_index, struct light_volume_datum);
 		struct light_volume_definition *definition = (struct light_volume_definition *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, light_volume->definition_index);
 
-		if (definition->count > 0 && definition->frames.count > 0 &&
-			(!definition->brightness_scale_source || !animation || animation->values[definition->brightness_scale_source - 1] > 0.0f))
+		if (definition->count > 0 && definition->frames.count > 0)
 		{
 			struct object_marker marker;
 			real_vector3d vector;

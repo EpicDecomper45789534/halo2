@@ -39,7 +39,7 @@ enum
 {
 	NUMBER_OF_USERS = 4,
 	MAXIMUM_ENSURE_POINT_RETRIES = 150,
-	NUMBER_OF_RECONNECT_PROCS = 13,
+	NUMBER_OF_RECONNECT_PROCS = 12,
 	NUMBER_OF_DISCONNECT_PROCS = 10
 };
 
@@ -63,7 +63,6 @@ struct scenario_fog_interpolator
 	real atmospheric_fog_z_far;
 	real atmospheric_fog_maximum_density;
 	real_rgb_color atmospheric_fog_color;
-	real screen_external_intensity;
 };
 
 struct scenario_global_data
@@ -87,9 +86,8 @@ void decals_reconnect_to_structure_bsp(void);
 void structure_decals_reconnect_to_structure_bsp(void);
 void observer_reconnect_to_structure_bsp(void);
 void players_reconnect_to_structure_bsp(void);
-void sound_reconnect_to_structure_bsp(void);
-void object_types_reconnect_to_structure_bsp(void);
-void object_types_disconnect_from_structure_bsp(void);
+void scenery_reconnect_to_structure_bsp(void);
+void scenery_disconnect_from_structure_bsp(void);
 void objects_disconnect_from_structure_bsp(void);
 void lights_disconnect_from_structure_bsp(void);
 void ai_disconnect_from_structure_bsp(void);
@@ -117,13 +115,12 @@ static void (*reconnect_to_structure_bsp_procs[NUMBER_OF_RECONNECT_PROCS])(void)
 	structure_decals_reconnect_to_structure_bsp,
 	observer_reconnect_to_structure_bsp,
 	players_reconnect_to_structure_bsp,
-	sound_reconnect_to_structure_bsp,
-	object_types_reconnect_to_structure_bsp
+	scenery_reconnect_to_structure_bsp
 };
 
 static void (*disconnect_from_structure_bsp_procs[NUMBER_OF_DISCONNECT_PROCS])(void) =
 {
-	object_types_disconnect_from_structure_bsp,
+	scenery_disconnect_from_structure_bsp,
 	objects_disconnect_from_structure_bsp,
 	lights_disconnect_from_structure_bsp,
 	ai_disconnect_from_structure_bsp,
@@ -518,10 +515,6 @@ boolean scenario_switch_structure_bsp(
 		match_assert(THIS_FILE, 658, global_scenario);
 
 		main_stop_time();
-#ifdef DEBUG
-		collision_log_enable(FALSE);
-#endif
-
 		if (global_structure_bsp_index != NONE)
 		{
 			scenario_call_disconnect_from_structure_bsp_procs();
@@ -551,9 +544,6 @@ boolean scenario_switch_structure_bsp(
 			error(_error_immediate, "failed to load structure bsp '%s'", reference->structure_bsp.name);
 		}
 
-#ifdef DEBUG
-		collision_log_enable(TRUE);
-#endif
 		main_start_time();
 	}
 
@@ -1067,7 +1057,6 @@ void scenario_get_atmospheric_fog(
 	if (sky)
 	{
 		struct sky_atmospheric_fog *fog = sky_index == NONE ? &sky->indoor_fog : &sky->outdoor_fog;
-		real screen_external_intensity = sky_index == NONE && scenario_get_sky(0)->indoor_fog_plane.index != NONE ? 1.0f : 0.0f;
 		real distance = distance3d(&interpolator->point, camera_point);
 
 		if (local_player_index != NONE &&
@@ -1080,7 +1069,6 @@ void scenario_get_atmospheric_fog(
 			interpolate_scalar(&interpolator->atmospheric_fog_z_far, fog->opaque_distance, distance);
 			interpolate_scalar(&interpolator->atmospheric_fog_maximum_density, fog->maximum_density, 0.05f * distance);
 			interpolate_real_rgb_color(&interpolator->atmospheric_fog_color, &fog->color, 0.05f * distance);
-			interpolate_scalar(&interpolator->screen_external_intensity, screen_external_intensity, 0.05f * distance);
 		}
 		else
 		{
@@ -1088,7 +1076,6 @@ void scenario_get_atmospheric_fog(
 			interpolator->atmospheric_fog_z_far = fog->opaque_distance;
 			interpolator->atmospheric_fog_maximum_density = fog->maximum_density;
 			interpolator->atmospheric_fog_color = fog->color;
-			interpolator->screen_external_intensity = screen_external_intensity;
 			interpolator->valid = TRUE;
 		}
 
@@ -1099,7 +1086,6 @@ void scenario_get_atmospheric_fog(
 	render_fog->atmospheric_maximum_density = interpolator->atmospheric_fog_maximum_density;
 	render_fog->atmospheric_minimum_distance = interpolator->atmospheric_fog_z_near;
 	render_fog->atmospheric_maximum_distance = interpolator->atmospheric_fog_z_far != 0.0f ? MAX(interpolator->atmospheric_fog_z_far, interpolator->atmospheric_fog_z_near + 0.0001f) : 0.0f;
-	render_fog->screen_external_intensity = PIN(interpolator->screen_external_intensity, 0.0f, 1.0f);
 
 	return;
 }

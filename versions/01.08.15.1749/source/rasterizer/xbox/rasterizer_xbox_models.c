@@ -50,7 +50,6 @@ void rasterizer_model_draw_environment_shader(struct shader const *shader, short
 
 /* ---------- globals */
 
-boolean rasterizer_model_cortana_hack;
 
 static struct rasterizer_model_begin_parameters const *local_parameters;
 static boolean local_model_data_cached;
@@ -377,7 +376,7 @@ void rasterizer_model_draw_environment_shader(
 			vertex_shader_permutation = 2;
 		}
 
-		rasterizer_set_vertex_shader_permutation(10, vertex_buffer ? vertex_buffer->type : rasterizer_dynamic_vertices_get_type(dynamic_vertex_buffer_index), vertex_shader_permutation);
+		rasterizer_set_vertex_shader_permutation(37, vertex_buffer ? vertex_buffer->type : rasterizer_dynamic_vertices_get_type(dynamic_vertex_buffer_index), vertex_shader_permutation);
 
 		if (rasterizer_debug_options.statistics_mode>=1)
 		{
@@ -522,15 +521,15 @@ boolean _rasterizer_model_begin(
 		}
 		else
 		{
-			long count = rasterizer_frame_statistics.unknown_B8;
+			long count = rasterizer_frame_statistics.unknown_150;
 			long count2;
 
 			rasterizer_set_model_skinning(&parameters->skinning);
-			count = rasterizer_frame_statistics.unknown_B8 - count;
-			count2 = rasterizer_frame_statistics.unknown_BC;
+			count = rasterizer_frame_statistics.unknown_150 - count;
+			count2 = rasterizer_frame_statistics.unknown_154;
 			rasterizer_set_model_lighting(&parameters->lighting);
-			rasterizer_frame_statistics.unknown_C8 += count;
-			rasterizer_frame_statistics.unknown_CC += rasterizer_frame_statistics.unknown_BC - count2;
+			rasterizer_frame_statistics.unknown_160 += count;
+			rasterizer_frame_statistics.unknown_164 += rasterizer_frame_statistics.unknown_154 - count2;
 
 			local_model_mode = _rasterizer_model_mode_default;
 		}
@@ -557,7 +556,7 @@ boolean _rasterizer_model_begin(
 
 		if (rasterizer_debug_options.statistics_mode==2)
 		{
-			rasterizer_frame_statistics.unknown_3C++;
+			rasterizer_frame_statistics.unknown_D4++;
 		}
 	}
 }
@@ -570,172 +569,123 @@ struct transparent_geometry_group *_rasterizer_model_transparent_geometry_submit
 	long triangle_count,
 	struct vertex_buffer const *vertex_buffer,
 	long dynamic_vertex_buffer_index,
-	real_point3d const *centroid,
-	struct render_sort_filth *sort_filth)
+	real_point3d const *centroid)
 {
 	struct transparent_geometry_group *result = NULL;
 
-	if (rasterizer_debug_options.draw_models && rasterizer_debug_options.draw_model_transparent_geometry)
+	if (rasterizer_debug_options.draw_models && rasterizer_debug_options.draw_model_transparent_geometry &&
+		(local_model_mode!=_rasterizer_model_mode_active_camouflage || (shader && shader->base.type==_shader_type_model)))
 	{
-		boolean disabled = shader && shader->base.type==_shader_type_model &&
-			TEST_FLAG(((struct shader_model const *)shader_get_and_verify_type(shader, _shader_type_model))->model.flags, 3);
-		boolean queue = local_model_mode!=_rasterizer_model_mode_active_camouflage ||
-			(shader && shader->base.type==_shader_type_model &&
-			((struct shader_model const *)shader_get_and_verify_type(shader, _shader_type_model))->model.flags);
+		unsigned long geometry_flags;
+		struct transparent_geometry_group *group;
 
-		if (!disabled)
+		match_assert(THIS_FILE, 1223, shader);
+		match_assert(THIS_FILE, 1224, shader_type_is_valid_for_model(shader->base.type));
+		match_assert(THIS_FILE, 1225, centroid);
+		match_assert(THIS_FILE, 1226, local_parameters);
+
+		geometry_flags = local_parameters->geometry_flags;
+
+		if (shader_is_decal(shader))
 		{
-			unsigned long geometry_flags;
-			struct transparent_geometry_group *group;
+			geometry_flags |= FLAG(0) | FLAG(_rasterizer_geometry_no_queue_bit);
+		}
 
-			match_assert(THIS_FILE, 1223, shader);
-			match_assert(THIS_FILE, 1224, shader_type_is_valid_for_model(shader->base.type));
-			match_assert(THIS_FILE, 1225, centroid);
-			match_assert(THIS_FILE, 1226, local_parameters);
+		if (TEST_FLAG(geometry_flags, _rasterizer_geometry_no_queue_bit))
+		{
+			group = &local_group;
+			local_group.sorted_index = NONE;
+		}
+		else
+		{
+			result = rasterizer_transparent_geometry_new_group();
+			group = result;
+		}
 
-			geometry_flags = local_parameters->geometry_flags;
+		if (group)
+		{
+			real_plane3d plane = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-			if (queue)
+			group->geometry_flags = geometry_flags;
+			group->object_index = local_parameters->unique_id;
+
+			if (local_parameters->effect.type==0)
 			{
-				if (shader_is_decal(shader))
-				{
-					geometry_flags |= FLAG(0) | FLAG(_rasterizer_geometry_no_queue_bit);
-				}
-			}
-
-			if (queue && TEST_FLAG(geometry_flags, _rasterizer_geometry_no_queue_bit))
-			{
-				group = &local_group;
-				local_group.sorted_index = NONE;
-			}
-			else
-			{
-				if (local_model_mode==_rasterizer_model_mode_active_camouflage && shader->base.type!=_shader_type_model)
-				{
-					result = rasterizer_transparent_geometry_new_group2();
-				}
-				else
-				{
-					result = rasterizer_transparent_geometry_new_group();
-				}
-				group = result;
-			}
-
-			if (sort_filth)
-			{
-				sort_filth->group_presorted_index = rasterizer_transparent_geometry_get_group_presorted_index(group);
-				sort_filth->prev_group_presorted_index = &group->prev_group_presorted_index;
-				sort_filth->next_group_presorted_index = &group->next_group_presorted_index;
-			}
-
-			if (group)
-			{
-				real_plane3d plane = { 0.0f, 0.0f, 0.0f, 0.0f };
-
-				group->geometry_flags = geometry_flags;
-				group->object_index = local_parameters->unique_id;
-
-				if (local_parameters->effect.type==0)
-				{
-					group->source_object_index = 0;
-					group->centroid = *centroid;
-				}
-				else
-				{
-					match_assert(THIS_FILE, 1261, local_parameters->effect.source_object_index!=0);
-					group->source_object_index = local_parameters->effect.source_object_index;
-					group->centroid = local_parameters->effect.source_object_centroid;
-				}
-
-				group->shader_permutation_index = shader_permutation_index;
-				group->shader = shader;
-				group->effect = local_parameters->effect;
-				group->dynamic_triangle_buffer_index = dynamic_triangle_buffer_index;
-				group->triangle_buffer = triangle_buffer;
-				group->triangle_count = triangle_count;
-				group->dynamic_vertex_buffer_index = dynamic_vertex_buffer_index;
-				group->vertex_buffers = vertex_buffer;
-				group->first_triangle_index = 0;
-				group->lightmap = NULL;
-				{
-					real_vector3d delta;
-
-					vector_from_points3d(&global_window_parameters.camera.position, &group->centroid, &delta);
-					group->z_sort = -dot_product3d(&delta, &global_window_parameters.camera.forward);
-				}
-				group->plane = plane;
-				group->model_base_map_scale = local_parameters->base_map_scale;
-				group->prev_group_presorted_index = NONE;
-				group->next_group_presorted_index = NONE;
-
-				if (local_model_mode==_rasterizer_model_mode_active_camouflage && shader->base.type!=_shader_type_model)
-				{
-					group->active_camouflage_transparent_source_object_index = local_parameters->effect.source_object_index;
-					match_assert(THIS_FILE, 1389, group->active_camouflage_transparent_source_object_index);
-				}
-				else
-				{
-					group->active_camouflage_transparent_source_object_index = 0;
-				}
-
-				group->cortana_hack = rasterizer_model_cortana_hack;
-
-				if (TEST_FLAG(geometry_flags, _rasterizer_geometry_no_queue_bit))
-				{
-					group->node_matrices = local_parameters->skinning.node_matrices;
-					group->node_matrix_count = local_parameters->skinning.node_matrix_count;
-					group->lighting = &local_parameters->lighting;
-					group->animation = &local_parameters->animation;
-
-					rasterizer_transparent_geometry_groups_begin();
-					rasterizer_transparent_geometry_group_draw(group, FALSE);
-					rasterizer_transparent_geometry_groups_end();
-					local_model_pixel_shader_changed = TRUE;
-				}
-				else
-				{
-					if (!local_model_data_cached)
-					{
-						local_cached_node_matrices = (real_matrix4x3 *)rasterizer_memory_alloc_const(local_parameters->skinning.node_matrices, local_parameters->skinning.node_matrix_count * sizeof(real_matrix4x3));
-						local_cached_node_matrix_count = local_parameters->skinning.node_matrix_count;
-						local_cached_lighting = (struct render_lighting *)rasterizer_memory_alloc_const(&local_parameters->lighting, sizeof(struct render_lighting));
-						local_cached_animation = (struct render_animation *)rasterizer_memory_alloc_const(&local_parameters->animation, sizeof(struct render_animation));
-						local_model_data_cached = TRUE;
-					}
-
-					group->node_matrices = local_cached_node_matrices;
-					group->node_matrix_count = local_cached_node_matrix_count;
-					group->lighting = local_cached_lighting;
-					group->animation = local_cached_animation;
-				}
-
-				if (rasterizer_debug_options.statistics_mode==2)
-				{
-					rasterizer_frame_statistics.unknown_58++;
-					rasterizer_frame_statistics.unknown_50 += triangle_count;
-					if (triangle_count>rasterizer_frame_statistics.unknown_54)
-					{
-						rasterizer_frame_statistics.unknown_54 = triangle_count;
-					}
-					rasterizer_frame_statistics.unknown_4C += rasterizer_frame_statistics_count_static_vertices(triangle_buffer, vertex_buffer);
-				}
+				group->source_object_index = 0;
+				group->centroid = *centroid;
 			}
 			else
 			{
-				if (!local_too_many_groups)
+				match_assert(THIS_FILE, 1261, local_parameters->effect.source_object_index!=0);
+				group->source_object_index = local_parameters->effect.source_object_index;
+				group->centroid = local_parameters->effect.source_object_centroid;
+			}
+
+			group->shader_permutation_index = shader_permutation_index;
+			group->shader = shader;
+			group->effect = local_parameters->effect;
+			group->dynamic_triangle_buffer_index = dynamic_triangle_buffer_index;
+			group->triangle_buffer = triangle_buffer;
+			group->triangle_count = triangle_count;
+			group->dynamic_vertex_buffer_index = dynamic_vertex_buffer_index;
+			group->vertex_buffers = vertex_buffer;
+			group->first_triangle_index = 0;
+			group->lightmap = NULL;
+			{
+				real_vector3d delta;
+
+				vector_from_points3d(&global_window_parameters.camera.position, &group->centroid, &delta);
+				group->z_sort = -dot_product3d(&delta, &global_window_parameters.camera.forward);
+			}
+			group->plane = plane;
+			group->model_base_map_scale = local_parameters->base_map_scale;
+
+			if (TEST_FLAG(geometry_flags, _rasterizer_geometry_no_queue_bit))
+			{
+				group->node_matrices = local_parameters->skinning.node_matrices;
+				group->node_matrix_count = local_parameters->skinning.node_matrix_count;
+				group->lighting = &local_parameters->lighting;
+				group->animation = &local_parameters->animation;
+
+				rasterizer_transparent_geometry_groups_begin();
+				rasterizer_transparent_geometry_group_draw(group, FALSE);
+				rasterizer_transparent_geometry_groups_end();
+				local_model_pixel_shader_changed = TRUE;
+			}
+			else
+			{
+				if (!local_model_data_cached)
 				{
-					error(2, "### ERROR too many transparent geometry groups");
-					local_too_many_groups = TRUE;
+					local_cached_node_matrices = (real_matrix4x3 *)rasterizer_memory_alloc_const(local_parameters->skinning.node_matrices, local_parameters->skinning.node_matrix_count * sizeof(real_matrix4x3));
+					local_cached_node_matrix_count = local_parameters->skinning.node_matrix_count;
+					local_cached_lighting = (struct render_lighting *)rasterizer_memory_alloc_const(&local_parameters->lighting, sizeof(struct render_lighting));
+					local_cached_animation = (struct render_animation *)rasterizer_memory_alloc_const(&local_parameters->animation, sizeof(struct render_animation));
+					local_model_data_cached = TRUE;
 				}
+
+				group->node_matrices = local_cached_node_matrices;
+				group->node_matrix_count = local_cached_node_matrix_count;
+				group->lighting = local_cached_lighting;
+				group->animation = local_cached_animation;
+			}
+
+			if (rasterizer_debug_options.statistics_mode==2)
+			{
+				rasterizer_frame_statistics.unknown_F0++;
+				rasterizer_frame_statistics.unknown_E8 += triangle_count;
+				if (triangle_count>rasterizer_frame_statistics.unknown_EC)
+				{
+					rasterizer_frame_statistics.unknown_EC = triangle_count;
+				}
+				rasterizer_frame_statistics.unknown_E4 += rasterizer_frame_statistics_count_static_vertices(triangle_buffer, vertex_buffer);
 			}
 		}
 		else
 		{
-			if (sort_filth)
+			if (!local_too_many_groups)
 			{
-				sort_filth->group_presorted_index = NONE;
-				sort_filth->prev_group_presorted_index = NULL;
-				sort_filth->next_group_presorted_index = NULL;
+				error(2, "### ERROR too many transparent geometry groups");
+				local_too_many_groups = TRUE;
 			}
 		}
 	}
@@ -777,7 +727,7 @@ void _rasterizer_model_draw(
 
 			if (!disabled)
 			{
-				struct transparent_geometry_group *group = _rasterizer_model_transparent_geometry_submit(local_parameters->effect.modifier_shader, shader_permutation_index, triangle_buffer, dynamic_triangle_buffer_index, triangle_count, vertex_buffer, dynamic_vertex_buffer_index, &local_parameters->centroid, NULL);
+				struct transparent_geometry_group *group = _rasterizer_model_transparent_geometry_submit(local_parameters->effect.modifier_shader, shader_permutation_index, triangle_buffer, dynamic_triangle_buffer_index, triangle_count, vertex_buffer, dynamic_vertex_buffer_index, &local_parameters->centroid);
 
 				if (group)
 				{
@@ -790,7 +740,7 @@ void _rasterizer_model_draw(
 		{
 			match_assert(THIS_FILE, 716, shader->base.type==_shader_type_model);
 
-			_rasterizer_model_transparent_geometry_submit(shader, shader_permutation_index, triangle_buffer, dynamic_triangle_buffer_index, triangle_count, vertex_buffer, dynamic_vertex_buffer_index, &local_parameters->centroid, NULL);
+			_rasterizer_model_transparent_geometry_submit(shader, shader_permutation_index, triangle_buffer, dynamic_triangle_buffer_index, triangle_count, vertex_buffer, dynamic_vertex_buffer_index, &local_parameters->centroid);
 			rasterizer_active_camouflage_set_visibility(TRUE);
 		}
 		else if (local_model_mode==_rasterizer_model_mode_default)
@@ -952,7 +902,7 @@ void _rasterizer_model_draw(
 					vertex_shader_permutation = 2;
 				}
 
-				rasterizer_set_vertex_shader_permutation(10, vertex_buffer ? vertex_buffer->type : rasterizer_dynamic_vertices_get_type(dynamic_vertex_buffer_index), vertex_shader_permutation);
+				rasterizer_set_vertex_shader_permutation(37, vertex_buffer ? vertex_buffer->type : rasterizer_dynamic_vertices_get_type(dynamic_vertex_buffer_index), vertex_shader_permutation);
 
 				if (rasterizer_debug_options.statistics_mode>=1)
 				{

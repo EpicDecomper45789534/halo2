@@ -717,9 +717,6 @@ static void projectile_detonate(long projectile_index, boolean first_collision, 
 		object_get_orientation(projectile_index, &damage_data.direction, NULL);
 		object_get_origin(projectile_index, &damage_data.origin);
 		damage_data.epicenter = damage_data.origin;
-		damage_data.owner_object_index = projectile->object.owner_object_index;
-		damage_data.owner_player_index = projectile->object.owner_player_index;
-		damage_data.owner_team_index = projectile->object.owner_team_index;
 		object_cause_damage(&damage_data, projectile->object.parent_object_index, NONE, NONE, NONE, NULL);
 	}
 
@@ -745,8 +742,6 @@ static void projectile_detonate(long projectile_index, boolean first_collision, 
 			NULL,
 			TRUE);
 	}
-
-	ai_handle_spatial_effect(projectile_index, effect_points, _ai_spatial_effect_weapon_detonation, definition->projectile.detonation_noise, 1);
 }
 
 boolean projectile_new(long projectile_index)
@@ -821,11 +816,8 @@ void projectile_accelerate(long projectile_index, real_vector3d const *accelerat
 	struct projectile_datum *projectile = projectile_get(projectile_index);
 	struct projectile_definition *definition = projectile_definition_get(projectile->definition_index);
 
-	match_assert_valid_real_vector3d(THIS_FILE, 1007, acceleration);
-
 	if (projectile->object.parent_object_index == NONE)
 	{
-		match_assert_valid_real_vector3d(THIS_FILE, 1011, &projectile->object.translational_velocity);
 		add_vectors3d(&projectile->object.translational_velocity, acceleration, &projectile->object.translational_velocity);
 
 		{
@@ -838,7 +830,6 @@ void projectile_accelerate(long projectile_index, real_vector3d const *accelerat
 
 		projectile_adjust_for_angular_velocity_change(projectile_index);
 		SET_FLAG(projectile->object.flags, _object_at_rest_bit, FALSE);
-		match_assert_valid_real_vector3d(THIS_FILE, 1029, &projectile->object.translational_velocity);
 	}
 }
 
@@ -857,11 +848,6 @@ static void projectile_collision(long projectile_index, struct collision_result 
 	real velocity_into_surface;
 	real angle_of_incidence;
 	short response;
-
-	if (speed == 0.0f)
-	{
-		original_direction = *global_up3d;
-	}
 
 	if (definition->projectile.final_velocity != definition->projectile.initial_velocity)
 	{
@@ -1018,11 +1004,6 @@ static void projectile_collision(long projectile_index, struct collision_result 
 			if (collision->plane.n.k > 0.3f)
 			{
 				SET_FLAG(projectile->object.flags, _object_at_rest_bit, TRUE);
-
-				if (definition->projectile.detonation_maximum_time == 0.0f)
-				{
-					projectile_set_action(projectile_index, _projectile_action_detonate);
-				}
 			}
 		}
 	}
@@ -1224,7 +1205,6 @@ boolean projectile_update(long projectile_index)
 		real gravity;
 		real average_speed = speed;
 		real_vector3d average_velocity = projectile->object.translational_velocity;
-		long flyby_ignore_object_index = projectile->projectile.ignore_object_index;
 
 		match_assert_valid_real_vector3d(THIS_FILE, 325, &projectile->object.translational_velocity);
 
@@ -1240,10 +1220,20 @@ boolean projectile_update(long projectile_index)
 			real error_radius;
 			real distance;
 
-			if (TEST_FLAG(_object_mask_unit, target_object->object.type) &&
-				unit_get(projectile->projectile.target_object_index)->unit.player_index != NONE)
+			if (target_object->object.type == _object_type_biped &&
+				unit_get(projectile->projectile.target_object_index)->unit.player_index != NONE &&
+				!game_engine_running())
 			{
-				guided_angular_velocity *= game_difficulty_get_value(_game_difficulty_projectile_guidance_vs_player_scale);
+				switch (game_difficulty_level_get())
+				{
+				case _game_difficulty_level_normal:
+					guided_angular_velocity *= 0.5f;
+					break;
+
+				case _game_difficulty_level_hard:
+					guided_angular_velocity *= 0.75f;
+					break;
+				}
 			}
 
 			distance = distance3d(&target_object->object.bounding_sphere_center, &projectile->object.bounding_sphere_center);
@@ -1317,10 +1307,6 @@ boolean projectile_update(long projectile_index)
 			{
 				projectile_set_action(projectile_index, _projectile_action_disappear);
 			}
-			else if (speed < definition->projectile.final_velocity && speed > 0.0f)
-			{
-				scale_vector3d(&new_velocity, 0.99f * definition->projectile.final_velocity / speed, &new_velocity);
-			}
 		}
 
 		match_vassert(THIS_FILE, 459, valid_real_vector3d(&new_velocity), "projectile velocity is bad after deceleration.");
@@ -1365,6 +1351,8 @@ boolean projectile_update(long projectile_index)
 
 		match_assert_valid_real_point3d(THIS_FILE, 503, &new_position);
 
+		global_current_collision_user = _collision_user_projectiles;
+
 		if (collision_count != MAXIMUM_PROJECTILE_COLLISIONS_PER_UPDATE &&
 			projectile->projectile.action != _projectile_action_disappear &&
 			(collision_valid = TRUE) == TRUE &&
@@ -1398,13 +1386,10 @@ boolean projectile_update(long projectile_index)
 		}
 		else
 		{
-			if (collision_count == MAXIMUM_PROJECTILE_COLLISIONS_PER_UPDATE)
-			{
-				projectile_set_action(projectile_index, _projectile_action_detonate);
-			}
-
 			time_left = 0.0f;
 		}
+
+		global_current_collision_user = _collision_user_unknown;
 
 		if (collision_valid)
 		{
@@ -1421,7 +1406,7 @@ boolean projectile_update(long projectile_index)
 				{
 					long unit_index = local_player_get_player_index(local_player_index) != NONE ? player_get(local_player_get_player_index(local_player_index))->unit_index : NONE;
 
-					if (unit_index != NONE && unit_index != flyby_ignore_object_index)
+					if (unit_index != NONE)
 					{
 						real_vector3d perp;
 						real_vector3d parallel;
@@ -1444,8 +1429,7 @@ boolean projectile_update(long projectile_index)
 							sound_location.forward = travel;
 							normalize3d(&sound_location.forward);
 							sound_location.translational_velocity = *global_zero_vector3d;
-							sound_location.game_location = collision.location;
-							unattached_impulse_sound_new(definition->projectile.flyby_sound.index, &sound_location, 1.0f);
+							unattached_impulse_sound_new(definition->projectile.flyby_sound.index, &sound_location, &collision.location, 1.0f);
 							flyby_latch = TRUE;
 						}
 					}
@@ -1500,8 +1484,6 @@ boolean projectile_update(long projectile_index)
 				contrail_owner_collision(projectile->object.attachment_indices[projectile->projectile.tracer_attachment_index_index], FALSE, (1.0f - time_left) * seconds_per_tick);
 			}
 		}
-
-		match_assert_valid_real_vector3d(THIS_FILE, 672, &projectile->object.translational_velocity);
 	}
 
 	switch (projectile->projectile.action)

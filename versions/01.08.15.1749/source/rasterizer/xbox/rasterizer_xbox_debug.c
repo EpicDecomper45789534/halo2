@@ -29,7 +29,7 @@ void rasterizer_debug_drawing_begin(boolean opaque, long unused)
 
 	if (rasterizer_debug_options.draw_debug_geometry)
 	{
-		rasterizer_set_vertex_shader_permutation(0, _rasterizer_vertex_type_debug, 0);
+		rasterizer_set_vertex_shader_permutation(1, _rasterizer_vertex_type_debug, 0);
 
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_NONE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
@@ -78,7 +78,7 @@ void _rasterizer_debug_immediate_begin(void)
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZWRITEENABLE, TRUE);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, rasterizer_debug_options.zbias);
 
-	rasterizer_set_vertex_shader_permutation(0, _rasterizer_vertex_type_debug, 0);
+	rasterizer_set_vertex_shader_permutation(1, _rasterizer_vertex_type_debug, 0);
 
 	csmemset(&pixel_shader, 0, sizeof(struct pixel_shader));
 	pixel_shader.definition.PSTextureModes = 0;
@@ -144,7 +144,7 @@ void _rasterizer_debug_immediate_begin_screenspace(void)
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, D3DZB_FALSE);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
 
-	rasterizer_set_vertex_shader_permutation(4, _rasterizer_vertex_type_dynamic_screen, 0);
+	rasterizer_set_vertex_shader_permutation(35, _rasterizer_vertex_type_dynamic_screen, 0);
 
 	width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
 	height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;

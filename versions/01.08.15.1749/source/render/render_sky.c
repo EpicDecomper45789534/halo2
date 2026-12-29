@@ -144,7 +144,7 @@ void render_sky(
 		rasterizer_models_begin(TRUE);
 		memset(&lighting, 0, sizeof(lighting));
 		lighting.ambient_color = *global_real_rgb_white;
-		render_model(sky->model.index, 0.0f, node_matrices, NULL, NULL, shader_values, &lighting, &render.camera.position, 0, NULL, 0, 0, 1);
+		render_model(sky->model.index, 0.0f, node_matrices, NULL, NULL, shader_values, &lighting, &render.camera.position, 0, NULL, 0, 1);
 		rasterizer_models_end();
 	}
 

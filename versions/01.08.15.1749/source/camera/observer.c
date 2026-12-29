@@ -385,7 +385,7 @@ static boolean observer_collision_test_with_t(real_point3d const *p0, real_point
 		SET_FLAG(flags, _collision_test_media_bit, FALSE);
 	}
 
-	collision_log_begin_user(THIS_FILE, 1204, _collision_user_observer);
+	global_current_collision_user = _collision_user_observer;
 
 	if (collision_test_line(flags, p0, p1, NONE, &collision))
 	{
@@ -393,7 +393,7 @@ static boolean observer_collision_test_with_t(real_point3d const *p0, real_point
 		result = TRUE;
 	}
 
-	collision_log_end_user(THIS_FILE, 1210);
+	global_current_collision_user = _collision_user_unknown;
 
 	return result;
 }

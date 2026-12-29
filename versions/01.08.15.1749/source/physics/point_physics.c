@@ -165,6 +165,8 @@ unsigned long point_physics_update(long flags, struct point_physics_definition c
 			SET_FLAG(collision_flags, _collision_test_media_bit, TEST_FLAG(definition->flags, _point_physics_water_collisions_bit) && !TEST_FLAG(flags, _point_physics_force_no_collisions_bit));
 			SET_FLAG(collision_flags, _collision_test_structure_bit, TEST_FLAG(definition->flags, _point_physics_structure_collisions_bit) && !TEST_FLAG(flags, _point_physics_force_no_collisions_bit));
 
+			global_current_collision_user = _collision_user_point_physics;
+
 			for (collision_count = 0; dt != 0.0f && collision_count < MAXIMUM_POINT_PHYSICS_COLLISIONS; collision_count++)
 			{
 				struct collision_result collision;
@@ -228,6 +230,7 @@ unsigned long point_physics_update(long flags, struct point_physics_definition c
 				}
 			}
 
+			global_current_collision_user = _collision_user_unknown;
 		}
 	}
 

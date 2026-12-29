@@ -25,18 +25,13 @@ enum
 /* ---------- prototypes */
 
 static void rasterizer_sort_internal(struct transparent_geometry_group *group);
-static int __cdecl group_sorted_indices_cmpfn(short const *group_index1, short const *group_index2);
+static int __cdecl group_cmpfn(struct transparent_geometry_group const *group1, struct transparent_geometry_group const *group2);
 static void rasterizer_sort_external(void);
 
 /* ---------- globals */
 
-static unsigned long pending_status_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS)];
 static struct transparent_geometry_group *transparent_geometry_groups;
-static struct transparent_geometry_group *transparent_geometry_groups2;
 static long transparent_geometry_group_count;
-static long transparent_geometry_group_count2;
-static short *transparent_geometry_group_sorted_indices;
-static short transparent_geometry_unknown;
 static short current_group_index;
 
 /* ---------- public code */
@@ -46,12 +41,9 @@ boolean rasterizer_transparent_geometry_initialize(void)
 	boolean success = TRUE;
 
 	transparent_geometry_groups = match_malloc(THIS_FILE, 26, MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS * sizeof(struct transparent_geometry_group));
-	transparent_geometry_group_sorted_indices = match_malloc(THIS_FILE, 43, MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS * sizeof(short));
-	transparent_geometry_groups2 = match_malloc(THIS_FILE, 46, MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS2 * sizeof(struct transparent_geometry_group));
-	transparent_geometry_group_count2 = 0;
 	transparent_geometry_group_count = 0;
 
-	if (!transparent_geometry_groups || !transparent_geometry_group_sorted_indices || !transparent_geometry_groups2)
+	if (!transparent_geometry_groups)
 	{
 		error(_error_silent, "### ERROR failed to allocate transparent geometry buffer");
 		success = FALSE;
@@ -65,9 +57,6 @@ boolean rasterizer_transparent_geometry_initialize(void)
 void rasterizer_transparent_geometry_begin(void)
 {
 	transparent_geometry_group_count = 0;
-	transparent_geometry_unknown = 0;
-	csmemset(pending_status_flags, 0, sizeof(pending_status_flags));
-	transparent_geometry_group_count2 = 0;
 }
 
 struct transparent_geometry_group *rasterizer_transparent_geometry_new_group(void)
@@ -83,97 +72,18 @@ struct transparent_geometry_group *rasterizer_transparent_geometry_new_group(voi
 	return group;
 }
 
-struct transparent_geometry_group *rasterizer_transparent_geometry_new_group2(void)
-{
-	struct transparent_geometry_group *group = NULL;
-
-	if (transparent_geometry_group_count2 < MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS2)
-	{
-		group = &transparent_geometry_groups2[transparent_geometry_group_count2];
-		group->sorted_index = transparent_geometry_group_count2++;
-	}
-
-	return group;
-}
-
-struct transparent_geometry_group *rasterizer_transparent_geometry_get_groups2(short *group_count)
-{
-	if (group_count)
-	{
-		*group_count = transparent_geometry_group_count2;
-	}
-
-	return transparent_geometry_groups2;
-}
-
 struct transparent_geometry_group const *rasterizer_transparent_geometry_next_group(struct transparent_geometry_group const *group)
 {
 	if (group)
 	{
-		short next_group_sorted_index = group->sorted_index + 1;
-
-		match_assert(THIS_FILE, 137, group->sorted_index>=0 && group->sorted_index<transparent_geometry_group_count);
-		if (next_group_sorted_index < transparent_geometry_group_count)
-		{
-			match_assert(THIS_FILE, 141, next_group_sorted_index>=0);
-			group = &transparent_geometry_groups[transparent_geometry_group_sorted_indices[next_group_sorted_index]];
-		}
-		else
+		group++;
+		if (group >= transparent_geometry_groups + transparent_geometry_group_count)
 		{
 			group = NULL;
 		}
 	}
 
 	return group;
-}
-
-struct transparent_geometry_group *rasterizer_transparent_geometry_get_groups(void)
-{
-	return transparent_geometry_groups;
-}
-
-struct transparent_geometry_group *rasterizer_transparent_geometry_get_group_from_presorted_index(short group_presorted_index)
-{
-	match_assert(THIS_FILE, 188, group_presorted_index>=0 && group_presorted_index<transparent_geometry_group_count);
-
-	return &transparent_geometry_groups[group_presorted_index];
-}
-
-short rasterizer_transparent_geometry_get_group_presorted_index(struct transparent_geometry_group const *group)
-{
-	short group_presorted_index = NONE;
-
-	if (group >= transparent_geometry_groups && group < transparent_geometry_groups + transparent_geometry_group_count)
-	{
-		group_presorted_index = group - transparent_geometry_groups;
-		match_assert(THIS_FILE, 203, group_presorted_index>=0 && group_presorted_index<transparent_geometry_group_count);
-		match_assert(THIS_FILE, 204, ((unsigned long)group-(unsigned long)transparent_geometry_groups)%sizeof(struct transparent_geometry_group)==0);
-	}
-
-	return group_presorted_index;
-}
-
-boolean rasterizer_transparent_geometry_get_group_pending_status(struct transparent_geometry_group const *group)
-{
-	short group_presorted_index = rasterizer_transparent_geometry_get_group_presorted_index(group);
-	boolean pending = TRUE;
-
-	if (group_presorted_index != NONE)
-	{
-		pending = !BIT_VECTOR_TEST_FLAG(pending_status_flags, group_presorted_index);
-	}
-
-	return pending;
-}
-
-void rasterizer_transparent_geometry_set_group_pending_status(struct transparent_geometry_group const *group, boolean pending)
-{
-	short group_presorted_index = rasterizer_transparent_geometry_get_group_presorted_index(group);
-
-	if (group_presorted_index != NONE)
-	{
-		BIT_VECTOR_SET_FLAG(pending_status_flags, group_presorted_index, !pending);
-	}
 }
 
 short rasterizer_transparent_geometry_get_primary_vertex_type(struct transparent_geometry_group const *group)
@@ -211,17 +121,6 @@ void rasterizer_transparent_geometry_dispose(void)
 		match_free(THIS_FILE, 115, transparent_geometry_groups);
 	}
 	transparent_geometry_groups = NULL;
-	if (transparent_geometry_group_sorted_indices)
-	{
-		match_free(THIS_FILE, 276, transparent_geometry_group_sorted_indices);
-	}
-	transparent_geometry_group_sorted_indices = NULL;
-	if (transparent_geometry_groups2)
-	{
-		match_free(THIS_FILE, 280, transparent_geometry_groups2);
-	}
-	transparent_geometry_groups2 = NULL;
-	transparent_geometry_group_count2 = 0;
 	transparent_geometry_group_count = 0;
 }
 
@@ -235,17 +134,12 @@ static void rasterizer_sort_internal(struct transparent_geometry_group *group)
 	match_assert(THIS_FILE, 209, group);
 }
 
-static int __cdecl group_sorted_indices_cmpfn(short const *group_index1, short const *group_index2)
+static int __cdecl group_cmpfn(struct transparent_geometry_group const *group1, struct transparent_geometry_group const *group2)
 {
 	int result = 0;
-	struct transparent_geometry_group const *group1;
-	struct transparent_geometry_group const *group2;
 
-	match_assert(THIS_FILE, 233, group_index1 && (*group_index1)>=0 && (*group_index1)<transparent_geometry_group_count);
-	match_assert(THIS_FILE, 234, group_index2 && (*group_index2)>=0 && (*group_index2)<transparent_geometry_group_count);
-
-	group1 = &transparent_geometry_groups[*group_index1];
-	group2 = &transparent_geometry_groups[*group_index2];
+	match_assert(THIS_FILE, 230, group1);
+	match_assert(THIS_FILE, 231, group2);
 
 	if (shader_is_water_decal(group1->shader))
 	{
@@ -263,11 +157,11 @@ static int __cdecl group_sorted_indices_cmpfn(short const *group_index1, short c
 	{
 		result = 1;
 	}
-	else if (TEST_FLAG(group1->geometry_flags, _transparent_geometry_first_person_bit) && !TEST_FLAG(group2->geometry_flags, _transparent_geometry_first_person_bit))
+	else if (TEST_FLAG(group1->geometry_flags, _transparent_geometry_first_person_bit))
 	{
 		result = 1;
 	}
-	else if (TEST_FLAG(group2->geometry_flags, _transparent_geometry_first_person_bit) && !TEST_FLAG(group1->geometry_flags, _transparent_geometry_first_person_bit))
+	else if (TEST_FLAG(group2->geometry_flags, _transparent_geometry_first_person_bit))
 	{
 		result = -1;
 	}
@@ -288,15 +182,6 @@ static int __cdecl group_sorted_indices_cmpfn(short const *group_index1, short c
 		result = -1;
 	}
 
-	if (group1->cortana_hack && !group2->cortana_hack)
-	{
-		return 1;
-	}
-	if (group2->cortana_hack && !group1->cortana_hack)
-	{
-		return -1;
-	}
-
 	return result;
 }
 
@@ -307,15 +192,9 @@ static void rasterizer_sort_external(void)
 	for (i = 0; i < transparent_geometry_group_count; i++)
 	{
 		rasterizer_sort_internal(&transparent_geometry_groups[i]);
-		transparent_geometry_group_sorted_indices[i] = i;
 	}
 
-	qsort(transparent_geometry_group_sorted_indices, transparent_geometry_group_count, sizeof(short), (int (__cdecl *)(void const *, void const *))group_sorted_indices_cmpfn);
-
-	for (i = 0; i < transparent_geometry_group_count; i++)
-	{
-		transparent_geometry_groups[transparent_geometry_group_sorted_indices[i]].sorted_index = i;
-	}
+	qsort(transparent_geometry_groups, transparent_geometry_group_count, sizeof(struct transparent_geometry_group), (int (__cdecl *)(void const *, void const *))group_cmpfn);
 }
 
 void rasterizer_transparent_geometry_draw(boolean water)
@@ -333,16 +212,11 @@ void rasterizer_transparent_geometry_draw(boolean water)
 			rasterizer_sort_external();
 			current_group_index = 0;
 		}
-		if (water && global_window_parameters.window_index != NONE)
-		{
-			rasterizer_debug_options.unknown_88 = TRUE;
-		}
 		rasterizer_transparent_geometry_groups_begin();
-		rasterizer_debug_options.unknown_88 = FALSE;
 
 		for (; current_group_index < transparent_geometry_group_count; current_group_index++)
 		{
-			struct transparent_geometry_group const *group = &transparent_geometry_groups[transparent_geometry_group_sorted_indices[current_group_index]];
+			struct transparent_geometry_group const *group = &transparent_geometry_groups[current_group_index];
 
 			if (water && (!group->shader || (group->shader->base.type != _shader_type_transparent_water && !shader_is_water_decal(group->shader))))
 			{
@@ -365,15 +239,10 @@ void rasterizer_transparent_geometry_draw(boolean water)
 				match_assert(THIS_FILE, 177, !first_person_flag);
 			}
 
-			rasterizer_transparent_geometry_group_draw(group, FALSE);
+			rasterizer_transparent_geometry_group_draw(group);
 		}
 
-		if (!water && global_window_parameters.window_index != NONE)
-		{
-			rasterizer_debug_options.unknown_88 = TRUE;
-		}
 		rasterizer_transparent_geometry_groups_end();
-		rasterizer_debug_options.unknown_88 = FALSE;
 
 		if (first_person_flag)
 		{

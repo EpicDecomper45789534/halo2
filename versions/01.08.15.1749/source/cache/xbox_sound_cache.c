@@ -46,10 +46,13 @@ struct cached_sound_datum
 	short identifier;
 	boolean available;
 	boolean used;
-	byte software_reference_count;
-	byte hardware_reference_count;
+	short reference_count;
 	struct sound_permutation *sound;
 };
+
+/* ---------- macros */
+
+#define cache_sound_get(block_index) DATUM_GET(xbox_sound_cache_globals.cache_sounds, block_index, struct cached_sound_datum)
 
 /* ---------- prototypes */
 
@@ -64,7 +67,6 @@ void scenario_debug_to_file(FILE *file);
 /* ---------- globals */
 
 boolean debug_sound_cache;
-short assertion_count;
 boolean debug_sound_reference_counts;
 
 static struct
@@ -98,7 +100,6 @@ void sound_cache_idle(
 	void)
 {
 	lruv_idle(xbox_sound_cache_globals.cache);
-	match_vassert(THIS_FILE, 148, assertion_count==0, "hardware sound reference count failure.");
 
 	return;
 }
@@ -121,16 +122,7 @@ void sound_cache_sound_delete(
 {
 	if (sound->cache_block_index != NONE)
 	{
-		match_vassert(THIS_FILE, 173,
-			!DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum)->software_reference_count,
-			csprintf(temporary, "tried to delete sound %s(%s) from the cache while it was playing (soft).",
-				tag_get_name(DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum)->sound->runtime_tag_index),
-				DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum)->sound));
-		match_vassert(THIS_FILE, 174,
-			!DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum)->hardware_reference_count,
-			csprintf(temporary, "tried to delete sound %s(%s) from the cache while it was playing (hard).",
-				tag_get_name(DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum)->sound->runtime_tag_index),
-				DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum)->sound));
+		match_assert(THIS_FILE, 165, !cache_sound_get(sound->cache_block_index)->reference_count);
 
 		lruv_block_delete(xbox_sound_cache_globals.cache, sound->cache_block_index);
 		sound->cache_block_index = NONE;
@@ -143,49 +135,15 @@ void sound_cache_sound_delete(
 void sound_cache_sound_finished(
 	struct sound_permutation *sound)
 {
-	struct cached_sound_datum *cache_sound = DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum);
+	struct cached_sound_datum *cache_sound = cache_sound_get(sound->cache_block_index);
 
 	if (debug_sound_reference_counts)
 	{
-		error(_error_silent, "--- finish %d %s", cache_sound->software_reference_count, cache_sound->sound);
+		error(_error_silent, "--- finish %d %s", cache_sound->reference_count, cache_sound->sound);
 	}
 
-	match_assert(THIS_FILE, 263, cache_sound->software_reference_count);
-	cache_sound->software_reference_count--;
-
-	return;
-}
-
-void sound_cache_sound_hardware_lock(
-	struct sound_permutation *sound)
-{
-	struct cached_sound_datum *cache_sound = DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum);
-
-	if (cache_sound->hardware_reference_count < UNSIGNED_CHAR_MAX)
-	{
-		cache_sound->hardware_reference_count++;
-	}
-	else
-	{
-		assertion_count++;
-	}
-
-	return;
-}
-
-void sound_cache_sound_hardware_unlock(
-	struct sound_permutation *sound)
-{
-	struct cached_sound_datum *cache_sound = DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum);
-
-	if (cache_sound->hardware_reference_count)
-	{
-		cache_sound->hardware_reference_count--;
-	}
-	else
-	{
-		assertion_count++;
-	}
+	match_assert(THIS_FILE, 248, cache_sound->reference_count);
+	cache_sound->reference_count--;
 
 	return;
 }
@@ -215,7 +173,7 @@ void sound_cache_flush(
 	data_iterator_new(&iterator, xbox_sound_cache_globals.cache_sounds);
 	while ((cache_sound = (struct cached_sound_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		if (!cache_sound->software_reference_count && !cache_sound->hardware_reference_count)
+		if (!cache_sound->reference_count)
 		{
 			sound_cache_sound_delete(cache_sound->sound);
 		}
@@ -263,33 +221,27 @@ boolean _sound_cache_sound_request(
 
 		do
 		{
-			struct cached_sound_datum *cache_sound = DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum);
+			struct cached_sound_datum *cache_sound = cache_sound_get(sound->cache_block_index);
 
 			if (cache_sound->available)
 			{
 				if (!cache_sound->used)
 				{
 					cache_sound->used = TRUE;
-					cache_sound->software_reference_count = 0;
-					cache_sound->hardware_reference_count = 0;
+					cache_sound->reference_count = 0;
 				}
 
 				if (reference)
 				{
 					if (debug_sound_reference_counts)
 					{
-						error(_error_silent, "--- request %d %s", cache_sound->software_reference_count, cache_sound->sound);
+						error(_error_silent, "--- request %d %s", cache_sound->reference_count, cache_sound->sound);
 					}
 
-					match_assert(THIS_FILE, 236, cache_sound->software_reference_count<UNSIGNED_CHAR_MAX);
-					cache_sound->software_reference_count++;
+					cache_sound->reference_count++;
 				}
 
 				result = TRUE;
-			}
-			else
-			{
-				SwitchToThread();
 			}
 		} while (!result && block);
 	}
@@ -302,19 +254,17 @@ boolean _sound_cache_sound_request(
 static boolean sound_cache_locked_block_proc(
 	long block_index)
 {
-	struct cached_sound_datum *cache_sound = DATUM_GET(xbox_sound_cache_globals.cache_sounds, block_index, struct cached_sound_datum);
+	struct cached_sound_datum *cache_sound = cache_sound_get(block_index);
 
-	return !cache_sound->available || cache_sound->software_reference_count || cache_sound->hardware_reference_count;
+	return !cache_sound->available || cache_sound->reference_count;
 }
 
 static void sound_cache_delete_block_proc(
 	long block_index)
 {
-	struct cached_sound_datum *cache_sound = DATUM_GET(xbox_sound_cache_globals.cache_sounds, block_index, struct cached_sound_datum);
+	struct cached_sound_datum *cache_sound = cache_sound_get(block_index);
 
-	match_vassert(THIS_FILE, 321, !cache_sound->software_reference_count && !cache_sound->hardware_reference_count,
-		csprintf(temporary, "tried to delete sound %s(%s) from the cache while it was playing.",
-			tag_get_name(cache_sound->sound->runtime_tag_index), cache_sound->sound));
+	match_assert(THIS_FILE, 270, !sound_cache_locked_block_proc(block_index));
 	match_assert(THIS_FILE, 273, cache_sound->sound->cache_block_index==block_index);
 
 	cache_sound->sound->cache_block_index = NONE;

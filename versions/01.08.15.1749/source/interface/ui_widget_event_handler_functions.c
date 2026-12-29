@@ -494,31 +494,17 @@ static boolean solo_level_initialize_list_coop(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	short level[2];
-	short difficulty[2];
-	struct player_profile profile[2];
 	struct ui_widget_definition *definition;
 	int i;
 
 	csmemset(single_player_level_data, 0, sizeof(single_player_level_data));
-	player_ui_get_active_player_profile(0, &profile[0]);
-	player_profile_get_highest_completed_solo_level(&profile[0], &level[0], &difficulty[0]);
-	player_ui_get_active_player_profile(1, &profile[1]);
-	player_profile_get_highest_completed_solo_level(&profile[1], &level[1], &difficulty[1]);
 
 	for (i = 0; i < NUMBER_OF_SOLO_LEVELS; i++)
 	{
 		single_player_level_data[i].map_name = solo_level_map_names[i];
-		if (profile[0].single_player_map_flags[i] || i == level[0] + 1 ||
-			profile[1].single_player_map_flags[i] || i == level[1] + 1 || i == 0)
-		{
-			int flags = (char)profile[0].single_player_map_flags[i] | (char)profile[1].single_player_map_flags[i];
-
-			single_player_level_data[i].available = TRUE;
-			single_player_level_data[i].completed_on_normal = TEST_FLAG(flags, 1);
-			single_player_level_data[i].completed_on_hard = TEST_FLAG(flags, 2);
-			single_player_level_data[i].completed_on_impossible = TEST_FLAG(flags, 3);
-		}
+		single_player_level_data[i].available = TRUE;
+		single_player_level_data[i].completed_on_normal = TRUE;
+		single_player_level_data[i].completed_on_hard = TRUE;
 	}
 
 	definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
@@ -527,7 +513,6 @@ static boolean solo_level_initialize_list_coop(
 
 	list_widget_parameters(widget)->items = single_player_level_data;
 	list_widget_parameters(widget)->item_count = NUMBER_OF_SOLO_LEVELS;
-	list_widget_parameters(widget)->selected_item_index = PIN(player_ui_get_last_single_player_level_played(0), 0, NUMBER_OF_SOLO_LEVELS - 1);
 
 	return TRUE;
 }
@@ -549,57 +534,21 @@ static boolean solo_level_set_next_map_name(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	boolean result = FALSE;
-	short i;
+	boolean result = TRUE;
+	struct player_profile profile;
+	short level;
+	short difficulty;
+
+	player_ui_get_active_player_profile(player_ui_get_single_player_local_player_controller(0), &profile);
+	player_profile_get_highest_completed_solo_level(&profile, &level, &difficulty);
 
 	match_vassert(THIS_FILE, 561,
 		list_widget_parameters(widget)->selected_item_index >= 0 && list_widget_parameters(widget)->selected_item_index < NUMBER_OF_SOLO_LEVELS,
 		"I don't think this is the solo level list widget");
 
-	switch (player_spawn_count)
-	{
-	default:
-		error(_error_silent, "invalid player count for single player game");
-		break;
-	case 1:
-		{
-			struct player_profile profile;
-			short level;
-			short difficulty;
-
-			player_ui_get_active_player_profile(0, &profile);
-			player_profile_get_highest_completed_solo_level(&profile, &level, &difficulty);
-			if (profile.single_player_map_flags[list_widget_parameters(widget)->selected_item_index] ||
-				list_widget_parameters(widget)->selected_item_index == level + 1 ||
-				list_widget_parameters(widget)->selected_item_index == 0)
-			{
-				result = TRUE;
-			}
-			player_ui_remember_player1_profile();
-		}
-	case 2:
-		{
-			struct player_profile profile;
-			short level;
-			short difficulty;
-
-			for (i = 0; i <= 1; i++)
-			{
-				player_ui_get_active_player_profile(i, &profile);
-				player_profile_get_highest_completed_solo_level(&profile, &level, &difficulty);
-				if (profile.single_player_map_flags[list_widget_parameters(widget)->selected_item_index] ||
-					list_widget_parameters(widget)->selected_item_index == level + 1 ||
-					list_widget_parameters(widget)->selected_item_index == 0)
-				{
-					result = TRUE;
-					break;
-				}
-			}
-		}
-		break;
-	}
-
-	if (result == TRUE)
+	if (profile.single_player_map_flags[list_widget_parameters(widget)->selected_item_index] ||
+		list_widget_parameters(widget)->selected_item_index == level + 1 ||
+		list_widget_parameters(widget)->selected_item_index == 0)
 	{
 		main_set_map_name(solo_level_map_names[list_widget_parameters(widget)->selected_item_index]);
 		main_defer_map_map_change();
@@ -607,7 +556,7 @@ static boolean solo_level_set_next_map_name(
 	else
 	{
 		error(_error_silent, "this level is unavailable to you!");
-		ui_play_audio_feedback_sound(4);
+		result = FALSE;
 	}
 
 	return result;
@@ -633,11 +582,10 @@ static boolean start_new_game(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	main_set_difficulty(1);
+	main_set_difficulty(0);
 	main_set_map_name(solo_level_map_names[0]);
 	game_connection_set(0);
 	main_menu_switch_to_single_player();
-	player_ui_remember_player1_profile();
 
 	return TRUE;
 }
@@ -968,30 +916,12 @@ static boolean multiplayer_level_list_initialize(
 	boolean *widget_deleted)
 {
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
-	char map_name[256];
 
 	match_vassert(THIS_FILE, 995, definition->type == _widget_type_spinner_list, "expected a spinner list widget for 'multiplayer level list' widget");
 	match_vassert(THIS_FILE, 996, definition->child_widget_references.count == SPINNER_LIST_VISIBLE_ITEMS, "expected 3 list items for 'multiplayer level list' widget");
 
 	list_widget_parameters(widget)->items = multiplayer_level_map_names;
 	list_widget_parameters(widget)->item_count = NUMBER_OF_MULTIPLAYER_LEVELS;
-
-	if (saved_game_file_retrieve_last_used_multiplayer_map(map_name))
-	{
-		for (list_widget_parameters(widget)->selected_item_index = 0;
-			list_widget_parameters(widget)->selected_item_index < NUMBER_OF_MULTIPLAYER_LEVELS;
-			list_widget_parameters(widget)->selected_item_index++)
-		{
-			if (!_stricmp(map_name, multiplayer_level_map_names[list_widget_parameters(widget)->selected_item_index]))
-			{
-				break;
-			}
-		}
-		if (list_widget_parameters(widget)->selected_item_index == NUMBER_OF_MULTIPLAYER_LEVELS)
-		{
-			list_widget_parameters(widget)->selected_item_index = 0;
-		}
-	}
 
 	return TRUE;
 }
@@ -1016,12 +946,7 @@ static boolean multiplayer_level_select(
 	struct widget_instance *child;
 	struct widget_instance *list;
 	char const *map_name;
-#ifdef DEBUG
-	FILE *file;
-	char line[64];
-#endif
 	struct network_game_server *server;
-	int i;
 
 	match_vassert(THIS_FILE, 1028, definition->child_widget_references.count == 1, "expected a wrapper widget around the multiplayer level select screen");
 	child = widget->children;
@@ -1040,18 +965,6 @@ static boolean multiplayer_level_select(
 
 	map_name = multiplayer_level_map_names[list_widget_parameters(list)->selected_item_index];
 
-#ifdef DEBUG
-	file = fopen("d:\\map_automation.txt", "r");
-	if (file)
-	{
-		fgets(line, sizeof(line), file);
-		line[sizeof(line)-1] = 0;
-		csstrtok(line, "\n\r \t");
-		map_name = line;
-		fclose(file);
-	}
-#endif
-
 	main_set_multiplayer_map_name(map_name);
 	game_engine_override_map_name(map_name);
 
@@ -1059,15 +972,6 @@ static boolean multiplayer_level_select(
 	if (server)
 	{
 		network_game_server_change_map_name(server, map_name);
-	}
-
-	for (i = 0; i < NUMBER_OF_MULTIPLAYER_LEVELS; i++)
-	{
-		if (!_stricmp(map_name, multiplayer_level_map_names[i]))
-		{
-			saved_game_file_remember_last_used_multiplayer_map(multiplayer_level_map_names[i]);
-			break;
-		}
 	}
 
 	return TRUE;
@@ -1088,38 +992,14 @@ static boolean multiplayer_profiles_list_initialize(
 	match_vassert(THIS_FILE, 1102, definition->type == _widget_type_spinner_list, "expected a spinner list widget for 'multiplayer settings list' widget");
 	match_vassert(THIS_FILE, 1103, definition->child_widget_references.count == SPINNER_LIST_VISIBLE_ITEMS, "expected 3 list items for 'multiplayer settings list' widget");
 
-	items = ui_widget_realloc(list_widget_parameters(widget)->items, MAXIMUM_PROFILE_LIST_ITEMS * sizeof(long), THIS_FILE, 1375);
+	items = ui_widget_realloc(list_widget_parameters(widget)->items, MAXIMUM_PROFILE_LIST_ITEMS * sizeof(long), THIS_FILE, 1108);
 	list_widget_parameters(widget)->items = items;
 	if (items)
 	{
-		long count;
-		char path[256];
-		unsigned short i;
+		long count = MAXIMUM_PROFILE_LIST_ITEMS;
 
-		count = MAXIMUM_PROFILE_LIST_ITEMS;
 		playlist_profiles_enumerate_available_to_local_player_index(0, (unsigned short *)&count, items);
-		for (i = (unsigned short)count; i < SPINNER_LIST_VISIBLE_ITEMS; count++, i++)
-		{
-			items[i] = NONE;
-		}
 		list_widget_parameters(widget)->item_count = (unsigned short)count;
-
-		if (saved_game_file_retrieve_last_used_multiplayer_variant_directory(path))
-		{
-			long index = saved_game_file_find_profile_index_for_directory_path(path, 1);
-
-			if (index != NONE)
-			{
-				for (i = 0; i < (unsigned short)count; i++)
-				{
-					if (items[i] == index)
-					{
-						list_widget_parameters(widget)->selected_item_index = i;
-						break;
-					}
-				}
-			}
-		}
 	}
 
 	return TRUE;
@@ -1185,36 +1065,6 @@ static boolean multiplayer_profile_set_for_game(
 		if (playlist_profile_get(index, &variant))
 		{
 			struct network_game_server *server = global_network_game_server_get();
-			char path[256];
-#ifdef DEBUG
-			FILE *file;
-#endif
-
-			if (saved_game_file_get_path_to_enclosing_directory(index, path))
-			{
-				saved_game_file_remember_last_used_multiplayer_variant_directory(path);
-			}
-
-#ifdef DEBUG
-			file = fopen("d:\\variant_automation.txt", "r");
-			if (file)
-			{
-				char line[128];
-				struct game_variant empty_variant;
-				struct game_variant automation_variant;
-
-				fgets(line, sizeof(line), file);
-				line[sizeof(line)-1] = 0;
-				csstrtok(line, "\n\r \t");
-				csmemset(&empty_variant, 0, sizeof(empty_variant));
-				automation_variant = game_engine_get_variant_by_name(line);
-				if (csmemcmp(&automation_variant, &empty_variant, sizeof(automation_variant)))
-				{
-					variant = automation_variant;
-				}
-				fclose(file);
-			}
-#endif
 
 			player_ui_set_game_variant(&variant);
 			if (server)
@@ -1322,55 +1172,25 @@ static boolean player_profiles_list_initialize(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
+	struct ui_widget_definition *definition;
 
 	selected_saved_game_file_index = NONE;
 	csmemset(cached_player_profile, NONE, sizeof(cached_player_profile));
+
+	definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
 
 	match_vassert(THIS_FILE, 1326, definition->type == _widget_type_spinner_list, "expected a spinner list widget for 'player settings list' widget");
 	match_vassert(THIS_FILE, 1328,
 		definition->child_widget_references.count == 0 || definition->child_widget_references.count == SPINNER_LIST_VISIBLE_ITEMS,
 		"expected either 1 or 3 list items for 'player settings list' widget");
 
-	list_widget_parameters(widget)->items = ui_widget_realloc(list_widget_parameters(widget)->items, MAXIMUM_PROFILE_LIST_ITEMS * sizeof(long), THIS_FILE, 1678);
+	list_widget_parameters(widget)->items = ui_widget_realloc(list_widget_parameters(widget)->items, MAXIMUM_PROFILE_LIST_ITEMS * sizeof(long), THIS_FILE, 1333);
 	if (list_widget_parameters(widget)->items)
 	{
 		long count = MAXIMUM_PROFILE_LIST_ITEMS;
-		boolean include_create_new = TRUE;
-		long index;
-		if (definition->child_widget_references.count == SPINNER_LIST_VISIBLE_ITEMS)
-		{
-			include_create_new = FALSE;
-		}
-		player_profiles_enumerate_available_to_local_player_index(widget->local_player_index, (unsigned short *)&count, list_widget_parameters(widget)->items, include_create_new);
 
-		if (definition->child_widget_references.count == SPINNER_LIST_VISIBLE_ITEMS)
-		{
-			unsigned short i;
-
-			for (i = (unsigned short)count; i < SPINNER_LIST_VISIBLE_ITEMS; count++, i++)
-			{
-				((long *)list_widget_parameters(widget)->items)[i] = NONE;
-			}
-		}
+		player_profiles_enumerate_available_to_local_player_index(widget->local_player_index, (unsigned short *)&count, list_widget_parameters(widget)->items);
 		list_widget_parameters(widget)->item_count = (unsigned short)count;
-
-		index = player_ui_get_player1_last_used_profile_index();
-		if (index != NONE)
-		{
-			int i;
-
-			long *items = list_widget_parameters(widget)->items;
-
-			for (i = 0; i < list_widget_parameters(widget)->item_count; i++)
-			{
-				if (items[i] == index)
-				{
-					list_widget_parameters(widget)->selected_item_index = i;
-					break;
-				}
-			}
-		}
 	}
 
 	return TRUE;
@@ -1405,7 +1225,7 @@ static boolean player_profile_set_for_game_3wide(
 	match_vassert(THIS_FILE, 1366, event && event->controller_index != NONE, "setting a player profile requires a valid controller index");
 
 	definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
-	match_vassert(THIS_FILE, 1375,
+	match_vassert(THIS_FILE, 1108,
 		definition->type == _widget_type_container && definition->child_widget_references.count >= 3,
 		"expected the player profile select screen to be a container w/ 3 or more children");
 	list = widget->children;
@@ -3940,34 +3760,11 @@ static boolean playlist_profile_save_changes(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	boolean result = FALSE;
+	boolean result = player_ui_save_profile();
 
-	match_assert(THIS_FILE, 3495, event);
-
-	if (player_ui_edit_profile_is_dirty())
+	if (!result)
 	{
-		if (player_ui_edit_profile_is_default_profile() && !player_ui_edit_profile_name_is_dirty())
-		{
-			if (!player_ui_prompt_user_to_rename_edit_profile())
-			{
-				error(_error_silent, "failed to prompt user to rename profile");
-			}
-		}
-		else
-		{
-			result = player_ui_save_profile();
-			if (!result)
-			{
-				error(_error_silent, "failed to save changes to multiplayer playlist profile");
-			}
-		}
-	}
-	else
-	{
-		error(_error_silent, "no changes to playlist profile detected; not saving to disk");
-		player_ui_end_editing_profile();
-		ui_widget_delete(widget_instance_get_topmost_parent(widget));
-		*widget_deleted = TRUE;
+		error(_error_silent, "failed to save changes to multiplayer playlist profile");
 	}
 
 	return result;
@@ -4143,29 +3940,13 @@ static boolean player_profile_save_changes(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	boolean result = FALSE;
+	boolean result = player_ui_save_profile();
 
-	match_assert(THIS_FILE, 3744, event);
-
-	if (player_ui_edit_profile_is_dirty())
+	if (!result)
 	{
-		result = player_ui_save_profile();
-		if (result)
-		{
-			goto done;
-		}
 		error(_error_silent, "failed to save changes to player profile");
 	}
-	else
-	{
-		error(_error_silent, "no changes to player profile detected; not saving to disk");
-	}
 
-	player_ui_end_editing_profile();
-	ui_widget_delete(widget_instance_get_topmost_parent(widget));
-	*widget_deleted = TRUE;
-
-done:
 	return result;
 }
 
@@ -4577,8 +4358,8 @@ static boolean switch_from_main_menu_to_single_player(
 	boolean *widget_deleted)
 {
 	game_connection_set(0);
+	main_menu_unload();
 	main_menu_switch_to_single_player();
-	player_ui_remember_player1_profile();
 
 	return TRUE;
 }
@@ -4742,22 +4523,12 @@ static boolean create_and_begin_editing_new_gametype_profile(
 			variant = player_ui_get_edit_playlist_profile();
 			if (variant)
 			{
-				struct game_variant default_variant = build_game_variant_slayer();
-
-				csmemcpy(variant, &default_variant, sizeof(default_variant));
+				csmemcpy(variant, build_game_variant_slayer(), sizeof(struct game_variant));
 				variant->flags = 0;
 				ustrncpy(variant->human_readable_game_description, name, 11);
 				variant->human_readable_game_description[11] = 0;
+				playlist_profile_save(index, variant);
 				result = virtual_keyboard_launch(variant->human_readable_game_description, 24, 9);
-				if (result == TRUE)
-				{
-					char path[256];
-
-					if (saved_game_file_get_path_to_enclosing_directory(index, path))
-					{
-						saved_game_file_remember_last_used_multiplayer_variant_directory(path);
-					}
-				}
 			}
 			else
 			{
@@ -4773,12 +4544,6 @@ static boolean create_and_begin_editing_new_gametype_profile(
 	else
 	{
 		error(_error_silent, "unable to create a new untitled profile");
-	}
-
-	if (!result)
-	{
-		display_error_deferred(_error_unable_to_create_multiplayer_game_file, NONE, TRUE, FALSE);
-		ui_play_audio_feedback_sound(4);
 	}
 
 	return result;
@@ -5079,61 +4844,57 @@ static boolean netgame_unjoin_player(
 		{
 			struct network_game_data *game = network_game_client_get_game(client);
 			struct network_player *player = NULL;
-			short machine_index = network_game_client_get_local_machine_index();
+			unsigned short machine_index = network_game_client_get_local_machine_index();
 			long local_player_count = 0;
+			int i;
 
-			if (machine_index != NONE)
+			for (i = 0; i < 16; i++)
 			{
-				int i;
-
-				for (i = 0; i < 16; i++)
+				if (network_player_is_valid(&game->players[i]) &&
+					game->players[i].machine_index == machine_index)
 				{
-					if (network_player_is_valid(&game->players[i]) &&
-						game->players[i].machine_index == machine_index)
+					local_player_count++;
+					if (game->players[i].controller_index == event->controller_index)
 					{
-						local_player_count++;
-						if (game->players[i].controller_index == event->controller_index)
-						{
-							match_vassert(THIS_FILE, 3976, player == NULL, "duplicate player registered in game");
-							player = &game->players[i];
-						}
+						match_vassert(THIS_FILE, 3976, player == NULL, "duplicate player registered in game");
+						player = &game->players[i];
 					}
 				}
+			}
 
-				if (local_player_count > 0)
+			if (local_player_count > 0)
+			{
+				player_ui_clear_multiplayer_joins();
+
+				if (player)
 				{
-					if (player)
+					if (!network_game_client_request_remove_player(client, player))
 					{
-						if (!network_game_client_request_remove_player(client, player))
-						{
-							error(_error_silent, "failed to request player removal");
-						}
-						player_ui_clear_multiplayer_autojoin_for_local_player(player->controller_index);
+						error(_error_silent, "failed to request player removal");
 					}
-					if (local_player_count == 1)
+				}
+				if (local_player_count == 1)
+				{
+					if (global_network_game_server_get() &&
+						network_game_should_accept_remote_connections() == TRUE)
 					{
-						if (global_network_game_server_get() &&
-							network_game_should_accept_remote_connections() == TRUE)
-						{
-							struct network_game_server *server = global_network_game_server_get();
+						struct network_game_server *server = global_network_game_server_get();
 
-							if (server)
-							{
-								network_game_server_pause_countdown(server, local_player_count);
-							}
-						}
-						else
+						if (server)
 						{
-							dispose_global_network_game_client();
-							dispose_global_network_game_server();
+							network_game_server_pause_countdown(server, local_player_count);
 						}
-						result = TRUE;
-						player_ui_autojoin_players_to_next_multiplayer_game();
 					}
 					else
 					{
-						result = FALSE;
+						dispose_global_network_game_client();
+						dispose_global_network_game_server();
 					}
+					result = TRUE;
+				}
+				else
+				{
+					result = FALSE;
 				}
 			}
 		}
@@ -5323,7 +5084,7 @@ static boolean new_campaign_if_no_custom_player_profiles_exist(
 	long count = 1;
 	long index;
 
-	player_profiles_enumerate_available_to_local_player_index(NONE, (unsigned short *)&count, &index, FALSE);
+	player_profiles_enumerate_available_to_local_player_index(NONE, (unsigned short *)&count, &index);
 	if ((short)count > 0)
 	{
 		result = TRUE;
@@ -5342,36 +5103,17 @@ static boolean solo_level_initialize_list_single_player(
 	struct event_record *event,
 	boolean *widget_deleted)
 {
-	struct player_profile profile;
-	short level;
-	short difficulty;
 	struct ui_widget_definition *definition;
 	int i;
 
-	csmemset(&persistant_game_data_info, 0, sizeof(persistant_game_data_info));
-
-	if (player_spawn_count >= 2)
-	{
-		solo_level_initialize_list_coop(widget, event, widget_deleted);
-		return TRUE;
-	}
-
 	csmemset(single_player_level_data, 0, sizeof(single_player_level_data));
-	player_ui_get_active_player_profile(0, &profile);
-	player_profile_get_highest_completed_solo_level(&profile, &level, &difficulty);
 
 	for (i = 0; i < NUMBER_OF_SOLO_LEVELS; i++)
 	{
 		single_player_level_data[i].map_name = solo_level_map_names[i];
-		if (profile.single_player_map_flags[i] || i == level + 1 || i == 0)
-		{
-			int flags = (char)profile.single_player_map_flags[i];
-
-			single_player_level_data[i].available = TRUE;
-			single_player_level_data[i].completed_on_normal = TEST_FLAG(flags, 1);
-			single_player_level_data[i].completed_on_hard = TEST_FLAG(flags, 2);
-			single_player_level_data[i].completed_on_impossible = TEST_FLAG(flags, 3);
-		}
+		single_player_level_data[i].available = TRUE;
+		single_player_level_data[i].completed_on_normal = TRUE;
+		single_player_level_data[i].completed_on_hard = TRUE;
 	}
 
 	definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
@@ -5380,46 +5122,6 @@ static boolean solo_level_initialize_list_single_player(
 
 	list_widget_parameters(widget)->items = single_player_level_data;
 	list_widget_parameters(widget)->item_count = NUMBER_OF_SOLO_LEVELS;
-	list_widget_parameters(widget)->selected_item_index = PIN(player_ui_get_last_single_player_level_played(0), 0, NUMBER_OF_SOLO_LEVELS - 1);
-
-	persistant_game_data_info.valid = game_state_test_persistent_storage(
-		persistant_game_data_info.map_name,
-		&persistant_game_data_info.difficulty,
-		&persistant_game_data_info.corrupted);
-	if (persistant_game_data_info.valid == TRUE)
-	{
-		persistant_game_data_info.map_name[PERSISTANT_MAP_NAME_LENGTH] = 0;
-		for (i = 0; i < NUMBER_OF_SOLO_LEVELS; i++)
-		{
-			if (!_stricmp(persistant_game_data_info.map_name, solo_level_map_names[i]))
-			{
-				persistant_game_data_info.level_index = (char)i;
-				persistant_game_data_info.difficulty = PIN(persistant_game_data_info.difficulty, 0, 3);
-				break;
-			}
-		}
-		if (i == NUMBER_OF_SOLO_LEVELS)
-		{
-			persistant_game_data_info.valid = FALSE;
-		}
-	}
-	else if (persistant_game_data_info.corrupted == TRUE)
-	{
-		long profile_index = player_ui_get_active_player_profile_index(0);
-
-		if (profile_index != NONE)
-		{
-			if (corrupted_saved_game_warning_profile_index == NONE)
-			{
-				display_error_deferred(_error_saved_game_state_corrupt, NONE, TRUE, FALSE);
-				corrupted_saved_game_warning_profile_index = profile_index;
-			}
-			else
-			{
-				corrupted_saved_game_warning_profile_index = NONE;
-			}
-		}
-	}
 
 	return TRUE;
 }

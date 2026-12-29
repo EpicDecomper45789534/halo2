@@ -100,7 +100,6 @@ void collision_debug_render(void)
 		SET_FLAG(flags, _collision_test_back_facing_surfaces_bit, collision_debug_flag_back_facing_surfaces);
 		SET_FLAG(flags, _collision_test_ignore_two_sided_surfaces_bit, collision_debug_flag_ignore_two_sided_surfaces);
 		SET_FLAG(flags, _collision_test_ignore_invisible_surfaces_bit, collision_debug_flag_ignore_invisible_surfaces);
-		SET_FLAG(flags, _collision_test_ignore_breakable_surfaces_bit, collision_debug_flag_ignore_breakable_surfaces);
 		SET_FLAG(flags, _collision_test_structure_bit, collision_debug_flag_structure);
 		SET_FLAG(flags, _collision_test_media_bit, collision_debug_flag_media);
 		SET_FLAG(flags, _collision_test_objects_bit, collision_debug_flag_objects);

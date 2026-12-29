@@ -199,7 +199,6 @@ void rasterizer_debug_draw(void)
 
 		qsort(debug_data.non_opaque_primitives, debug_data.non_opaque_primitive_count, sizeof(struct debug_primitive), compare_debug_primitives);
 
-		rasterizer_globals.current_lock_operation = 13;
 
 		if (debug_data.opaque_triangle_count > 0)
 		{
@@ -312,7 +311,6 @@ void rasterizer_debug_draw(void)
 			}
 		}
 
-		rasterizer_globals.current_lock_operation = 0;
 	}
 #endif
 }

@@ -54,8 +54,6 @@ enum
 #ifdef DEBUG
 #define memcmp csmemcmp
 #else
-#define profile_render_window_start(player_window) ((void)0)
-#define profile_render_window_end() ((void)0)
 #define render_debug() ((void)0)
 #endif
 
@@ -65,7 +63,7 @@ static void render_nonplayer_frame(struct render_window const *window, long type
 static void render_window(short local_player_index, struct render_camera const *render_camera,
 	struct render_frustum const *render_frustum, struct render_camera const *rasterizer_camera,
 	struct render_frustum const *rasterizer_frustum, short rasterizer_target, boolean has_mirror);
-static void render_player_frame(struct render_window *window, point2d const *screenshot_combined_index);
+static void render_player_frame(struct render_window *window, point2d const *screenshot_index, point2d const *screenshot_count);
 
 /* ---------- globals */
 
@@ -127,7 +125,6 @@ static void render_nonplayer_frame(
 {
 	struct rasterizer_window_begin_parameters parameters;
 
-	profile_render_window_start(FALSE);
 	csmemset(&parameters, 0, sizeof(parameters));
 	render.camera = window->render_camera;
 	render_camera_build_frustum(&render.camera, NULL, &render.frustum, TRUE);
@@ -152,7 +149,6 @@ static void render_nonplayer_frame(
 	}
 
 	rasterizer_window_end();
-	profile_render_window_end();
 
 	return;
 }
@@ -167,7 +163,6 @@ void render_frame_pregame(
 	render.frame_index++;
 	rasterizer_frame_begin(&frame_parameters);
 	rasterizer_windows_begin();
-	profile_render_window_start(FALSE);
 	csmemset(&parameters, 0, sizeof(parameters));
 	render.camera = window->render_camera;
 	render_camera_build_frustum(&render.camera, NULL, &render.frustum, TRUE);
@@ -186,18 +181,8 @@ void render_frame_pregame(
 		}
 	}
 	rasterizer_window_end();
-	profile_render_window_end();
 	rasterizer_windows_end();
-	rasterizer_frame_end();
-
-	return;
-}
-
-void render_frame_present(
-	long unknown,
-	struct bitmap_data *screenshot_bitmap)
-{
-	rasterizer_present(screenshot_bitmap, unknown);
+	rasterizer_frame_end(screenshot_bitmap);
 
 	return;
 }
@@ -232,7 +217,6 @@ static void render_window(
 	struct rasterizer_window_begin_parameters parameters;
 	short rendered_cluster_index;
 
-	profile_render_window_start(TRUE);
 	render.scene_index++;
 	csmemset(&parameters, 0, sizeof(parameters));
 	render.local_player_index = local_player_index;
@@ -321,14 +305,14 @@ static void render_window(
 	editor_render();
 	rasterizer_debug_draw();
 	rasterizer_window_end();
-	profile_render_window_end();
 
 	return;
 }
 
 static void render_player_frame(
 	struct render_window *window,
-	point2d const *screenshot_combined_index)
+	point2d const *screenshot_index,
+	point2d const *screenshot_count)
 {
 	boolean has_mirror = FALSE;
 	real_rectangle2d frustum_bounds;
@@ -338,7 +322,6 @@ static void render_player_frame(
 	struct render_frustum rasterizer_frustum;
 
 	structure_visibility_find_camera(&window->render_camera);
-	render.fog.runtime_flags = 0;
 	scenario_get_atmospheric_fog(window->local_player_index, render.visible_sky_index, &window->render_camera.position, &render.fog);
 	structure_get_planar_fog((short)render.cluster_index, &render.fog);
 
@@ -371,21 +354,16 @@ static void render_player_frame(
 	match_assert(THIS_FILE, 168, !memcmp(&window->render_camera.window_bounds, &window->rasterizer_camera.window_bounds, sizeof(rectangle2d)));
 
 	render_camera_build_frustum_bounds(&window->render_camera, &frustum_bounds);
-	if (screenshot_combined_index)
+	if (screenshot_index && screenshot_count)
 	{
-		long count = global_screenshot_count*global_screenshot_size;
+		real x_size = (frustum_bounds.x1-frustum_bounds.x0)/screenshot_count->x;
+		real y_size = (frustum_bounds.y1-frustum_bounds.y0)/screenshot_count->y;
 
-		if (count>0)
-		{
-			real x_size = (frustum_bounds.x1-frustum_bounds.x0)/count;
-			real y_size = (frustum_bounds.y1-frustum_bounds.y0)/count;
-
-			adjusted_frustum_bounds.x0 = screenshot_combined_index->x*x_size+frustum_bounds.x0;
-			adjusted_frustum_bounds.y0 = (count-screenshot_combined_index->y-1)*y_size+frustum_bounds.y0;
-			adjusted_frustum_bounds.x1 = adjusted_frustum_bounds.x0+x_size;
-			adjusted_frustum_bounds.y1 = adjusted_frustum_bounds.y0+y_size;
-			frustum_bounds = adjusted_frustum_bounds;
-		}
+		adjusted_frustum_bounds.x0 = screenshot_index->x*x_size+frustum_bounds.x0;
+		adjusted_frustum_bounds.y0 = screenshot_index->y*y_size+frustum_bounds.y0;
+		adjusted_frustum_bounds.x1 = adjusted_frustum_bounds.x0+x_size;
+		adjusted_frustum_bounds.y1 = adjusted_frustum_bounds.y0+y_size;
+		frustum_bounds = adjusted_frustum_bounds;
 	}
 
 	render_camera_build_frustum(&window->render_camera, &frustum_bounds, &render_frustum, TRUE);
@@ -426,8 +404,8 @@ static void render_player_frame(
 void render_frame(
 	struct render_window const *windows,
 	short window_count,
-	point2d const *screenshot_page_index,
 	point2d const *screenshot_index,
+	point2d const *screenshot_count,
 	struct bitmap_data *screenshot_bitmap,
 	real time_delta_since_tick_sec)
 {
@@ -452,14 +430,7 @@ void render_frame(
 		}
 		else if (window->local_player_index!=NONE)
 		{
-			point2d screenshot_combined_index;
-
-			if (screenshot_index && screenshot_page_index)
-			{
-				screenshot_combined_index.x = screenshot_page_index->x*global_screenshot_size+screenshot_index->x;
-				screenshot_combined_index.y = screenshot_page_index->y*global_screenshot_size+screenshot_index->y;
-			}
-			render_player_frame(window, screenshot_index ? &screenshot_combined_index : NULL);
+			render_player_frame(window, screenshot_index, screenshot_count);
 		}
 		else
 		{
@@ -467,9 +438,8 @@ void render_frame(
 		}
 	}
 
-	progress_bar_eachframe();
 	rasterizer_windows_end();
-	rasterizer_frame_end();
+	rasterizer_frame_end(screenshot_bitmap);
 
 	return;
 }

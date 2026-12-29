@@ -23,7 +23,6 @@
 
 enum
 {
-	MAXIMUM_FILTHY_PARTS_PER_MODEL = 32
 };
 
 enum
@@ -37,7 +36,7 @@ enum
 
 /* ---------- prototypes */
 
-static void render_model_parts(struct model *model, byte const *region_permutations, struct render_skinning const *skinning, long object_index, short geometry_detail_level_index, short forced_shader_permutation_index, unsigned long flags);
+static void render_model_parts(struct model *model, byte const *region_permutations, struct render_skinning const *skinning, long object_index, short geometry_detail_level_index, unsigned long flags);
 static void model_geometry_part_build_tangent_matrices(struct model_geometry_part *part);
 
 /* ---------- globals */
@@ -48,7 +47,6 @@ boolean render_model_markers;
 boolean render_model_vertex_counts;
 boolean render_model_index_counts;
 
-extern boolean rasterizer_model_cortana_hack;
 
 /* ---------- public code */
 
@@ -230,7 +228,7 @@ short model_find_node(long model_index, char const *name)
 	return NONE;
 }
 
-void render_model(long model_index, real pixels, real_matrix4x3 const *node_matrices, byte const *region_permutations, real_rgb_color const *change_colors, real const *function_values, struct render_lighting const *lighting, real_point3d const *centroid, real radius, struct render_model_effect const *effect, long object_index, short forced_shader_permutation_index, unsigned long flags)
+void render_model(long model_index, real pixels, real_matrix4x3 const *node_matrices, byte const *region_permutations, real_rgb_color const *change_colors, real const *function_values, struct render_lighting const *lighting, real_point3d const *centroid, real radius, struct render_model_effect const *effect, long object_index, unsigned long flags)
 {
 	struct model *model = model_definition_get(model_index);
 
@@ -238,7 +236,6 @@ void render_model(long model_index, real pixels, real_matrix4x3 const *node_matr
 
 		match_assert(THIS_FILE, 85, lighting);
 
-		rasterizer_model_cortana_hack = model->node_list_checksum == 0x769C097 && TEST_FLAG(global_scenario_get()->flags, 0);
 
 		if (pixels >= model->detail_cutoff_pixels[0] || TEST_FLAG(flags, _render_model_shadow_bit))
 		{
@@ -479,7 +476,7 @@ void render_model(long model_index, real pixels, real_matrix4x3 const *node_matr
 					rasterizer_model_begin(&parameters, FALSE);
 				}
 
-				render_model_parts(model, region_permutations, &parameters.skinning, object_index, geometry_detail_level_index, forced_shader_permutation_index, flags);
+				render_model_parts(model, region_permutations, &parameters.skinning, object_index, geometry_detail_level_index, flags);
 
 				if (shadow)
 				{
@@ -492,7 +489,6 @@ void render_model(long model_index, real pixels, real_matrix4x3 const *node_matr
 			}
 		}
 
-		rasterizer_model_cortana_hack = FALSE;
 
 	profile_function_exit(render_model)
 }
@@ -567,18 +563,14 @@ static void model_geometry_part_build_tangent_matrices(struct model_geometry_par
 {
 }
 
-static void render_model_parts(struct model *model, byte const *region_permutations, struct render_skinning const *skinning, long object_index, short geometry_detail_level_index, short forced_shader_permutation_index, unsigned long flags)
+static void render_model_parts(struct model *model, byte const *region_permutations, struct render_skinning const *skinning, long object_index, short geometry_detail_level_index, unsigned long flags)
 {
-	boolean no_filthy_parts = flags & FLAG(_render_model_first_person_bit);
 	short last_pass = TEST_FLAG(flags, _render_model_shadow_bit) ? 0 : 2;
 	short pass;
 
 	for (pass = 0; pass <= last_pass; pass++)
 	{
-		struct render_sort_filth filthy_sorts[MAXIMUM_FILTHY_PARTS_PER_MODEL];
-		short filthy_count = 0;
 		short region_index;
-		short filthy_index;
 
 		for (region_index = 0; region_index < model->regions.count; region_index++)
 		{
@@ -601,7 +593,7 @@ static void render_model_parts(struct model *model, byte const *region_permutati
 						struct model_shader_reference *shader_reference = TAG_BLOCK_GET_ELEMENT(&model->shaders, part->shader_index, struct model_shader_reference);
 						struct shader *shader = (struct shader *)tag_get(SHADER_TAG, shader_reference->shader.index);
 
-						if (shader_type_is_valid_for_model(shader->base.type) && !TEST_FLAG(part->flags, 0))
+						if (shader_type_is_valid_for_model(shader->base.type))
 						{
 							if (shader_type_is_transparent(shader->base.type))
 							{
@@ -615,16 +607,9 @@ static void render_model_parts(struct model *model, byte const *region_permutati
 
 									matrix4x3_transform_point(&skinning->node_matrices[part->centroid_primary_node_index], &part->centroid, &centroid);
 									rasterizer_model_transparent_geometry_submit(shader,
-										forced_shader_permutation_index ? forced_shader_permutation_index : shader_reference->permutation_index,
-										&part->triangle_buffer, NONE, part->triangle_buffer.count, &part->vertex_buffer, NONE, &centroid, &filthy_sorts[filthy_count]);
+										shader_reference->permutation_index,
+										&part->triangle_buffer, NONE, part->triangle_buffer.count, &part->vertex_buffer, NONE, &centroid);
 
-									if (filthy_count < MAXIMUM_FILTHY_PARTS_PER_MODEL && filthy_sorts[filthy_count].group_presorted_index != NONE && !no_filthy_parts &&
-										(part->next_filthy_part_index > 0 || part->prev_filthy_part_index > 0))
-									{
-										filthy_sorts[filthy_count].part_index = part_index;
-										filthy_sorts[filthy_count].next_filthy_part_index = part->next_filthy_part_index;
-										filthy_count++;
-									}
 								}
 							}
 							else if (shader->base.type == _shader_type_model && TEST_FLAG(((struct shader_model *)shader_get_and_verify_type(shader, _shader_type_model))->model.flags, _shader_model_two_pass_bit))
@@ -634,7 +619,7 @@ static void render_model_parts(struct model *model, byte const *region_permutati
 									match_assert(THIS_FILE, 407, !TEST_FLAG(flags, _render_model_shadow_bit));
 
 									rasterizer_model_draw(shader,
-										forced_shader_permutation_index ? forced_shader_permutation_index : shader_reference->permutation_index,
+										shader_reference->permutation_index,
 										&part->triangle_buffer, NONE, part->triangle_buffer.count, &part->vertex_buffer, NONE);
 								}
 							}
@@ -643,35 +628,19 @@ static void render_model_parts(struct model *model, byte const *region_permutati
 								if (TEST_FLAG(flags, _render_model_shadow_bit))
 								{
 									rasterizer_environment_shadow_model_draw(shader,
-										forced_shader_permutation_index ? forced_shader_permutation_index : shader_reference->permutation_index,
+										shader_reference->permutation_index,
 										&part->triangle_buffer, &part->vertex_buffer);
 								}
 								else
 								{
 									rasterizer_model_draw(shader,
-										forced_shader_permutation_index ? forced_shader_permutation_index : shader_reference->permutation_index,
+										shader_reference->permutation_index,
 										&part->triangle_buffer, NONE, part->triangle_buffer.count, &part->vertex_buffer, NONE);
 									rasterizer_debug_model_vertices(object_index, skinning, part);
 								}
 							}
 						}
 					}
-				}
-			}
-		}
-
-		for (filthy_index = 0; filthy_index < filthy_count; filthy_index++)
-		{
-			short next_part_index = filthy_sorts[filthy_index].next_filthy_part_index;
-			short other_index;
-
-			for (other_index = 0; other_index < filthy_count; other_index++)
-			{
-				if (next_part_index == filthy_sorts[other_index].part_index && next_part_index > 0)
-				{
-					*filthy_sorts[filthy_index].next_group_presorted_index = filthy_sorts[other_index].group_presorted_index;
-					*filthy_sorts[other_index].prev_group_presorted_index = filthy_sorts[filthy_index].group_presorted_index;
-					break;
 				}
 			}
 		}

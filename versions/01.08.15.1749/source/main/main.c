@@ -96,8 +96,6 @@ enum
 
 #ifndef DEBUG
 
-#define collision_log_continue_period(period)
-#define collision_log_end_period()
 #define debug_keys_initialize()
 #define debug_keys_update()
 #define debug_keys_dispose()
@@ -191,7 +189,6 @@ boolean network_game_client_start_frame(void);
 boolean network_game_client_end_frame(void);
 boolean network_game_server_start_frame(void);
 void player_effect_get_camera_effect_matrix(short local_player_index, real_matrix4x3 *matrix);
-void player_profile_save_last_level_played(short local_player_index);
 void player_profile_save_level_completed(short local_player_index);
 boolean players_respawn_coop(void);
 real render_camera_get_adjusted_field_of_view_tangent(real field_of_view);
@@ -228,7 +225,6 @@ static void main_reset_map_private(void);
 static void main_run_demos_private(void);
 static void main_frame_rate_debug(void);
 static void main_exit(void);
-static void main_reset_time(void);
 static void main_update_time(void);
 static void screenshot_record(struct file_reference *file, struct bitmap_data *bitmap);
 static void main_setup_connection(void);
@@ -258,6 +254,7 @@ static char const *solo_level_names[NUMBER_OF_SOLO_LEVELS] =
 };
 
 boolean debug_force_frame_rate_update = FALSE;
+boolean debug_frame_rate_throttle = FALSE;
 boolean debug_no_drawing = FALSE;
 boolean debug_game_save = FALSE;
 boolean debug_frame_rate = FALSE;
@@ -1048,7 +1045,6 @@ static void main_change_map_name(
 		if (game_in_progress() && game_connection() == _game_connection_local)
 		{
 			struct game_options options;
-			short i;
 
 			game_options_new(&options);
 			csstrncpy(options.map_name, main_globals.map_name, MAXIMUM_MAP_NAME_LENGTH);
@@ -1059,11 +1055,6 @@ static void main_change_map_name(
 			game_precache_new_map(options.map_name, TRUE);
 			game_unload();
 			main_new_map(&options);
-
-			for (i = 0; i < player_spawn_count; i++)
-			{
-				player_profile_save_last_level_played(i);
-			}
 		}
 
 		main_globals.map_change_load_timer = 0;
@@ -1400,283 +1391,33 @@ static void main_exit(
 	return;
 }
 
-static void main_reset_time(
-	void)
-{
-	main_globals.last_time_msec = system_milliseconds();
-	main_globals.last_time_clocks = rasterizer_globals.frame_index;
-
-	return;
-}
-
 static void main_update_time(
 	void)
 {
-	unsigned long msec = system_milliseconds();
-	__int64 last_clocks = MAX(main_globals.last_time_clocks, main_globals.presented_render_clocks);
-	__int64 clocks = last_clocks;
+	unsigned long msec;
+	long milliseconds;
 	real seconds_elapsed;
 
-	if (rasterizer_globals.use_rasterizer_frame_rate_throttle)
+	do
 	{
-#ifdef DEBUG
-		csstrcpy(main_globals.timing_string, "");
-#endif
-
-		if (global_frame_rate_throttle && rasterizer_globals.refresh_rate >= 0)
-		{
-			main_globals.target_frame_rate = 60 / (rasterizer_globals.refresh_rate ? rasterizer_globals.refresh_rate : DEFAULT_REFRESH_RATE);
-
-			if (rasterizer_globals.use_rasterizer_frame_rate_stabilization)
-			{
-				short elapsed = game_time_get_elapsed();
-				__int64 now;
-				short best;
-				short i;
-
-#ifdef DEBUG
-				_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-					"last%6I64d init%6I64d achv%6I64d pres%6I64d g%d cur%d... ",
-					main_globals.last_time_clocks, main_globals.initial_render_clocks, main_globals.achieved_render_clocks, main_globals.presented_render_clocks,
-					elapsed, main_globals.current_frame_rate);
-#endif
-
-				now = (short)last_clocks;
-				best = NUMBER_OF_THROTTLE_HISTORY_ENTRIES - 1;
-
-				for (i = NUMBER_OF_THROTTLE_HISTORY_ENTRIES - 1; i > 0; i--)
-				{
-					long failures = main_globals.throttle_failures[i];
-					long shown = MIN(failures, 99);
-					boolean ignore = FALSE;
-					long age = MIN(now - main_globals.throttle_failure_clocks[i], 99);
-					short half = (i + 1) / 2;
-
-					if ((short)((main_globals.current_frame_rate + 1) / 2) > half
-						&& (short)(main_globals.current_frame_rate / 2) <= half
-						&& elapsed <= half)
-					{
-						ignore = TRUE;
-					}
-
-					if (main_globals.achieved_render_clocks > main_globals.initial_render_clocks + i)
-					{
-						char const *string;
-
-						if (!ignore)
-						{
-							main_globals.throttle_failures[i]++;
-							main_globals.throttle_failure_clocks[i] = last_clocks;
-							string = "fail ";
-						}
-						else
-						{
-							string = "ignor";
-						}
-
-#ifdef DEBUG
-						_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-							"(%s%2d) ", string, (short)shown);
-#endif
-					}
-					else if (last_clocks >= main_globals.throttle_failure_clocks[i] + 15)
-					{
-						main_globals.throttle_failures[i] = 0;
-#ifdef DEBUG
-						_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-							"(ok   %2d) ", (short)age);
-#endif
-					}
-					else
-					{
-#ifdef DEBUG
-						_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-							"(%s%2d/%2d) ", main_globals.throttle_failures[i] >= 4 ? "dn" : "wt", (short)shown, (short)age);
-#endif
-					}
-
-					if (i >= main_globals.target_frame_rate && main_globals.throttle_failures[i] < 4)
-					{
-						best = i;
-					}
-				}
-
-#ifdef DEBUG
-				{
-					short rate = best ? 60 / best : 999;
-
-					_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-						best > main_globals.current_frame_rate ? " FAILDOWN %d" : (best < main_globals.current_frame_rate ? " RESTORE  %d" : " MAINTAIN %d"),
-						rate);
-				}
-#endif
-
-#ifdef DEBUG
-				_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-					" des %d targ%6I64d", best, last_clocks + best);
-#endif
-
-				main_globals.current_frame_rate = best;
-				clocks = last_clocks + best;
-			}
-			else
-			{
-				main_globals.current_frame_rate = main_globals.target_frame_rate;
-				clocks = last_clocks + main_globals.target_frame_rate;
-			}
-		}
+		msec = system_milliseconds();
+		milliseconds = MIN(msec - main_globals.last_time_msec, 1000);
 	}
-	else
+	while (debug_frame_rate_throttle && milliseconds < 33);
+
+	if (debug_force_frame_rate_update)
 	{
-		long milliseconds = msec - main_globals.last_time_msec;
-
-		main_globals.frame_rate_lapsed = FALSE;
-
-		if (milliseconds < 33)
-		{
-			profile_idle_start();
-
-			if (global_frame_rate_throttle)
-			{
-				Sleep(33 - milliseconds);
-			}
-
-			profile_idle_end();
-		}
-		else
-		{
-			profile_lapsed_msec(milliseconds - 33);
-		}
+		milliseconds = PIN(milliseconds, 0, 33);
 	}
 
-	msec = system_milliseconds();
-	clocks = MAX(rasterizer_globals.frame_index, clocks);
-
-	if (rasterizer_globals.use_rasterizer_frame_rate_throttle)
-	{
-		seconds_elapsed = (real)(clocks - main_globals.last_time_clocks) * (1.0f / 60);
-	}
-	else
-	{
-		seconds_elapsed = (msec - main_globals.last_time_msec) * 0.001f;
-	}
+	seconds_elapsed = milliseconds * 0.001f;
+	main_globals.last_time_msec = msec;
+	main_globals.seconds_elapsed = seconds_elapsed;
 
 	if (main_globals.movie)
 	{
-		seconds_elapsed = main_globals.recording_dt;
+		main_globals.seconds_elapsed = main_globals.recording_dt;
 	}
-	else
-	{
-		seconds_elapsed = PIN(seconds_elapsed, 0.0f, 1.0f);
-
-		if (game_connection() == _game_connection_local)
-		{
-			if (debug_force_frame_rate_update)
-			{
-				seconds_elapsed = CEILING(seconds_elapsed, 1.0f / 30);
-			}
-			else
-			{
-				seconds_elapsed = CEILING(seconds_elapsed, 1.0f / 15);
-			}
-		}
-	}
-
-	main_globals.last_time_msec = msec;
-	main_globals.last_time_clocks = clocks;
-	main_globals.seconds_elapsed = seconds_elapsed;
-	profile_seconds_elapsed(seconds_elapsed);
-	main_globals.initial_render_clocks = rasterizer_globals.frame_index;
-
-	return;
-}
-
-void main_rasterizer_throttle(
-	void)
-{
-#ifdef DEBUG
-	__int64 start = rasterizer_globals.frame_index;
-	boolean waited = FALSE;
-	boolean synchronized;
-	char const *message;
-	__int64 value;
-#endif
-	short lapsed;
-
-	main_globals.achieved_render_clocks = rasterizer_globals.frame_index + 1;
-
-	if (global_frame_rate_throttle && rasterizer_globals.use_rasterizer_frame_rate_throttle)
-	{
-		__int64 limit = main_globals.last_time_clocks - 1;
-
-		if (rasterizer_globals.frame_index < limit)
-		{
-#ifdef DEBUG
-			unsigned long timeout = system_milliseconds();
-#endif
-			boolean precaching = cache_files_precache_in_progress();
-
-#ifdef DEBUG
-			waited = TRUE;
-			profile_idle_start();
-
-#endif
-			while (rasterizer_globals.frame_index < limit)
-			{
-				if (precaching)
-				{
-					Sleep(1);
-				}
-
-#ifdef DEBUG
-
-				if (system_milliseconds() > timeout + 1000)
-				{
-					console_warning("stuck waiting for VBLANK callback! disabling rasterizer framerate control");
-					rasterizer_globals.use_rasterizer_frame_rate_throttle = FALSE;
-					break;
-				}
-#endif
-			}
-
-			profile_idle_end();
-		}
-	}
-
-	main_globals.presented_render_clocks = rasterizer_globals.frame_index + 1;
-#ifdef DEBUG
-	synchronized = main_globals.current_frame_rate == main_globals.target_frame_rate;
-#endif
-	lapsed = (short)PIN(main_globals.presented_render_clocks - main_globals.last_time_clocks, 0, SHORT_MAX);
-
-#ifdef DEBUG
-	if (waited)
-	{
-		message = "THROTTLE";
-		value = rasterizer_globals.frame_index - start;
-	}
-	else
-	{
-		message = lapsed ? "LAPSED  " : "SYNCED  ";
-		value = lapsed;
-	}
-
-#ifdef DEBUG
-	_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-		"%6I64d(targ%6I64d %s%2d)", start, main_globals.last_time_clocks, message, value);
-#endif
-#endif
-
-	if (main_globals.current_frame_rate > 0 && !lapsed)
-	{
-		main_globals.frame_rate_lapsed = TRUE;
-	}
-	else
-	{
-		main_globals.frame_rate_lapsed = FALSE;
-	}
-
-	profile_lapsed_frames(lapsed, synchronized, main_globals.timing_string);
 
 	return;
 }
@@ -1775,20 +1516,6 @@ void main_print_version(
 void __cdecl main_vertical_blank_interrupt_handler(
 	void const *data)
 {
-	rasterizer_globals.frame_index++;
-
-	if (!main_globals.flip_count)
-	{
-		rasterizer_globals.flip_index = rasterizer_globals.frame_index;
-	}
-	else if (*main_globals.flip_count != rasterizer_globals.last_flip_count)
-	{
-		main_globals.vblank_deltas[main_globals.vblank_delta_index] = (word)rasterizer_globals.frame_index - (word)rasterizer_globals.flip_index;
-		main_globals.vblank_delta_index = (main_globals.vblank_delta_index + 1) % NUMBER_OF_VBLANK_DELTAS;
-		rasterizer_globals.flip_index = rasterizer_globals.frame_index;
-		rasterizer_globals.last_flip_count = *main_globals.flip_count;
-	}
-
 	input_vertical_blank_interrupt();
 
 	return;
@@ -1936,7 +1663,6 @@ void main_pregame_render(
 	real_vector3d forward;
 	real_vector3d up;
 
-	collision_log_continue_period(1);
 	sound_render();
 
 	window.local_player_index = NONE;
@@ -1953,7 +1679,6 @@ void main_pregame_render(
 	window.render_camera = window.rasterizer_camera;
 
 	render_frame_pregame(&window, main_globals.movie);
-	collision_log_end_period();
 
 	return;
 }
@@ -2006,8 +1731,6 @@ void set_window_camera_values(
 void main_present_frame(
 	void)
 {
-	render_frame_present(0, main_globals.movie);
-
 	if (global_screenshot_count <= 0 && main_globals.movie)
 	{
 		char file_name[512];
@@ -2058,11 +1781,6 @@ static void main_initialize_time(
 	void)
 {
 	main_globals.last_time_msec = system_milliseconds();
-	main_globals.last_time_clocks = 0;
-	rasterizer_set_vblank_callback(main_vertical_blank_interrupt_handler);
-	main_globals.vblank_delta_index = 0;
-	csmemset(main_globals.vblank_deltas, 0, sizeof(main_globals.vblank_deltas));
-	main_globals.flip_count = d3d_find_flipcount();
 
 	return;
 }
@@ -2070,55 +1788,44 @@ static void main_initialize_time(
 static void screenshot_render(
 	struct render_window *window)
 {
-	long width;
-	long height;
 	struct bitmap_data *bitmap;
 
-	global_screenshot_size = PIN(global_screenshot_size, 1, 3);
+	bitmap = bitmap_2d_new(rasterizer_globals.screen_bounds.x1, rasterizer_globals.screen_bounds.y1, 0, 10);
 
-	width = rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
-	height = rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
-
-	bitmap = bitmap_2d_new(global_screenshot_size * width, global_screenshot_size * height, 0, 10);
-
-	if (bitmap && bitmap->base_address)
+	if (bitmap)
 	{
+		short local_player_index = window->local_player_index;
+		point2d screenshot_count;
 		point2d screenshot_index;
-		point2d screenshot_page_index;
+
+		screenshot_count.x = screenshot_count.y = MIN(global_screenshot_count, 16);
 
 		console_printf(TRUE, "");
 		console_close();
 
-		for (screenshot_page_index.y = 0; screenshot_page_index.y < global_screenshot_count; screenshot_page_index.y++)
+		for (screenshot_index.y = 0; screenshot_index.y < screenshot_count.y; screenshot_index.y++)
 		{
-			for (screenshot_page_index.x = 0; screenshot_page_index.x < global_screenshot_count; screenshot_page_index.x++)
+			for (screenshot_index.x = 0; screenshot_index.x < screenshot_count.x; screenshot_index.x++)
 			{
 				char file_name[512];
 				struct file_reference file;
 
-				for (screenshot_index.y = 0; screenshot_index.y < global_screenshot_size; screenshot_index.y++)
+				if (screenshot_count.x <= 1 && screenshot_count.y <= 1)
 				{
-					for (screenshot_index.x = 0; screenshot_index.x < global_screenshot_size; screenshot_index.x++)
-					{
-						if (global_screenshot_count <= 1 && global_screenshot_size <= 1)
-						{
-							render_frame(window, 1, NULL, NULL, bitmap, 0.0f);
-							render_frame_present(0, bitmap);
-						}
-						else
-						{
-							render_frame(window, 1, &screenshot_page_index, &screenshot_index, bitmap, 0.0f);
-							render_frame_present((long)&screenshot_index, bitmap);
-						}
-					}
+					render_frame(window, 1, NULL, NULL, bitmap, 0.0f);
+				}
+				else
+				{
+					render_frame(window, 1, &screenshot_index, &screenshot_count, bitmap, 0.0f);
 				}
 
-				sprintf(file_name, "%dscreenshot%d%d.tif", main_globals.screenshot_identifier, screenshot_page_index.y, screenshot_page_index.x);
+				sprintf(file_name, "%dscreenshot%d%d.tif", main_globals.screenshot_identifier, screenshot_index.y, screenshot_index.x);
 				file_reference_create_from_path(&file, file_name, FALSE);
 				screenshot_record(&file, bitmap);
 			}
 		}
 
+		window->local_player_index = local_player_index;
 		main_globals.screenshot_identifier++;
 		bitmap_delete(bitmap);
 	}
@@ -2300,8 +2007,7 @@ void halt_and_catch_fire(
 			rasterizer_debug_draw();
 			rasterizer_window_end();
 			rasterizer_windows_end();
-			rasterizer_frame_end();
-			rasterizer_present(NULL, 0);
+			rasterizer_frame_end(NULL);
 			input_update();
 		}
 	}
@@ -2321,7 +2027,6 @@ void main_loop_of_death(
 		telnet_console_process();
 		process_ui_widgets();
 		main_pregame_render();
-		main_rasterizer_throttle();
 		main_present_frame();
 		input_frame_end();
 	}
@@ -2338,7 +2043,6 @@ static void main_game_render(
 	long i;
 
 	lock_global_random_seed();
-	collision_log_continue_period(1);
 	sound_render();
 
 	force_single_screen = game_engine_force_single_screen();
@@ -2403,7 +2107,6 @@ static void main_game_render(
 		screenshot_render(windows);
 	}
 
-	collision_log_end_period();
 	unlock_global_random_seed();
 
 	return;
@@ -2590,10 +2293,8 @@ void main_loop(
 						|| (main_globals.time_running && (game_time_get_paused() || game_time_get_elapsed() > 0 || game_time_get_speed() < 1.0f));
 					render &= !(game_engine_running() && game_time_get() < 3);
 
-					collision_log_continue_period(1);
 					director_update(main_globals.time_running * main_globals.seconds_elapsed);
 					observer_update(main_globals.time_running * main_globals.seconds_elapsed);
-					collision_log_end_period();
 				}
 
 				if (main_globals.save_map)
@@ -2615,7 +2316,6 @@ void main_loop(
 				profile_render_end();
 			}
 
-			main_rasterizer_throttle();
 
 			if (render && !debug_no_drawing)
 			{
@@ -2630,7 +2330,7 @@ void main_loop(
 		if (main_globals.restart_time)
 		{
 			main_globals.restart_time = FALSE;
-			main_reset_time();
+			main_initialize_time();
 			main_globals.time_running = TRUE;
 		}
 	}

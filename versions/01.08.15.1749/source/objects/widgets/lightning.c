@@ -175,8 +175,7 @@ void lightning_submit(
 		struct lightning_definition const *definition = (struct lightning_definition const *)tag_get(LIGHTNING_DEFINITION_TAG, lightning->definition_index);
 		struct object_marker marker;
 
-		if (definition->markers.count > 0 &&
-			object_get_marker_by_name(object_index, TAG_BLOCK_GET_ELEMENT(&definition->markers, 0, struct lightning_marker_definition)->attachment_marker, &marker, 1) > 0)
+		if (definition->markers.count > 0)
 		{
 			struct bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(definition->map.index)->bitmaps, 0, struct bitmap_data);
 

@@ -268,12 +268,6 @@ struct bitmap_data *bitmap_group_get_bitmap_from_sequence(
 				{
 					bitmap_index = sequence->first_bitmap_index + frame_index % sequence->bitmap_count;
 				}
-				else if (sequence->sprites.count != 0)
-				{
-					struct bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, frame_index, struct bitmap_group_sprite);
-
-					bitmap_index = sprite->bitmap_index;
-				}
 			}
 
 			if (bitmap_index == NONE)
@@ -458,7 +452,6 @@ static boolean postprocess_bitmap_group(
 	struct bitmap_group *group = bitmap_group_get(tag_index);
 	boolean success = TRUE;
 	short bitmap_index;
-	short sequence_index;
 
 	for (bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 	{
@@ -479,33 +472,6 @@ static boolean postprocess_bitmap_group(
 		}
 	}
 
-	for (sequence_index = 0; sequence_index < group->sequences.count; sequence_index++)
-	{
-		struct bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, struct bitmap_group_sequence);
-		struct bitmap_group_sequence *next_sequence = sequence_index < group->sequences.count - 1 ?
-			TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index + 1, struct bitmap_group_sequence) : NULL;
-
-		if (group->type == _bitmap_group_type_sprites && (sequence->first_bitmap_index || sequence->bitmap_count))
-		{
-			TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, struct bitmap_group_sequence)->first_bitmap_index = 0;
-			TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, struct bitmap_group_sequence)->bitmap_count = 0;
-		}
-	}
-
-	if (group->sequences.count > 0)
-	{
-		struct bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, group->sequences.count - 1, struct bitmap_group_sequence);
-
-		if (!sequence->bitmap_count && !sequence->sprites.count)
-		{
-			if (!tag_block_resize(&group->sequences, group->sequences.count - 1))
-			{
-				error(_error_immediate, "### FATAL_ERROR failed to fix bitmap group '%s'", tag_get_name(tag_index));
-				success = FALSE;
-			}
-		}
-	}
-
 	if (find_all_fucked_up_shit)
 	{
 		for (bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
@@ -514,82 +480,14 @@ static boolean postprocess_bitmap_group(
 
 			if (bitmap->format == _bitmap_format_a8y8)
 			{
-				error(_error_silent, "!!MUST BE FIXED: bitmap #%d of group '%s' has a8y8 format", bitmap_index, tag_get_name(tag_index));
+				error(_error_silent, "### FUCKED-UP SHIT: bitmap #%d of group '%s' has a8y8 format", bitmap_index, tag_get_name(tag_index));
 			}
 
 			if (TEST_FLAG(bitmap->flags, _bitmap_linear_bit)
 				&& !(bitmap->width & (bitmap->width - 1))
 				&& !(bitmap->height & (bitmap->height - 1)))
 			{
-				error(_error_silent, "!!MUST BE FIXED: bitmap #%d of group '%s' is linear and power-of-two", bitmap_index, tag_get_name(tag_index));
-			}
-		}
-
-		if (group->bitmaps.count < 1)
-		{
-			error(_error_silent, "!!MUST BE FIXED: ", "bitmap group '%s' has %d bitmaps", tag_get_name(tag_index), group->bitmaps.count);
-		}
-
-		if (group->sequences.count < 1)
-		{
-			error(_error_silent, "!!MUST BE FIXED: ", "bitmap group '%s' has %d sequences", tag_get_name(tag_index), group->sequences.count);
-		}
-
-		for (sequence_index = 0; sequence_index < group->sequences.count; sequence_index++)
-		{
-			struct bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index, struct bitmap_group_sequence);
-			struct bitmap_group_sequence *next_sequence = sequence_index < group->sequences.count - 1 ?
-				TAG_BLOCK_GET_ELEMENT(&group->sequences, sequence_index + 1, struct bitmap_group_sequence) : NULL;
-
-			if (group->type == _bitmap_group_type_sprites)
-			{
-				if (sequence->first_bitmap_index || sequence->bitmap_count)
-				{
-					error(_error_silent, "!!MUST BE FIXED: bitmap group '%s' (type=%d) sequence #%d doesn't know it's a sprite sequence",
-						tag_get_name(tag_index), group->type, sequence_index);
-				}
-			}
-			else
-			{
-				if (sequence->first_bitmap_index < 0
-					|| sequence->first_bitmap_index >= group->bitmaps.count
-					|| sequence->bitmap_count < 1
-					|| sequence->first_bitmap_index + sequence->bitmap_count > group->bitmaps.count
-					|| (sequence_index == 0 && sequence->first_bitmap_index != 0)
-					|| (next_sequence && next_sequence->first_bitmap_index != sequence->first_bitmap_index + sequence->bitmap_count))
-				{
-					error(_error_silent, "!!MUST BE FIXED: bitmap group '%s' sequence #%d references bitmaps [#%d..#%d]",
-						tag_get_name(tag_index), sequence_index, sequence->first_bitmap_index, sequence->first_bitmap_index + sequence->bitmap_count);
-				}
-			}
-
-			if (group->type == _bitmap_group_type_sprites)
-			{
-				if (sequence->sprites.count < 1)
-				{
-					error(_error_silent, "!!MUST BE FIXED: bitmap group '%s' sequence #%d has %d sprites",
-						tag_get_name(tag_index), sequence_index, sequence->sprites.count);
-				}
-				else
-				{
-					short sprite_index;
-
-					for (sprite_index = 0; sprite_index < sequence->sprites.count; sprite_index++)
-					{
-						struct bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, sprite_index, struct bitmap_group_sprite);
-
-						if (sprite->bitmap_index < 0 || sprite->bitmap_index >= group->bitmaps.count)
-						{
-							error(_error_silent, "!!MUST BE FIXED: bitmap group '%s' sequence #%d sprite #%d references bitmap #%d",
-								tag_get_name(tag_index), sequence_index, sprite_index, sprite->bitmap_index);
-						}
-					}
-				}
-			}
-			else if (sequence->sprites.count > 0)
-			{
-				error(_error_silent, "!!MUST BE FIXED: bitmap group '%s' (type=%d) sequence #%d has %d sprites",
-					tag_get_name(tag_index), group->type, sequence_index, sequence->sprites.count);
+				error(_error_silent, "### FUCKED-UP SHIT: bitmap #%d of group '%s' is linear and power-of-two", bitmap_index, tag_get_name(tag_index));
 			}
 		}
 	}

@@ -314,7 +314,6 @@ void rasterizer_bitmap_changed(struct bitmap_data *bitmap)
 {
 	match_assert(THIS_FILE, 112, bitmap);
 
-	rasterizer_globals.current_lock_operation = 1;
 
 	switch (bitmap->type)
 	{
@@ -332,5 +331,4 @@ void rasterizer_bitmap_changed(struct bitmap_data *bitmap)
 		break;
 	}
 
-	rasterizer_globals.current_lock_operation = 0;
 }

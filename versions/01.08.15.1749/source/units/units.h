@@ -32,7 +32,7 @@ enum
 	_unit_controllable_bit,
 	_unit_ignore_hard_pings_bit,
 	_unit_must_set_up_dialogue_bit,
-	_unit_placed_here_dead_bit,
+	_unit_create_built_in_actors_bit,
 	_unit_ignored_by_actors_bit,
 	_unit_preferred_target_bit,
 	_unit_no_falling_damage_bit,
@@ -465,7 +465,7 @@ void scripting_magic_melee_attack(void);
 void scripting_set_magic_base_seat(char const *string);
 void unit_scripting_set_seat(long unit_index, char const *string);
 void unit_drop_item(long unit_index, long item_index);
-void unit_cause_melee_damage(long unit_index, boolean silent, long target_object_index, short target_node_index, short target_region_index, short target_material_index, real_vector3d const *target_object_normal);
+void unit_cause_melee_damage(long unit_index, long target_object_index, short target_node_index, short target_region_index, short target_material_index, real_vector3d const *target_object_normal);
 void unit_impact_melee_damage(long unit_index, long impact_object_index, short impact_node_index, short impact_region_index, short impact_material_index, real_point3d const *impact_point, real_vector3d const *impact_normal, struct location const *impact_location);
 void unit_set_enterable_by_player(long unit_index, boolean enterable_by_player);
 void unit_set_emotion(long unit_index, short emotion_index);

@@ -24,11 +24,10 @@ enum
 	_unit_control_weapon_primary_trigger_bit,
 	_unit_control_weapon_secondary_trigger_bit,
 	_unit_control_throw_grenade_bit,
-	_unit_control_swap_weapons_bit,
 	NUMBER_OF_UNIT_CONTROL_FLAGS,
 
 	UNIT_CONTROL_DRIVER_MASK = 0x003F,
-	UNIT_CONTROL_GUNNER_MASK = 0x7C00
+	UNIT_CONTROL_GUNNER_MASK = 0x3C00
 };
 
 enum

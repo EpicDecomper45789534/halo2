@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ai/ai.h"
+#include "devices/device_machines.h"
 #include "effects/effects.h"
 #include "effects/player_effects.h"
 #include "game/cheats.h"
@@ -171,31 +172,23 @@ void object_initialize_vitality(
 }
 
 real object_get_maximum_body_vitality(
-	long object_index,
-	boolean ignore_difficulty)
+	long object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	real result = object->object.maximum_body_vitality;
 
-	if (!ignore_difficulty)
-	{
-		result *= game_difficulty_get_team_value(1, object->object.owner_team_index);
-	}
+	result *= game_difficulty_get_team_value(1, object->object.owner_team_index);
 
 	return result;
 }
 
 real object_get_maximum_shield_vitality(
-	long object_index,
-	boolean ignore_difficulty)
+	long object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	real result = object->object.maximum_shield_vitality;
 
-	if (!ignore_difficulty)
-	{
-		result *= game_difficulty_get_team_value(2, object->object.owner_team_index);
-	}
+	result *= game_difficulty_get_team_value(2, object->object.owner_team_index);
 
 	return result;
 }
@@ -231,30 +224,18 @@ boolean object_restore_body(
 	return result;
 }
 
-boolean object_double_charge_shield(
+void object_double_charge_shield(
 	long object_index)
 {
 	struct object_datum *object = object_get(object_index);
-	boolean result;
 
-	if (object->object.shield_vitality <= 1.0f)
+	SET_FLAG(object->object.damage_flags, _object_shield_over_charging_bit, TRUE);
+	object->object.shield_stun_ticks = 0;
+
+	if (object->object.shield_vitality == 0.0f)
 	{
-		result = TRUE;
-		SET_FLAG(object->object.damage_flags, _object_shield_over_charging_bit, TRUE);
-
-		if (object->object.shield_vitality == 0.0f)
-		{
-			object->object.shield_vitality = 0.01f;
-		}
-
-		object->object.shield_stun_ticks = 0;
+		object->object.shield_vitality = 0.01f;
 	}
-	else
-	{
-		result = FALSE;
-	}
-
-	return result;
 }
 
 static long get_player_index_from_object_or_parents(
@@ -360,23 +341,21 @@ static void object_permutation_shield_regions(
 }
 
 real object_get_actual_body_vitality(
-	long object_index,
-	boolean ignore_difficulty)
+	long object_index)
 {
 	real result = object_get(object_index)->object.body_vitality;
 
-	result *= object_get_maximum_body_vitality(object_index, ignore_difficulty);
+	result *= object_get_maximum_body_vitality(object_index);
 
 	return result;
 }
 
 real object_get_actual_shield_vitality(
-	long object_index,
-	boolean ignore_difficulty)
+	long object_index)
 {
 	real result = object_get(object_index)->object.shield_vitality;
 
-	result *= object_get_maximum_shield_vitality(object_index, ignore_difficulty);
+	result *= object_get_maximum_shield_vitality(object_index);
 
 	return result;
 }
@@ -417,16 +396,10 @@ static void object_damage_shield(
 	real total_damage = *total_damage_reference;
 	real shield_damage = total_damage;
 	boolean no_damage = FALSE;
-	boolean ignore_difficulty = FALSE;
-
-	if (!game_engine_running() && damage_definition->category == _damage_category_falling && object->object.owner_team_index == _campaign_team_player)
-	{
-		ignore_difficulty = TRUE;
-	}
 
 	if (object->object.shield_vitality > 0.0f)
 	{
-		real maximum_shield_vitality = object_get_maximum_shield_vitality(object_index, ignore_difficulty);
+		real maximum_shield_vitality = object_get_maximum_shield_vitality(object_index);
 		real one_over_maximum_shield_vitality = maximum_shield_vitality > 0.0f ? 1.0f / maximum_shield_vitality : 0.0f;
 
 		if (!TEST_FLAG(*being_damaged_flags, _object_being_damaged_by_friendly_bit) ||
@@ -608,7 +581,7 @@ static void object_damage_aftermath(
 		}
 	}
 
-	if (game_engine_can_score() && !TEST_FLAG(damage_data->flags, _damage_no_statistics_bit))
+	if (game_engine_can_score())
 	{
 		game_statistics_record_damage(object_index, shield_damage + body_damage, damage_data->owner_player_index, damage_data->owner_object_index, damage_data->owner_team_index);
 
@@ -616,12 +589,6 @@ static void object_damage_aftermath(
 		{
 			game_statistics_record_kill(object_index, damage_data->owner_player_index, damage_data->owner_object_index, damage_data->owner_team_index);
 		}
-	}
-	else if (game_engine_can_score())
-	{
-		long player_index = player_index_from_unit_index(object_index);
-
-		game_engine_player_killed(player_index, object_index, player_index, TRUE);
 	}
 
 	if (TEST_FLAG(_object_mask_unit, object->object.type))
@@ -789,12 +756,7 @@ void object_deplete_body(
 
 				if (child_object->object.type == _object_type_biped)
 				{
-					struct unit_datum *unit = (struct unit_datum *)child_object;
-
-					if ((unit->unit.player_index == NONE || !cheat.deathless_player) && unit->unit.parent_seat_index != NONE)
-					{
-						unit_kill(child_object_index);
-					}
+					unit_kill(child_object_index);
 				}
 
 				child_object_index = child_object->object.next_object_index;
@@ -889,25 +851,12 @@ static void object_damage_body(
 {
 	struct object_datum *object = object_get(object_index);
 	real body_damage = total_damage * damage_material->body_damage_multiplier;
-	boolean ignore_difficulty = FALSE;
 	real maximum_body_vitality;
 	real one_over_maximum_body_vitality;
 	real adjusted_body_damage;
 	real body_vitality;
 
-	if (TEST_FLAG(damage_resistance->flags, _damage_resistance_only_hurt_while_occupied_bit) &&
-		object->object.type == _object_type_vehicle &&
-		unit_get(object_index)->unit.driver_object_index == NONE)
-	{
-		body_damage = 0.0f;
-	}
-
-	if (!game_engine_running() && damage_definition->category == _damage_category_falling && object->object.owner_team_index == _campaign_team_player)
-	{
-		ignore_difficulty = TRUE;
-	}
-
-	maximum_body_vitality = object_get_maximum_body_vitality(object_index, ignore_difficulty);
+	maximum_body_vitality = object_get_maximum_body_vitality(object_index);
 	one_over_maximum_body_vitality = maximum_body_vitality > 0.0f ? 1.0f / maximum_body_vitality : 0.0f;
 
 	adjusted_body_damage = body_damage;
@@ -935,30 +884,11 @@ static void object_damage_body(
 
 	if (!TEST_FLAG(object->object.damage_flags, _object_cannot_take_damage_bit))
 	{
-		if (body_damage > 0.0f && TEST_FLAG(damage_material->flags, _damage_material_head_bit))
+		if (body_damage > 0.0f &&
+			TEST_FLAG(damage_material->flags, _damage_material_head_bit) &&
+			TEST_FLAG(damage_definition->flags, _damage_can_cause_headshots_bit))
 		{
-			if (TEST_FLAG(damage_definition->flags, _damage_can_cause_headshots_bit))
-			{
-				if (game_engine_running() || object->object.type != _object_type_biped || unit_get(object_index)->unit.player_index == NONE)
-				{
-					object->object.body_vitality = 0.0f;
-					SET_FLAG(*being_damaged_flags, _object_being_damaged_killed_instantly_bit, TRUE);
-
-					if (game_engine_running())
-					{
-						SET_FLAG(*being_damaged_flags, _object_being_damaged_force_hard_ping_bit, TRUE);
-					}
-				}
-			}
-			else if (TEST_FLAG(damage_definition->flags, _damage_can_cause_multiplayer_headshots_bit) && game_engine_running())
-			{
-				adjusted_body_damage *= 2.0f;
-
-				if (adjusted_body_damage > object->object.body_vitality)
-				{
-					SET_FLAG(*being_damaged_flags, _object_being_damaged_force_hard_ping_bit, TRUE);
-				}
-			}
+			object->object.body_vitality = 0.0f;
 		}
 
 		object->object.body_vitality -= adjusted_body_damage;
@@ -991,35 +921,15 @@ static void object_damage_body(
 		object->object.recent_body_damage = 1.0f;
 	}
 
-	if (cheat.deathless_player && object->object.body_vitality < 0.0f && TEST_FLAG(_object_mask_unit, object->object.type))
+	if (cheat.deathless_player &&
+		object->object.body_vitality < 0.0f &&
+		object->object.type == _object_type_biped &&
+		unit_get(object_index)->unit.player_index != NONE)
 	{
-		boolean contains_player = unit_get(object_index)->unit.player_index != NONE;
-
-		if (!contains_player && object->object.type == _object_type_vehicle)
-		{
-			long child_object_index = object->object.first_child_object_index;
-
-			while (child_object_index != NONE)
-			{
-				struct object_datum *child_object = object_get(child_object_index);
-
-				if (TEST_FLAG(_object_mask_unit, child_object->object.type) && ((struct unit_datum *)child_object)->unit.player_index != NONE)
-				{
-					contains_player = TRUE;
-					break;
-				}
-
-				child_object_index = child_object->object.next_object_index;
-			}
-		}
-
-		if (contains_player)
-		{
-			object->object.body_vitality = 0.0f;
-		}
+		object->object.body_vitality = 0.0f;
 	}
 
-	body_vitality = object_get_actual_body_vitality(object_index, FALSE);
+	body_vitality = object_get_actual_body_vitality(object_index);
 
 	if (damage_resistance->body_destroyed_threshold < 0.0f && body_vitality < damage_resistance->body_destroyed_threshold)
 	{
@@ -1171,42 +1081,39 @@ void object_cause_damage(
 			{
 				struct unit_datum *vehicle = unit_get(object_index);
 				struct unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
-				long child_index = vehicle->object.first_child_object_index;
-
-				damage_data->multiplier = (1.0f - damage_definition->vehicle_passthrough_penalty) * vehicle_definition->unit.child_damage_fraction;
-
-				while (child_index != NONE)
+				if (vehicle_definition->unit.child_damage_fraction > _real_epsilon || total_damage < _real_epsilon)
 				{
-					struct object_datum *child_object = object_get(child_index);
+					long child_index = vehicle->object.first_child_object_index;
 
-					match_assert(THIS_FILE, 780, damaged_object_count<sizeof(damaged_object_indices)/sizeof(long));
+					damage_data->multiplier = (1.0f - damage_definition->vehicle_passthrough_penalty) * vehicle_definition->unit.child_damage_fraction;
 
-					if (child_object->object.type == _object_type_biped)
+					while (child_index != NONE)
 					{
-						boolean should_damage = FALSE;
+						struct object_datum *child_object = object_get(child_index);
 
-						if (unit_get(child_index)->unit.player_index == NONE)
+						match_assert(THIS_FILE, 780, damaged_object_count<sizeof(damaged_object_indices)/sizeof(long));
+
+						if (child_object->object.type == _object_type_biped)
 						{
-							if (child_index == vehicle->unit.driver_object_index)
+							if (unit_get(child_index)->unit.player_index == NONE)
 							{
-								SET_FLAG(damage_data->flags, _damage_bypasses_shields_bit, TRUE);
-								should_damage = TRUE;
+								if (child_index == vehicle->unit.driver_object_index)
+								{
+									SET_FLAG(damage_data->flags, _damage_bypasses_shields_bit, TRUE);
+									object_cause_damage(damage_data, child_index, NONE, NONE, NONE, NULL);
+									SET_FLAG(damage_data->flags, _damage_bypasses_shields_bit, FALSE);
+								}
+							}
+							else
+							{
+								SET_FLAG(damage_data->flags, _damage_bypasses_shields_bit, FALSE);
+								object_cause_damage(damage_data, child_index, NONE, NONE, NONE, NULL);
+								SET_FLAG(damage_data->flags, _damage_bypasses_shields_bit, FALSE);
 							}
 						}
-						else
-						{
-							SET_FLAG(damage_data->flags, _damage_bypasses_shields_bit, FALSE);
-							should_damage = TRUE;
-						}
 
-						if (should_damage)
-						{
-							object_cause_damage(damage_data, child_index, NONE, NONE, NONE, NULL);
-							SET_FLAG(damage_data->flags, _damage_bypasses_shields_bit, FALSE);
-						}
+						child_index = child_object->object.next_object_index;
 					}
-
-					child_index = child_object->object.next_object_index;
 				}
 
 				damage_data->multiplier = 1.0f;
@@ -1298,7 +1205,7 @@ void object_cause_damage(
 				{
 					damaged_object->object.body_vitality = 0.0f;
 					object_deplete_body(damaged_object_index);
-					being_damaged_flags |= FLAG(_object_being_damaged_body_depleted_bit) | FLAG(_object_being_damaged_killed_instantly_bit);
+					SET_FLAG(being_damaged_flags, _object_being_damaged_body_depleted_bit, TRUE);
 				}
 
 				if (!TEST_FLAG(damage_data->flags, _damage_bypasses_shields_bit) &&
@@ -1385,8 +1292,7 @@ void object_damage_update(
 
 		if (resistance)
 		{
-			if (TEST_FLAG(object->object.damage_flags, _object_die_act_of_god_no_statistics_bit) ||
-				TEST_FLAG(object->object.damage_flags, _object_die_act_of_god_bit) ||
+			if (TEST_FLAG(object->object.damage_flags, _object_die_act_of_god_bit) ||
 				TEST_FLAG(object->object.damage_flags, _object_die_act_of_god_silent_bit))
 			{
 				if (!TEST_FLAG(object->object.damage_flags, _object_dead_bit))
@@ -1406,21 +1312,13 @@ void object_damage_update(
 							SET_FLAG(damage_data.flags, _damage_silent_bit, TRUE);
 						}
 
-						if (TEST_FLAG(object->object.damage_flags, _object_die_act_of_god_no_statistics_bit))
-						{
-							SET_FLAG(damage_data.flags, _damage_no_statistics_bit, TRUE);
-						}
-
 						object_cause_damage(&damage_data, object_index, NONE, NONE, NONE, NULL);
 					}
 				}
 
 				SET_FLAG(object->object.damage_flags, _object_die_act_of_god_bit, FALSE);
 				SET_FLAG(object->object.damage_flags, _object_die_act_of_god_silent_bit, FALSE);
-				SET_FLAG(object->object.damage_flags, _object_die_act_of_god_no_statistics_bit, FALSE);
 			}
-
-			SET_FLAG(object->object.damage_flags, _object_shield_charging_bit, FALSE);
 
 			if (object->object.maximum_shield_vitality > 0.0f && !TEST_FLAG(object->object.damage_flags, _object_dead_bit))
 			{
@@ -1432,6 +1330,7 @@ void object_damage_update(
 					{
 						object->object.shield_vitality = MAXIMUM_SHIELD_OVERCHARGE;
 						SET_FLAG(object->object.damage_flags, _object_shield_over_charging_bit, FALSE);
+						SET_FLAG(object->object.damage_flags, _object_shield_charging_bit, FALSE);
 					}
 					else
 					{
@@ -1543,63 +1442,19 @@ static void area_of_effect_cause_damage_to_object(
 	struct object_definition *definition = object_definition_get(object->definition_index);
 	struct damage_effect_definition *damage_effect_definition = damage_effect_definition_get(damage_data->definition_index);
 	boolean damage_object = !TEST_FLAG(object->object.flags, _object_hidden_bit);
-	boolean did_damage = FALSE;
-	boolean infection_form = FALSE;
-	boolean obstructed;
 
-	if (damage_object && TEST_FLAG(_object_mask_unit, object->object.type) && damage_effect_definition->damage.area_of_effect_core_radius > _real_epsilon)
-	{
-		real_vector3d core_axis;
-		real_vector3d x_axis;
-		real_vector3d y_axis;
-		short core_index;
+	global_current_collision_user = _collision_user_area_damage;
 
-		obstructed = TRUE;
-		vector_from_points3d(&damage_data->epicenter, &object->object.bounding_sphere_center, &core_axis);
-		normalize3d(perpendicular3d(&core_axis, &x_axis));
-		normalize3d(cross_product3d(&core_axis, &x_axis, &y_axis));
-
-		for (core_index = 0; core_index < NUMBER_OF_AREA_OF_EFFECT_CORE_RAYS; core_index++)
-		{
-			real_vector3d offset;
-			real_point3d offset_point;
-			struct collision_result collision;
-
-			switch (core_index)
-			{
-			case 0:
-				scale_vector3d(&x_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-				break;
-			case 1:
-				scale_vector3d(&x_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-				break;
-			case 2:
-				scale_vector3d(&y_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-				break;
-			case 3:
-				scale_vector3d(&y_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-				break;
-			}
-
-			collision_test_vector(_damage_area_of_effect_collision_flags, &damage_data->epicenter, &offset, object_get_ultimate_parent(object_index), &collision);
-			offset_point = collision.point;
-			if (!collision_test_line(_damage_area_of_effect_collision_flags, &offset_point, &object->object.bounding_sphere_center, object_get_ultimate_parent(object_index), &collision))
-			{
-				obstructed = FALSE;
-			}
-		}
-	}
-	else
 	{
 		struct collision_result collision;
 
-		obstructed = collision_test_line(_damage_area_of_effect_collision_flags, &damage_data->epicenter, &object->object.bounding_sphere_center, object_get_ultimate_parent(object_index), &collision);
+		if (collision_test_line(_damage_area_of_effect_collision_flags, &damage_data->epicenter, &object->object.bounding_sphere_center, object_get_ultimate_parent(object_index), &collision))
+		{
+			damage_object = FALSE;
+		}
 	}
 
-	if (obstructed)
-	{
-		damage_object = FALSE;
-	}
+	global_current_collision_user = _collision_user_unknown;
 
 	if (TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_owner_bit) && object_index == damage_data->owner_object_index)
 	{
@@ -1610,36 +1465,6 @@ static void area_of_effect_cause_damage_to_object(
 		!game_team_is_enemy(object->object.owner_team_index, damage_data->owner_team_index))
 	{
 		damage_object = FALSE;
-	}
-
-	if (damage_object && TEST_FLAG(damage_effect_definition->damage.flags, _damage_infection_form_pop_bit))
-	{
-		damage_object = FALSE;
-
-		if (TEST_FLAG(_object_mask_unit, object->object.type))
-		{
-			struct unit_definition *unit_definition = unit_definition_get(object->definition_index);
-
-			if (TEST_FLAG(unit_definition->unit.flags, _unit_is_inconsequential_bit) && object_index != damage_data->owner_object_index)
-			{
-				real toughness = game_difficulty_get_value(_game_difficulty_infection_form_toughness);
-
-				damage_object = TRUE;
-
-				if ((toughness > 0.0f || TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_infection_forms_bit)) &&
-					TEST_FLAG(damage_data->flags, _damage_damaged_one_object_bit))
-				{
-					damage_object = FALSE;
-				}
-
-				if (toughness > 0.0f && real_random() < toughness / 4.0f)
-				{
-					damage_object = FALSE;
-				}
-
-				infection_form = TRUE;
-			}
-		}
 	}
 
 	SET_FLAG(damage_data->flags, _damage_area_of_effect_bit, TRUE);
@@ -1664,7 +1489,11 @@ static void area_of_effect_cause_damage_to_object(
 		if (scale > 0.0f)
 		{
 			object_cause_damage(damage_data, object_index, NONE, NONE, NONE, NULL);
-			did_damage = TRUE;
+		}
+
+		if (TEST_FLAG(damage_data->flags, _damage_opens_machines_bit) && object->object.type == _object_type_machine)
+		{
+			machine_try_to_open_with_damage(object_index);
 		}
 
 		if (definition->object.collision_model.index != NONE)
@@ -1676,11 +1505,6 @@ static void area_of_effect_cause_damage_to_object(
 				area_of_effect_cause_damage_to_object(damage_data, object->object.first_child_object_index, TRUE);
 			}
 		}
-	}
-
-	if (infection_form && (!damage_object || did_damage))
-	{
-		SET_FLAG(damage_data->flags, _damage_damaged_one_object_bit, TRUE);
 	}
 
 	if (damage_next_object && object->object.next_object_index != NONE)

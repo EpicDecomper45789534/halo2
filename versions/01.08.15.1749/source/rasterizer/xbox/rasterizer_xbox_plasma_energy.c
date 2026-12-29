@@ -89,7 +89,7 @@ void rasterizer_plasma_energy_draw(
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
 
-		rasterizer_set_vertex_shader_permutation(15, rasterizer_transparent_geometry_get_primary_vertex_type(group), 0);
+		rasterizer_set_vertex_shader_permutation(66, rasterizer_transparent_geometry_get_primary_vertex_type(group), 0);
 
 		match_assert(THIS_FILE, 105, plasma->primary_noise_map_animation_period!=0.0f);
 		match_assert(THIS_FILE, 106, plasma->secondary_noise_map_animation_period!=0.0f);

@@ -227,8 +227,6 @@ struct widget_globals
 	struct deferred_error deferred_errors[MAXIMUM_GAMEPADS];
 	struct deferred_dashboard_error deferred_dashboard_error;
 	struct deferred_cinematic_error deferred_cinematic_errors[MAXIMUM_GAMEPADS];
-	struct thread *initialization_thread;
-	short filesystem_check_result;
 	boolean initialized;
 	boolean generating_list_items;
 	boolean debug_show_path;
@@ -269,7 +267,6 @@ static void column_list_update(struct widget_instance *widget, struct ui_widget_
 static struct widget_instance *widget_instance_get_tail_child_widget(struct widget_instance *widget);
 static void widget_instance_tab_to_next_valid_widget(struct widget_instance *widget);
 static void widget_instance_tab_to_previous_valid_widget(struct widget_instance *widget);
-static unsigned long __stdcall filesystem_initialization_thread_proc(void *input);
 __inline unsigned long modulate_pixel32_by_real_alpha(unsigned long argb, real alpha);
 static boolean ui_widget_load_children_recursive(struct widget_instance *widget, struct ui_widget_definition *definition);
 static struct widget_instance *widget_instance_find_by_tag_index(long tag_index);
@@ -277,7 +274,6 @@ static void widget_instance_render_text_box(struct widget_instance *widget, stru
 static void widget_instance_render_spinner_list(struct widget_instance *widget, struct ui_widget_definition *definition, rectangle2d *clip_rect, point2d offset, boolean focus);
 static void widget_instance_give_focus_by_tag(struct widget_instance *widget, long tag_index, short local_player_index);
 static void widget_instance_go_back_to_previous(struct widget_instance *widget);
-static void perform_filesystem_initialization(void);
 static void event_handler_dispatch(struct widget_instance *widget, struct ui_widget_definition *definition, struct event_record *event, struct event_handler_reference *event_handler, boolean *calling_widget_deleted);
 static void widget_instance_render_recursive(struct widget_instance *widget, rectangle2d *clip_rect, point2d offset, boolean focus, boolean use_nifty_plasma_fx);
 static void widget_instance_render_column_list(struct widget_instance *widget, struct ui_widget_definition *definition, rectangle2d *clip_rect, point2d offset, boolean focus);
@@ -574,7 +570,6 @@ void draw_bitmap_in_rect(
 		struct dynamic_screen_vertex vertices[4];
 		struct rasterizer_dynamic_screen_geometry_parameters parameters;
 		real_rgb_color tint;
-		real_argb_color plasma_color = ui_plasma_effect_color;
 		real_point2d points[4];
 		real fade;
 		real_point2d plasma_offset0;
@@ -683,8 +678,6 @@ void draw_bitmap_in_rect(
 			parameters.map_texture_scale[2].j = 1.0f;
 			parameters.map_tint[0] = &tint;
 			parameters.map_tint[1] = &tint;
-			parameters.plasma_fade = plasma_color;
-			parameters.doing_plasma_effect = TRUE;
 			parameters.map_fade[0] = &fade;
 			parameters.map_fade[1] = &fade;
 			parameters.map_fade[2] = NULL;
@@ -805,12 +798,6 @@ void ui_widget_load_progress_widget(
 	void)
 {
 	error(_error_silent, "the old loading progress screen has been replaced with glowy halo gravy");
-}
-
-boolean filesystem_check_thread_is_active(
-	void)
-{
-	return widget_globals.initialization_thread != NULL;
 }
 
 void display_error_when_main_menu_loaded(
@@ -1642,22 +1629,6 @@ real_argb_color get_ui_argb_white(
 	return result;
 }
 
-static unsigned long __stdcall filesystem_initialization_thread_proc(
-	void *input)
-{
-	widget_globals.filesystem_check_result = saved_game_perform_file_system_checks();
-	if (!widget_globals.filesystem_check_result)
-	{
-		long number_of_files = 1;
-		long saved_game_file_index;
-
-		playlist_profiles_enumerate_available_to_local_player_index(NONE, (unsigned short *)&number_of_files, &saved_game_file_index);
-		player_profiles_enumerate_available_to_local_player_index(NONE, (unsigned short *)&number_of_files, &saved_game_file_index, TRUE);
-	}
-
-	return 0;
-}
-
 __inline unsigned long modulate_pixel32_by_real_alpha(
 	unsigned long argb,
 	real alpha)
@@ -1719,7 +1690,6 @@ void ui_widget_delete(
 			}
 			if (widget_globals.sound_paused == TRUE)
 			{
-				sound_pause(FALSE);
 				widget_globals.sound_paused = FALSE;
 			}
 		}
@@ -2488,23 +2458,6 @@ static void widget_instance_go_back_to_previous(
 		{
 			widget_instance_set_focused_child_by_index(new_widget, data.focused_child_parent_widget_tag, data.focused_child_index);
 		}
-	}
-}
-
-static void perform_filesystem_initialization(
-	void)
-{
-	match_assert(THIS_FILE, 4118, widget_globals.initialization_thread==NULL);
-
-	error(_error_silent, "begining filesystem checks & saved game file enumeration...");
-	ui_widgets_inhibit_processing(TRUE);
-	widget_globals.filesystem_check_result = 0;
-	if (!create_thread(0, filesystem_initialization_thread_proc, NULL, &widget_globals.initialization_thread))
-	{
-		error(_error_silent, "failed to spawn thread for filesystem checks - running synchronously!");
-		widget_globals.initialization_thread = NULL;
-		filesystem_initialization_thread_proc(NULL);
-		ui_widgets_inhibit_processing(FALSE);
 	}
 }
 
@@ -3338,7 +3291,6 @@ static void widget_instance_initialize(
 		}
 		if (!widget_globals.sound_paused && !main_menu_is_active_flag)
 		{
-			sound_pause(TRUE);
 			widget_globals.sound_paused = TRUE;
 		}
 	}
@@ -3997,7 +3949,6 @@ void display_error(
 				}
 				if (!widget_globals.sound_paused && !main_menu_is_active_flag)
 				{
-					sound_pause(TRUE);
 					widget_globals.sound_paused = TRUE;
 				}
 			}
@@ -4386,33 +4337,7 @@ void process_ui_widgets(
 
 	widget_globals.current_time = system_milliseconds();
 
-	if (widget_globals.initialization_thread)
-	{
-		if (thread_has_exited(widget_globals.initialization_thread))
-		{
-			dispose_thread(widget_globals.initialization_thread);
-			widget_globals.initialization_thread = NULL;
-			ui_widgets_inhibit_processing(FALSE);
-			switch (widget_globals.filesystem_check_result)
-			{
-			case 1:
-				if (bink_playback_in_progress())
-				{
-					bink_playback_stop();
-				}
-				display_error_abort_to_dashboard(33, TRUE);
-				return;
-			case 2:
-				if (bink_playback_in_progress())
-				{
-					bink_playback_stop();
-				}
-				display_error_abort_to_dashboard(34, TRUE);
-				return;
-			}
-		}
-	}
-	else if (!progress_bar_is_active())
+	if (!progress_bar_is_active())
 	{
 		if (virtual_keyboard_active())
 		{
@@ -4528,7 +4453,6 @@ void main_screen_shell_load(
 	{
 		char *command_line = shell_get_command_line();
 
-		input_abstraction_reset_controller_detection_timer();
 		if (command_line && !_stricmp(command_line, "xdemo"))
 		{
 			error(_error_silent, "xbox command line= '%s'", command_line);
@@ -4542,7 +4466,6 @@ void main_screen_shell_load(
 				load_main_screen = TRUE;
 			}
 		}
-		perform_filesystem_initialization();
 	}
 
 	if (load_main_screen)

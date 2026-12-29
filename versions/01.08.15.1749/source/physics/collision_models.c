@@ -120,7 +120,10 @@ boolean collision_model_test_vector(
 {
 	boolean hit = FALSE;
 
-	collision_log_begin_function(_collision_function_model_vector);
+	if (collision_log_usage_enable)
+	{
+		collision_log_usage(global_current_collision_user, _collision_function_model_vector);
+	}
 
 	{
 		short node_index;
@@ -162,8 +165,6 @@ boolean collision_model_test_vector(
 			}
 		}
 	}
-
-	collision_log_end_function(_collision_function_model_vector);
 
 	return hit;
 }

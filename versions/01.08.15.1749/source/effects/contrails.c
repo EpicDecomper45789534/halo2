@@ -185,7 +185,7 @@ static void contrail_verify(long contrail_index)
 	{
 		struct object_datum const *object = object_get(contrail->object_index);
 
-		match_vassert(THIS_FILE, 654, contrail->attachment_index >= 0 && contrail->attachment_index < object_definition_get(object->definition_index)->object.attachments.count,
+		match_vassert(THIS_FILE, 652, contrail->attachment_index >= 0 && contrail->attachment_index < object_definition_get(object->definition_index)->object.attachments.count,
 			csprintf(temporary, "contrail %s attachment index %d is outside the valid range.", tag_get_name(contrail->definition_index), contrail->attachment_index));
 		match_vassert(THIS_FILE, 653, object->object.attachment_indices[contrail->attachment_index] == contrail_index,
 			csprintf(temporary, "contrail %s (%ld) has an object that thinks it's attached to %ld", tag_get_name(contrail->definition_index), contrail_index, object->object.attachment_indices[contrail->attachment_index]));
@@ -302,7 +302,7 @@ static void contrail_add_points(long contrail_index, short contrail_point_count,
 							point->flags = FLAG(_contrail_point_new_bit) | FLAG(_contrail_point_transitioning_bit);
 							point->state_index = NONE;
 							point->time = 0.0f;
-							point->delta = 0.0f;
+							point->delta = -1.0f;
 							point->density = contrail->density;
 							{
 								real_vector3d direction;
@@ -365,9 +365,9 @@ static void contrail_update_points(long contrail_index, real dt)
 
 			if (!TEST_FLAG(point->flags, _contrail_point_living_dead_bit))
 			{
-				point->time += point->delta * dt;
+				point->time += dt;
 
-				while (point->delta == 0.0f || point->time > 1.0f)
+				while (point->delta == 0.0f || point->time > point->delta)
 				{
 					if (TEST_FLAG(point->flags, _contrail_point_transitioning_bit))
 					{
@@ -377,11 +377,6 @@ static void contrail_update_points(long contrail_index, real dt)
 						point->time = 0.0f;
 						point->delta = contrail_scale_random_value(point->density, state->duration_lower_bound, state->duration_upper_bound, state->scale_flags, _contrail_state_duration_bit);
 
-						if (point->delta != 0.0f)
-						{
-							point->delta = 1.0f / point->delta;
-						}
-
 						SET_FLAG(point->flags, _contrail_point_transitioning_bit, FALSE);
 					}
 					else if (point->state_index + 1 < definition->states.count)
@@ -390,11 +385,6 @@ static void contrail_update_points(long contrail_index, real dt)
 
 						point->time = 0.0f;
 						point->delta = contrail_scale_random_value(point->density, state->transition_duration_lower_bound, state->transition_duration_upper_bound, state->scale_flags, _contrail_state_transition_duration_bit);
-
-						if (point->delta != 0.0f)
-						{
-							point->delta = 1.0f / point->delta;
-						}
 
 						SET_FLAG(point->flags, _contrail_point_transitioning_bit, TRUE);
 					}

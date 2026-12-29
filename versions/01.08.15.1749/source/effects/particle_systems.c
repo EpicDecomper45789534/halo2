@@ -30,8 +30,8 @@
 
 enum
 {
-	MAXIMUM_NUMBER_OF_PARTICLE_SYSTEMS_PER_MAP = 64,
-	MAXIMUM_NUMBER_OF_SYSTEM_PARTICLES_PER_MAP = 512,
+	MAXIMUM_NUMBER_OF_PARTICLE_SYSTEMS_PER_MAP = 32,
+	MAXIMUM_NUMBER_OF_SYSTEM_PARTICLES_PER_MAP = 1024,
 	MAXIMUM_NUMBER_OF_PARTICLE_SYSTEM_TYPES = 4,
 	MAXIMUM_NUMBER_OF_PARTICLE_SYSTEM_MARKERS = 8,
 	MAXIMUM_NUMBER_OF_PARTICLES_CREATED_PER_UPDATE = 128
@@ -1087,20 +1087,17 @@ void particle_systems_update(real dtime)
 
 void particle_systems_render(void)
 {
-	if (render_particle_systems_enabled)
+	long system_index;
+
+	match_assert(THIS_FILE, 972, particle_systems && particle_systems->valid);
+
+	for (system_index = data_next_index(particle_systems, NONE); system_index != NONE; system_index = data_next_index(particle_systems, system_index))
 	{
-		long system_index;
+		struct particle_system_datum *system = particle_system_get(system_index);
 
-		match_assert(THIS_FILE, 972, particle_systems && particle_systems->valid);
-
-		for (system_index = data_next_index(particle_systems, NONE); system_index != NONE; system_index = data_next_index(particle_systems, system_index))
+		if (system->location.cluster_index != NONE && scenario_location_potentially_visible_local(&system->location))
 		{
-			struct particle_system_datum *system = particle_system_get(system_index);
-
-			if (system->location.cluster_index != NONE && scenario_location_potentially_visible_local(&system->location))
-			{
-				particle_system_render(system_index);
-			}
+			particle_system_render(system_index);
 		}
 	}
 }

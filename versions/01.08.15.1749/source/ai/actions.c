@@ -779,7 +779,7 @@ void actor_action_change(
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
-	AI_DEBUG_ONLY(++ai_profile.meters[_ai_meter_action_change].current_count);
+	AI_DEBUG_ONLY(++ai_debug.meters[_ai_meter_action_change].current_count);
 
 	match_assert(THIS_FILE, 2789, (new_action_type >= 0) && (new_action_type < NUMBER_OF_ACTOR_ACTIONS));
 	match_assert(THIS_FILE, 2790, global_action_functions[new_action_type].action == new_action_type);

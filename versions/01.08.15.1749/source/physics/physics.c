@@ -13,6 +13,7 @@
 #include "physics/collision_features.h"
 #include "physics/collision_model_definitions.h"
 #include "physics/collision_models.h"
+#include "physics/collision_usage.h"
 #include "physics/collisions.h"
 #include "physics/physics.h"
 #include "physics/physics_definitions.h"
@@ -247,6 +248,8 @@ static void compute_ground_plane(long object_index, struct mass_point_datum *mas
 	mass_point->ground_material_type = NONE;
 	mass_point->ground_depth = mass_point_definition->radius - plane3d_distance_to_point(&mass_point->ground_plane, &mass_point->position);
 
+	global_current_collision_user = _collision_user_vehicles;
+
 	if (collision_get_features_in_sphere(_collision_test_for_vehicles_flags, &mass_point->position, mass_point_definition->radius, 0.0f, mass_point_definition->radius, object_index, &features) &&
 		collision_features_test_point(&features, &mass_point->position, &collision))
 	{
@@ -261,6 +264,8 @@ static void compute_ground_plane(long object_index, struct mass_point_datum *mas
 			object_deplete_shield(collision.object_index);
 		}
 	}
+
+	global_current_collision_user = _collision_user_unknown;
 
 	match_assert(THIS_FILE, 322, mass_point->ground_material_type==NONE || (mass_point->ground_material_type>=0 && mass_point->ground_material_type<NUMBER_OF_MATERIAL_TYPES));
 }

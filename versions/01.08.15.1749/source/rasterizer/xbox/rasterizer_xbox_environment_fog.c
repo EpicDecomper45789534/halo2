@@ -157,7 +157,7 @@ void _rasterizer_environment_fog_begin(
 		real atmospheric_eye= PIN(distance/global_window_parameters.fog.atmospheric_maximum_distance, 0.0f, 1.0f);
 		real planar_eye= PIN(-(distance/global_window_parameters.fog.planar_maximum_depth), 0.0f, 1.0f);
 
-		if (TEST_FLAG(global_window_parameters.fog.runtime_flags, 1))
+		if (TEST_FLAG(global_window_parameters.fog.fog_definition_flags, 1))
 		{
 			atmospheric_eye= 1.0f;
 
@@ -232,7 +232,7 @@ void _rasterizer_environment_fog_draw(
 		shader_get_and_verify_type(shader, 3);
 		match_assert(THIS_FILE, 404, vertex_buffer);
 
-		rasterizer_set_vertex_shader_permutation(6, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
+		rasterizer_set_vertex_shader_permutation(8, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
 		rasterizer_draw_dynamic_triangles_static_vertices(dynamic_triangle_buffer_index, first_triangle_index, triangle_count, vertex_buffer);
 
 		if (rasterizer_debug_options.statistics_mode==2)
@@ -340,8 +340,7 @@ static boolean rasterizer_environment_fog_screen_is_active(
 				screen->layer_count>0 &&
 				screen->map.index!=NONE &&
 				screen->far_distance!=0.0f &&
-				screen->far_density!=0.0f &&
-				(!TEST_FLAG(global_window_parameters.fog.runtime_flags, 0) || global_window_parameters.fog.screen_external_intensity>0.0f))
+				screen->far_density!=0.0f)
 			{
 				real distance= plane3d_distance_to_point(&global_window_parameters.fog.plane, &global_window_parameters.camera.position);
 				real depth= global_window_parameters.fog.planar_maximum_depth;
@@ -352,9 +351,7 @@ static boolean rasterizer_environment_fog_screen_is_active(
 					start= 0.0001f - depth;
 				}
 
-				local_fog_eye_density= TEST_FLAG(global_window_parameters.fog.runtime_flags, 0) ?
-					global_window_parameters.fog.screen_external_intensity :
-					PIN((distance - start)/(-depth - start), 0.0f, 1.0f);
+				local_fog_eye_density= PIN((distance - start)/(-depth - start), 0.0f, 1.0f);
 
 				if (local_fog_eye_density>0.0f)
 				{
@@ -777,7 +774,7 @@ void _rasterizer_environment_fog_screen_begin(
 						IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
 					}
 
-					rasterizer_set_vertex_shader_permutation(5, (short)(rasterizer_transparent_geometry_get_primary_vertex_type(group)), 0);
+					rasterizer_set_vertex_shader_permutation(40, (short)(rasterizer_transparent_geometry_get_primary_vertex_type(group)), 0);
 
 					if (group->node_matrices && group->node_matrix_count)
 					{
@@ -835,7 +832,7 @@ void _rasterizer_environment_fog_screen_draw(
 			match_assert(THIS_FILE, 957, global_window_parameters.fog.screen);
 			match_assert(THIS_FILE, 958, global_window_parameters.window_index>=0 && global_window_parameters.window_index<MAXIMUM_WINDOWS);
 
-			rasterizer_set_vertex_shader_permutation(8, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
+			rasterizer_set_vertex_shader_permutation(10, vertex_buffer->type, shader_get_vertex_shader_permutation(shader));
 			rasterizer_draw_dynamic_triangles_static_vertices(dynamic_triangle_buffer_index, first_triangle_index, triangle_count, vertex_buffer);
 
 			if (rasterizer_debug_options.statistics_mode==2)
@@ -883,7 +880,7 @@ void _rasterizer_environment_fog_screen_end(
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
-		rasterizer_set_vertex_shader_permutation(0x26, 8, 0);
+		rasterizer_set_vertex_shader_permutation(0x00, 8, 0);
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(4, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);

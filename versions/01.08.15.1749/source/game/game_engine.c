@@ -1819,15 +1819,142 @@ void game_engine_playlist_next(char *map_name, struct game_variant *variant, lon
 	}
 }
 
-struct game_variant build_game_variant_slayer(void)
+struct game_variant *build_game_variant_darkstalker(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
+	ustrncpy(variant.human_readable_game_description, L"Dark Stalker", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.universal_variant.goal_radar = 1;
+	variant.universal_variant.vehicle_set = 0;
+	SET_FLAG(variant.universal_variant.flags, 0, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, TRUE);
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.respawn_time = 150;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.universal_variant.teams = FALSE;
+	variant.game_engine_index = _game_engine_slayer;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 10;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.flags = 1;
+	variant.universal_variant.weapon_set = 0;
+	variant.game_engine_variant.slayer.no_death_bonus = TRUE;
+	variant.game_engine_variant.slayer.no_kill_penalty = TRUE;
+	variant.game_engine_variant.slayer.kill_in_order = TRUE;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_race(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Race", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.game_engine_index = _game_engine_race;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.respawn_time = 30;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 3;
+	variant.universal_variant.suicide_penalty = 270;
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	variant.universal_variant.goal_radar = 1;
+	variant.universal_variant.teams = FALSE;
+	variant.universal_variant.weapon_set = 0;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.race.race_type = 0;
+	variant.game_engine_variant.race.team_scoring = 0;
+	variant.flags = 1;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_team_race(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Team Race", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.game_engine_index = _game_engine_race;
+	variant.universal_variant.health = 1.0f;
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.goal_radar = 1;
+	variant.universal_variant.respawn_time = 30;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.teams = TRUE;
+	variant.universal_variant.score_to_win = 3;
+	variant.flags = 1;
+	variant.universal_variant.suicide_penalty = 270;
+	variant.universal_variant.weapon_set = 0;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.race.race_type = 0;
+	variant.game_engine_variant.race.team_scoring = 0;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_rally(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Rally", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	variant.universal_variant.goal_radar = 1;
+	variant.game_engine_index = _game_engine_race;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.vehicle_set = 0;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.game_engine_variant.race.race_type = 2;
+	variant.universal_variant.respawn_time = 30;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 15;
+	variant.universal_variant.suicide_penalty = 270;
+	variant.flags = 1;
+	variant.universal_variant.teams = FALSE;
+	variant.universal_variant.weapon_set = 0;
+	variant.game_engine_variant.race.team_scoring = 0;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_slayer(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Slayer", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	variant.universal_variant.goal_radar = 0;
 	variant.universal_variant.health = 1.0f;
 	variant.universal_variant.lives = 0;
 	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 0;
+	variant.universal_variant.respawn_time = 30;
 	variant.game_engine_index = _game_engine_slayer;
 	variant.universal_variant.respawn_time_growth = 0;
 	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
@@ -1836,53 +1963,89 @@ struct game_variant build_game_variant_slayer(void)
 	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	variant.universal_variant.score_to_win = 15;
-	variant.universal_variant.suicide_penalty = 300;
+	variant.universal_variant.score_to_win = 25;
+	variant.universal_variant.suicide_penalty = 270;
 	variant.universal_variant.teams = FALSE;
 	variant.universal_variant.weapon_set = 0;
 	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
 	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
-	variant.universal_variant.vehicle_set = 2;
+	variant.universal_variant.vehicle_set = 0;
 	variant.game_engine_variant.slayer.kill_in_order = FALSE;
 	variant.flags = 1;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_slayer_pro(void)
+struct game_variant *build_game_variant_team_slayer(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
-	variant.game_engine_index = _game_engine_slayer;
+	ustrncpy(variant.human_readable_game_description, L"Team Slayer", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	variant.universal_variant.goal_radar = 0;
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	variant.universal_variant.health = 1.0f;
+	variant.game_engine_index = _game_engine_slayer;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.respawn_time = 30;
+	variant.universal_variant.suicide_penalty = 270;
+	variant.universal_variant.score_to_win = 50;
+	variant.universal_variant.weapon_set = 0;
+	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
+	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
+	variant.universal_variant.teams = TRUE;
+	variant.game_engine_variant.slayer.kill_in_order = FALSE;
+	variant.flags = 1;
+	variant.universal_variant.vehicle_set = 0;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_killer(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Killer", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.universal_variant.goal_radar = 0;
 	variant.universal_variant.health = 1.0f;
 	variant.universal_variant.lives = 0;
 	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.vehicle_set = 2;
-	variant.universal_variant.respawn_time = 0;
+	variant.universal_variant.respawn_time = 30;
+	variant.game_engine_index = _game_engine_slayer;
 	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 25;
-	variant.game_engine_variant.slayer.no_death_bonus = TRUE;
-	variant.game_engine_variant.slayer.no_kill_penalty = TRUE;
-	variant.flags = 1;
-	variant.universal_variant.suicide_penalty = 450;
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	variant.universal_variant.score_to_win = 10;
+	variant.universal_variant.suicide_penalty = 270;
 	variant.universal_variant.teams = FALSE;
 	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.slayer.kill_in_order = FALSE;
+	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
+	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.slayer.kill_in_order = TRUE;
+	variant.flags = 1;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_elimination(void)
+struct game_variant *build_game_variant_elimination(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
+	ustrncpy(variant.human_readable_game_description, L"Elimination", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	variant.universal_variant.goal_radar = 0;
 	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
@@ -1890,12 +2053,12 @@ struct game_variant build_game_variant_elimination(void)
 	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
 	variant.universal_variant.health = 1.0f;
 	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 0;
+	variant.universal_variant.respawn_time = 30;
 	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
 	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 25;
-	variant.universal_variant.suicide_penalty = 300;
+	variant.universal_variant.score_to_win = 10;
+	variant.universal_variant.suicide_penalty = 270;
 	variant.game_engine_index = _game_engine_slayer;
 	variant.universal_variant.lives = 1;
 	variant.flags = 1;
@@ -1904,202 +2067,90 @@ struct game_variant build_game_variant_elimination(void)
 	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
 	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
 	variant.game_engine_variant.slayer.kill_in_order = FALSE;
-	variant.universal_variant.vehicle_set = 2;
+	variant.universal_variant.vehicle_set = 0;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_phantoms(void)
+struct game_variant *build_game_variant_hunter(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
-	variant.universal_variant.health = 1.0f;
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	variant.universal_variant.goal_radar = 1;
-	variant.game_engine_index = _game_engine_slayer;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.game_engine_variant.slayer.no_death_bonus = TRUE;
-	variant.game_engine_variant.slayer.no_kill_penalty = TRUE;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.game_engine_variant.slayer.kill_in_order = TRUE;
-	variant.universal_variant.respawn_time = 150;
-	variant.universal_variant.vehicle_set = 2;
-	variant.flags = 1;
-	variant.universal_variant.score_to_win = 10;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.suicide_penalty = 150;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_endurance(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.universal_variant.goal_radar = 0;
-	variant.universal_variant.health = 1.0f;
-	variant.game_engine_index = _game_engine_slayer;
-	variant.universal_variant.odd_man_out = TRUE;
-	variant.universal_variant.lives = 5;
-	variant.universal_variant.respawn_time = 0;
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	variant.universal_variant.respawn_time_growth = 300;
-	variant.universal_variant.suicide_penalty = 300;
-	variant.universal_variant.score_to_win = 10;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
-	variant.flags = 1;
-	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
-	variant.game_engine_variant.slayer.kill_in_order = FALSE;
-	variant.universal_variant.vehicle_set = 2;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_rockets(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.universal_variant.health = 1.0f;
-	variant.game_engine_index = _game_engine_slayer;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	SET_FLAG(variant.universal_variant.flags, 0, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, TRUE);
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 25;
-	variant.universal_variant.suicide_penalty = 300;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.vehicle_set = 2;
-	variant.flags = 1;
-	variant.universal_variant.weapon_set = 6;
-	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
-	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
-	variant.game_engine_variant.slayer.kill_in_order = FALSE;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_snipers(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.universal_variant.health = 1.0f;
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 0, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.game_engine_index = _game_engine_slayer;
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.respawn_time_growth = 150;
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.score_to_win = 15;
-	variant.universal_variant.suicide_penalty = 300;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 4;
-	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
-	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
-	variant.game_engine_variant.slayer.kill_in_order = FALSE;
-	variant.universal_variant.vehicle_set = 2;
-	variant.flags = 1;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_team_slayer(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.universal_variant.goal_radar = 0;
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	variant.universal_variant.health = 1.0f;
-	variant.game_engine_index = _game_engine_slayer;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.respawn_time = 300;
-	variant.universal_variant.suicide_penalty = 300;
-	variant.universal_variant.score_to_win = 50;
-	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.slayer.no_death_bonus = FALSE;
-	variant.game_engine_variant.slayer.no_kill_penalty = FALSE;
-	variant.universal_variant.teams = TRUE;
-	variant.game_engine_variant.slayer.kill_in_order = FALSE;
-	variant.flags = 1;
-	variant.universal_variant.vehicle_set = 2;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_oddball(void)
-{
-	struct game_variant variant = { 0 };
-
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	variant.universal_variant.respawn_time = 150;
+	ustrncpy(variant.human_readable_game_description, L"Hunter", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	variant.game_engine_index = _game_engine_oddball;
 	variant.universal_variant.health = 1.0f;
 	variant.universal_variant.lives = 0;
-	variant.universal_variant.goal_radar = 1;
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	variant.universal_variant.respawn_time = 150;
 	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.vehicle_set = 1;
 	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 2;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 0;
+	variant.universal_variant.score_to_win = 10;
+	variant.universal_variant.goal_radar = 2;
 	variant.game_engine_variant.oddball.ball_spawn_count = 1;
+	variant.universal_variant.teams = FALSE;
 	variant.universal_variant.suicide_penalty = 150;
-	variant.game_engine_variant.oddball.ball_spawn_delay = TRUE;
+	variant.universal_variant.weapon_set = 0;
+	variant.game_engine_variant.oddball.ball_spawn_delay = FALSE;
 	variant.game_engine_variant.oddball.random_start = FALSE;
-	variant.game_engine_variant.oddball.oddball_ball_type = 0;
-	variant.game_engine_variant.oddball.trait_with_ball = 0;
-	variant.game_engine_variant.oddball.trait_without_ball = 0;
-	variant.game_engine_variant.oddball.speed_with_ball = 0;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.oddball.trait_with_ball = 2;
+	variant.game_engine_variant.oddball.oddball_ball_type = 2;
 	variant.flags = 1;
+	variant.game_engine_variant.oddball.trait_without_ball = 0;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_team_oddball(void)
+struct game_variant *build_game_variant_stalker(void)
 {
-	struct game_variant variant;
+	static struct game_variant variant;
 
+	ustrncpy(variant.human_readable_game_description, L"Stalker", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.game_engine_index = _game_engine_oddball;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.lives = 0;
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	variant.universal_variant.respawn_time = 150;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 10;
+	variant.universal_variant.goal_radar = 2;
+	variant.game_engine_variant.oddball.ball_spawn_count = 1;
+	variant.universal_variant.teams = FALSE;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.universal_variant.weapon_set = 0;
+	variant.game_engine_variant.oddball.ball_spawn_delay = FALSE;
+	variant.game_engine_variant.oddball.random_start = FALSE;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.oddball.trait_with_ball = 1;
+	variant.game_engine_variant.oddball.oddball_ball_type = 2;
+	variant.flags = 1;
+	variant.game_engine_variant.oddball.trait_without_ball = 0;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_team_oddball(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Team Oddball", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
@@ -2116,61 +2167,29 @@ struct game_variant build_game_variant_team_oddball(void)
 	variant.game_engine_variant.oddball.oddball_ball_type = 0;
 	variant.game_engine_variant.oddball.speed_with_ball = 0;
 	variant.game_engine_index = _game_engine_oddball;
-	variant.universal_variant.vehicle_set = 1;
+	variant.universal_variant.vehicle_set = 0;
 	variant.universal_variant.health = 1.0f;
 	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.respawn_time = 300;
-	variant.universal_variant.score_to_win = 2;
-	variant.flags = 1;
-	variant.universal_variant.suicide_penalty = 150;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_reverse_tag(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.game_engine_index = _game_engine_oddball;
 	variant.universal_variant.respawn_time = 150;
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.goal_radar = 1;
 	variant.universal_variant.score_to_win = 2;
-	variant.universal_variant.vehicle_set = 1;
-	variant.game_engine_variant.oddball.ball_spawn_count = 1;
-	variant.game_engine_variant.oddball.ball_spawn_delay = TRUE;
-	variant.universal_variant.teams = FALSE;
-	variant.game_engine_variant.oddball.oddball_ball_type = 1;
-	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.oddball.random_start = FALSE;
-	variant.game_engine_variant.oddball.trait_with_ball = 0;
-	variant.game_engine_variant.oddball.trait_without_ball = 0;
-	variant.game_engine_variant.oddball.speed_with_ball = 0;
-	variant.universal_variant.suicide_penalty = 150;
 	variant.flags = 1;
+	variant.universal_variant.suicide_penalty = 150;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_accumulation(void)
+struct game_variant *build_game_variant_accumulation(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
+	ustrncpy(variant.human_readable_game_description, L"Accumulation", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	variant.game_engine_index = _game_engine_oddball;
 	variant.universal_variant.goal_radar = 2;
 	variant.universal_variant.health = 1.0f;
 	variant.universal_variant.lives = 0;
 	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
@@ -2179,7 +2198,7 @@ struct game_variant build_game_variant_accumulation(void)
 	variant.universal_variant.respawn_time_growth = 0;
 	variant.universal_variant.respawn_time = 150;
 	variant.universal_variant.suicide_penalty = 150;
-	variant.universal_variant.vehicle_set = 1;
+	variant.universal_variant.vehicle_set = 0;
 	variant.game_engine_variant.oddball.oddball_ball_type = 1;
 	variant.universal_variant.score_to_win = 5;
 	variant.universal_variant.teams = FALSE;
@@ -2191,80 +2210,224 @@ struct game_variant build_game_variant_accumulation(void)
 	variant.game_engine_variant.oddball.trait_with_ball = 0;
 	variant.game_engine_variant.oddball.trait_without_ball = 0;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_juggernaut(void)
+struct game_variant *build_game_variant_magic(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
-	variant.game_engine_index = _game_engine_oddball;
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.lives = 0;
+	ustrncpy(variant.human_readable_game_description, L"Magic", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	variant.universal_variant.respawn_time = 150;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 10;
-	variant.universal_variant.goal_radar = 1;
-	variant.game_engine_variant.oddball.ball_spawn_count = 1;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.suicide_penalty = 150;
-	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.oddball.ball_spawn_delay = FALSE;
-	variant.game_engine_variant.oddball.random_start = FALSE;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.oddball.trait_with_ball = 2;
-	variant.game_engine_variant.oddball.oddball_ball_type = 2;
-	variant.flags = 1;
-	variant.game_engine_variant.oddball.trait_without_ball = 0;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_stalker(void)
-{
-	struct game_variant variant = { 0 };
-
+	variant.game_engine_index = _game_engine_oddball;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.lives = 0;
 	variant.universal_variant.goal_radar = 0;
-	variant.universal_variant.vehicle_set = 2;
-	SET_FLAG(variant.universal_variant.flags, 0, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.respawn_time = 150;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.suicide_penalty = 150;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.vehicle_set = 0;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 2;
 	variant.universal_variant.teams = FALSE;
+	variant.universal_variant.weapon_set = 0;
 	variant.game_engine_variant.oddball.ball_spawn_count = 1;
-	variant.game_engine_index = _game_engine_oddball;
-	variant.game_engine_variant.oddball.trait_with_ball = 1;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 10;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.flags = 1;
-	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.oddball.ball_spawn_delay = FALSE;
-	variant.game_engine_variant.oddball.trait_without_ball = 3;
-	variant.game_engine_variant.oddball.oddball_ball_type = 2;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.game_engine_variant.oddball.ball_spawn_delay = TRUE;
 	variant.game_engine_variant.oddball.random_start = FALSE;
-	variant.game_engine_variant.oddball.speed_with_ball = 2;
+	variant.game_engine_variant.oddball.oddball_ball_type = 1;
+	variant.game_engine_variant.oddball.trait_with_ball = 0;
+	variant.game_engine_variant.oddball.trait_without_ball = 0;
+	variant.game_engine_variant.oddball.speed_with_ball = 0;
+	variant.flags = 1;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_king(void)
+struct game_variant *build_game_variant_oddball(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
+	ustrncpy(variant.human_readable_game_description, L"Oddball", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	variant.universal_variant.respawn_time = 150;
+	variant.game_engine_index = _game_engine_oddball;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.goal_radar = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.vehicle_set = 0;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 2;
+	variant.universal_variant.teams = FALSE;
+	variant.universal_variant.weapon_set = 0;
+	variant.game_engine_variant.oddball.ball_spawn_count = 1;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.game_engine_variant.oddball.ball_spawn_delay = TRUE;
+	variant.game_engine_variant.oddball.random_start = FALSE;
+	variant.game_engine_variant.oddball.oddball_ball_type = 0;
+	variant.game_engine_variant.oddball.trait_with_ball = 0;
+	variant.game_engine_variant.oddball.trait_without_ball = 0;
+	variant.game_engine_variant.oddball.speed_with_ball = 0;
+	variant.flags = 1;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_crazyball(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Crazyball", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 2, TRUE);
+	variant.universal_variant.respawn_time = 150;
+	variant.game_engine_index = _game_engine_oddball;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.goal_radar = 1;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.vehicle_set = 0;
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 2;
+	variant.universal_variant.teams = FALSE;
+	variant.universal_variant.weapon_set = 0;
+	variant.game_engine_variant.oddball.ball_spawn_count = 1;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.game_engine_variant.oddball.random_start = FALSE;
+	variant.game_engine_variant.oddball.oddball_ball_type = 0;
+	variant.game_engine_variant.oddball.trait_with_ball = 0;
+	variant.game_engine_variant.oddball.trait_without_ball = 0;
+	variant.game_engine_variant.oddball.speed_with_ball = 2;
+	variant.flags = 1;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_assault(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Assault", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.game_engine_index = _game_engine_ctf;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.respawn_time = 150;
+	variant.universal_variant.goal_radar = 1;
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	variant.universal_variant.respawn_time_growth = 150;
+	variant.universal_variant.score_to_win = 3;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.universal_variant.weapon_set = 0;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.ctf.assault = TRUE;
+	variant.game_engine_variant.ctf.flag_at_home_to_score = FALSE;
+	variant.game_engine_variant.ctf.flag_must_reset = FALSE;
+	variant.game_engine_variant.ctf.reset_on_capture = FALSE;
+	variant.universal_variant.teams = TRUE;
+	variant.flags = 1;
+	variant.game_engine_variant.ctf.single_flag_time = 0;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_iron_ctf(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Iron CTF", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.universal_variant.health = 3.0f;
+	variant.universal_variant.lives = 0;
+	variant.game_engine_index = _game_engine_ctf;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.respawn_time = 300;
+	variant.universal_variant.goal_radar = 1;
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.teams = TRUE;
+	variant.universal_variant.score_to_win = 3;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.game_engine_variant.ctf.flag_must_reset = FALSE;
+	variant.universal_variant.weapon_set = 0;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.ctf.assault = FALSE;
+	variant.flags = 1;
+	variant.game_engine_variant.ctf.flag_at_home_to_score = FALSE;
+	variant.game_engine_variant.ctf.reset_on_capture = FALSE;
+	variant.game_engine_variant.ctf.single_flag_time = 0;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_ctf(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"Capture the Flag", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+	variant.game_engine_index = _game_engine_ctf;
+	variant.universal_variant.health = 1.0f;
+	variant.universal_variant.lives = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.respawn_time = 300;
+	variant.universal_variant.goal_radar = 1;
+	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
+	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
+	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
+	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.score_to_win = 3;
+	variant.universal_variant.suicide_penalty = 150;
+	variant.universal_variant.weapon_set = 0;
+	variant.universal_variant.vehicle_set = 0;
+	variant.game_engine_variant.ctf.assault = FALSE;
+	variant.game_engine_variant.ctf.flag_at_home_to_score = FALSE;
+	variant.game_engine_variant.ctf.flag_must_reset = FALSE;
+	variant.game_engine_variant.ctf.reset_on_capture = FALSE;
+	variant.universal_variant.teams = TRUE;
+	variant.flags = 1;
+	variant.game_engine_variant.ctf.single_flag_time = 0;
+
+	return &variant;
+}
+
+struct game_variant *build_game_variant_king(void)
+{
+	static struct game_variant variant;
+
+	ustrncpy(variant.human_readable_game_description, L"King of the Hill", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
@@ -2283,72 +2446,18 @@ struct game_variant build_game_variant_king(void)
 	variant.flags = 1;
 	variant.universal_variant.teams = FALSE;
 	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.king.moving_hill = FALSE;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_king_pro(void)
-{
-	struct game_variant variant = { 0 };
-
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 5, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	variant.game_engine_index = _game_engine_king;
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.score_to_win = 2;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 300;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.flags = 1;
-	variant.universal_variant.suicide_penalty = 450;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.king.moving_hill = FALSE;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_crazy_king(void)
-{
-	struct game_variant variant = { 0 };
-
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	variant.game_engine_index = _game_engine_king;
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.score_to_win = 2;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.respawn_time_growth = 0;
+	variant.universal_variant.vehicle_set = 0;
 	variant.game_engine_variant.king.moving_hill = TRUE;
-	variant.flags = 1;
-	variant.universal_variant.suicide_penalty = 150;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
 
-	return variant;
+	return &variant;
 }
 
-struct game_variant build_game_variant_team_king(void)
+struct game_variant *build_game_variant_team_king(void)
 {
-	struct game_variant variant = { 0 };
+	static struct game_variant variant;
 
+	ustrncpy(variant.human_readable_game_description, L"Team King of the Hill", MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
+	variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 	variant.game_engine_index = _game_engine_king;
 	variant.universal_variant.health = 1.0f;
 	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
@@ -2362,259 +2471,15 @@ struct game_variant build_game_variant_team_king(void)
 	variant.universal_variant.teams = TRUE;
 	variant.universal_variant.lives = 0;
 	variant.universal_variant.odd_man_out = FALSE;
-	variant.game_engine_variant.king.moving_hill = TRUE;
+	variant.game_engine_variant.king.moving_hill = FALSE;
 	variant.flags = 1;
-	variant.universal_variant.respawn_time = 300;
+	variant.universal_variant.respawn_time = 150;
 	variant.universal_variant.respawn_time_growth = 0;
 	variant.universal_variant.suicide_penalty = 150;
-	variant.universal_variant.vehicle_set = 2;
+	variant.universal_variant.vehicle_set = 0;
 	variant.universal_variant.weapon_set = 0;
 
-	return variant;
-}
-
-struct game_variant build_game_variant_ctf(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.game_engine_index = _game_engine_ctf;
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 300;
-	variant.universal_variant.goal_radar = 1;
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 3;
-	variant.universal_variant.suicide_penalty = 150;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.ctf.assault = FALSE;
-	variant.game_engine_variant.ctf.flag_at_home_to_score = FALSE;
-	variant.game_engine_variant.ctf.flag_must_reset = FALSE;
-	variant.game_engine_variant.ctf.reset_on_capture = FALSE;
-	variant.universal_variant.teams = TRUE;
-	variant.flags = 1;
-	variant.game_engine_variant.ctf.single_flag_time = 0;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_ctf_pro(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.game_engine_index = _game_engine_ctf;
-	variant.universal_variant.health = 1.0f;
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.teams = TRUE;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 300;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 3;
-	variant.game_engine_variant.ctf.flag_at_home_to_score = TRUE;
-	variant.universal_variant.suicide_penalty = 450;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.ctf.assault = FALSE;
-	variant.game_engine_variant.ctf.flag_must_reset = FALSE;
-	variant.game_engine_variant.ctf.reset_on_capture = FALSE;
-	variant.game_engine_variant.ctf.single_flag_time = 0;
-	variant.flags = 1;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_invasion(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.universal_variant.health = 1.0f;
-	variant.game_engine_index = _game_engine_ctf;
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.lives = 5;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 3;
-	variant.universal_variant.suicide_penalty = 150;
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	variant.universal_variant.teams = TRUE;
-	variant.game_engine_variant.ctf.assault = TRUE;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.ctf.flag_at_home_to_score = FALSE;
-	variant.flags = 1;
-	variant.game_engine_variant.ctf.flag_must_reset = FALSE;
-	variant.game_engine_variant.ctf.reset_on_capture = FALSE;
-	variant.game_engine_variant.ctf.single_flag_time = 0;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_iron_ctf(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.universal_variant.health = 2.0f;
-	variant.universal_variant.lives = 0;
-	variant.game_engine_index = _game_engine_ctf;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 450;
-	variant.universal_variant.goal_radar = 1;
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.teams = TRUE;
-	variant.universal_variant.score_to_win = 3;
-	variant.universal_variant.suicide_penalty = 150;
-	variant.game_engine_variant.ctf.flag_must_reset = TRUE;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 4;
-	variant.game_engine_variant.ctf.assault = FALSE;
-	variant.flags = 1;
-	variant.game_engine_variant.ctf.flag_at_home_to_score = FALSE;
-	variant.game_engine_variant.ctf.reset_on_capture = FALSE;
-	variant.game_engine_variant.ctf.single_flag_time = 0;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_race(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.game_engine_index = _game_engine_race;
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 3;
-	variant.universal_variant.suicide_penalty = 300;
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.race.race_type = 0;
-	variant.game_engine_variant.race.team_scoring = 0;
-	variant.flags = 1;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_rally(void)
-{
-	struct game_variant variant = { 0 };
-
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	variant.universal_variant.goal_radar = 1;
-	variant.game_engine_index = _game_engine_race;
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.vehicle_set = 2;
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.game_engine_variant.race.race_type = 2;
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.score_to_win = 15;
-	variant.universal_variant.suicide_penalty = 300;
-	variant.flags = 1;
-	variant.universal_variant.teams = FALSE;
-	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.race.team_scoring = 0;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_team_race(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.game_engine_index = _game_engine_race;
-	variant.universal_variant.health = 1.0f;
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	variant.universal_variant.lives = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.teams = TRUE;
-	variant.universal_variant.score_to_win = 3;
-	variant.flags = 1;
-	variant.universal_variant.suicide_penalty = 300;
-	variant.universal_variant.weapon_set = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.game_engine_variant.race.race_type = 0;
-	variant.game_engine_variant.race.team_scoring = 0;
-
-	return variant;
-}
-
-struct game_variant build_game_variant_team_rally(void)
-{
-	struct game_variant variant = { 0 };
-
-	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.lives = 0;
-	variant.game_engine_index = _game_engine_race;
-	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 3, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 5, FALSE);
-	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
-	SET_FLAG(variant.universal_variant.flags, 1, TRUE);
-	variant.universal_variant.goal_radar = 1;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.universal_variant.score_to_win = 5;
-	variant.universal_variant.respawn_time = 0;
-	variant.universal_variant.vehicle_set = 2;
-	variant.universal_variant.respawn_time_growth = 0;
-	variant.universal_variant.suicide_penalty = 300;
-	variant.universal_variant.weapon_set = 0;
-	variant.game_engine_variant.race.team_scoring = 0;
-	variant.game_engine_variant.race.race_type = 2;
-	variant.universal_variant.teams = TRUE;
-	variant.flags = 1;
-
-	return variant;
+	return &variant;
 }
 
 void game_engine_override_map_name(char const *map_name)
@@ -4360,13 +4225,15 @@ real game_engine_get_starting_location_rating(long player_index, struct scenario
 	return rating;
 }
 
-struct game_variant game_engine_get_variant_by_name(char const *name)
+struct game_variant *game_engine_get_variant_by_name(char const *name)
 {
-	struct game_variant variant;
+	struct game_variant *variant = NULL;
 
-	csmemset(&variant, 0, sizeof(variant));
-
-	if (!csstrcmp(name, "race"))
+	if (!csstrcmp(name, "darkstalker"))
+	{
+		variant = build_game_variant_darkstalker();
+	}
+	else if (!csstrcmp(name, "race"))
 	{
 		variant = build_game_variant_race();
 	}
@@ -4386,9 +4253,17 @@ struct game_variant game_engine_get_variant_by_name(char const *name)
 	{
 		variant = build_game_variant_team_slayer();
 	}
+	else if (!csstrcmp(name, "killer"))
+	{
+		variant = build_game_variant_killer();
+	}
 	else if (!csstrcmp(name, "elimination"))
 	{
 		variant = build_game_variant_elimination();
+	}
+	else if (!csstrcmp(name, "hunter"))
+	{
+		variant = build_game_variant_hunter();
 	}
 	else if (!csstrcmp(name, "stalker"))
 	{
@@ -4402,9 +4277,21 @@ struct game_variant game_engine_get_variant_by_name(char const *name)
 	{
 		variant = build_game_variant_accumulation();
 	}
+	else if (!csstrcmp(name, "magic"))
+	{
+		variant = build_game_variant_magic();
+	}
 	else if (!csstrcmp(name, "oddball"))
 	{
 		variant = build_game_variant_oddball();
+	}
+	else if (!csstrcmp(name, "crazyball"))
+	{
+		variant = build_game_variant_crazyball();
+	}
+	else if (!csstrcmp(name, "assault"))
+	{
+		variant = build_game_variant_assault();
 	}
 	else if (!csstrcmp(name, "ctf"))
 	{

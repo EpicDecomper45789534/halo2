@@ -34,6 +34,6 @@ short model_get_marker_by_name(long model_index, char const *name, byte const *r
 void model_build_tangent_matrices(struct model *model);
 struct render_lighting;
 struct render_model_effect;
-void render_model(long model_index, real pixels, real_matrix4x3 const *node_matrices, byte const *region_permutations, real_rgb_color const *change_colors, real const *function_values, struct render_lighting const *lighting, real_point3d const *centroid, real radius, struct render_model_effect const *effect, long object_index, short forced_shader_permutation_index, unsigned long flags);
+void render_model(long model_index, real pixels, real_matrix4x3 const *node_matrices, byte const *region_permutations, real_rgb_color const *change_colors, real const *function_values, struct render_lighting const *lighting, real_point3d const *centroid, real radius, struct render_model_effect const *effect, long object_index, unsigned long flags);
 
 #endif

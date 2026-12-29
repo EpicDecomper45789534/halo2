@@ -12,17 +12,15 @@ enum
 	AI_METER_HISTORY_TICKS = 60,
 
 	_ai_meter_encounter = 1,
-	_ai_meter_actor = 3,
-	_ai_meter_actor_active = 4,
-	_ai_meter_actor_unit = 6,
-	_ai_meter_actor_unit_active = 7,
+	_ai_meter_actor = 4,
+	_ai_meter_actor_active = 5,
 
-	_ai_meter_collision_vector = 21,
-	_ai_meter_line_of_sight = 22,
-	_ai_meter_line_of_fire = 23,
-	_ai_meter_action_change = 26,
-	_ai_meter_firing_position_selection = 27,
-	MAXIMUM_NUMBER_OF_AI_METERS = 28
+	_ai_meter_collision_vector = 18,
+	_ai_meter_line_of_sight = 19,
+	_ai_meter_line_of_fire = 20,
+	_ai_meter_action_change = 23,
+	_ai_meter_firing_position_selection = 24,
+	MAXIMUM_NUMBER_OF_AI_METERS = 25
 };
 
 /* ---------- types */

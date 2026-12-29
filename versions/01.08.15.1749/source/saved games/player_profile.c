@@ -8,6 +8,7 @@
 #include "interface/player_ui.h"
 #include "main/main.h"
 #include "math/random_math.h"
+#include "memory/crc.h"
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
 #include "tag_files/files.h"
@@ -19,9 +20,8 @@
 
 enum
 {
-	NUMBER_OF_DEFAULT_PROFILES = 2,
+	NUMBER_OF_DEFAULT_PROFILES = 6,
 	PLAYER_PROFILE_BLOCK_SIZE = 512,
-	PLAYER_PROFILE_CHECKSUM_SIZE = 20,
 	_saved_game_file_type_player_profile = 0
 };
 
@@ -30,8 +30,8 @@ enum
 struct player_profile_block
 {
 	struct player_profile profile;
-	byte checksum[PLAYER_PROFILE_CHECKSUM_SIZE];
-	byte unused[PLAYER_PROFILE_BLOCK_SIZE - sizeof(struct player_profile) - PLAYER_PROFILE_CHECKSUM_SIZE];
+	unsigned long checksum;
+	byte unused[PLAYER_PROFILE_BLOCK_SIZE - sizeof(struct player_profile) - sizeof(unsigned long)];
 };
 
 struct player_profile_write_internal_input
@@ -69,22 +69,6 @@ static long const player_profile_colors[NUMBER_OF_PLAYER_PROFILE_COLORS] =
 
 /* ---------- code */
 
-static __forceinline void player_profile_initialize(
-	struct player_profile *profile)
-{
-	csmemset(profile, 0, sizeof(struct player_profile));
-	profile->primary_color_index = NONE;
-	profile->controller_settings.look_sensitivity = 3;
-	profile->controller_settings.invert_look = 0;
-	profile->controller_settings.flight_stick_aircraft_controls = 0;
-	profile->controller_settings.unknown_07 = 0;
-	profile->controller_settings.vibration_disabled = 0;
-	profile->last_single_player_map_played = 0;
-	profile->controller_settings.button_preset = 0;
-	profile->controller_settings.joystick_preset = 0;
-	profile->flags = 0;
-}
-
 static __inline void player_profile_check_solo_level(
 	byte flags,
 	short level_index,
@@ -93,12 +77,7 @@ static __inline void player_profile_check_solo_level(
 {
 	if (flags)
 	{
-		if (TEST_FLAG(flags, 3))
-		{
-			*level = level_index;
-			*difficulty = 3;
-		}
-		else if (TEST_FLAG(flags, 2))
+		if (TEST_FLAG(flags, 2))
 		{
 			*level = level_index;
 			*difficulty = 2;
@@ -133,10 +112,9 @@ void player_profiles_dispose(
 void player_profiles_enumerate_available_to_local_player_index(
 	short local_player_index,
 	unsigned short *count,
-	long *profile_indices,
-	boolean include_default_profiles)
+	long *profile_indices)
 {
-	saved_game_files_enumerate_available_to_local_player_index(local_player_index, _saved_game_file_type_player_profile, count, profile_indices, include_default_profiles);
+	saved_game_files_enumerate_available_to_local_player_index(local_player_index, _saved_game_file_type_player_profile, count, profile_indices);
 }
 
 void player_profile_delete(
@@ -155,7 +133,7 @@ boolean player_profile_get_from_path(
 	boolean success = FALSE;
 	struct file_reference file;
 	struct player_profile_block block;
-	byte checksum[PLAYER_PROFILE_CHECKSUM_SIZE];
+	unsigned long checksum;
 
 	match_assert(THIS_FILE, 212, full_path && profile);
 
@@ -163,8 +141,9 @@ boolean player_profile_get_from_path(
 	{
 		if (file_read(&file, PLAYER_PROFILE_BLOCK_SIZE, &block))
 		{
-			saved_game_file_generate_checksum(&block, sizeof(struct player_profile), checksum);
-			if (!csmemcmp(checksum, block.checksum, PLAYER_PROFILE_CHECKSUM_SIZE))
+			crc_new(&checksum);
+			crc_checksum_buffer(&checksum, &block, sizeof(struct player_profile));
+			if (checksum == block.checksum)
 			{
 				csmemcpy(profile, &block, sizeof(struct player_profile));
 				success = TRUE;
@@ -248,22 +227,39 @@ static void build_default_profile(
 	match_assert(THIS_FILE, 550, (profile != NULL) && (i>=0) && (i<NUMBER_OF_DEFAULT_PROFILES));
 
 	csmemset(profile, 0, sizeof(struct player_profile));
-	profile->primary_color_index = NONE;
-	profile->controller_settings.look_sensitivity = 3;
-	profile->controller_settings.invert_look = 0;
-	profile->controller_settings.flight_stick_aircraft_controls = 0;
-	profile->controller_settings.unknown_07 = 0;
+	profile->primary_color_index = (short)i;
 	profile->flags |= (i << 8) | FLAG(0);
-	profile->controller_settings.vibration_disabled = 0;
-	profile->last_single_player_map_played = 0;
 
 	switch (i)
 	{
-	case 1:
-		profile->controller_settings.invert_look = 1;
 	case 0:
 		profile->controller_settings.button_preset = 0;
 		profile->controller_settings.joystick_preset = 0;
+		break;
+
+	case 1:
+		profile->controller_settings.button_preset = 1;
+		profile->controller_settings.joystick_preset = 0;
+		break;
+
+	case 2:
+		profile->controller_settings.button_preset = 2;
+		profile->controller_settings.joystick_preset = 0;
+		break;
+
+	case 3:
+		profile->controller_settings.button_preset = 0;
+		profile->controller_settings.joystick_preset = 1;
+		break;
+
+	case 4:
+		profile->controller_settings.button_preset = 1;
+		profile->controller_settings.joystick_preset = 1;
+		break;
+
+	case 5:
+		profile->controller_settings.button_preset = 2;
+		profile->controller_settings.joystick_preset = 1;
 		break;
 
 	default:
@@ -276,62 +272,48 @@ static boolean player_profile_read(
 	long profile_index,
 	struct player_profile *profile)
 {
+	boolean failed = FALSE;
 	boolean success = FALSE;
+	struct file_reference file;
 
 	match_assert(THIS_FILE, 605, profile);
 
-	if (player_profile_globals.write_thread)
+	if (saved_game_file_open(&file, profile_index))
 	{
-		error(_error_silent, "waiting for asynchronous player profile io to finish...");
-		while (!thread_has_exited(player_profile_globals.write_thread));
-		dispose_thread(player_profile_globals.write_thread);
-		player_profile_globals.write_thread = NULL;
-	}
+		unsigned long checksum;
+		struct player_profile_block block;
 
-	if (saved_game_files_take_mutex())
-	{
-		struct file_reference file;
-
-		if (saved_game_file_open(&file, profile_index))
+		if (file_read(&file, PLAYER_PROFILE_BLOCK_SIZE, &block))
 		{
-			struct player_profile default_profile;
-			byte checksum[PLAYER_PROFILE_CHECKSUM_SIZE];
-			struct player_profile_block block;
-
-			if (file_read(&file, PLAYER_PROFILE_BLOCK_SIZE, &block))
+			crc_new(&checksum);
+			crc_checksum_buffer(&checksum, &block, sizeof(struct player_profile));
+			if (checksum == block.checksum)
 			{
-				saved_game_file_generate_checksum(&block, sizeof(struct player_profile), checksum);
-				if (!csmemcmp(checksum, block.checksum, PLAYER_PROFILE_CHECKSUM_SIZE))
-				{
-					csmemcpy(profile, &block, sizeof(struct player_profile));
-				}
-				else
-				{
-					error(_error_silent, "checksum failed on player profile file, sanitizing memory resident version...");
-					player_profile_initialize(&default_profile);
-					ustrncpy(default_profile.player_name, saved_game_file_get_display_name(profile_index), MAXIMUM_PLAYER_PROFILE_NAME_LENGTH);
-					default_profile.player_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH] = 0;
-					csmemcpy(profile, &default_profile, sizeof(struct player_profile));
-				}
+				csmemcpy(profile, &block, sizeof(struct player_profile));
 				success = TRUE;
 			}
 			else
 			{
-				error(_error_silent, "failed to read player profile from file");
+				error(_error_silent, "checksum failed on player profile file");
+				failed = TRUE;
 			}
-
-			saved_game_file_close(&file, profile_index);
 		}
 		else
 		{
-			error(_error_silent, "failed to open player profile file");
+			error(_error_silent, "failed to read player profile from file");
+			failed = TRUE;
 		}
 
-		saved_game_files_release_mutex();
+		saved_game_file_close(&file, profile_index);
+
+		if (failed)
+		{
+			delete_enumerated_saved_game_file(profile_index);
+		}
 	}
 	else
 	{
-		error(_error_silent, "failed to get saved game files mutex; perhaps another operation is in progress?");
+		error(_error_silent, "failed to open player profile file");
 	}
 
 	return success;
@@ -343,8 +325,6 @@ static unsigned long __stdcall player_profile_write_thread_proc(
 	struct player_profile_write_internal_input *input = parameter;
 
 	match_assert(THIS_FILE, 679, input);
-
-	error(_error_silent, "begin player profile write");
 
 	if (saved_game_files_take_mutex())
 	{
@@ -358,7 +338,8 @@ static unsigned long __stdcall player_profile_write_thread_proc(
 			struct player_profile_block block;
 
 			csmemcpy(&block, profile, sizeof(struct player_profile));
-			saved_game_file_generate_checksum(&block, sizeof(struct player_profile), block.checksum);
+			crc_new(&block.checksum);
+			crc_checksum_buffer(&block.checksum, &block, sizeof(struct player_profile));
 
 			if (!(file_set_position(&file, 0) && file_write(&file, PLAYER_PROFILE_BLOCK_SIZE, &block)))
 			{
@@ -391,8 +372,6 @@ static unsigned long __stdcall player_profile_write_thread_proc(
 		error(_error_silent, "failed to get saved game files mutex; perhaps another operation is in progress?");
 	}
 
-	error(_error_silent, "end player profile write");
-
 	return 0;
 }
 
@@ -402,58 +381,45 @@ long player_profile_new(
 {
 	long profile_index = create_enumerated_saved_game_file(_saved_game_file_type_player_profile, local_player_index, name);
 
-	if (profile_index != NONE)
+	struct file_reference file;
+
+	if (saved_game_file_open(&file, profile_index))
 	{
-		struct file_reference file;
+		char block[PLAYER_PROFILE_BLOCK_SIZE] = "";
+		struct player_profile *profile = (struct player_profile *)block;
+		long level_index;
 
-		if (saved_game_file_open(&file, profile_index))
+		ustrncpy(profile->player_name, name, MAXIMUM_PLAYER_PROFILE_NAME_LENGTH);
+		profile->player_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH] = 0;
+
+		error(_error_silent, "### DEBUG unlocking all solo levels for newly created profile");
+		for (level_index = 0; level_index < NUMBER_OF_SINGLE_PLAYER_LEVELS; level_index++)
 		{
-			char block[PLAYER_PROFILE_BLOCK_SIZE] = "";
-			struct player_profile *profile = (struct player_profile *)block;
-#ifdef DEBUG
-			long level_index;
-			long difficulty;
-#endif
+			SET_FLAG(profile->single_player_map_flags[level_index], _game_difficulty_level_normal, TRUE);
+			SET_FLAG(profile->single_player_map_flags[level_index], _game_difficulty_level_hard, TRUE);
+			SET_FLAG(profile->single_player_map_flags[level_index], _game_difficulty_level_impossible, TRUE);
+		}
 
-			player_profile_initialize(profile);
-			ustrncpy(profile->player_name, name, MAXIMUM_PLAYER_PROFILE_NAME_LENGTH);
-			profile->player_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH] = 0;
+		crc_new((unsigned long *)(profile + 1));
+		crc_checksum_buffer((unsigned long *)(profile + 1), block, sizeof(struct player_profile));
 
-#ifdef DEBUG
-			error(_error_silent, "### DEBUG unlocking all solo levels for newly created profile");
-			for (level_index = 0; level_index < NUMBER_OF_SINGLE_PLAYER_LEVELS; level_index++)
-			{
-				difficulty = 0;
-				do
-				{
-					profile->single_player_map_flags[level_index] |= FLAG(difficulty);
-					difficulty++;
-				}
-				while (difficulty < NUMBER_OF_GAME_DIFFICULTY_LEVELS);
-			}
-#endif
-
-			saved_game_file_generate_checksum(block, sizeof(struct player_profile), block + sizeof(struct player_profile));
-
-			if (!(file_set_position(&file, 0) && file_write(&file, PLAYER_PROFILE_BLOCK_SIZE, block)))
-			{
-				error(_error_silent, "failed to initialize newly created player profile");
-				delete_enumerated_saved_game_file(profile_index);
-				profile_index = NONE;
-			}
-
+		if (!(file_set_position(&file, 0) && file_write(&file, PLAYER_PROFILE_BLOCK_SIZE, block)))
+		{
+			error(_error_silent, "failed to initialize newly created player profile");
 			saved_game_file_close(&file, profile_index);
+			delete_enumerated_saved_game_file(profile_index);
+			profile_index = NONE;
 		}
 		else
 		{
-			error(_error_silent, "failed to open newly created player profile");
-			delete_enumerated_saved_game_file(profile_index);
-			profile_index = NONE;
+			saved_game_file_close(&file, profile_index);
 		}
 	}
 	else
 	{
-		error(_error_silent, "failed to create new player profile");
+		error(_error_silent, "failed to open newly created player profile");
+		delete_enumerated_saved_game_file(profile_index);
+		profile_index = NONE;
 	}
 
 	return profile_index;
@@ -509,19 +475,22 @@ static void player_profile_create_default_profiles_on_disk(
 
 	for (i = 0; i < NUMBER_OF_DEFAULT_PROFILES; i++)
 	{
+		struct player_profile profile;
 		struct player_profile_block block;
 		char path[256];
 		struct file_reference file;
-		boolean success = FALSE;
+		boolean success;
 
-		build_default_profile(i, &block.profile);
-		_snprintf(path, 255, "z:\\saved\\player_profiles\\default_profile\\%02d.sav", i);
+		build_default_profile(i, &profile);
+		_snprintf(path, 255, "t:\\saved\\player_profiles\\default_profile\\%02d.sav", i);
 
 		if (file_reference_create_from_path(&file, path, FALSE))
 		{
-			saved_game_file_generate_checksum(&block, sizeof(struct player_profile), block.checksum);
+			csmemcpy(&block, &profile, sizeof(struct player_profile));
+			crc_new(&block.checksum);
+			crc_checksum_buffer(&block.checksum, &block, sizeof(struct player_profile));
 
-			if (file_create(&file) && file_open(&file, FLAG(1)) && file_set_position(&file, 0))
+			if (file_create(&file) && file_open(&file, FLAG(1)))
 			{
 				success = file_write(&file, PLAYER_PROFILE_BLOCK_SIZE, &block);
 
@@ -558,6 +527,22 @@ static void player_profile_write(
 	create_thread(0, player_profile_write_thread_proc, &player_profile_globals.write_input, &player_profile_globals.write_thread);
 }
 
+boolean player_profile_is_default(
+	long profile_index)
+{
+	if (profile_index != NONE)
+	{
+		struct player_profile profile;
+
+		if (!player_profile_get(profile_index, &profile) || !TEST_FLAG(profile.flags, 0))
+		{
+			return FALSE;
+		}
+	}
+
+	return TRUE;
+}
+
 void player_profiles_initialize(
 	void)
 {
@@ -578,61 +563,36 @@ void player_profile_save(
 	}
 }
 
-void player_profile_save_last_level_played(
-	short local_player_index)
-{
-	short level = main_get_current_solo_level();
-
-	match_assert(THIS_FILE, 378, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
-
-	if (level != NONE)
-	{
-		long profile_index;
-
-		match_assert(THIS_FILE, 381, (level>=0) && (level<NUMBER_OF_SINGLE_PLAYER_LEVELS));
-
-		profile_index = player_ui_get_active_player_profile_index(local_player_index);
-		if (profile_index != NONE)
-		{
-			struct player_profile profile;
-
-			player_ui_get_active_player_profile(local_player_index, &profile);
-			if (profile.last_single_player_map_played != level)
-			{
-				profile.last_single_player_map_played = level;
-				player_profile_save(profile_index, &profile);
-			}
-			player_ui_set_active_player_profile(local_player_index, profile_index, &profile);
-		}
-	}
-}
-
 void player_profile_save_level_completed(
 	short local_player_index)
 {
-	short level;
-	short difficulty;
-	long profile_index;
+	long level;
+	long difficulty;
 
 	match_assert(THIS_FILE, 374, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
 	level = main_get_current_solo_level();
 	difficulty = game_difficulty_level_get();
 
-	match_assert(THIS_FILE, 413, (level>=0) && (level<NUMBER_OF_SINGLE_PLAYER_LEVELS) && (difficulty >= 0) && (difficulty < NUMBER_OF_GAME_DIFFICULTY_LEVELS));
-
-	profile_index = player_ui_get_active_player_profile_index(local_player_index);
-	if (profile_index != NONE)
+	if (level != NONE && difficulty >= 0 && difficulty < NUMBER_OF_GAME_DIFFICULTY_LEVELS)
 	{
-		struct player_profile profile;
+		long profile_index = player_ui_get_active_player_profile_index(player_ui_get_single_player_local_player_controller(local_player_index));
 
-		player_ui_get_active_player_profile(local_player_index, &profile);
-		profile.single_player_map_flags[level] |= FLAG(difficulty);
-		player_profile_save(profile_index, &profile);
-		player_ui_set_active_player_profile(local_player_index, profile_index, &profile);
+		if (profile_index == NONE)
+		{
+			error(_error_silent, "need to save level completed info to default profile(s) here");
+		}
+		else
+		{
+			struct player_profile profile;
+
+			player_ui_get_active_player_profile(player_ui_get_single_player_local_player_controller(local_player_index), &profile);
+			profile.single_player_map_flags[level] |= FLAG(difficulty);
+			player_profile_save(profile_index, &profile);
+		}
 	}
 	else
 	{
-		error(_error_silent, "failed to save player's current level as being completed because the player profile was not found");
+		error(_error_silent, "unknown level/difficulty completed");
 	}
 }

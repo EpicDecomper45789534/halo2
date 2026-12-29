@@ -8,6 +8,7 @@
 #include "effects/decals.h"
 #include "effects/effect_definitions.h"
 #include "effects/effects.h"
+#include "effects/spheroids.h"
 #include "effects/particle_systems.h"
 #include "effects/particles.h"
 #include "game/game_time.h"
@@ -54,8 +55,7 @@ enum
 	_effect_stopping_bit,
 	_effect_stopped_bit,
 	_effect_invisible_bit,
-	_effect_delete_on_stop_bit,
-	_effect_nonviolent_bit
+	_effect_delete_on_stop_bit
 };
 
 /* effect_location_datum.node_designator */
@@ -192,13 +192,12 @@ typedef short (*effect_get_markers_proc)(long object_index, char const *name, st
 
 /* ---------- prototypes */
 
-static boolean effects_object_is_corpse(long object_index);
 static real effect_scale(struct effect_datum const *effect, real value, unsigned long a_scale_flags, unsigned long b_scale_flags, short bit_index);
 static unsigned long *effect_get_random_seed(long effect_definition_index);
 static real effect_real_random_range(unsigned long *seed, struct effect_datum const *effect, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags, short first_bit_index);
 static void effect_random_angular_velocity(unsigned long *seed, struct effect_datum const *effect, real_vector3d *result, real lower_bound, real upper_bound, unsigned long a_scale_flags, unsigned long b_scale_flags);
 static boolean effect_allowed_by_environment(short environment, struct location const *location, real_point3d const *world_point);
-static boolean effect_part_allowed_by_disposition(short part_disposition, boolean effect_is_nonviolent);
+static boolean effect_allowed_by_disposition(short disposition);
 static void effect_set_event(long effect_index, short event_index);
 static long effect_build_location(struct effect_datum *effect, struct object_marker const *marker, short location_index, boolean first_person_weapon);
 static struct effect_location_datum *effect_location_get_next_instance(struct effect_datum const *effect, long *location_datum_index, short camera_mode);
@@ -217,12 +216,11 @@ static void effect_update(long effect_index, real dt);
 
 /* ---------- globals */
 
-boolean effects_corpse_nonviolent = TRUE;
-boolean debug_effects_nonviolent = FALSE;
 
 struct data_array *effect_data;
 struct data_array *effect_location_data;
 
+short global_disallowed_effect_disposition = _effect_disposition_nonviolent;
 static struct effect_marker_list const *global_effect_marker_list;
 
 /* ---------- public code */
@@ -261,19 +259,6 @@ void effects_dispose(void)
 	{
 		effect_location_data = NULL;
 	}
-}
-
-static boolean effects_object_is_corpse(long object_index)
-{
-	boolean corpse = FALSE;
-	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_biped);
-
-	if (unit && TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
-	{
-		corpse = unit->unit.time_of_death != NONE && unit->unit.time_of_death + TICKS_PER_SECOND < game_time_get();
-	}
-
-	return corpse;
 }
 
 void effect_delete(long effect_index)
@@ -445,14 +430,9 @@ static boolean effect_allowed_by_environment(short environment, struct location 
 	return result;
 }
 
-static boolean effect_part_allowed_by_disposition(short part_disposition, boolean effect_is_nonviolent)
+static boolean effect_allowed_by_disposition(short disposition)
 {
-	if (effect_is_nonviolent)
-	{
-		return part_disposition != _effect_disposition_violent;
-	}
-
-	return part_disposition != _effect_disposition_nonviolent;
+	return disposition != global_disallowed_effect_disposition;
 }
 
 static void effect_set_event(long effect_index, short event_index)
@@ -804,7 +784,7 @@ static void effect_generate_particles(struct effect_datum *effect)
 		struct effect_particles_definition *particles = TAG_BLOCK_GET_ELEMENT(&event->particles, particles_index, struct effect_particles_definition);
 
 		if (particles->location_index >= 0 && particles->location_index < definition->locations.count &&
-			effect_part_allowed_by_disposition(particles->disposition, TEST_FLAG(effect->flags, _effect_nonviolent_bit)))
+			effect_allowed_by_disposition(particles->disposition))
 		{
 			word previous_count = (word)(effect_evaluate_function_integral(particles->distribution_function, last_event_fraction) * effect->particles_counts[particles_index]);
 			word new_count = (word)(effect_evaluate_function_integral(particles->distribution_function, new_event_fraction) * effect->particles_counts[particles_index]);
@@ -959,15 +939,6 @@ static void effect_generate_part(struct effect_datum const *effect, struct effec
 {
 	switch (part_definition->runtime_tag_reference_base_class_tag)
 	{
-	case 'ligh':
-		light_new_unattached(
-			part_definition->reference.index,
-			effect->object_index,
-			(short)(location->node_designator == NONE ? NONE : location->node_designator & MASK(_effect_location_first_person_bit)),
-			&location->matrix.position,
-			&location->matrix.forward,
-			scale);
-		break;
 	case 'jpt!':
 		{
 			struct object_datum *object = object_try_and_get(effect->owner_object_index);
@@ -1011,6 +982,85 @@ static void effect_generate_part(struct effect_datum const *effect, struct effec
 			decal_new(part_definition->reference.index, world_point, &velocity, radius_modifier, FALSE, NONE, NULL);
 		}
 		break;
+	case 'boom':
+		{
+			struct spheroid_new_data data;
+			real_vector3d direction;
+
+			data.definition_index = part_definition->reference.index;
+			data.position = *world_point;
+			effect_random_translational_velocity(
+				get_global_local_random_seed_address(),
+				effect,
+				world_forward,
+				&direction,
+				&data.velocity,
+				part_definition->velocity_lower_bound,
+				part_definition->velocity_upper_bound,
+				part_definition->velocity_cone_angle,
+				part_definition->a_scales,
+				part_definition->b_scales);
+			data.velocity.i += effect->velocity.i;
+			data.velocity.j += effect->velocity.j;
+			data.velocity.k += effect->velocity.k;
+			spheroid_new(&data);
+		}
+		break;
+	case 'ligh':
+		light_new_unattached(
+			part_definition->reference.index,
+			effect->object_index,
+			(short)(location->node_designator == NONE ? NONE : location->node_designator & MASK(_effect_location_first_person_bit)),
+			&location->matrix.position,
+			&location->matrix.forward,
+			scale);
+		break;
+	case 'snd!':
+		if (effect->object_index != NONE)
+		{
+			object_impulse_sound_new(
+				effect->object_index,
+				part_definition->reference.index,
+				(short)(location->node_designator == NONE ? NONE : location->node_designator & MASK(_effect_location_first_person_bit)),
+				&location->matrix.position,
+				&location->matrix.forward,
+				scale);
+		}
+		else
+		{
+			struct sound_location sound_location;
+
+			sound_location.position = *world_point;
+			sound_location.forward = *world_forward;
+			sound_location.translational_velocity = *global_zero_vector3d;
+			unattached_impulse_sound_new(part_definition->reference.index, &sound_location, &effect->location, scale);
+		}
+		break;
+	case 'pctl':
+		{
+			real_argb_color color;
+			real_vector3d direction;
+			real_vector3d velocity;
+
+			color.rgb = effect->color;
+			color.alpha = 1.0f;
+			effect_random_translational_velocity(
+				get_global_local_random_seed_address(),
+				effect,
+				world_forward,
+				&direction,
+				&velocity,
+				part_definition->velocity_lower_bound,
+				part_definition->velocity_upper_bound,
+				part_definition->velocity_cone_angle,
+				part_definition->a_scales,
+				part_definition->b_scales);
+			velocity.i += effect->velocity.i;
+			velocity.j += effect->velocity.j;
+			velocity.k += effect->velocity.k;
+			particle_system_new_unattached(part_definition->reference.index, world_point, &velocity, &color, scale);
+		}
+		break;
 	case 'obje':
 		{
 			struct object_placement_data data;
@@ -1048,53 +1098,6 @@ static void effect_generate_part(struct effect_datum const *effect, struct effec
 	default:
 		match_vassert(THIS_FILE, 1693, FALSE, csprintf("effect %s has a bad part %s", tag_get_name(effect->definition_index), part_definition->reference.name));
 		break;
-	case 'snd!':
-		if (effect->object_index != NONE)
-		{
-			object_impulse_sound_new(
-				effect->object_index,
-				part_definition->reference.index,
-				(short)(location->node_designator == NONE ? NONE : location->node_designator & MASK(_effect_location_first_person_bit)),
-				&location->matrix.position,
-				&location->matrix.forward,
-				scale);
-		}
-		else
-		{
-			struct sound_location sound_location;
-
-			sound_location.position = *world_point;
-			sound_location.forward = *world_forward;
-			sound_location.translational_velocity = *global_zero_vector3d;
-			sound_location.game_location = effect->location;
-			unattached_impulse_sound_new(part_definition->reference.index, &sound_location, scale);
-		}
-		break;
-	case 'pctl':
-		{
-			real_argb_color color;
-			real_vector3d direction;
-			real_vector3d velocity;
-
-			color.rgb = effect->color;
-			color.alpha = 1.0f;
-			effect_random_translational_velocity(
-				get_global_local_random_seed_address(),
-				effect,
-				world_forward,
-				&direction,
-				&velocity,
-				part_definition->velocity_lower_bound,
-				part_definition->velocity_upper_bound,
-				part_definition->velocity_cone_angle,
-				part_definition->a_scales,
-				part_definition->b_scales);
-			velocity.i += effect->velocity.i;
-			velocity.j += effect->velocity.j;
-			velocity.k += effect->velocity.k;
-			particle_system_new_unattached(part_definition->reference.index, world_point, &velocity, &color, scale);
-		}
-		break;
 	}
 }
 
@@ -1122,8 +1125,8 @@ static void effect_marker_list_get_marker(struct object_marker *marker, struct e
 	real_vector3d forward;
 	real_vector3d up;
 
+	match_assert(THIS_FILE, 1063, valid_real_normal3d(&marker_list->forwards[effect_marker_index]));
 	match_assert(THIS_FILE, 1064, effect_marker_index>=0 && effect_marker_index<marker_list->count);
-	match_assert_valid_real_normal3d(THIS_FILE, 1079, &marker_list->forwards[effect_marker_index]);
 
 	marker->node_index = marker_list->node_index;
 
@@ -1138,7 +1141,7 @@ static void effect_marker_list_get_marker(struct object_marker *marker, struct e
 		forward = marker_list->forwards[effect_marker_index];
 	}
 
-	match_assert_valid_real_normal3d(THIS_FILE, 1136, &forward);
+	match_assert_valid_real_normal3d(THIS_FILE, 1079, &forward);
 	perpendicular3d(&forward, &up);
 	normalize3d(&up);
 	matrix4x3_from_point_and_vectors(&marker->node_matrix, &position, &forward, &up);
@@ -1156,7 +1159,7 @@ static void effect_generate_parts(struct effect_datum *effect)
 
 		if (part->location_index >= 0 && part->location_index < definition->locations.count &&
 			part->reference.index != NONE &&
-			effect_part_allowed_by_disposition(part->disposition, TEST_FLAG(effect->flags, _effect_nonviolent_bit)))
+			effect_allowed_by_disposition(part->disposition))
 		{
 			long location_datum_index = effect->location_datum_indices[part->location_index];
 			struct effect_location_datum *location;
@@ -1503,20 +1506,6 @@ long effect_new_from_object(long definition_index, long owner_object_index, long
 		effect->object_index = object_index;
 		effect->local_player_index = (short)first_person_weapon_get_local_index(object_index);
 
-		if (effects_corpse_nonviolent && effects_object_is_corpse(effect->object_index))
-		{
-			SET_FLAG(effect->flags, _effect_nonviolent_bit, TRUE);
-		}
-
-#ifdef DEBUG
-		if (debug_effects_nonviolent)
-		{
-			struct object_datum *object = object_try_and_get(object_index);
-
-			error(_error_silent, "created %sviolent %s on %s", TEST_FLAG(effect->flags, _effect_nonviolent_bit) ? "non" : "", tag_name_strip_path(tag_get_name(definition_index)), !object ? "<none>" : tag_name_strip_path(tag_get_name(object->definition_index)));
-		}
-#endif
-
 		csmemset(effect->location_datum_indices, NONE, sizeof(effect->location_datum_indices));
 		effect_build_locations(effect, object_get_marker_by_name);
 
@@ -1555,20 +1544,6 @@ long effect_new_attached_from_markers(long definition_index, long owner_object_i
 
 		impulse_effect_initialize(effect, scale_a, scale_b, color, impulse_field);
 		effect->object_index = object_index;
-
-		if (effects_corpse_nonviolent && effects_object_is_corpse(effect->object_index))
-		{
-			SET_FLAG(effect->flags, _effect_nonviolent_bit, TRUE);
-		}
-
-#ifdef DEBUG
-		if (debug_effects_nonviolent)
-		{
-			struct object_datum *object = object_try_and_get(object_index);
-
-			error(_error_silent, "created %sviolent %s on %s", TEST_FLAG(effect->flags, _effect_nonviolent_bit) ? "non" : "", tag_name_strip_path(tag_get_name(definition_index)), !object ? "<none>" : tag_name_strip_path(tag_get_name(object->definition_index)));
-		}
-#endif
 
 		marker_list.count = marker_count;
 		marker_list.names = marker_names;

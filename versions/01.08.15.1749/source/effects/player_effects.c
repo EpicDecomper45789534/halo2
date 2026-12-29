@@ -668,11 +668,6 @@ void player_effect_start(long player_index, struct damage_data const *damage, re
 		player_effect_update_camera_shake(local_player_index, datum, &definition->camera_shake, scale, 1.0f);
 		rumble_player_impulse(local_player_index, &definition->vibrate, scale, 1.0f);
 
-		if (definition->sound.index != NONE)
-		{
-			unspatialized_impulse_sound_new(definition->sound.index, 1.0f);
-		}
-
 		if (total_damage > 0.0f && damage->owner_object_index != NONE)
 		{
 			if (TEST_FLAG(definition->damage.flags, _damage_draw_indicators_down_bit))
@@ -683,58 +678,49 @@ void player_effect_start(long player_index, struct damage_data const *damage, re
 			{
 				long unit_index = local_player_get_player_index(local_player_index) == NONE ? NONE : player_get(local_player_get_player_index(local_player_index))->unit_index;
 				struct unit_datum const *unit = unit_try_and_get(unit_index);
-				void const *source_object = object_try_and_get_and_verify_type(damage->owner_object_index, NONE);
+				struct object_datum const *source_object = (struct object_datum const *)object_try_and_get_and_verify_type(damage->owner_object_index, NONE);
 
 				if (unit && source_object)
 				{
-					struct observer_result const *camera = observer_get_camera(local_player_index);
+					real_vector3d right;
+					real_vector3d local_direction;
+					real_vector3d line_of_sight_direction;
 
-					if (camera)
+					vector_from_points3d(&unit->object.position, &source_object->object.position, &line_of_sight_direction);
+					cross_product3d(&unit->object.forward, &unit->object.up, &right);
+					set_real_vector3d(
+						&local_direction,
+						dot_product3d(&line_of_sight_direction, &right),
+						dot_product3d(&line_of_sight_direction, &unit->object.forward),
+						dot_product3d(&line_of_sight_direction, &unit->object.up));
+
+					if (normalize3d(&local_direction) != 0.0f)
 					{
-						real_vector3d right;
-						real_vector3d local_direction;
-						real_vector3d line_of_sight_direction;
-						real_point3d source_object_position;
-						real_point3d position;
-
-						unit_get_head_position(unit_index, &position);
-						object_get_origin(damage->owner_object_index, &source_object_position);
-						vector_from_points3d(&position, &source_object_position, &line_of_sight_direction);
-						cross_product3d(&camera->forward, &camera->up, &right);
-						set_real_vector3d(
-							&local_direction,
-							dot_product3d(&line_of_sight_direction, &right),
-							dot_product3d(&line_of_sight_direction, &camera->forward),
-							dot_product3d(&line_of_sight_direction, &camera->up));
-
-						if (normalize3d(&local_direction) != 0.0f)
+						if (fabs(local_direction.k) > 0.5f)
 						{
-							if (fabs(local_direction.k) > 0.5f)
+							if (local_direction.k > 0.0f)
 							{
-								if (local_direction.k > 0.0f)
+								datum->damage_indicator_ticks[_damage_indicator_top] = 1;
+							}
+							else
+							{
+								datum->damage_indicator_ticks[_damage_indicator_bottom] = 1;
+							}
+						}
+
+						{
+							real yaw = arctangent(local_direction.j, local_direction.i);
+							real absolute_yaw = (real)fabs(yaw);
+
+							if (yaw < _pi / 4.0f || yaw > 3.0f * _pi / 4.0f)
+							{
+								if (absolute_yaw > _pi / 2.0f)
 								{
-									datum->damage_indicator_ticks[_damage_indicator_top] = 1;
+									datum->damage_indicator_ticks[_damage_indicator_left] = 1;
 								}
 								else
 								{
-									datum->damage_indicator_ticks[_damage_indicator_bottom] = 1;
-								}
-							}
-
-							{
-								real yaw = arctangent(local_direction.j, local_direction.i);
-								real absolute_yaw = (real)fabs(yaw);
-
-								if (yaw < _pi / 4.0f || yaw > 3.0f * _pi / 4.0f)
-								{
-									if (absolute_yaw > _pi / 2.0f)
-									{
-										datum->damage_indicator_ticks[_damage_indicator_left] = 1;
-									}
-									else
-									{
-										datum->damage_indicator_ticks[_damage_indicator_right] = 1;
-									}
+									datum->damage_indicator_ticks[_damage_indicator_right] = 1;
 								}
 							}
 						}

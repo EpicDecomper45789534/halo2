@@ -97,7 +97,7 @@ static word virtual_keyboard_get_character(word keycode);
 static word virtual_keyboard_get_current_character(void);
 static void virtual_keyboard_render_internal(void);
 static long virtual_keyboard_free_space_in_text_buffer(void);
-static void virtual_keyboard_backspace(void);
+static __inline void virtual_keyboard_backspace(void);
 static boolean virtual_keyboard_select(void);
 static void virtual_keyboard_process_internal(void);
 
@@ -736,7 +736,7 @@ static long virtual_keyboard_free_space_in_text_buffer(
 	return virtual_keyboard_globals.buffer_size - (ustrlen(virtual_keyboard_globals.text_buffer) + 1) * sizeof(wchar_t);
 }
 
-static void virtual_keyboard_backspace(
+static __inline void virtual_keyboard_backspace(
 	void)
 {
 	if (virtual_keyboard_globals.insertion_point > virtual_keyboard_globals.text_buffer)
@@ -750,8 +750,6 @@ static void virtual_keyboard_backspace(
 			virtual_keyboard_globals.insertion_point--;
 		}
 	}
-
-	ui_play_audio_feedback_sound(1);
 }
 
 static boolean virtual_keyboard_select(
@@ -760,62 +758,24 @@ static boolean virtual_keyboard_select(
 	switch (virtual_keyboard_layout[virtual_keyboard_globals.row][virtual_keyboard_globals.column])
 	{
 	case _virtual_key_done:
-		if (ustrcmp(virtual_keyboard_globals.original_buffer, virtual_keyboard_globals.text_buffer))
-		{
-			if (virtual_keyboard_globals.text_buffer[0])
-			{
-				if (saved_game_file_name_unique(virtual_keyboard_globals.text_buffer))
-				{
-					goto save_buffer;
-				}
-
-				display_error(27, NONE, TRUE, FALSE);
-				virtual_keyboard_cancel();
-			}
-			else
-			{
-				display_error(29, NONE, TRUE, FALSE);
-				virtual_keyboard_cancel();
-			}
-		}
-		else
-		{
-save_buffer:
-			virtual_keyboard_globals.buffer_saved = TRUE;
-		}
-
-		ui_play_audio_feedback_sound(3);
 		virtual_keyboard_globals.active = FALSE;
 		event_manager_flush();
 		break;
 
 	case _virtual_key_shift:
-		ui_play_audio_feedback_sound(1);
 		virtual_keyboard_globals.shift_active = !virtual_keyboard_globals.shift_active;
 		break;
 
 	case _virtual_key_caps_lock:
-		ui_play_audio_feedback_sound(1);
 		virtual_keyboard_globals.caps_active = !virtual_keyboard_globals.caps_active;
 		break;
 
 	case _virtual_key_symbols:
-		ui_play_audio_feedback_sound(1);
 		virtual_keyboard_globals.symbols_active = !virtual_keyboard_globals.symbols_active;
 		break;
 
 	case _virtual_key_backspace:
-		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
-		{
-			match_assert(THIS_FILE, 853, virtual_keyboard_globals.buffer_size>0);
-			csmemset(virtual_keyboard_globals.text_buffer, 0, virtual_keyboard_globals.buffer_size);
-			virtual_keyboard_globals.insertion_point = virtual_keyboard_globals.text_buffer;
-			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
-		}
-		else
-		{
-			virtual_keyboard_backspace();
-		}
+		virtual_keyboard_backspace();
 		break;
 
 	case _virtual_key_cursor_left:
@@ -823,9 +783,6 @@ save_buffer:
 		{
 			virtual_keyboard_globals.insertion_point--;
 		}
-
-		virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
-		ui_play_audio_feedback_sound(1);
 		break;
 
 	case _virtual_key_cursor_right:
@@ -833,74 +790,25 @@ save_buffer:
 		{
 			virtual_keyboard_globals.insertion_point++;
 		}
-
-		virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
-		ui_play_audio_feedback_sound(1);
 		break;
 
 	case _virtual_key_space:
-		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
-		{
-			match_assert(THIS_FILE, 888, virtual_keyboard_globals.buffer_size>0);
-			csmemset(virtual_keyboard_globals.text_buffer, 0, virtual_keyboard_globals.buffer_size);
-			virtual_keyboard_globals.insertion_point = virtual_keyboard_globals.text_buffer;
-			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
-		}
-
 		if (virtual_keyboard_free_space_in_text_buffer() >= (long)sizeof(wchar_t))
 		{
 			csmemmove(virtual_keyboard_globals.insertion_point + 1, virtual_keyboard_globals.insertion_point,
 				virtual_keyboard_globals.buffer_size - (long)virtual_keyboard_globals.insertion_point + (long)virtual_keyboard_globals.text_buffer - sizeof(wchar_t));
 			*virtual_keyboard_globals.insertion_point = L' ';
 			virtual_keyboard_globals.insertion_point++;
-			ui_play_audio_feedback_sound(2);
-		}
-		else
-		{
-			ui_play_audio_feedback_sound(4);
 		}
 		break;
 
 	default:
-		if (virtual_keyboard_globals.first_key_replaces_buffer == TRUE)
-		{
-			match_assert(THIS_FILE, 913, virtual_keyboard_globals.buffer_size>0);
-			csmemset(virtual_keyboard_globals.text_buffer, 0, virtual_keyboard_globals.buffer_size);
-			virtual_keyboard_globals.insertion_point = virtual_keyboard_globals.text_buffer;
-			virtual_keyboard_globals.first_key_replaces_buffer = FALSE;
-		}
-
 		if (virtual_keyboard_free_space_in_text_buffer() >= (long)sizeof(wchar_t))
 		{
 			csmemmove(virtual_keyboard_globals.insertion_point + 1, virtual_keyboard_globals.insertion_point,
 				virtual_keyboard_globals.buffer_size - (long)virtual_keyboard_globals.insertion_point + (long)virtual_keyboard_globals.text_buffer - sizeof(wchar_t));
 			*virtual_keyboard_globals.insertion_point = virtual_keyboard_get_current_character();
 			virtual_keyboard_globals.insertion_point++;
-
-			if (!ustrcmp(virtual_keyboard_globals.text_buffer, L".fortune"))
-			{
-				unsigned long fortune_index = system_milliseconds() % 10;
-
-				fortune_index = PIN(fortune_index, 0, 9);
-				virtual_keyboard_globals.caption_index = (word)(fortune_index + 11);
-
-				if (virtual_keyboard_globals.original_buffer[0])
-				{
-					ustrcpy(virtual_keyboard_globals.text_buffer, virtual_keyboard_globals.original_buffer);
-					virtual_keyboard_globals.insertion_point = virtual_keyboard_globals.text_buffer + ustrlen(virtual_keyboard_globals.text_buffer);
-				}
-				else
-				{
-					csmemset(virtual_keyboard_globals.text_buffer, 0, virtual_keyboard_globals.buffer_size);
-					virtual_keyboard_globals.insertion_point = virtual_keyboard_globals.text_buffer;
-				}
-			}
-
-			ui_play_audio_feedback_sound(2);
-		}
-		else
-		{
-			ui_play_audio_feedback_sound(4);
 		}
 		break;
 	}

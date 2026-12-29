@@ -5,6 +5,7 @@
 #include "bungie_net/common/thread_win32.h"
 #include "cseries/errors.h"
 #include "game/game_engine.h"
+#include "memory/crc.h"
 #include "saved_games/playlist_profile.h"
 #include "saved_games/saved_game_files.h"
 #include "tag_files/files.h"
@@ -18,9 +19,8 @@
 
 enum
 {
-	NUMBER_OF_DEFAULT_PLAYLIST_PROFILES = 26,
+	NUMBER_OF_DEFAULT_PLAYLIST_PROFILES = 20,
 	PLAYLIST_PROFILE_BLOCK_SIZE = 512,
-	PLAYLIST_PROFILE_CHECKSUM_SIZE = 20,
 	_saved_game_file_type_playlist_profile = 1
 };
 
@@ -29,8 +29,8 @@ enum
 struct playlist_profile_block
 {
 	struct game_variant variant;
-	byte checksum[PLAYLIST_PROFILE_CHECKSUM_SIZE];
-	byte unused[PLAYLIST_PROFILE_BLOCK_SIZE - sizeof(struct game_variant) - PLAYLIST_PROFILE_CHECKSUM_SIZE];
+	unsigned long checksum;
+	byte unused[PLAYLIST_PROFILE_BLOCK_SIZE - sizeof(struct game_variant) - sizeof(unsigned long)];
 };
 
 struct playlist_profile_write_internal_input
@@ -43,11 +43,10 @@ struct playlist_profile_globals
 {
 	struct playlist_profile_write_internal_input write_input;
 	struct thread *write_thread;
-	short number_of_default_profiles_on_disk;
 	boolean initialized;
 };
 
-typedef struct game_variant (*playlist_profile_build_variant_proc)(void);
+typedef struct game_variant *(*playlist_profile_build_variant_proc)(void);
 
 /* ---------- prototypes */
 
@@ -58,36 +57,31 @@ static void playlist_profile_write(long profile_index, struct game_variant *vari
 
 /* ---------- globals */
 
+static struct game_variant *default_playlist_profiles[NUMBER_OF_DEFAULT_PLAYLIST_PROFILES];
 static struct playlist_profile_globals playlist_profile_globals;
 
 static playlist_profile_build_variant_proc default_playlist_profile_build_procs[NUMBER_OF_DEFAULT_PLAYLIST_PROFILES] =
 {
-	build_game_variant_slayer,
-	build_game_variant_slayer_pro,
-	build_game_variant_elimination,
-	build_game_variant_phantoms,
-	build_game_variant_endurance,
-	build_game_variant_rockets,
-	build_game_variant_snipers,
-	build_game_variant_oddball,
-	build_game_variant_reverse_tag,
-	build_game_variant_accumulation,
-	build_game_variant_juggernaut,
-	build_game_variant_stalker,
-	build_game_variant_king,
-	build_game_variant_king_pro,
-	build_game_variant_crazy_king,
+	build_game_variant_darkstalker,
 	build_game_variant_race,
-	build_game_variant_rally,
-	build_game_variant_ctf,
-	build_game_variant_invasion,
-	build_game_variant_iron_ctf,
-	build_game_variant_ctf_pro,
 	build_game_variant_team_race,
-	build_game_variant_team_rally,
+	build_game_variant_rally,
+	build_game_variant_slayer,
+	build_game_variant_team_slayer,
+	build_game_variant_killer,
+	build_game_variant_elimination,
+	build_game_variant_hunter,
+	build_game_variant_stalker,
 	build_game_variant_team_oddball,
+	build_game_variant_accumulation,
+	build_game_variant_magic,
+	build_game_variant_oddball,
+	build_game_variant_crazyball,
+	build_game_variant_assault,
+	build_game_variant_ctf,
+	build_game_variant_king,
 	build_game_variant_team_king,
-	build_game_variant_team_slayer
+	build_game_variant_iron_ctf
 };
 
 /* ---------- code */
@@ -95,8 +89,16 @@ static playlist_profile_build_variant_proc default_playlist_profile_build_procs[
 void playlist_profiles_initialize(
 	void)
 {
+	long i;
+
+	for (i = 0; i < NUMBER_OF_DEFAULT_PLAYLIST_PROFILES; i++)
+	{
+		default_playlist_profiles[i] = default_playlist_profile_build_procs[i]();
+	}
+
 	csmemset(&playlist_profile_globals, 0, sizeof(playlist_profile_globals));
 	playlist_profile_globals.initialized = TRUE;
+	playlist_profile_create_default_profiles_on_disk();
 }
 
 void playlist_profiles_dispose(
@@ -127,25 +129,24 @@ long playlist_profile_new(
 		{
 			char block[PLAYLIST_PROFILE_BLOCK_SIZE] = "";
 			struct game_variant *variant = (struct game_variant *)block;
-			struct game_variant default_variant;
 
-			default_variant = build_game_variant_slayer();
-			csmemcpy(block, &default_variant, sizeof(struct game_variant));
-			SET_FLAG(variant->flags, 0, FALSE);
-			game_engine_variant_cleanup(variant);
 			ustrncpy(variant->human_readable_game_description, name, MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
 			variant->human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
 
-			saved_game_file_generate_checksum(block, sizeof(struct game_variant), block + sizeof(struct game_variant));
+			crc_new((unsigned long *)(variant + 1));
+			crc_checksum_buffer((unsigned long *)(variant + 1), block, sizeof(struct game_variant));
 
 			if (!(file_set_position(&file, 0) && file_write(&file, PLAYLIST_PROFILE_BLOCK_SIZE, block)))
 			{
 				error(_error_silent, "failed to initialize newly created playlist profile");
+				saved_game_file_close(&file, profile_index);
 				delete_enumerated_saved_game_file(profile_index);
 				profile_index = NONE;
 			}
-
-			saved_game_file_close(&file, profile_index);
+			else
+			{
+				saved_game_file_close(&file, profile_index);
+			}
 		}
 		else
 		{
@@ -174,7 +175,7 @@ boolean playlist_profile_get_from_path(
 	boolean success = FALSE;
 	struct file_reference file;
 	struct playlist_profile_block block;
-	byte checksum[PLAYLIST_PROFILE_CHECKSUM_SIZE];
+	unsigned long checksum;
 
 	match_assert(THIS_FILE, 235, full_path && variant);
 
@@ -182,8 +183,9 @@ boolean playlist_profile_get_from_path(
 	{
 		if (file_read(&file, PLAYLIST_PROFILE_BLOCK_SIZE, &block))
 		{
-			saved_game_file_generate_checksum(&block, sizeof(struct game_variant), checksum);
-			if (!csmemcmp(checksum, block.checksum, PLAYLIST_PROFILE_CHECKSUM_SIZE))
+			crc_new(&checksum);
+			crc_checksum_buffer(&checksum, &block, sizeof(struct game_variant));
+			if (checksum == block.checksum)
 			{
 				csmemcpy(variant, &block, sizeof(struct game_variant));
 				success = TRUE;
@@ -228,66 +230,41 @@ boolean playlist_profile_get_display_name(
 short playlist_profile_number_of_default_profiles_on_disk(
 	void)
 {
-	return playlist_profile_globals.number_of_default_profiles_on_disk;
+	return NUMBER_OF_DEFAULT_PLAYLIST_PROFILES;
 }
 
 static void playlist_profile_create_default_profiles_on_disk(
 	void)
 {
-	long string_list_index = tag_loaded('ustr', "ui\\default_multiplayer_game_setting_names");
+	unsigned long i;
 
-	if (string_list_index != NONE)
+	for (i = 0; i < NUMBER_OF_DEFAULT_PLAYLIST_PROFILES; i++)
 	{
-		long i;
+		char path[256];
+		struct playlist_profile_block block;
+		struct file_reference file;
+		boolean success = FALSE;
 
-		for (i = 0; i < NUMBER_OF_DEFAULT_PLAYLIST_PROFILES; i++)
+		csmemcpy(&block, default_playlist_profiles[i], sizeof(struct game_variant));
+		block.variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
+		block.variant.flags |= i << 8;
+		crc_new(&block.checksum);
+		crc_checksum_buffer(&block.checksum, &block, sizeof(struct game_variant));
+
+		_snprintf(path, 255, "t:\\saved\\playlists\\default_playlist\\%02d.lst", i);
+
+		if (file_reference_create_from_path(&file, path, FALSE)
+			&& file_create(&file)
+			&& file_open(&file, FLAG(1)))
 		{
-			struct game_variant variant;
-			char path[256];
-			wchar_t const *name;
-			struct playlist_profile_block block;
-			struct file_reference file;
-			boolean success = FALSE;
-
-			variant = default_playlist_profile_build_procs[i]();
-
-			_snprintf(path, 255, "z:\\saved\\playlists\\default_playlist\\%02d", i);
-			path[255] = '\0';
-			directory_create_or_delete_contents(path);
-			csstrncat(path, "\\blam.lst", 255);
-			path[255] = '\0';
-
-			name = unicode_string_list_get_string(string_list_index, (short)i);
-			csmemcpy(&block, &variant, sizeof(struct game_variant));
-			ustrncpy(block.variant.human_readable_game_description, name, MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
-			block.variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
-			block.variant.flags |= i << 8;
-			saved_game_file_generate_checksum(&block, sizeof(struct game_variant), block.checksum);
-
-			if (file_reference_create_from_path(&file, path, FALSE)
-				&& file_create(&file)
-				&& file_open(&file, FLAG(1))
-				&& file_set_position(&file, 0))
-			{
-				success = file_write(&file, PLAYLIST_PROFILE_BLOCK_SIZE, &block);
-				file_close(&file);
-			}
-
-			if (success == TRUE)
-			{
-				playlist_profile_globals.number_of_default_profiles_on_disk++;
-			}
-			else
-			{
-				error(_error_silent, "failed to create default playlist profile file '%s' on disk", path);
-			}
+			success = file_write(&file, PLAYLIST_PROFILE_BLOCK_SIZE, &block);
+			file_close(&file);
 		}
 
-		saved_game_files_notify_memory_units_changed();
-	}
-	else
-	{
-		error(_error_silent, "failed to load localized default variant names string list tag; no default game variants enumerated");
+		if (!success)
+		{
+			error(_error_silent, "failed to create default playlist profile file '%s' on disk", path);
+		}
 	}
 }
 
@@ -295,63 +272,48 @@ static boolean playlist_profile_read(
 	long profile_index,
 	struct game_variant *variant)
 {
+	boolean failed = FALSE;
 	boolean success = FALSE;
+	struct file_reference file;
 
 	match_assert(THIS_FILE, 401, variant);
 
-	if (playlist_profile_globals.write_thread)
+	if (saved_game_file_open(&file, profile_index))
 	{
-		error(_error_silent, "waiting for asynchronous playlist profile io to finish...");
-		while (!thread_has_exited(playlist_profile_globals.write_thread));
-		dispose_thread(playlist_profile_globals.write_thread);
-		playlist_profile_globals.write_thread = NULL;
-	}
+		unsigned long checksum;
+		struct playlist_profile_block block;
 
-	if (saved_game_files_take_mutex())
-	{
-		struct file_reference file;
-
-		if (saved_game_file_open(&file, profile_index))
+		if (file_read(&file, PLAYLIST_PROFILE_BLOCK_SIZE, &block))
 		{
-			struct game_variant default_variant;
-			byte checksum[PLAYLIST_PROFILE_CHECKSUM_SIZE];
-			struct playlist_profile_block block;
-
-			if (file_read(&file, PLAYLIST_PROFILE_BLOCK_SIZE, &block))
+			crc_new(&checksum);
+			crc_checksum_buffer(&checksum, &block, sizeof(struct game_variant));
+			if (checksum == block.checksum)
 			{
-				saved_game_file_generate_checksum(&block, sizeof(struct game_variant), checksum);
-				if (!csmemcmp(checksum, block.checksum, PLAYLIST_PROFILE_CHECKSUM_SIZE))
-				{
-					csmemcpy(variant, &block, sizeof(struct game_variant));
-				}
-				else
-				{
-					default_variant = build_game_variant_slayer();
-					error(_error_silent, "checksum failed on playlist profile file, sanitizing memory resident version...");
-					default_variant.flags = 0;
-					ustrncpy(default_variant.human_readable_game_description, saved_game_file_get_display_name(profile_index), MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1);
-					default_variant.human_readable_game_description[MAXIMUM_GAME_VARIANT_DESCRIPTION_LENGTH - 1] = 0;
-					csmemcpy(variant, &default_variant, sizeof(struct game_variant));
-				}
+				csmemcpy(variant, &block, sizeof(struct game_variant));
 				success = TRUE;
 			}
 			else
 			{
-				error(_error_silent, "failed to read playlist profile from file");
+				error(_error_silent, "checksum failed on playlist profile file");
+				failed = TRUE;
 			}
-
-			saved_game_file_close(&file, profile_index);
 		}
 		else
 		{
-			error(_error_silent, "failed to open playlist profile file");
+			error(_error_silent, "failed to read playlist profile from file");
+			failed = TRUE;
 		}
 
-		saved_game_files_release_mutex();
+		saved_game_file_close(&file, profile_index);
+
+		if (failed)
+		{
+			delete_enumerated_saved_game_file(profile_index);
+		}
 	}
 	else
 	{
-		error(_error_silent, "failed to get saved game files mutex; perhaps another operation is in progress?");
+		error(_error_silent, "failed to open playlist profile file");
 	}
 
 	return success;
@@ -363,8 +325,6 @@ static unsigned long __stdcall playlist_profile_write_thread_proc(
 	struct playlist_profile_write_internal_input *input = parameter;
 
 	match_assert(THIS_FILE, 475, input);
-
-	error(_error_silent, "begin playlist profile write");
 
 	if (saved_game_files_take_mutex())
 	{
@@ -378,7 +338,8 @@ static unsigned long __stdcall playlist_profile_write_thread_proc(
 			struct playlist_profile_block block;
 
 			csmemcpy(&block, variant, sizeof(struct game_variant));
-			saved_game_file_generate_checksum(&block, sizeof(struct game_variant), block.checksum);
+			crc_new(&block.checksum);
+			crc_checksum_buffer(&block.checksum, &block, sizeof(struct game_variant));
 
 			if (!(file_set_position(&file, 0) && file_write(&file, PLAYLIST_PROFILE_BLOCK_SIZE, &block)))
 			{
@@ -411,8 +372,6 @@ static unsigned long __stdcall playlist_profile_write_thread_proc(
 		error(_error_silent, "failed to get saved game files mutex; perhaps another operation is in progress?");
 	}
 
-	error(_error_silent, "end playlist profile write");
-
 	return 0;
 }
 
@@ -421,15 +380,7 @@ void playlist_profiles_enumerate_available_to_local_player_index(
 	unsigned short *count,
 	long *profile_indices)
 {
-	static boolean first_enumeration = TRUE;
-
-	if (first_enumeration == TRUE)
-	{
-		playlist_profile_create_default_profiles_on_disk();
-		first_enumeration = FALSE;
-	}
-
-	saved_game_files_enumerate_available_to_local_player_index(local_player_index, _saved_game_file_type_playlist_profile, count, profile_indices, TRUE);
+	saved_game_files_enumerate_available_to_local_player_index(local_player_index, _saved_game_file_type_playlist_profile, count, profile_indices);
 }
 
 boolean playlist_profile_get(
@@ -450,6 +401,28 @@ boolean playlist_profile_get(
 	}
 
 	return success;
+}
+
+boolean playlist_profile_is_default(
+	long profile_index)
+{
+	boolean result = FALSE;
+
+	if (profile_index == NONE)
+	{
+		result = TRUE;
+	}
+	else
+	{
+		struct game_variant variant;
+
+		if (playlist_profile_get(profile_index, &variant))
+		{
+			result = TEST_FLAG(variant.flags, 0);
+		}
+	}
+
+	return result;
 }
 
 static void playlist_profile_write(
@@ -479,7 +452,6 @@ void playlist_profile_save(
 
 	if (profile_index != NONE)
 	{
-		game_engine_variant_cleanup(variant);
 		playlist_profile_write(profile_index, variant);
 	}
 }

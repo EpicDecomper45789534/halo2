@@ -137,7 +137,7 @@ void particles_reconnect_to_structure_bsp(void)
 	for (particle_index = data_next_index(particle_data, NONE); particle_index != NONE; particle_index = data_next_index(particle_data, particle_index))
 	{
 		struct particle_datum *particle = particle_get(particle_index);
-		real_point3d const *position = NULL;
+		real_point3d const *position;
 
 		if (particle->object_index == NONE)
 		{
@@ -152,18 +152,11 @@ void particles_reconnect_to_structure_bsp(void)
 			position = &object_get_node_matrix(particle->object_index, particle->node_index)->position;
 		}
 
-		if (!position)
+		scenario_location_from_point(&particle->location, position);
+
+		if (particle->location.cluster_index == NONE)
 		{
 			particle_delete(particle_index);
-		}
-		else
-		{
-			scenario_location_from_point(&particle->location, position);
-
-			if (particle->location.cluster_index == NONE)
-			{
-				particle_delete(particle_index);
-			}
 		}
 	}
 }
@@ -225,8 +218,7 @@ static void particle_effect_new(struct particle_datum *particle, unsigned long g
 		location.position = particle->position;
 		location.forward = *global_forward3d;
 		location.translational_velocity = velocity;
-		location.game_location = particle->location;
-		unattached_impulse_sound_new(effect_index, &location, scale);
+		unattached_impulse_sound_new(effect_index, &location, &particle->location, scale);
 	}
 	else
 	{
@@ -393,8 +385,7 @@ static boolean particle_update_frame_time(long particle_index, real dt)
 
 static boolean particle_update_physics(long particle_index, real dt)
 {
-	static real const maximum_particle_velocity = 1.5f;
-	static real const minimum_particle_velocity = 0.5f;
+	static real const maximum_particle_velocity = 5.0f;
 	struct particle_datum *particle = particle_get(particle_index);
 	struct particle_definition *definition = particle_definition_get(particle->definition_index);
 
@@ -424,7 +415,7 @@ static boolean particle_update_physics(long particle_index, real dt)
 			{
 				if (definition->collision_effect.index != NONE || definition->collision_material_effects.index)
 				{
-					real scale = (magnitude3d(&particle->translational_velocity) - minimum_particle_velocity) / (maximum_particle_velocity - minimum_particle_velocity);
+					real scale = magnitude3d(&particle->translational_velocity) / maximum_particle_velocity;
 
 					scale = PIN(scale, 0.0f, 1.0f);
 

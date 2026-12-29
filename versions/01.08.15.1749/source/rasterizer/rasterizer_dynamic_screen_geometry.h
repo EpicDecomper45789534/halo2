@@ -27,8 +27,6 @@ struct rasterizer_dynamic_screen_geometry_parameters
 	real_vector2d map_scale[3];
 	real_vector2d map_texture_scale[3];
 	real_rgb_color *map_tint[3];
-	real_argb_color plasma_fade;
-	boolean doing_plasma_effect;
 	real *map_fade[3];
 	short map0_to_1_blend_function;
 	short map1_to_2_blend_function;

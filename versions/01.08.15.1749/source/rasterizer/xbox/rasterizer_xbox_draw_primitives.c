@@ -39,7 +39,6 @@ enum
 struct dynamic_vertex_group
 {
 	long vertex_count;
-	long vertex_count_limit;
 	long maximum_vertex_count;
 	IDirect3DVertexBuffer8 *d3d_vertex_buffer;
 	boolean discard;
@@ -80,7 +79,6 @@ struct dynamic_triangle_globals
 
 static struct dynamic_vertex_globals dynamic_vertices;
 static struct dynamic_triangle_globals dynamic_triangles;
-static IDirect3DVertexBuffer8 *aux_dynamic_unlit_vb;
 static boolean dynamic_triangles_warning_issued;
 static boolean dynamic_vertices_warning_issued;
 
@@ -96,48 +94,16 @@ void rasterizer_dynamic_geometry_begin(void)
 {
 	long type;
 
-	if (rasterizer_debug_options.splitscreen_VB_optimization_enabled)
+	for (type = 0; type < NUMBER_OF_RASTERIZER_VERTEX_TYPES; type++)
 	{
-		match_assert(THIS_FILE, 198, global_window_parameters.window_index>=0);
-		match_assert(THIS_FILE, 199, global_window_parameters.window_index<main_get_window_count());
-
-		for (type = 0; type < NUMBER_OF_RASTERIZER_VERTEX_TYPES; type++)
-		{
-			struct dynamic_vertex_group *group = &dynamic_vertices.groups[type];
-
-			if (global_window_parameters.window_index == 0)
-			{
-				group->vertex_count = 0;
-				group->discard = TRUE;
-			}
-			else
-			{
-				group->vertex_count_limit = (global_window_parameters.window_index + 1) * group->maximum_vertex_count / (short)main_get_window_count();
-			}
-		}
-
-		dynamic_triangles.triangle_count = 0;
-		dynamic_triangles.discard = TRUE;
-
-		if (global_window_parameters.window_index == 0)
-		{
-			dynamic_vertices.buffer_count = 0;
-			dynamic_triangles.buffer_count = 0;
-		}
+		dynamic_vertices.groups[type].vertex_count = 0;
+		dynamic_vertices.groups[type].discard = TRUE;
 	}
-	else
-	{
-		for (type = 0; type < NUMBER_OF_RASTERIZER_VERTEX_TYPES; type++)
-		{
-			dynamic_vertices.groups[type].vertex_count = 0;
-			dynamic_vertices.groups[type].discard = TRUE;
-		}
 
-		dynamic_triangles.triangle_count = 0;
-		dynamic_triangles.discard = TRUE;
-		dynamic_vertices.buffer_count = 0;
-		dynamic_triangles.buffer_count = 0;
-	}
+	dynamic_triangles.triangle_count = 0;
+	dynamic_triangles.discard = TRUE;
+	dynamic_vertices.buffer_count = 0;
+	dynamic_triangles.buffer_count = 0;
 }
 
 void rasterizer_dynamic_geometry_end(void)
@@ -199,7 +165,7 @@ long _rasterizer_dynamic_vertices_new(short type, long count)
 
 	if (count > 0)
 	{
-		if (group->vertex_count < group->vertex_count_limit - count &&
+		if (group->vertex_count < group->maximum_vertex_count - count &&
 			dynamic_vertices.buffer_count < RASTERIZER_MAXIMUM_DYNAMIC_BUFFERS - 1)
 		{
 			long vertex_size = rasterizer_geometry_get_vertex_size(type);
@@ -250,18 +216,6 @@ short _rasterizer_dynamic_vertices_get_type(long dynamic_vertex_buffer_index)
 	return type;
 }
 
-static IDirect3DVertexBuffer8 *rasterizer_dynamic_vertices_get_buffer(struct dynamic_vertex_group *group)
-{
-	match_assert(THIS_FILE, 504, group);
-
-	if (group == &dynamic_vertices.groups[_rasterizer_vertex_type_dynamic_unlit] && (rasterizer_globals.unknown_18 & 1))
-	{
-		return aux_dynamic_unlit_vb;
-	}
-
-	return group->d3d_vertex_buffer;
-}
-
 void _rasterizer_dynamic_vertices_delete(long dynamic_vertex_buffer_index)
 {
 }
@@ -276,7 +230,6 @@ void rasterizer_draw_dynamic_vertices(long first_primitive_index, long primitive
 	{
 		struct dynamic_vertex_buffer *dynamic_vertex_buffer;
 		struct dynamic_vertex_group *group;
-		IDirect3DVertexBuffer8 *d3d_vertex_buffer;
 		D3DPRIMITIVETYPE d3d_primitive_type;
 		long vertex_size;
 		long local_primitive_count;
@@ -307,15 +260,14 @@ void rasterizer_draw_dynamic_vertices(long first_primitive_index, long primitive
 		dynamic_vertex_buffer = &dynamic_vertices.buffers[dynamic_vertex_buffer_index];
 				vertex_size = rasterizer_geometry_get_vertex_size(dynamic_vertex_buffer->type);
 		group = &dynamic_vertices.groups[dynamic_vertex_buffer->type];
-		d3d_vertex_buffer = rasterizer_dynamic_vertices_get_buffer(group);
 
-		match_assert(THIS_FILE, 701, d3d_vertex_buffer);
+		match_assert(THIS_FILE, 593, group->d3d_vertex_buffer);
 		match_assert(THIS_FILE, 596, dynamic_vertex_buffer->vertex_start_index>=0);
 		match_assert(THIS_FILE, 597, dynamic_vertex_buffer->vertex_start_index<=group->vertex_count - dynamic_vertex_buffer->vertex_count);
 
 		local_primitive_count = MIN(primitive_count, RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND);
 
-		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetStreamSource(global_d3d_device, 0, d3d_vertex_buffer, vertex_size));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetStreamSource(global_d3d_device, 0, group->d3d_vertex_buffer, vertex_size));
 		RASTERIZER_XBOX_CALL(IDirect3DDevice8_DrawPrimitive(global_d3d_device, d3d_primitive_type, first_primitive_index*vertices_per_primitive + dynamic_vertex_buffer->vertex_start_index, local_primitive_count));
 
 		first_primitive_index += local_primitive_count;
@@ -339,7 +291,6 @@ void rasterizer_draw_dynamic_triangles_dynamic_vertices(long dynamic_triangle_bu
 		struct dynamic_vertex_buffer *dynamic_vertex_buffer;
 		struct dynamic_triangle_buffer *dynamic_triangle_buffer;
 		struct dynamic_vertex_group *group;
-		IDirect3DVertexBuffer8 *d3d_vertex_buffer;
 		long vertex_size;
 		long local_triangle_count;
 
@@ -353,9 +304,8 @@ void rasterizer_draw_dynamic_triangles_dynamic_vertices(long dynamic_triangle_bu
 		dynamic_triangle_buffer = &dynamic_triangles.buffers[dynamic_triangle_buffer_index];
 		vertex_size = rasterizer_geometry_get_vertex_size(dynamic_vertex_buffer->type);
 		group = &dynamic_vertices.groups[dynamic_vertex_buffer->type];
-		d3d_vertex_buffer = rasterizer_dynamic_vertices_get_buffer(group);
 
-		match_assert(THIS_FILE, 773, d3d_vertex_buffer);
+		match_assert(THIS_FILE, 661, group->d3d_vertex_buffer);
 		match_assert(THIS_FILE, 664, dynamic_vertex_buffer->vertex_start_index>=0);
 		match_assert(THIS_FILE, 665, dynamic_vertex_buffer->vertex_start_index<=group->vertex_count - dynamic_vertex_buffer->vertex_count);
 
@@ -365,7 +315,7 @@ void rasterizer_draw_dynamic_triangles_dynamic_vertices(long dynamic_triangle_bu
 
 		local_triangle_count = MIN(triangle_count, RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND);
 
-		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetStreamSource(global_d3d_device, 0, d3d_vertex_buffer, vertex_size));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetStreamSource(global_d3d_device, 0, group->d3d_vertex_buffer, vertex_size));
 		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetIndices(global_d3d_device, dynamic_triangles.d3d_index_buffer, dynamic_vertex_buffer->vertex_start_index));
 		RASTERIZER_XBOX_CALL(IDirect3DDevice8_DrawIndexedPrimitive(global_d3d_device, D3DPT_TRIANGLELIST, 0, dynamic_vertex_buffer->vertex_count, NUMBER_OF_VERTICES_PER_TRIANGLE*(first_triangle_index + dynamic_triangle_buffer->triangle_start_index), local_triangle_count));
 
@@ -471,7 +421,6 @@ void rasterizer_draw_static_triangles_dynamic_vertices(struct triangle_buffer co
 	{
 		struct dynamic_vertex_buffer *dynamic_vertex_buffer;
 		struct dynamic_vertex_group *group;
-		IDirect3DVertexBuffer8 *d3d_vertex_buffer;
 		long vertex_size;
 		long local_triangle_count;
 
@@ -482,9 +431,8 @@ void rasterizer_draw_static_triangles_dynamic_vertices(struct triangle_buffer co
 		dynamic_vertex_buffer = &dynamic_vertices.buffers[dynamic_vertex_buffer_index];
 				vertex_size = rasterizer_geometry_get_vertex_size(dynamic_vertex_buffer->type);
 		group = &dynamic_vertices.groups[dynamic_vertex_buffer->type];
-		d3d_vertex_buffer = rasterizer_dynamic_vertices_get_buffer(group);
 
-		match_assert(THIS_FILE, 991, d3d_vertex_buffer);
+		match_assert(THIS_FILE, 875, group->d3d_vertex_buffer);
 		match_assert(THIS_FILE, 878, dynamic_vertex_buffer->vertex_start_index>=0);
 		match_assert(THIS_FILE, 879, dynamic_vertex_buffer->vertex_start_index<=group->vertex_count - dynamic_vertex_buffer->vertex_count);
 		match_assert(THIS_FILE, 882, first_triangle_index==0);
@@ -492,7 +440,7 @@ void rasterizer_draw_static_triangles_dynamic_vertices(struct triangle_buffer co
 
 		local_triangle_count = MIN(triangle_count, RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND);
 
-		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetStreamSource(global_d3d_device, 0, d3d_vertex_buffer, vertex_size));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetStreamSource(global_d3d_device, 0, group->d3d_vertex_buffer, vertex_size));
 		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetIndices(global_d3d_device, (IDirect3DIndexBuffer8*)triangle_buffer->hardware_format, dynamic_vertex_buffer->vertex_start_index));
 		RASTERIZER_XBOX_CALL(IDirect3DDevice8_DrawIndexedPrimitive(global_d3d_device, d3d_primitive_type_table[triangle_buffer->type], 0, dynamic_vertex_buffer->vertex_count, local_triangle_vertex_indices_offset, local_triangle_count));
 
@@ -624,17 +572,17 @@ boolean rasterizer_dynamic_geometry_initialize(void)
 		case _rasterizer_vertex_type_dynamic_unlit:
 			count = RASTERIZER_MAXIMUM_DYNAMIC_UNLIT_VERTICES;
 			break;
+		case _rasterizer_vertex_type_dynamic_lit:
+			count = 2;
+			break;
+		case _rasterizer_vertex_type_dynamic_screen:
+			count = 0x4000;
+			break;
 		case _rasterizer_vertex_type_debug:
 			count = 0x6000;
 			break;
 		case _rasterizer_vertex_type_model_compressed:
 			count = 0x800;
-			break;
-		case _rasterizer_vertex_type_dynamic_lit:
-			count = 0;
-			break;
-		case _rasterizer_vertex_type_dynamic_screen:
-			count = 0;
 			break;
 		default:
 			count = 0;
@@ -661,23 +609,11 @@ boolean rasterizer_dynamic_geometry_initialize(void)
 			group->d3d_vertex_buffer = NULL;
 		}
 
-		group->vertex_count_limit = count;
 		group->maximum_vertex_count = count;
-	}
-
-	if (success)
-	{
-		RASTERIZER_XBOX_CALL(IDirect3DDevice8_CreateVertexBuffer(global_d3d_device, rasterizer_geometry_get_vertex_size(_rasterizer_vertex_type_dynamic_unlit)*RASTERIZER_MAXIMUM_DYNAMIC_UNLIT_VERTICES, RASTERIZER_DYNAMIC_BUFFER_USAGE, 0, RASTERIZER_DYNAMIC_BUFFER_POOL, &aux_dynamic_unlit_vb));
-
-		if (!aux_dynamic_unlit_vb)
-		{
-			success = FALSE;
-		}
 	}
 
 	if (!success)
 	{
-		aux_dynamic_unlit_vb = NULL;
 		error(_error_silent, "### ERROR failed to initialize rasterizer dynamic geometry");
 	}
 
@@ -697,12 +633,6 @@ void rasterizer_dynamic_geometry_dispose(void)
 			IDirect3DVertexBuffer8_Release(dynamic_vertices.groups[type].d3d_vertex_buffer);
 			dynamic_vertices.groups[type].d3d_vertex_buffer = NULL;
 		}
-	}
-
-	if (aux_dynamic_unlit_vb)
-	{
-		IDirect3DVertexBuffer8_Release(aux_dynamic_unlit_vb);
-		aux_dynamic_unlit_vb = NULL;
 	}
 
 	if (dynamic_triangles.d3d_index_buffer)
@@ -769,16 +699,10 @@ void *_rasterizer_dynamic_vertices_lock(long dynamic_vertex_buffer_index)
 
 	match_assert(THIS_FILE, 426, global_d3d_device);
 
-	if (!rasterizer_globals.current_lock_operation)
-	{
-		error(_error_silent, "### WARNING: tried to lock dynamic vertices without specifying a lock operation");
-	}
-
 	if (dynamic_vertex_buffer_index != NONE)
 	{
 		struct dynamic_vertex_buffer *dynamic_vertex_buffer;
 		struct dynamic_vertex_group *group;
-		IDirect3DVertexBuffer8 *d3d_vertex_buffer;
 		long vertex_size;
 
 		match_assert(THIS_FILE, 434, dynamic_vertex_buffer_index>=0);
@@ -793,10 +717,9 @@ void *_rasterizer_dynamic_vertices_lock(long dynamic_vertex_buffer_index)
 		match_assert(THIS_FILE, 445, dynamic_vertex_buffer->vertex_count>0);
 
 		group = &dynamic_vertices.groups[dynamic_vertex_buffer->type];
-		d3d_vertex_buffer = rasterizer_dynamic_vertices_get_buffer(group);
-		match_assert(THIS_FILE, 551, d3d_vertex_buffer);
+		match_assert(THIS_FILE, 449, group->d3d_vertex_buffer);
 
-		IDirect3DVertexBuffer8_Lock(d3d_vertex_buffer,
+		IDirect3DVertexBuffer8_Lock(group->d3d_vertex_buffer,
 			dynamic_vertex_buffer->vertex_start_index * vertex_size,
 			dynamic_vertex_buffer->vertex_count * vertex_size,
 			(byte **)&dynamic_vertex_buffer->vertices,
@@ -819,7 +742,7 @@ void _rasterizer_dynamic_vertices_unlock(long dynamic_vertex_buffer_index)
 	if (dynamic_vertex_buffer_index != NONE)
 	{
 		struct dynamic_vertex_buffer *buffer;
-		IDirect3DVertexBuffer8 *d3d_vertex_buffer;
+		struct dynamic_vertex_group *group;
 
 		match_assert(THIS_FILE, 484, dynamic_vertex_buffer_index>=0);
 		match_assert(THIS_FILE, 485, dynamic_vertex_buffer_index<dynamic_vertices.buffer_count);
@@ -828,10 +751,10 @@ void _rasterizer_dynamic_vertices_unlock(long dynamic_vertex_buffer_index)
 		buffer = &dynamic_vertices.buffers[dynamic_vertex_buffer_index];
 		match_assert(THIS_FILE, 491, buffer->type>=0 && buffer->type<NUMBER_OF_RASTERIZER_VERTEX_TYPES);
 
-		d3d_vertex_buffer = rasterizer_dynamic_vertices_get_buffer(&dynamic_vertices.groups[buffer->type]);
-		match_assert(THIS_FILE, 600, d3d_vertex_buffer);
+		group = &dynamic_vertices.groups[buffer->type];
+		match_assert(THIS_FILE, 495, group->d3d_vertex_buffer);
 
-		IDirect3DVertexBuffer8_Unlock(d3d_vertex_buffer);
+		IDirect3DVertexBuffer8_Unlock(group->d3d_vertex_buffer);
 	}
 	else
 	{

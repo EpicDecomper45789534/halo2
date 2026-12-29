@@ -182,17 +182,6 @@ long glow_new(
 void glow_delete(
 	long glow_index)
 {
-	struct glow_datum *glow = glow_get(glow_index);
-	struct glow_particle *particle = glow->head_particle;
-
-	while (particle)
-	{
-		struct glow_particle *next = particle->next;
-
-		datum_delete(glow_globals.glow_particle_data, particle->index);
-		particle = next;
-	}
-
 	datum_delete(glow_globals.glow_data, glow_index);
 }
 
@@ -501,9 +490,7 @@ static void get_particle_world_position(
 			}
 		}
 
-		match_assert(THIS_FILE, 1079, marker_index<glow->number_of_markers-1);
-
-		particle->parent_marker_index = PIN(marker_index, 0, glow->number_of_markers - 1);
+		particle->parent_marker_index = marker_index;
 	}
 
 	match_assert(THIS_FILE, 1065, glow->number_of_markers > 1);
@@ -582,7 +569,7 @@ static void get_particle_world_position(
 
 		match_assert(THIS_FILE, 1163, marker_index<glow->number_of_markers-1);
 
-		start_marker_index = PIN(marker_index, 0, glow->number_of_markers - 1);
+		start_marker_index = marker_index;
 		end_marker_index = start_marker_index + 1;
 
 		while (end_marker_index - start_marker_index + 1 < NUMBER_OF_TRAVERSAL_POINTS)
@@ -723,44 +710,39 @@ static void glow_particles_initialize(
 	struct glow_definition *definition = glow_definition_get(glow->definition_index);
 	boolean positive_direction = TRUE;
 	struct glow_particle *previous_particle = NULL;
+	struct glow_particle *particle;
 	short particle_index;
 
 	for (particle_index = 0; particle_index < glow->number_of_particles; particle_index++)
 	{
-		struct glow_particle *particle = glow_normal_particle_new(glow, particle_index, glow->number_of_particles);
+		particle = glow_normal_particle_new(glow, particle_index, glow->number_of_particles);
 
-		if (particle)
+		if (TEST_FLAG(definition->flags, _glow_particles_initial_direction_negative_bit))
 		{
-			if (TEST_FLAG(definition->flags, _glow_particles_initial_direction_negative_bit))
-			{
-				SET_FLAG(particle->flags, _glow_particle_traversal_direction_negative_bit, TRUE);
-			}
-
-			if (TEST_FLAG(definition->flags, _glow_particles_move_in_both_directions_bit))
-			{
-				SET_FLAG(particle->flags, _glow_particle_traversal_direction_negative_bit, !positive_direction);
-				positive_direction = !positive_direction;
-			}
-
-			if (!glow->head_particle)
-			{
-				glow->head_particle = particle;
-			}
-
-			if (previous_particle)
-			{
-				previous_particle->next = particle;
-			}
-
-			particle->previous = previous_particle;
-			glow->tail_particle = particle;
-			previous_particle = particle;
+			SET_FLAG(particle->flags, _glow_particle_traversal_direction_negative_bit, TRUE);
 		}
-		else
+
+		if (TEST_FLAG(definition->flags, _glow_particles_move_in_both_directions_bit))
 		{
-			break;
+			SET_FLAG(particle->flags, _glow_particle_traversal_direction_negative_bit, !positive_direction);
+			positive_direction = !positive_direction;
 		}
+
+		if (!glow->head_particle)
+		{
+			glow->head_particle = particle;
+		}
+
+		if (previous_particle)
+		{
+			previous_particle->next = particle;
+		}
+
+		particle->previous = previous_particle;
+		previous_particle = particle;
 	}
+
+	glow->tail_particle = particle;
 }
 
 static struct glow_particle *glow_trailing_particle_new(

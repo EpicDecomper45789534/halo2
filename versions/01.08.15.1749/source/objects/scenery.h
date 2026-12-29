@@ -44,6 +44,8 @@ void scenery_delete(long scenery_index);
 boolean scenery_update(long scenery_index);
 short scenery_get_animation_time(long scenery_index);
 void scenery_animation_start(long scenery_index, long animation_graph_index, char const *animation_name);
-void scenery_animation_start_at_frame(long scenery_index, long animation_graph_index, char const *animation_name, short frame_index);
+void scenery_disconnect_from_structure_bsp(void);
+void scenery_place_objects(boolean place);
+void scenery_reconnect_to_structure_bsp(void);
 
 #endif

@@ -215,7 +215,7 @@ struct object_type_definition weapon_data_definition =
 struct object_type_definition equipment_data_definition =
 {
 	EQUIPMENT_DEFINITION_TAG,
-	0x1f4,
+	0x1e0,
 	offsetof(struct scenario, equipment),
 	offsetof(struct scenario, equipment_palette),
 	sizeof(struct scenario_equipment_datum),
@@ -519,7 +519,6 @@ struct object_type_definition *object_type_definitions[NUMBER_OF_OBJECT_TYPES] =
 };
 struct object_type_definition *first_object_type_definition;
 
-static word structure_bsps_with_objects_placed;
 
 /* ---------- public code */
 
@@ -608,8 +607,6 @@ void object_types_initialize_for_new_map(
 	void)
 {
 	struct object_type_definition *definition;
-
-	structure_bsps_with_objects_placed = 0;
 
 	for (definition = first_object_type_definition; definition; definition = definition->next)
 	{
@@ -934,98 +931,6 @@ struct tag_block *scenario_get_object_type_scenario_palette(
 	return (struct tag_block *)((byte *)scenario + definition->palette_tag_block_offset);
 }
 
-void object_types_disconnect_from_structure_bsp(
-	void)
-{
-	struct object_iterator iterator;
-	struct object_datum *object;
-
-	object_iterator_new(&iterator, _object_mask_scenery | _object_mask_light_fixture, 0);
-
-	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
-	{
-		if (object->object.name_index == NONE)
-		{
-			object_delete(iterator.index);
-		}
-	}
-}
-
-void object_types_place_objects(
-	boolean create_objects)
-{
-	if (!game_in_editor() && global_structure_bsp_index != NONE)
-	{
-		struct scenario *scenario = global_scenario_get();
-		short object_type;
-
-		for (object_type = 0; object_type < NUMBER_OF_OBJECT_TYPES; object_type++)
-		{
-			if (TEST_FLAG(_object_mask_scenery | _object_mask_light_fixture, object_type))
-			{
-				struct object_type_definition *definition = object_type_definition_get(object_type);
-
-				if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
-				{
-					long element_size;
-					struct tag_block *datums = scenario_get_object_type_scenario_datums(scenario, object_type, &element_size);
-					struct tag_block *palette = scenario_get_object_type_scenario_palette(scenario, object_type);
-					short datum_index;
-
-					if (!TEST_FLAG(structure_bsps_with_objects_placed, global_structure_bsp_index))
-					{
-						for (datum_index = 0; datum_index < datums->count; datum_index++)
-						{
-							struct scenario_object_datum *datum = (struct scenario_object_datum *)tag_block_get_element_with_size(datums, datum_index, element_size);
-
-							if (datum->palette_entry_index != NONE)
-							{
-								struct scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(palette, datum->palette_entry_index, struct scenario_object_palette_entry);
-								struct object_definition *object_definition = object_definition_get(palette_entry->reference.index);
-								real_matrix4x3 matrix;
-								real_point3d center;
-
-								matrix4x3_rotation_from_angles(&matrix, datum->rotation.yaw, datum->rotation.pitch, datum->rotation.roll);
-								matrix.position = datum->position;
-								matrix4x3_transform_point(&matrix, &object_definition->object.bounding_offset, &center);
-
-								if (scenario_leaf_index_from_point(&datum->position) == NONE && scenario_leaf_index_from_point(&center) == NONE)
-								{
-									datum->on_bsp_flags &= ~FLAG(global_structure_bsp_index);
-								}
-								else
-								{
-									datum->on_bsp_flags |= FLAG(global_structure_bsp_index);
-								}
-							}
-						}
-					}
-
-					if (create_objects)
-					{
-						objects_memory_compact();
-
-						for (datum_index = 0; datum_index < datums->count; datum_index++)
-						{
-							struct scenario_object_datum *datum = (struct scenario_object_datum *)tag_block_get_element_with_size(datums, datum_index, element_size);
-
-							if ((datum->name_index == NONE || object_index_from_name_index(datum->name_index) == NONE) &&
-								!TEST_FLAG(datum->placement_flags, _scenario_object_placement_not_automatic_bit) &&
-								TEST_FLAG(datum->on_bsp_flags, global_structure_bsp_index))
-							{
-								object_new_from_scenario(datum, palette);
-								objects_garbage_collection();
-							}
-						}
-					}
-				}
-			}
-		}
-
-		structure_bsps_with_objects_placed |= FLAG(global_structure_bsp_index);
-	}
-}
-
 void object_types_place_all(
 	struct scenario *scenario)
 {
@@ -1035,7 +940,7 @@ void object_types_place_all(
 
 		for (object_type = 0; object_type < NUMBER_OF_OBJECT_TYPES; object_type++)
 		{
-			if (!TEST_FLAG(_object_mask_scenery | _object_mask_light_fixture, object_type))
+			if (object_type != _object_type_scenery)
 			{
 				struct object_type_definition *definition = object_type_definition_get(object_type);
 
@@ -1057,7 +962,7 @@ void object_types_place_all(
 			}
 		}
 
-		object_types_place_objects(TRUE);
+		scenery_place_objects(TRUE);
 	}
 }
 
@@ -1093,15 +998,6 @@ void object_names_postprocess(
 				}
 			}
 		}
-	}
-}
-
-void object_types_reconnect_to_structure_bsp(
-	void)
-{
-	if (!cinematic_in_progress() || !cinematic_globals->cinematic_suppress_bsp_object_creation)
-	{
-		object_types_place_objects(TRUE);
 	}
 }
 

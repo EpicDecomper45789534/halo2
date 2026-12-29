@@ -424,8 +424,6 @@ short hud_get_nav_point_render_type(short local_player_index, real_point3d const
 	real_vector3d vector;
 	struct collision_result collision;
 
-	collision_log_begin_user(THIS_FILE, 510, _collision_user_ui);
-
 	unit_index = USER_GET_UNIT_INDEX(local_player_index);
 	vector_from_points3d(head, position, &vector);
 
@@ -438,8 +436,6 @@ short hud_get_nav_point_render_type(short local_player_index, real_point3d const
 	{
 		type = _waypoint_on_screen;
 	}
-
-	collision_log_end_user(THIS_FILE, 528);
 
 	return type;
 }

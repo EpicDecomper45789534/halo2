@@ -146,7 +146,7 @@ void rasterizer_fps_accumulate(
 {
 	rasterizer_debug_options.fps_accumulation = TRUE;
 	fps_accumulation_start_time = (unsigned long)system_milliseconds();
-	fps_accumulation_start_frame = rasterizer_globals.unknown_18;
+	fps_accumulation_start_frame = rasterizer_globals.frame_index;
 }
 
 boolean eat_my_shorts(
@@ -286,7 +286,7 @@ void rasterizer_frame_statistics_draw(
 
 		if (rasterizer_debug_options.fps_accumulation)
 		{
-			__int64 frames = rasterizer_globals.unknown_18 - fps_accumulation_start_frame;
+			__int64 frames = rasterizer_globals.frame_index - fps_accumulation_start_frame;
 			__int64 time = (unsigned long)system_milliseconds() - fps_accumulation_start_time;
 
 			sprintf(buffer, "|t%.0f|t%.0f/%.0f|t%.0f|t%.0f|n",

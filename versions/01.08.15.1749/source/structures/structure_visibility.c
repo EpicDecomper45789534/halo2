@@ -926,9 +926,7 @@ short structure_visibility_build_surfaces(
 	real bounding_sphere_radius,
 	real_rectangle3d const *bounds,
 	short bounding_surface_count,
-	real_plane3d const *bounding_surfaces,
-	short cluster_count,
-	short *cluster_indices)
+	real_plane3d const *bounding_surfaces)
 {
 	struct structure_bsp *structure_bsp= global_structure_bsp_get();
 	unsigned long surface_flags[BIT_VECTOR_SIZE_IN_LONGS(131072)];
@@ -951,40 +949,9 @@ short structure_visibility_build_surfaces(
 		bounds= &sphere_bounds;
 	}
 
-	if (bounding_sphere_radius<structure_sphere_threshold)
-	{
-		surface_count= structure_visibility_build_surfaces_traverse_node(0, &structure_bsp->world_bounds, surface_flags,
-			surface_indices, maximum_surface_count, bounding_sphere_center, bounding_sphere_radius, bounds,
-			bounding_surface_count, bounding_surfaces, _rectangle_intersects);
-	}
-	else if (cluster_indices)
-	{
-		surface_count= structure_visibility_build_surfaces_traverse_clusters(surface_indices, maximum_surface_count,
-			bounding_sphere_center, bounding_sphere_radius, bounds, bounding_surface_count, bounding_surfaces, surface_flags,
-			cluster_count, cluster_indices);
-	}
-	else
-	{
-		struct location location;
-
-		scenario_location_from_point(&location, bounding_sphere_center);
-		if (location.cluster_index!=NONE)
-		{
-			short sphere_cluster_indices[MAXIMUM_CLUSTERS_PER_STRUCTURE];
-			short sphere_cluster_count= structure_clusters_in_sphere(location.cluster_index, bounding_sphere_center,
-				bounding_sphere_radius, MAXIMUM_CLUSTERS_PER_STRUCTURE, sphere_cluster_indices);
-
-			surface_count= structure_visibility_build_surfaces_traverse_clusters(surface_indices, maximum_surface_count,
-				bounding_sphere_center, bounding_sphere_radius, bounds, bounding_surface_count, bounding_surfaces, surface_flags,
-				sphere_cluster_count, sphere_cluster_indices);
-		}
-		else
-		{
-			surface_count= structure_visibility_build_surfaces_traverse_node(0, &structure_bsp->world_bounds, surface_flags,
-				surface_indices, maximum_surface_count, bounding_sphere_center, bounding_sphere_radius, bounds,
-				bounding_surface_count, bounding_surfaces, _rectangle_intersects);
-		}
-	}
+	surface_count= structure_visibility_build_surfaces_traverse_node(0, &structure_bsp->world_bounds, surface_flags,
+		surface_indices, maximum_surface_count, bounding_sphere_center, bounding_sphere_radius, bounds,
+		bounding_surface_count, bounding_surfaces, _rectangle_intersects);
 
 	return surface_count;
 }

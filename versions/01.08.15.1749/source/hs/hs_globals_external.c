@@ -64,7 +64,6 @@ extern byte debug_damage[];
 extern byte debug_damage_taken[];
 extern byte debug_decals[];
 extern byte debug_detail_objects[];
-extern byte debug_effects_nonviolent[];
 extern byte debug_fog_planes[];
 extern byte debug_force_frame_rate_update[];
 extern byte debug_frame_rate[];
@@ -89,7 +88,6 @@ extern byte debug_objects_biped_physics_pills[];
 extern byte debug_objects_bounding_spheres[];
 extern byte debug_objects_collision_models[];
 extern byte debug_objects_devices[];
-extern byte debug_objects_names[];
 extern byte debug_objects_pathfinding_spheres[];
 extern byte debug_objects_physics[];
 extern byte debug_objects_position_velocity[];
@@ -131,7 +129,6 @@ extern byte director_camera_switch_fast[];
 extern byte display_framerate[];
 extern byte display_precache_progress[];
 extern byte display_vblank_deltas[];
-extern byte effects_corpse_nonviolent[];
 extern byte find_all_fucked_up_shit[];
 extern byte global_connection_dont_timeout[];
 extern byte global_frame_rate_throttle[];
@@ -218,36 +215,36 @@ static struct hs_global_external rasterizer_debug_model_vertices_global = { "ras
 static struct hs_global_external rasterizer_debug_model_lod_global = { "rasterizer_debug_model_lod", _hs_type_short_integer, (byte *)&rasterizer_debug_options + 0x8 };
 static struct hs_global_external rasterizer_debug_transparents_global = { "rasterizer_debug_transparents", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xa };
 static struct hs_global_external rasterizer_debug_meter_shader_global = { "rasterizer_debug_meter_shader", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xb };
-static struct hs_global_external rasterizer_models_global = { "rasterizer_models", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xc };
-static struct hs_global_external rasterizer_model_transparents_global = { "rasterizer_model_transparents", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xd };
-static struct hs_global_external rasterizer_draw_first_person_weapon_first_global = { "rasterizer_draw_first_person_weapon_first", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xe };
-static struct hs_global_external rasterizer_stencil_mask_global = { "rasterizer_stencil_mask", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xf };
-static struct hs_global_external rasterizer_environment_global = { "rasterizer_environment", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x10 };
-static struct hs_global_external rasterizer_environment_lightmaps_global = { "rasterizer_environment_lightmaps", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x11 };
-static struct hs_global_external rasterizer_environment_shadows_global = { "rasterizer_environment_shadows", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x12 };
-static struct hs_global_external rasterizer_environment_diffuse_lights_global = { "rasterizer_environment_diffuse_lights", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x13 };
-static struct hs_global_external rasterizer_environment_diffuse_textures_global = { "rasterizer_environment_diffuse_textures", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x14 };
-static struct hs_global_external rasterizer_environment_decals_global = { "rasterizer_environment_decals", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x15 };
-static struct hs_global_external rasterizer_environment_specular_lights_global = { "rasterizer_environment_specular_lights", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x16 };
-static struct hs_global_external rasterizer_environment_specular_lightmaps_global = { "rasterizer_environment_specular_lightmaps", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x17 };
-static struct hs_global_external rasterizer_environment_reflection_lightmap_mask_global = { "rasterizer_environment_reflection_lightmap_mask", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x18 };
-static struct hs_global_external rasterizer_environment_reflection_mirrors_global = { "rasterizer_environment_reflection_mirrors", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x19 };
-static struct hs_global_external rasterizer_environment_reflections_global = { "rasterizer_environment_reflections", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1a };
-static struct hs_global_external rasterizer_environment_transparents_global = { "rasterizer_environment_transparents", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1b };
-static struct hs_global_external rasterizer_environment_fog_global = { "rasterizer_environment_fog", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1c };
-static struct hs_global_external rasterizer_environment_fog_screen_global = { "rasterizer_environment_fog_screen", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1d };
-static struct hs_global_external rasterizer_water_global = { "rasterizer_water", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1e };
-static struct hs_global_external rasterizer_lens_flares_global = { "rasterizer_lens_flares", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1f };
-static struct hs_global_external rasterizer_dynamic_unlit_geometry_global = { "rasterizer_dynamic_unlit_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x20 };
-static struct hs_global_external rasterizer_dynamic_lit_geometry_global = { "rasterizer_dynamic_lit_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x21 };
-static struct hs_global_external rasterizer_dynamic_screen_geometry_global = { "rasterizer_dynamic_screen_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x22 };
-static struct hs_global_external rasterizer_hud_motion_sensor_global = { "rasterizer_hud_motion_sensor", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x23 };
-static struct hs_global_external rasterizer_detail_objects_global = { "rasterizer_detail_objects", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x24 };
-static struct hs_global_external rasterizer_debug_geometry_global = { "rasterizer_debug_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x25 };
-static struct hs_global_external rasterizer_debug_geometry_multipass_global = { "rasterizer_debug_geometry_multipass", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x26 };
-static struct hs_global_external rasterizer_fog_atmosphere_global = { "rasterizer_fog_atmosphere", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x27 };
-static struct hs_global_external rasterizer_fog_plane_global = { "rasterizer_fog_plane", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x28 };
-static struct hs_global_external rasterizer_bump_mapping_global = { "rasterizer_bump_mapping", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x29 };
+static struct hs_global_external rasterizer_models_global = { "rasterizer_models", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xd };
+static struct hs_global_external rasterizer_model_transparents_global = { "rasterizer_model_transparents", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xe };
+static struct hs_global_external rasterizer_draw_first_person_weapon_first_global = { "rasterizer_draw_first_person_weapon_first", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0xf };
+static struct hs_global_external rasterizer_stencil_mask_global = { "rasterizer_stencil_mask", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x10 };
+static struct hs_global_external rasterizer_environment_global = { "rasterizer_environment", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x11 };
+static struct hs_global_external rasterizer_environment_lightmaps_global = { "rasterizer_environment_lightmaps", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x12 };
+static struct hs_global_external rasterizer_environment_shadows_global = { "rasterizer_environment_shadows", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x13 };
+static struct hs_global_external rasterizer_environment_diffuse_lights_global = { "rasterizer_environment_diffuse_lights", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x14 };
+static struct hs_global_external rasterizer_environment_diffuse_textures_global = { "rasterizer_environment_diffuse_textures", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x15 };
+static struct hs_global_external rasterizer_environment_decals_global = { "rasterizer_environment_decals", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x16 };
+static struct hs_global_external rasterizer_environment_specular_lights_global = { "rasterizer_environment_specular_lights", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x17 };
+static struct hs_global_external rasterizer_environment_specular_lightmaps_global = { "rasterizer_environment_specular_lightmaps", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x18 };
+static struct hs_global_external rasterizer_environment_reflection_lightmap_mask_global = { "rasterizer_environment_reflection_lightmap_mask", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x19 };
+static struct hs_global_external rasterizer_environment_reflection_mirrors_global = { "rasterizer_environment_reflection_mirrors", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1a };
+static struct hs_global_external rasterizer_environment_reflections_global = { "rasterizer_environment_reflections", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1b };
+static struct hs_global_external rasterizer_environment_transparents_global = { "rasterizer_environment_transparents", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1c };
+static struct hs_global_external rasterizer_environment_fog_global = { "rasterizer_environment_fog", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1d };
+static struct hs_global_external rasterizer_environment_fog_screen_global = { "rasterizer_environment_fog_screen", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1e };
+static struct hs_global_external rasterizer_water_global = { "rasterizer_water", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x1f };
+static struct hs_global_external rasterizer_lens_flares_global = { "rasterizer_lens_flares", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x20 };
+static struct hs_global_external rasterizer_dynamic_unlit_geometry_global = { "rasterizer_dynamic_unlit_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x21 };
+static struct hs_global_external rasterizer_dynamic_lit_geometry_global = { "rasterizer_dynamic_lit_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x22 };
+static struct hs_global_external rasterizer_dynamic_screen_geometry_global = { "rasterizer_dynamic_screen_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x23 };
+static struct hs_global_external rasterizer_hud_motion_sensor_global = { "rasterizer_hud_motion_sensor", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x24 };
+static struct hs_global_external rasterizer_detail_objects_global = { "rasterizer_detail_objects", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x25 };
+static struct hs_global_external rasterizer_debug_geometry_global = { "rasterizer_debug_geometry", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x26 };
+static struct hs_global_external rasterizer_debug_geometry_multipass_global = { "rasterizer_debug_geometry_multipass", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x27 };
+static struct hs_global_external rasterizer_fog_atmosphere_global = { "rasterizer_fog_atmosphere", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x28 };
+static struct hs_global_external rasterizer_fog_plane_global = { "rasterizer_fog_plane", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x29 };
+static struct hs_global_external rasterizer_bump_mapping_global = { "rasterizer_bump_mapping", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x2a };
 static struct hs_global_external rasterizer_lightmap_ambient_global = { "rasterizer_lightmap_ambient", _hs_type_real, (byte *)&rasterizer_debug_options + 0x2c };
 static struct hs_global_external rasterizer_lightmap_mode_global = { "rasterizer_lightmap_mode", _hs_type_short_integer, (byte *)&rasterizer_globals + 0x60 };
 static struct hs_global_external rasterizer_lightmaps_incident_radiosity_global = { "rasterizer_lightmaps_incident_radiosity", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x34 };
@@ -271,18 +268,18 @@ static struct hs_global_external rasterizer_soft_filter_global = { "rasterizer_s
 static struct hs_global_external rasterizer_secondary_render_target_debug_global = { "rasterizer_secondary_render_target_debug", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x4b };
 static struct hs_global_external rasterizer_profile_log_global = { "rasterizer_profile_log", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x4c };
 static struct hs_global_external rasterizer_detail_objects_offset_multiplier_global = { "rasterizer_detail_objects_offset_multiplier", _hs_type_real, (byte *)&rasterizer_debug_options + 0x50 };
-static struct hs_global_external rasterizer_zbias_global = { "rasterizer_zbias", _hs_type_long_integer, (byte *)&rasterizer_debug_options + 0x54 };
-static struct hs_global_external rasterizer_zoffset_global = { "rasterizer_zoffset", _hs_type_real, (byte *)&rasterizer_debug_options + 0x58 };
-static struct hs_global_external force_all_player_views_to_default_player_global = { "force_all_player_views_to_default_player", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x5c };
-static struct hs_global_external rasterizer_safe_frame_bounds_global = { "rasterizer_safe_frame_bounds", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x5d };
-static struct hs_global_external freeze_flying_camera_global = { "freeze_flying_camera", _hs_type_short_integer, (byte *)&rasterizer_debug_options + 0x5e };
-static struct hs_global_external rasterizer_zsprites_global = { "rasterizer_zsprites", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x60 };
-static struct hs_global_external rasterizer_filthy_decal_fog_hack_global = { "rasterizer_filthy_decal_fog_hack", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x61 };
+static struct hs_global_external rasterizer_zbias_global = { "rasterizer_zbias", _hs_type_long_integer, (byte *)&rasterizer_debug_options + 0x50 };
+static struct hs_global_external rasterizer_zoffset_global = { "rasterizer_zoffset", _hs_type_real, (byte *)&rasterizer_debug_options + 0x54 };
+static struct hs_global_external force_all_player_views_to_default_player_global = { "force_all_player_views_to_default_player", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x58 };
+static struct hs_global_external rasterizer_safe_frame_bounds_global = { "rasterizer_safe_frame_bounds", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x59 };
+static struct hs_global_external freeze_flying_camera_global = { "freeze_flying_camera", _hs_type_short_integer, (byte *)&rasterizer_debug_options + 0x5a };
+static struct hs_global_external rasterizer_zsprites_global = { "rasterizer_zsprites", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x5c };
+static struct hs_global_external rasterizer_filthy_decal_fog_hack_global = { "rasterizer_filthy_decal_fog_hack", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x5d };
 static struct hs_global_external rasterizer_splitscreen_VB_optimization_global = { "rasterizer_splitscreen_VB_optimization", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x63 };
 static struct hs_global_external rasterizer_profile_print_locks_global = { "rasterizer_profile_print_locks", _hs_type_boolean, (byte *)&rasterizer_debug_options + 0x64 };
 static struct hs_global_external rasterizer_profile_objectlock_time_global = { "rasterizer_profile_objectlock_time", _hs_type_real, (byte *)&rasterizer_debug_options + 0x68 };
 static struct hs_global_external pad3_global = { "pad3", _hs_type_short_integer, (byte *)&rasterizer_debug_options + 0x32 };
-static struct hs_global_external pad3_scale_global = { "pad3_scale", _hs_type_real, (byte *)&rasterizer_debug_options + 0x6c };
+static struct hs_global_external pad3_scale_global = { "pad3_scale", _hs_type_real, (byte *)&rasterizer_debug_options + 0x60 };
 static struct hs_global_external f0_global = { "f0", _hs_type_real, (byte *)&rasterizer_debug_options + 0x70 };
 static struct hs_global_external f1_global = { "f1", _hs_type_real, (byte *)&rasterizer_debug_options + 0x74 };
 static struct hs_global_external f2_global = { "f2", _hs_type_real, (byte *)&rasterizer_debug_options + 0x78 };
@@ -323,8 +320,6 @@ static struct hs_global_external cheat_reflexive_damage_effects_global = { "chea
 static struct hs_global_external cheat_medusa_global = { "cheat_medusa", _hs_type_boolean, (byte *)&cheat + 0x6 };
 static struct hs_global_external cheat_omnipotent_global = { "cheat_omnipotent", _hs_type_boolean, (byte *)&cheat + 0x7 };
 static struct hs_global_external cheat_controller_global = { "cheat_controller", _hs_type_boolean, (byte *)&cheat + 0x8 };
-static struct hs_global_external effects_corpse_nonviolent_global = { "effects_corpse_nonviolent", _hs_type_boolean, effects_corpse_nonviolent };
-static struct hs_global_external debug_effects_nonviolent_global = { "debug_effects_nonviolent", _hs_type_boolean, debug_effects_nonviolent };
 static struct hs_global_external debug_sound_cache_global = { "debug_sound_cache", _hs_type_boolean, debug_sound_cache };
 static struct hs_global_external debug_sound_global = { "debug_sound", _hs_type_boolean, debug_sound };
 static struct hs_global_external debug_looping_sound_global = { "debug_looping_sound", _hs_type_boolean, debug_looping_sound };
@@ -371,7 +366,6 @@ static struct hs_global_external debug_objects_root_node_global = { "debug_objec
 static struct hs_global_external debug_objects_bounding_spheres_global = { "debug_objects_bounding_spheres", _hs_type_boolean, debug_objects_bounding_spheres };
 static struct hs_global_external debug_objects_collision_models_global = { "debug_objects_collision_models", _hs_type_boolean, debug_objects_collision_models };
 static struct hs_global_external debug_objects_physics_global = { "debug_objects_physics", _hs_type_boolean, debug_objects_physics };
-static struct hs_global_external debug_objects_names_global = { "debug_objects_names", _hs_type_boolean, debug_objects_names };
 static struct hs_global_external debug_objects_pathfinding_spheres_global = { "debug_objects_pathfinding_spheres", _hs_type_boolean, debug_objects_pathfinding_spheres };
 static struct hs_global_external debug_objects_unit_vectors_global = { "debug_objects_unit_vectors", _hs_type_boolean, debug_objects_unit_vectors };
 static struct hs_global_external debug_objects_unit_seats_global = { "debug_objects_unit_seats", _hs_type_boolean, debug_objects_unit_seats };
@@ -753,8 +747,6 @@ struct hs_global_external *hs_external_globals[] =
 	&cheat_medusa_global,
 	&cheat_omnipotent_global,
 	&cheat_controller_global,
-	&effects_corpse_nonviolent_global,
-	&debug_effects_nonviolent_global,
 	&debug_sound_cache_global,
 	&debug_sound_global,
 	&debug_looping_sound_global,
@@ -791,7 +783,6 @@ struct hs_global_external *hs_external_globals[] =
 	&debug_objects_bounding_spheres_global,
 	&debug_objects_collision_models_global,
 	&debug_objects_physics_global,
-	&debug_objects_names_global,
 	&debug_objects_pathfinding_spheres_global,
 	&debug_objects_unit_vectors_global,
 	&debug_objects_unit_seats_global,

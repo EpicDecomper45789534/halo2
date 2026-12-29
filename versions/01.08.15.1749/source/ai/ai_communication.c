@@ -1676,14 +1676,16 @@ real ai_communication_get_player_rating(long unit_index, boolean test_line_of_si
 						boolean blocked;
 
 #ifdef DEBUG
-						ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+						ai_debug.meters[_ai_meter_collision_vector].current_count += 1;
 #endif
+						global_current_collision_user = _collision_user_ai_comms;
 						blocked = collision_test_line(
 							0x27,
 							&player_head_position,
 							&unit_head_position,
 							NONE,
 							&collision);
+						global_current_collision_user = _collision_user_unknown;
 						clear = dist_sq < communication_player_ideal_range_min * communication_player_ideal_range_min || !blocked;
 					}
 				}

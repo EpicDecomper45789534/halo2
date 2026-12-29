@@ -95,7 +95,6 @@ static void players_compute_combined_pvs(unsigned long *combined_pvs, boolean lo
 static short players_compute_local_player_count(void);
 static void player_examine_nearby_unit(long player_index, long unit_index);
 static void player_reset_action_result(long player_index);
-static boolean player_handle_weapon_swap(long player_index);
 static void player_over_shield_screen_effect(long player_index);
 static void player_active_camo_screen_effect(long player_index);
 static void player_health_pack_screen_effect(long player_index);
@@ -707,34 +706,6 @@ static void player_reset_action_result(long player_index)
 
 	player->action_result = _player_action_result_none;
 	player->action_object_index = NONE;
-}
-
-static boolean player_handle_weapon_swap(long player_index)
-{
-	struct player_datum *player = player_get(player_index);
-	struct unit_datum *unit = unit_get(player->unit_index);
-	boolean handled = FALSE;
-
-	switch (player->action_result)
-	{
-	case _player_action_result_add_weapon_to_inventory:
-		if (unit_add_weapon_to_inventory(player->unit_index, player->action_object_index, _unit_add_weapon_as_current_weapon))
-		{
-			hud_picked_up_weapon(player->local_player_index, weapon_get(player->action_object_index)->definition_index);
-		}
-		break;
-	case _player_action_result_swap_for_weapon:
-		if (unit_drop_current_weapon(player->unit_index, TRUE) && unit_add_weapon_to_inventory(player->unit_index, player->action_object_index, _unit_add_weapon_as_current_weapon))
-		{
-			hud_picked_up_weapon(player->local_player_index, weapon_get(player->action_object_index)->definition_index);
-			player_control_unzoom(player->unit_index);
-		}
-
-		handled = TRUE;
-		break;
-	}
-
-	return handled;
 }
 
 static void player_over_shield_screen_effect(long player_index)
@@ -1577,7 +1548,7 @@ boolean players_respawn_coop(void)
 	{
 		players_globals->respawn_failure_reason = _player_respawn_failure_combat;
 	}
-	else if (!players_globals->force_respawn && ai_enemies_attacking_player())
+	else if (!players_globals->force_respawn && ai_enemies_can_see_player())
 	{
 		players_globals->respawn_failure_reason = _player_respawn_failure_enemies;
 	}
@@ -1864,21 +1835,12 @@ static void player_handle_powerup_equipment(long player_index, long equipment_in
 		}
 		else if (definition->equipment.powerup_type == _equipment_powerup_over_shield)
 		{
-			picked_up = object_double_charge_shield(player->unit_index);
-
-			if (picked_up)
-			{
-				player_over_shield_screen_effect(player_index);
-			}
+			object_double_charge_shield(player->unit_index);
+			picked_up = TRUE;
 		}
 		else if (definition->equipment.powerup_type == _equipment_powerup_health)
 		{
 			picked_up = object_restore_body(player->unit_index);
-
-			if (picked_up)
-			{
-				player_health_pack_screen_effect(player_index);
-			}
 		}
 		else
 		{
@@ -1898,22 +1860,10 @@ static void player_handle_powerup_equipment(long player_index, long equipment_in
 			}
 
 			picked_up = player_handle_powerup(player_index, player_powerup_type, duration_in_ticks);
-
-			if (picked_up && player_powerup_type == _player_powerup_active_camouflage)
-			{
-				player_active_camo_screen_effect(player_index);
-			}
 		}
 
 		if (picked_up)
 		{
-			hud_picked_up_powerup(player->local_player_index, equipment_get(equipment_index)->definition_index);
-
-			if (player->local_player_index != NONE)
-			{
-				equipment_handle_pickup(equipment_index);
-			}
-
 			object_delete(equipment_index);
 		}
 	}
@@ -1988,18 +1938,6 @@ void players_update_before_game(void)
 					if (TEST_FLAG(action->control_flags, _unit_control_action_bit) && unit->object.parent_object_index == NONE && !player_handle_action(iterator.index))
 					{
 						SET_FLAG(action->control_flags, _unit_control_weapon_reload_bit, TRUE);
-					}
-
-					if (TEST_FLAG(action->control_flags, _unit_control_swap_weapons_bit) && unit->object.parent_object_index == NONE)
-					{
-						if (!player->swapped_weapons)
-						{
-							player->swapped_weapons = player_handle_weapon_swap(iterator.index);
-						}
-					}
-					else
-					{
-						player->swapped_weapons = FALSE;
 					}
 
 					if (TEST_FLAG(action->control_flags, _unit_control_use_equipment_bit) && unit->unit.equipment_object_index != NONE)
@@ -2092,7 +2030,7 @@ static void player_examine_nearby_item(long player_index, long item_index)
 			long unit_weapon_index = unit->unit.weapon_object_indices[weapon_index];
 			short rounds_picked_up;
 
-			if (unit_weapon_index != NONE && weapon_handle_potential_inventory_item(unit_weapon_index, item_index, player->local_player_index, &rounds_picked_up))
+			if (unit_weapon_index != NONE && weapon_handle_potential_inventory_item(unit_weapon_index, item_index, &rounds_picked_up))
 			{
 				if (rounds_picked_up > 0)
 				{

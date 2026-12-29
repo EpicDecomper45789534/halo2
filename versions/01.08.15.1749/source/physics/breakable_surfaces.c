@@ -488,8 +488,7 @@ static void breakable_surface_effect(short breakable_surface_index, struct damag
 			set_real_point3d(&sound_location.position, (total_bounds.x1 + total_bounds.x0) * 0.5f, (total_bounds.y1 + total_bounds.y0) * 0.5f, (total_bounds.z1 + total_bounds.z0) * 0.5f);
 			sound_location.forward = *global_forward3d;
 			sound_location.translational_velocity = *global_zero_vector3d;
-			sound_location.game_location = damage_data->location;
-			unattached_impulse_sound_new(breakable_surface->sound.index, &sound_location, 1.0f);
+			unattached_impulse_sound_new(breakable_surface->sound.index, &sound_location, &damage_data->location, 1.0f);
 		}
 	}
 }

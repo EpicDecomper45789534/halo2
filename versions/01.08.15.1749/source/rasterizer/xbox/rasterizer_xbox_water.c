@@ -119,7 +119,7 @@ void rasterizer_water_build_bumpmap(
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
-		rasterizer_set_vertex_shader_permutation(0x26, 8, 0);
+		rasterizer_set_vertex_shader_permutation(0x00, 8, 0);
 
 		for (ripple_index= 0; ripple_index<MAXIMUM_WATER_RIPPLES; ripple_index++)
 		{
@@ -234,7 +234,7 @@ void rasterizer_water_draw(
 			SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
 			SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 			SetRenderStateSmart(D3DRS_ZWRITEENABLE, TRUE);
-			rasterizer_set_vertex_shader_permutation(0x14, vertex_type, permutation);
+			rasterizer_set_vertex_shader_permutation(0x43, vertex_type, permutation);
 			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 			pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, 0);
 			rasterizer_set_pixel_shader(&pixel_shader);
@@ -272,7 +272,7 @@ void rasterizer_water_draw(
 			SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
 			SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 			SetRenderStateSmart(D3DRS_ZWRITEENABLE, depth_write);
-			rasterizer_set_vertex_shader_permutation(0x14, vertex_type, permutation);
+			rasterizer_set_vertex_shader_permutation(0x43, vertex_type, permutation);
 
 			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 			pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
@@ -307,7 +307,7 @@ void rasterizer_water_draw(
 			SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
 			SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 			SetRenderStateSmart(D3DRS_ZWRITEENABLE, depth_write);
-			rasterizer_set_vertex_shader_permutation(0x14, vertex_type, permutation);
+			rasterizer_set_vertex_shader_permutation(0x43, vertex_type, permutation);
 
 			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 			pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
@@ -340,7 +340,7 @@ void rasterizer_water_draw(
 		SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
 		SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 		SetRenderStateSmart(D3DRS_ZWRITEENABLE, depth_write);
-		rasterizer_set_vertex_shader_permutation(0x17, vertex_type, permutation);
+		rasterizer_set_vertex_shader_permutation(0x45, vertex_type, permutation);
 
 		{
 			real vsh_constants__texscale[VSH_CONSTANTS__TEXSCALE_COUNT][4]=

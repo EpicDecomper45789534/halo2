@@ -424,9 +424,11 @@ boolean collision_surface_test_line2d(struct collision_bsp const *bsp, long surf
 boolean collision_bsp_test_sphere(struct collision_bsp const *bsp, short breakable_surface_count, byte const *breakable_surface_flags, real_point3d const *center, real radius, struct collision_bsp_test_sphere_result *result)
 {
 	struct test_sphere_data data;
-	short collision_function = bsp == global_collision_bsp ? _collision_function_structure_bsp_sphere : _collision_function_object_bsp_sphere;
 
-	collision_log_begin_function(collision_function);
+	if (collision_log_usage_enable)
+	{
+		collision_log_usage(global_current_collision_user, _collision_function_bsp_sphere);
+	}
 
 	data.bsp = bsp;
 	data.breakable_surface_count = breakable_surface_count;
@@ -444,8 +446,6 @@ boolean collision_bsp_test_sphere(struct collision_bsp const *bsp, short breakab
 	result->vertex_count = 0;
 
 	bsp3d_test_sphere_recursive(&data, 0);
-
-	collision_log_end_function(collision_function);
 
 	return result->surface_count > 0 || result->edge_count > 0 || result->surface_count > 0;
 }
@@ -693,10 +693,12 @@ static void add_feature(long *count, long *indices, long index)
 boolean collision_bsp_test_vector(unsigned long flags, struct collision_bsp const *bsp, short breakable_surface_count, byte const *breakable_surface_flags, real_point3d const *point, real_vector3d const *vector, real maximum_t, struct collision_bsp_test_vector_result *result)
 {
 	struct test_vector_data data;
-	short collision_function = bsp == global_collision_bsp ? _collision_function_structure_bsp_vector : _collision_function_object_bsp_vector;
 	boolean collision;
 
-	collision_log_begin_function(collision_function);
+	if (collision_log_usage_enable)
+	{
+		collision_log_usage(global_current_collision_user, _collision_function_bsp_vector);
+	}
 
 	data.flags = flags;
 	data.bsp = bsp;
@@ -720,8 +722,6 @@ boolean collision_bsp_test_vector(unsigned long flags, struct collision_bsp cons
 		0,
 		0.0f,
 		PIN(maximum_t, 0.0f, 1.0f));
-
-	collision_log_end_function(collision_function);
 
 	return collision;
 }

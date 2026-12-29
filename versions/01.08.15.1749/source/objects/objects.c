@@ -80,13 +80,7 @@ struct object_globals
 	long first_garbage_object_index;
 	unsigned long last_active_cluster_bits[16];
 	unsigned long active_cluster_bits[16];
-	long last_garbage_warn_time;
-	short pvs_activation_type;
-	union
-	{
-		long object_index;
-		short cluster_index;
-	} pvs_activation;
+	long pvs_activation_object_index;
 };
 
 /* ---------- prototypes */
@@ -130,7 +124,6 @@ boolean debug_objects_bounding_spheres = TRUE;
 boolean debug_objects_collision_models = TRUE;
 boolean debug_objects_position_velocity = FALSE;
 extern boolean debug_objects_root_node;
-extern boolean debug_objects_names;
 extern boolean debug_objects_physics;
 extern boolean debug_objects_pathfinding_spheres;
 
@@ -170,9 +163,12 @@ short object_get_next_cluster(
 	struct object_cluster_iterator *iterator,
 	long object_index)
 {
-	match_assert(THIS_FILE, 1044, iterator->cluster_partition==&collideable_object_cluster_partition || iterator->cluster_partition==&noncollideable_object_cluster_partition);
+	long parent_object_index = object_get_ultimate_parent(object_index);
+	struct object_definition *definition = object_definition_get(object_get(parent_object_index)->definition_index);
+	struct cluster_partition *cluster_partition = definition->object.collision_model.index == NONE ?
+		&noncollideable_object_cluster_partition : &collideable_object_cluster_partition;
 
-	return cluster_partition_get_next_cluster(iterator->cluster_partition, &iterator->reference_index);
+	return cluster_partition_get_next_cluster(cluster_partition, &iterator->reference_index);
 }
 
 void *object_try_and_get_and_verify_type(
@@ -393,66 +389,16 @@ void objects_information_get(
 	information->used_memory = 1.0f - memory_pool_get_contiguous_free_size(object_memory_pool) * (1.0f / MEG);
 }
 
-void object_pvs_set_object(
-	long object_index)
-{
-	if (object_index == NONE)
-	{
-		object_globals->pvs_activation_type = 0;
-	}
-	else
-	{
-		object_globals->pvs_activation_type = 1;
-		object_globals->pvs_activation.object_index = object_index;
-	}
-}
-
-void object_pvs_set_camera_point(
-	short camera_point_index)
-{
-	if (camera_point_index == NONE)
-	{
-		object_globals->pvs_activation_type = 0;
-	}
-	else
-	{
-		struct scenario_cutscene_camera_point *camera_point = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->cutscene_camera_points, camera_point_index, struct scenario_cutscene_camera_point);
-		struct location location;
-
-		scenario_location_from_point(&location, &camera_point->position);
-
-		if (location.cluster_index == NONE)
-		{
-#ifdef DEBUG
-			error(2, "object_pvs_set_camera_point: camera point %s is outside the map", camera_point->name);
-#endif
-			object_globals->pvs_activation_type = 0;
-		}
-		else
-		{
-			object_globals->pvs_activation_type = 2;
-			object_globals->pvs_activation.cluster_index = location.cluster_index;
-		}
-	}
-}
-
-void object_pvs_clear(
-	void)
-{
-	object_globals->pvs_activation_type = 0;
-}
-
 short objects_get_activating_cluster_index(
 	void)
 {
 	short result = NONE;
 
-	switch (object_globals->pvs_activation_type)
+	if (object_globals->pvs_activation_object_index != NONE)
 	{
-	case 1:
-		if (object_try_and_get(object_globals->pvs_activation.object_index))
+		if (object_try_and_get(object_globals->pvs_activation_object_index))
 		{
-			struct object_datum *parent_object = object_get(object_get_ultimate_parent(object_globals->pvs_activation.object_index));
+			struct object_datum *parent_object = object_get(object_get_ultimate_parent(object_globals->pvs_activation_object_index));
 
 			if (TEST_FLAG(parent_object->object.flags, _object_connected_to_map_bit) && parent_object->object.location.cluster_index != NONE)
 			{
@@ -462,13 +408,8 @@ short objects_get_activating_cluster_index(
 		}
 		else
 		{
-			object_globals->pvs_activation_type = 0;
+			object_globals->pvs_activation_object_index = NONE;
 		}
-		break;
-
-	case 2:
-		result = object_globals->pvs_activation.cluster_index;
-		break;
 	}
 
 	return result;
@@ -1366,12 +1307,10 @@ void objects_initialize_for_new_map(
 
 	csmemset(object_globals->last_active_cluster_bits, 0, sizeof(object_globals->last_active_cluster_bits));
 	csmemset(object_globals->active_cluster_bits, 0, sizeof(object_globals->active_cluster_bits));
-	object_globals->pvs_activation_type = 0;
+	object_globals->pvs_activation_object_index = NONE;
 	object_globals->object_marker_initialized = FALSE;
 	global_object_marker = 0;
 	object_globals->first_garbage_object_index = NONE;
-	object_globals->active_garbage_object_count = 0;
-	object_globals->last_garbage_warn_time = 0;
 }
 
 void objects_dispose_from_old_map(
@@ -1518,8 +1457,8 @@ void object_disconnect_from_map(
 	}
 	else
 	{
-		cluster_partition_disconnect(TEST_FLAG(object_get(object_index)->object.flags, _object_has_collision_model_bit) ?
-				&collideable_object_cluster_partition : &noncollideable_object_cluster_partition,
+		cluster_partition_disconnect(object_definition_get(object_get(object_index)->definition_index)->object.collision_model.index == NONE ?
+				&noncollideable_object_cluster_partition : &collideable_object_cluster_partition,
 			object_index, &object->object.first_cluster_reference_index);
 
 		if (TEST_FLAG(object_header->flags, _object_header_automatically_deactivate_bit))
@@ -1538,10 +1477,11 @@ short object_get_first_cluster(
 {
 	long parent_object_index = object_get_ultimate_parent(object_index);
 
-	iterator->cluster_partition = TEST_FLAG(object_get(parent_object_index)->object.flags, _object_has_collision_model_bit) ?
-		&collideable_object_cluster_partition : &noncollideable_object_cluster_partition;
+	struct object_definition *definition = object_definition_get(object_get(parent_object_index)->definition_index);
+	struct cluster_partition *cluster_partition = definition->object.collision_model.index == NONE ?
+		&noncollideable_object_cluster_partition : &collideable_object_cluster_partition;
 
-	return cluster_partition_get_first_cluster(iterator->cluster_partition, &iterator->reference_index,
+	return cluster_partition_get_first_cluster(cluster_partition, &iterator->reference_index,
 		object_get(parent_object_index)->object.first_cluster_reference_index);
 }
 
@@ -1569,14 +1509,11 @@ boolean object_has_node(
 	short node_index)
 {
 	struct object_definition *definition = object_definition_get(object_get(object_index)->definition_index);
-	boolean result = FALSE;
+	boolean result;
 
 	if (definition->object.model.index == NONE)
 	{
-		if (node_index == 0)
-		{
-			result = TRUE;
-		}
+		result = node_index == 0;
 	}
 	else
 	{
@@ -1879,8 +1816,7 @@ boolean object_visible_to_any_player(
 	boolean result = FALSE;
 
 	if (TEST_FLAG(object_header->flags, _object_header_active_bit) &&
-		TEST_FLAG(object->object.flags, _object_connected_to_map_bit) &&
-		!TEST_FLAG(object->object.flags, _object_outside_of_map_bit))
+		TEST_FLAG(object->object.flags, _object_connected_to_map_bit))
 	{
 		unsigned long *combined_pvs = players_get_combined_pvs();
 		struct object_cluster_iterator cluster_iterator;
@@ -1938,7 +1874,7 @@ boolean object_visible_to_any_player(
 void object_pvs_activate(
 	long object_index)
 {
-	object_pvs_set_object(object_index);
+	object_globals->pvs_activation_object_index = object_index;
 }
 
 static boolean object_select_random_region_permutations_by_variant(
@@ -2035,13 +1971,6 @@ static void object_delete_initial_recursive(
 	struct object_header_datum *object_header = object_header_get(object_index);
 	struct object_datum *object = object_get(object_index);
 
-#ifdef DEBUG
-	if (game_engine_running() && object->object.type == _object_type_weapon)
-	{
-		match_assert(THIS_FILE, 824, !(weapon_is_flag(object_index)));
-	}
-#endif
-
 	if (object->object.first_child_object_index != NONE)
 	{
 		object_delete_initial_recursive(object->object.first_child_object_index, TRUE);
@@ -2107,8 +2036,8 @@ void object_reconnect_to_map(
 
 		SET_FLAG(object_header->flags, _object_header_child_bit, FALSE);
 
-		cluster_partition_reconnect(TEST_FLAG(object_get(object_index)->object.flags, _object_has_collision_model_bit) ?
-				&collideable_object_cluster_partition : &noncollideable_object_cluster_partition,
+		cluster_partition_reconnect(object_definition_get(object_get(object_index)->definition_index)->object.collision_model.index == NONE ?
+				&noncollideable_object_cluster_partition : &collideable_object_cluster_partition,
 			object_index, &object->object.first_cluster_reference_index, &object->object.bounding_sphere_center,
 			object->object.bounding_sphere_radius, &object->object.location);
 
@@ -2117,10 +2046,6 @@ void object_reconnect_to_map(
 			if (object_header->cluster_index != NONE && BIT_VECTOR_TEST_FLAG(players_get_combined_pvs(), object_header->cluster_index))
 			{
 				object_activate(object_index);
-			}
-			else if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit))
-			{
-				object_delete_initial_recursive(object_index, FALSE);
 			}
 		}
 	}
@@ -2192,10 +2117,7 @@ void object_align_marker_to_matrix(
 
 	object->object.position = matrix.position;
 	object->object.forward = matrix.forward;
-	cross_product3d(&matrix.forward, &matrix.up, &matrix.left);
-	cross_product3d(&matrix.left, &matrix.forward, &object->object.up);
-	normalize3d(&object->object.forward);
-	normalize3d(&object->object.up);
+	object->object.up = matrix.up;
 }
 
 void object_detach(
@@ -2886,15 +2808,6 @@ void object_render_debug(
 		render_debug_matrix(TRUE, object_get_node_matrix(object_index, 0), 0.3f);
 	}
 
-	if (debug_objects_names && object->object.name_index != NONE)
-	{
-		struct scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->object_names, object->object.name_index, struct scenario_object_name);
-		real_point3d origin;
-
-		object_get_origin(object_index, &origin);
-		render_debug_string_at_point(FALSE, &origin, name->name, global_real_argb_purple);
-	}
-
 	if (debug_objects_position_velocity)
 	{
 		char const *name = strrchr(definition->object.model.name, '\\');
@@ -3161,7 +3074,6 @@ long object_new(
 			struct object_header_datum *object_header = object_header_get(object_index);
 			struct object_datum *object = object_get(object_index);
 			boolean success = TRUE;
-			boolean deleted_when_deactivated;
 			short node_count;
 
 			SET_FLAG(object_header->flags, _object_header_being_created_bit, TRUE);
@@ -3203,15 +3115,12 @@ long object_new(
 				SET_FLAG(object->object.flags, _object_shadowless_bit, TRUE);
 			}
 
-			SET_FLAG(object->object.flags, _object_has_collision_model_bit, definition->object.collision_model.index != NONE);
-
 			object_set_visibility(object_index, definition->object.model.index != NONE);
 
 			object->object.owner_team_index = data->owner_team_index;
 			object->object.owner_player_index = data->owner_player_index;
 			object->object.owner_object_index = data->owner_object_index;
 			object->object.variant_number = data->variant_number;
-			object->object.forced_shader_permutation_index = definition->object.forced_shader_permutation_index;
 
 			node_count = definition->object.model.index == NONE ? 1 :
 				(short)((struct model *)tag_get(MODEL_DEFINITION_TAG, definition->object.model.index))->nodes.count;
@@ -3233,13 +3142,6 @@ long object_new(
 
 			if (success && object_type_new(object_index))
 			{
-				deleted_when_deactivated = TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit);
-
-				if (deleted_when_deactivated && TEST_FLAG(data->flags, _new_object_never_automatically_delete_bit))
-				{
-					SET_FLAG(object->object.flags, _object_deleted_when_deactivated_bit, FALSE);
-				}
-
 				object_choose_random_change_colors(object_index, data->change_colors);
 				object_choose_random_region_permutations(object_index);
 				object_initialize_vitality(object_index, NULL, NULL);
@@ -3251,11 +3153,9 @@ long object_new(
 				object_compute_change_colors(object_index);
 				object_create_attachments(object_index);
 
-				SET_FLAG(object->object.flags, _object_deleted_when_deactivated_bit, deleted_when_deactivated);
-
-				if (!TEST_FLAG(object_header->flags, _object_header_active_bit) &&
-					TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit) &&
-					(!TEST_FLAG(data->flags, _new_object_never_automatically_delete_bit) || object->object.location.cluster_index != NONE))
+				if (TEST_FLAG(object->object.flags, _object_deleted_when_deactivated_bit) &&
+					!TEST_FLAG(object_header->flags, _object_header_active_bit) &&
+					(object->object.location.cluster_index != NONE || !TEST_FLAG(data->flags, _new_object_never_automatically_delete_bit)))
 				{
 					object_delete(object_index);
 				}
@@ -3275,7 +3175,7 @@ long object_new(
 
 		if (object_index == NONE)
 		{
-			console_printf(FALSE, "OUT OF OBJECTS: cannot create %s", tag_name_strip_path(tag_get_name(definition_index)));
+			error(2, "WARNING: object creation failed for %s", tag_name_strip_path(tag_get_name(definition_index)));
 		}
 	}
 
@@ -3337,57 +3237,36 @@ void object_attach_to_node(
 	long child_object_index,
 	short parent_node_index)
 {
-	boolean result = TRUE;
-	long ancestor_object_index = parent_object_index;
+	struct object_datum *child_object = object_get(child_object_index);
+	struct object_datum *parent_object = object_get(parent_object_index);
+	boolean connected_to_map = TEST_FLAG(child_object->object.flags, _object_connected_to_map_bit);
+	real_matrix4x3 matrix;
+	struct object_header_datum *object_header;
 
-	while (ancestor_object_index != NONE)
+	match_assert(THIS_FILE, 1122, object_has_node(parent_object_index, parent_node_index));
+
+	if (connected_to_map)
 	{
-		struct object_datum *ancestor_object = object_get(ancestor_object_index);
-
-		if (ancestor_object_index == child_object_index)
-		{
-			result = FALSE;
-			break;
-		}
-
-		ancestor_object_index = ancestor_object->object.parent_object_index;
+		object_disconnect_from_map(child_object_index);
 	}
 
-	match_vassert(THIS_FILE, 1220, result, "cannot attach an object to one of its children");
+	matrix4x3_inverse(object_get_node_matrix(parent_object_index, parent_node_index), &matrix);
+	matrix4x3_transform_point(&matrix, &child_object->object.position, &child_object->object.position);
+	matrix4x3_transform_normal(&matrix, &child_object->object.forward, &child_object->object.forward);
+	matrix4x3_transform_normal(&matrix, &child_object->object.up, &child_object->object.up);
 
-	if (result)
+	child_object->object.parent_object_index = parent_object_index;
+	child_object->object.parent_node_index = (char)parent_node_index;
+
+	if (connected_to_map)
 	{
-		struct object_datum *child_object = object_get(child_object_index);
-		struct object_datum *parent_object = object_get(parent_object_index);
-		boolean connected_to_map = TEST_FLAG(child_object->object.flags, _object_connected_to_map_bit);
-		real_matrix4x3 matrix;
-		struct object_header_datum *object_header;
-
-		match_assert(THIS_FILE, 1122, object_has_node(parent_object_index, parent_node_index));
-
-		if (connected_to_map)
-		{
-			object_disconnect_from_map(child_object_index);
-		}
-
-		matrix4x3_inverse(object_get_node_matrix(parent_object_index, parent_node_index), &matrix);
-		matrix4x3_transform_point(&matrix, &child_object->object.position, &child_object->object.position);
-		matrix4x3_transform_normal(&matrix, &child_object->object.forward, &child_object->object.forward);
-		matrix4x3_transform_normal(&matrix, &child_object->object.up, &child_object->object.up);
-
-		child_object->object.parent_object_index = parent_object_index;
-		child_object->object.parent_node_index = (char)parent_node_index;
-
-		if (connected_to_map)
-		{
-			object_reconnect_to_map(child_object_index, NULL);
-		}
-
-		object_deactivate(child_object_index);
-		object_header = object_header_get(child_object_index);
-		SET_FLAG(object_header->flags, _object_header_do_not_update_bit, TRUE);
-		object_compute_node_matrices(child_object_index);
+		object_reconnect_to_map(child_object_index, NULL);
 	}
+
+	object_deactivate(child_object_index);
+	object_header = object_header_get(child_object_index);
+	SET_FLAG(object_header->flags, _object_header_do_not_update_bit, TRUE);
+	object_compute_node_matrices(child_object_index);
 }
 
 boolean object_force_inside_bsp(
@@ -3395,21 +3274,26 @@ boolean object_force_inside_bsp(
 	real_point3d const *known_good_point)
 {
 	struct object_datum *object = object_get(object_index);
-	boolean result = FALSE;
 	struct collision_result collision;
 	real_vector3d vector;
 
 	vector_from_points3d(known_good_point, &object->object.position, &vector);
 
-	if (collision_test_vector(0x1000e9, known_good_point, &vector, NONE, &collision) ||
-		(object->object.location.cluster_index == NONE && collision.location.cluster_index != NONE))
+	if (collision_test_vector(0x80079, known_good_point, &vector, NONE, &collision) ||
+		object->object.location.cluster_index == NONE)
 	{
-		object_translate(object_index, &collision.point, &collision.location);
-		object_compute_node_matrices(object_index);
-		result = TRUE;
+		if (collision.location.cluster_index != NONE)
+		{
+			object_translate(object_index, &collision.point, &collision.location);
+			object_compute_node_matrices(object_index);
+		}
+		else
+		{
+			return FALSE;
+		}
 	}
 
-	return result;
+	return TRUE;
 }
 
 static boolean object_update(
@@ -3598,168 +3482,127 @@ void object_delete_immediately(
 void objects_garbage_collection(
 	void)
 {
-	short urgency = NONE;
+	if (object_globals->first_garbage_object_index != NONE)
+	{
+		short urgency = NONE;
 
-	if (object_globals->force_garbage_collection)
-	{
-		urgency = 0;
-	}
-	else
-	{
-		if (memory_pool_get_contiguous_free_size(object_memory_pool) <= 0xCCCC)
+		if (object_globals->force_garbage_collection)
 		{
-			memory_pool_compact(object_memory_pool);
-
-			if (memory_pool_get_contiguous_free_size(object_memory_pool) <= 0x19999)
+			urgency = 0;
+		}
+		else
+		{
+			if (memory_pool_get_contiguous_free_size(object_memory_pool) < 0xCCCC)
 			{
-				urgency = 2;
+				memory_pool_compact(object_memory_pool);
+
+				if (memory_pool_get_contiguous_free_size(object_memory_pool) < 0x19999)
+				{
+					urgency = 2;
+				}
+			}
+			else if (object_header_data->count > 1946)
+			{
+				urgency = 1;
 			}
 		}
-		else if (MAXIMUM_OBJECTS_PER_MAP - object_header_data->actual_count <= 102)
-		{
-			urgency = 2;
-		}
-		else if (object_globals->active_garbage_object_count >= 50)
-		{
-			urgency = 1;
-		}
-	}
 
-	if (urgency != NONE)
-	{
-		long garbage_object_indices[MAXIMUM_OBJECTS_PER_MAP];
-		short garbage_object_count = 0;
-		boolean finished = FALSE;
-		long object_index;
+		if (urgency != NONE)
+		{
+			long garbage_object_indices[MAXIMUM_OBJECTS_PER_MAP];
+			short garbage_object_count = 0;
+			boolean finished = FALSE;
+			long object_index;
 
 #ifdef DEBUG
-		if (debug_object_garbage_collection)
-		{
-			console_printf(FALSE, "#%d objects using 0x%x bytes (0x%x contiguous free)",
-				object_header_data->actual_count, MEG - memory_pool_get_free_size(object_memory_pool), memory_pool_get_contiguous_free_size(object_memory_pool));
-		}
+			if (debug_object_garbage_collection)
+			{
+				console_printf(FALSE, "#%d objects using 0x%x bytes (0x%x contiguous free)",
+					object_header_data->actual_count, MEG - memory_pool_get_free_size(object_memory_pool), memory_pool_get_contiguous_free_size(object_memory_pool));
+			}
 #endif
 
-		for (object_index = object_globals->first_garbage_object_index; object_index != NONE; )
-		{
-			struct object_datum *object = object_get(object_index);
-
-			match_assert(THIS_FILE, 4004, garbage_object_count<MAXIMUM_OBJECTS_PER_MAP);
-			garbage_object_indices[garbage_object_count++] = object_index;
-			object_index = object->object.next_garbage_object_index;
-		}
-
-		for (;;)
-		{
-			boolean visible_only;
-			struct object_header_datum *object_header;
-
-			switch (urgency)
-			{
-			case 0:
-				finished = FALSE;
-				break;
-
-			case 1:
-				finished = object_globals->active_garbage_object_count <= 30;
-				break;
-
-			case 2:
-				finished = memory_pool_get_free_size(object_memory_pool) >= 0x19999 &&
-					MAXIMUM_OBJECTS_PER_MAP - object_header_data->count >= 204;
-				break;
-
-			default:
-				match_halt(THIS_FILE, 4031);
-				break;
-			}
-
-			if (finished || !garbage_object_count)
-			{
-				break;
-			}
-
-			object_index = garbage_object_indices[--garbage_object_count];
-			object_header = object_header_get(object_index);
-			visible_only = TRUE;
-
-			if (urgency == 1)
-			{
-				visible_only = TEST_FLAG(object_header->flags, _object_header_active_bit);
-			}
-
-			if (!object_visible_to_any_player(object_index) && visible_only)
+			for (object_index = object_globals->first_garbage_object_index; object_index != NONE; )
 			{
 				struct object_datum *object = object_get(object_index);
 
-#ifdef DEBUG
-				if (TEST_FLAG(_object_mask_unit, object->object.type) && !TEST_FLAG(object->object.damage_flags, _object_dead_bit))
-				{
-					error(2, "WARNING: garbage collecting a living unit (%s)",
-						ai_debug_describe_actor(NONE, object_index, TRUE, temporary, 256));
-				}
-#endif
-
-				if (TEST_FLAG(object_header->flags, _object_header_active_bit))
-				{
-					object_globals->active_garbage_object_count--;
-				}
-
-				object_set_garbage(object_index, FALSE);
-				object_delete_immediately(object_index);
+				match_assert(THIS_FILE, 4004, garbage_object_count<MAXIMUM_OBJECTS_PER_MAP);
+				garbage_object_indices[garbage_object_count++] = object_index;
+				object_index = object->object.next_garbage_object_index;
 			}
-		}
 
-		memory_pool_compact(object_memory_pool);
-
-#ifdef DEBUG
-		if (debug_object_garbage_collection)
-		{
-			console_printf(FALSE, "compacted to #%d with 0x%x contiguous bytes free",
-				object_header_data->actual_count, memory_pool_get_contiguous_free_size(object_memory_pool));
-		}
-#endif
-
-		if (!finished)
-		{
-			long time = game_time_get();
-
-			if (object_globals->last_garbage_warn_time == NONE || object_globals->last_garbage_warn_time + 150 < time)
+			for (;;)
 			{
+				boolean visible_only;
+				struct object_header_datum *object_header;
+
 				switch (urgency)
 				{
+				case 0:
+					finished = FALSE;
+					break;
+
 				case 1:
+					finished = object_globals->active_garbage_object_count <= 30;
 					break;
 
 				case 2:
+					finished = memory_pool_get_free_size(object_memory_pool) >= 0x19999 &&
+						MAXIMUM_OBJECTS_PER_MAP - object_header_data->count >= 204;
+					break;
+
+				default:
+					match_halt(THIS_FILE, 4031);
+					break;
+				}
+
+				if (!garbage_object_count)
 				{
-				long contiguous_free_size = memory_pool_get_contiguous_free_size(object_memory_pool);
-				short free_slots = MAXIMUM_OBJECTS_PER_MAP - object_header_data->count;
-				boolean warn = (short)contiguous_free_size <= 0xCCCC || free_slots <= 102;
-				boolean critical = (short)contiguous_free_size <= 0x6666 || free_slots <= 51;
-				char status[512];
+					break;
+				}
 
-				sprintf(status, "%4.2f%% free, %d slots", (real)(contiguous_free_size * 100.0f) * (1.0f / MEG), free_slots);
+				object_index = garbage_object_indices[--garbage_object_count];
+				object_header = object_header_get(object_index);
+				visible_only = TRUE;
 
-				if (warn)
+				if (urgency == 1)
 				{
-					if (critical)
-					{
-						console_printf(FALSE, "garbage collection critical (%s)", status);
-					}
-					else
-					{
-						error(2, "garbage collection warning (%s)", status);
-					}
+					visible_only = TEST_FLAG(object_header->flags, _object_header_active_bit);
 				}
 
-				break;
-				}
-				}
+				if (!object_visible_to_any_player(object_index) && visible_only)
+				{
+					struct object_datum *object = object_get(object_index);
 
-				object_globals->last_garbage_warn_time = time;
+#ifdef DEBUG
+					if (TEST_FLAG(_object_mask_unit, object->object.type) && !TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+					{
+						error(2, "WARNING: garbage collecting a living unit (%s)",
+							ai_debug_describe_actor(NONE, object_index, TRUE, temporary, 256));
+					}
+#endif
+
+					if (TEST_FLAG(object_header->flags, _object_header_active_bit))
+					{
+						object_globals->active_garbage_object_count--;
+					}
+
+					object_set_garbage(object_index, FALSE);
+					object_delete_immediately(object_index);
+				}
 			}
+
+			memory_pool_compact(object_memory_pool);
+
+#ifdef DEBUG
+			if (debug_object_garbage_collection)
+			{
+				console_printf(FALSE, "compacted to #%d with 0x%x contiguous bytes free",
+					object_header_data->actual_count, memory_pool_get_contiguous_free_size(object_memory_pool));
+			}
+#endif
 		}
+
 	}
 
 	object_globals->force_garbage_collection = FALSE;
@@ -3837,7 +3680,6 @@ void objects_update(
 				long object_index = BUILD_DATUM_INDEX(object_header->identifier, absolute_index);
 
 				match_assert(THIS_FILE, 391, object_get(object_index)->object.parent_object_index==NONE);
-				match_assert(THIS_FILE, 416, object_get(object_index)->object.next_object_index==NONE);
 
 				if (!double_speed ||
 					(TEST_FLAG(_object_mask_unit, object_header->type) && unit_get(object_index)->unit.player_index != NONE))

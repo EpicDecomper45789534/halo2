@@ -64,8 +64,6 @@ enum
 	_first_person_weapon_state_ready,
 	_first_person_weapon_state_throw_grenade,
 	_first_person_weapon_state_throw_overheated,
-	_first_person_weapon_state_o_h_exit,
-	_first_person_weapon_state_o_h_s_enter,
 	NUMBER_OF_FIRST_PERSON_WEAPON_STATES
 };
 
@@ -97,8 +95,6 @@ enum
 	_first_person_animation_enter,
 	_first_person_animation_exit_empty,
 	_first_person_animation_exit_full,
-	_first_person_animation_o_h_exit,
-	_first_person_animation_o_h_s_enter,
 	NUMBER_OF_FIRST_PERSON_ANIMATIONS
 };
 
@@ -189,15 +185,10 @@ struct first_person_weapon
 	boolean shotgun_empty;
 	short shotgun_shells_to_reload;
 	short shotgun_reload_type;
-	long current_sound_index;
-	short current_sound_state;
 };
 
 /* ---------- prototypes */
 
-static long first_person_weapon_state_from_weapon_message(short message_type);
-static long first_person_animation_type_from_weapon_state(short state);
-static void weapon_play_first_person_weapon_sound(long weapon_index, short message_type);
 static struct first_person_weapon *first_person_weapon_get(short local_player_index);
 static void first_person_weapon_set_visibility(short local_player_index, boolean visible);
 static void model_remap_node_matrices_to_match_animation_graph(long model_index, real_matrix4x3 *model_node_matrices, long animation_graph_index, real_matrix4x3 const *animation_graph_node_matrices, short const *node_remapping_table);
@@ -207,7 +198,7 @@ static short first_person_weapon_index_from_unit_index(long unit_index);
 static void first_person_weapon_predict(short local_player_index);
 static void first_person_weapon_start_interpolation(short local_player_index, short frame_count);
 static void first_person_weapon_build_node_matrices(short local_player_index);
-static void first_person_weapon_set_state(short local_player_index, short state, boolean reset_sounds);
+static void first_person_weapon_set_state(short local_player_index, short state);
 static void first_person_weapon_switch_weapons(short local_player_index);
 static void first_person_weapon_new_unit(short local_player_index, long unit_index);
 static void first_person_weapon_message(short local_player_index, short message_type);
@@ -243,8 +234,6 @@ void first_person_weapons_initialize_for_new_map(void)
 	{
 		csmemset(&first_person_weapons[local_player_index], 0, sizeof(struct first_person_weapon));
 		first_person_weapons[local_player_index].unit_index = NONE;
-		first_person_weapons[local_player_index].current_sound_index = NONE;
-		first_person_weapons[local_player_index].current_sound_state = NONE;
 	}
 }
 
@@ -303,7 +292,7 @@ void first_person_weapon_draw(void)
 							first_person_weapon->weapon_node_remapping_table);
 						render_model(definition->weapon.interface_definition.first_person_model.index, 0, node_matrices, 0,
 							weapon->object.outgoing_change_colors, weapon->object.outgoing_function_values, lighting, &render.camera.position, 0,
-							&effect, first_person_weapon->weapon_index, 0, FLAG(3));
+							&effect, first_person_weapon->weapon_index, FLAG(3));
 					}
 
 					if (first_person_weapon->hands_node_remapping_table_valid && first_person_interface->hands.index != NONE)
@@ -315,7 +304,7 @@ void first_person_weapon_draw(void)
 							first_person_weapon->hands_node_remapping_table);
 						render_model(first_person_interface->hands.index, 0, node_matrices, 0,
 							unit->object.outgoing_change_colors, unit->object.outgoing_function_values, lighting, &render.camera.position, 0,
-							&effect, first_person_weapon->weapon_index, 0, FLAG(3));
+							&effect, first_person_weapon->weapon_index, FLAG(3));
 					}
 				}
 			}
@@ -471,31 +460,12 @@ short first_person_weapon_get_marker_by_name_render(long weapon_index, char cons
 
 void first_person_weapon_message_from_unit(long unit_index, short message_type)
 {
-	short local_player_index = first_person_weapon_index_from_unit_index(unit_index);
-
-	first_person_weapon_message(local_player_index, message_type);
-
-	if (local_player_index == NONE)
-	{
-		struct unit_datum *unit = unit_get(unit_index);
-
-		if (unit->unit.current_weapon_index != NONE)
-		{
-			weapon_play_first_person_weapon_sound(unit->unit.current_weapon_index, message_type);
-		}
-	}
+	first_person_weapon_message(first_person_weapon_index_from_unit_index(unit_index), message_type);
 }
 
 void first_person_weapon_message_from_weapon(long weapon_index, short message_type)
 {
-	short local_player_index = first_person_weapon_index_from_weapon_index(weapon_index);
-
-	first_person_weapon_message(local_player_index, message_type);
-
-	if (local_player_index == NONE)
-	{
-		weapon_play_first_person_weapon_sound(weapon_index, message_type);
-	}
+	first_person_weapon_message(first_person_weapon_index_from_weapon_index(weapon_index), message_type);
 }
 
 void first_person_weapons_update(void)
@@ -553,142 +523,6 @@ static __forceinline short animation_graph_find_node(struct animation_graph *ani
 	}
 
 	return NONE;
-}
-
-static long first_person_weapon_state_from_weapon_message(short message_type)
-{
-	switch (message_type)
-	{
-	case _first_person_weapon_message_primary_fire:
-		return _first_person_weapon_state_fire_1;
-	case _first_person_weapon_message_secondary_fire:
-		return _first_person_weapon_state_fire_2;
-	case _first_person_weapon_message_primary_misfire:
-		return _first_person_weapon_state_misfire_1;
-	case _first_person_weapon_message_secondary_misfire:
-		return _first_person_weapon_state_misfire_2;
-	case _first_person_weapon_message_melee:
-		return _first_person_weapon_state_melee;
-	case _first_person_weapon_message_light_on:
-		return _first_person_weapon_state_light_on;
-	case _first_person_weapon_message_light_off:
-		return _first_person_weapon_state_light_off;
-	case _first_person_weapon_message_reload_while_empty:
-		return _first_person_weapon_state_reload_empty;
-	case _first_person_weapon_message_reload_while_full:
-		return _first_person_weapon_state_reload_full;
-	case _first_person_weapon_message_put_away:
-		return _first_person_weapon_state_put_away;
-	case _first_person_weapon_message_ready:
-		return _first_person_weapon_state_ready;
-	case _first_person_weapon_message_charged:
-		return _first_person_weapon_state_overcharged;
-	case _first_person_weapon_message_overheating:
-		return _first_person_weapon_state_overheating;
-	case _first_person_weapon_message_throw_grenade:
-		return _first_person_weapon_state_throw_grenade;
-	case _first_person_weapon_message_overheating_super_recoil:
-		return _first_person_weapon_state_o_h_s_enter;
-	default:
-		return NONE;
-	}
-}
-
-static long first_person_animation_type_from_weapon_state(short state)
-{
-	switch (state)
-	{
-	case _first_person_weapon_state_idle:
-		return _first_person_animation_idle;
-	case _first_person_weapon_state_overheated:
-		return _first_person_animation_overheated;
-	case _first_person_weapon_state_overcharged:
-		return _first_person_animation_overcharged;
-	case _first_person_weapon_state_posing:
-		return _first_person_animation_posing;
-	case _first_person_weapon_state_fire_1:
-		return _first_person_animation_fire_1;
-	case _first_person_weapon_state_fire_2:
-		return _first_person_animation_fire_2;
-	case _first_person_weapon_state_misfire_1:
-		return _first_person_animation_misfire_1;
-	case _first_person_weapon_state_misfire_2:
-		return _first_person_animation_misfire_2;
-	case _first_person_weapon_state_melee:
-		return _first_person_animation_melee;
-	case _first_person_weapon_state_light_on:
-		return _first_person_animation_light_off;
-	case _first_person_weapon_state_light_off:
-		return _first_person_animation_light_on;
-	case _first_person_weapon_state_reload_empty:
-		return _first_person_animation_reload_empty;
-	case _first_person_weapon_state_reload_full:
-		return _first_person_animation_reload_full;
-	case _first_person_weapon_state_put_away:
-		return _first_person_animation_put_away;
-	case _first_person_weapon_state_ready:
-		return _first_person_animation_ready;
-	case _first_person_weapon_state_throw_grenade:
-		return _first_person_animation_throw_grenade;
-	case _first_person_weapon_state_throw_overheated:
-		return _first_person_animation_throw_overheated;
-	case _first_person_weapon_state_overheating:
-		return _first_person_animation_overheating;
-	case _first_person_weapon_state_overheating_again:
-		return _first_person_animation_overheating_again;
-	case _first_person_weapon_state_enter:
-		return _first_person_animation_enter;
-	case _first_person_weapon_state_exit_empty:
-		return _first_person_animation_exit_empty;
-	case _first_person_weapon_state_exit_full:
-		return _first_person_animation_exit_full;
-	case _first_person_weapon_state_o_h_exit:
-		return _first_person_animation_o_h_exit;
-	case _first_person_weapon_state_o_h_s_enter:
-		return _first_person_animation_o_h_s_enter;
-	default:
-		return NONE;
-	}
-}
-
-static void weapon_play_first_person_weapon_sound(long weapon_index, short message_type)
-{
-	if (weapon_index != NONE && message_type != NONE && weapon_try_and_get(weapon_index))
-	{
-		struct weapon_datum *weapon = weapon_get(weapon_index);
-		struct weapon_definition *definition = weapon_definition_get(weapon->definition_index);
-
-		if (definition->weapon.interface_definition.first_person_animations.index != NONE)
-		{
-			short state = first_person_weapon_state_from_weapon_message(message_type);
-
-			if (state != NONE)
-			{
-				short animation_type = first_person_animation_type_from_weapon_state(state);
-
-				if (animation_type != NONE)
-				{
-					struct animation_graph *animation_graph = (struct animation_graph *)tag_get(ANIMATION_GRAPH_DEFINITION_TAG, definition->weapon.interface_definition.first_person_animations.index);
-					short animation_index = first_person_animation_get_index(first_person_animations_get(animation_graph), animation_type);
-
-					if (animation_index != NONE)
-					{
-						struct animation *animation = TAG_BLOCK_GET_ELEMENT(&animation_graph->animations, animation_index, struct animation);
-
-						if (animation->sound_index != NONE)
-						{
-							long sound_definition_index = TAG_BLOCK_GET_ELEMENT(&animation_graph->sound_references, animation->sound_index, struct animation_graph_sound_reference)->sound.index;
-
-							if (sound_definition_index != NONE)
-							{
-								object_impulse_sound_new(weapon_index, sound_definition_index, NONE, global_origin3d, global_forward3d, 1.0f);
-							}
-						}
-					}
-				}
-			}
-		}
-	}
 }
 
 static struct first_person_weapon *first_person_weapon_get(short local_player_index)
@@ -853,12 +687,6 @@ static void first_person_weapon_build_node_matrices(short local_player_index)
 	first_person_weapon->render_forward = render.camera.forward;
 	first_person_weapon->rendered = TRUE;
 
-	if (first_person_weapon->weapon_index != NONE && !weapon_try_and_get(first_person_weapon->weapon_index))
-	{
-		error(_error_log, "local player %d, weapon (0x%x), deleted unexpectedly", local_player_index, first_person_weapon->weapon_index);
-		first_person_weapon->weapon_index = NONE;
-	}
-
 	if (first_person_weapon->weapon_index != NONE)
 	{
 		struct weapon_datum *weapon = weapon_get(first_person_weapon->weapon_index);
@@ -892,24 +720,7 @@ static void first_person_weapon_build_node_matrices(short local_player_index)
 			{
 				struct animation *animation = TAG_BLOCK_GET_ELEMENT(&animation_graph->animations, animation_index, struct animation);
 
-				if (definition->weapon.weapon_type == _weapon_type_needler &&
-					(first_person_weapons->state == _first_person_weapon_state_reload_empty || first_person_weapons->state == _first_person_weapon_state_reload_full))
-				{
-					short rounds_loaded = weapon->weapon.magazines[0].rounds_loaded;
-					short ticks = weapon->weapon.magazines[0].original_time - weapon->weapon.magazines[0].state_timer;
-
-					if (ticks >= FIRST_PERSON_WEAPON_RELOAD_SETTLE_TICKS)
-					{
-						struct weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&definition->weapon.magazines, 0, struct weapon_magazine_definition);
-						real fraction = MIN((ticks - FIRST_PERSON_WEAPON_RELOAD_SETTLE_TICKS) * 0.2f, 1.0f);
-						short new_rounds_loaded = MIN(weapon->weapon.magazines[0].rounds_total, magazine_definition->rounds_loaded_maximum);
-
-						rounds_loaded += (short)((new_rounds_loaded - rounds_loaded) * fraction);
-					}
-
-					overlay_animation_apply(animation, rounds_loaded, first_person_weapon->node_orientations);
-				}
-				else if (weapon->weapon.magazines[0].rounds_loaded < animation->frame_count)
+				if (weapon->weapon.magazines[0].rounds_loaded < animation->frame_count)
 				{
 					overlay_animation_apply(animation, (word)weapon->weapon.magazines[0].rounds_loaded, first_person_weapon->node_orientations);
 				}
@@ -1004,7 +815,7 @@ static void first_person_weapon_build_node_matrices(short local_player_index)
 	}
 }
 
-static void first_person_weapon_set_state(short local_player_index, short state, boolean reset_sounds)
+static void first_person_weapon_set_state(short local_player_index, short state)
 {
 	struct first_person_weapon *first_person_weapon = first_person_weapon_get(local_player_index);
 
@@ -1052,7 +863,6 @@ static void first_person_weapon_set_state(short local_player_index, short state,
 			first_person_weapon->state != _first_person_weapon_state_fire_1 &&
 			first_person_weapon->state != _first_person_weapon_state_overcharged &&
 			first_person_weapon->state != _first_person_weapon_state_enter &&
-			first_person_weapon->state != _first_person_weapon_state_o_h_exit &&
 			first_person_weapon->state != _first_person_weapon_state_exit_empty &&
 			first_person_weapon->state != _first_person_weapon_state_exit_full &&
 			first_person_weapon->state != _first_person_weapon_state_reload_empty &&
@@ -1063,43 +873,100 @@ static void first_person_weapon_set_state(short local_player_index, short state,
 		break;
 	}
 
-	if (state != NONE && first_person_weapon->weapon_index != NONE)
+	if (state != NONE)
 	{
-		struct weapon_datum *weapon = weapon_get(first_person_weapon->weapon_index);
-		struct weapon_definition *definition = weapon_definition_get(weapon->definition_index);
 		short animation_type;
 		short interpolation_frames;
 
-		if (definition->weapon.weapon_type == _weapon_type_plasma_pistol && state == _first_person_weapon_state_overheated && !TEST_FLAG(weapon->weapon.flags, _weapon_overheated_bit))
+		switch (state)
 		{
-			state = _first_person_weapon_state_idle;
+		case _first_person_weapon_state_idle:
+			animation_type = _first_person_animation_idle;
+			break;
+		case _first_person_weapon_state_overheated:
+			animation_type = _first_person_animation_overheated;
+			break;
+		case _first_person_weapon_state_overcharged:
+			animation_type = _first_person_animation_overcharged;
+			break;
+		case _first_person_weapon_state_posing:
+			animation_type = _first_person_animation_posing;
+			break;
+		case _first_person_weapon_state_fire_1:
+			animation_type = _first_person_animation_fire_1;
+			break;
+		case _first_person_weapon_state_fire_2:
+			animation_type = _first_person_animation_fire_2;
+			break;
+		case _first_person_weapon_state_misfire_1:
+			animation_type = _first_person_animation_misfire_1;
+			break;
+		case _first_person_weapon_state_misfire_2:
+			animation_type = _first_person_animation_misfire_2;
+			break;
+		case _first_person_weapon_state_melee:
+			animation_type = _first_person_animation_melee;
+			break;
+		case _first_person_weapon_state_light_on:
+			animation_type = _first_person_animation_light_off;
+			break;
+		case _first_person_weapon_state_light_off:
+			animation_type = _first_person_animation_light_on;
+			break;
+		case _first_person_weapon_state_reload_empty:
+			animation_type = _first_person_animation_reload_empty;
+			break;
+		case _first_person_weapon_state_reload_full:
+			animation_type = _first_person_animation_reload_full;
+			break;
+		case _first_person_weapon_state_put_away:
+			animation_type = _first_person_animation_put_away;
+			break;
+		case _first_person_weapon_state_ready:
+			animation_type = _first_person_animation_ready;
+			break;
+		case _first_person_weapon_state_throw_grenade:
+			animation_type = _first_person_animation_throw_grenade;
+			break;
+		case _first_person_weapon_state_throw_overheated:
+			animation_type = _first_person_animation_throw_overheated;
+			break;
+		case _first_person_weapon_state_overheating:
+			animation_type = _first_person_animation_overheating;
+			break;
+		case _first_person_weapon_state_overheating_again:
+			animation_type = _first_person_animation_overheating_again;
+			break;
+		case _first_person_weapon_state_enter:
+			animation_type = _first_person_animation_enter;
+			break;
+		case _first_person_weapon_state_exit_empty:
+			animation_type = _first_person_animation_exit_empty;
+			break;
+		case _first_person_weapon_state_exit_full:
+			animation_type = _first_person_animation_exit_full;
+			break;
+		default:
+			match_halt(THIS_FILE, 693);
+			break;
 		}
 
-		animation_type = first_person_animation_type_from_weapon_state(state);
-
-		if (definition->weapon.weapon_type == _weapon_type_shotgun && first_person_weapon->state == _first_person_weapon_state_exit_empty)
+		switch (state)
 		{
+		case _first_person_weapon_state_melee:
+		case _first_person_weapon_state_ready:
+		case _first_person_weapon_state_overheated:
 			interpolation_frames = 0;
-		}
-		else
-		{
-			switch (state)
-			{
-			case _first_person_weapon_state_melee:
-			case _first_person_weapon_state_ready:
-			case _first_person_weapon_state_overheated:
-				interpolation_frames = 0;
-				break;
-			case _first_person_weapon_state_fire_1:
-			case _first_person_weapon_state_fire_2:
-			case _first_person_weapon_state_misfire_1:
-			case _first_person_weapon_state_misfire_2:
-				interpolation_frames = FIRST_PERSON_WEAPON_FIRING_INTERPOLATION_FRAMES;
-				break;
-			default:
-				interpolation_frames = FIRST_PERSON_WEAPON_INTERPOLATION_FRAMES;
-				break;
-			}
+			break;
+		case _first_person_weapon_state_fire_1:
+		case _first_person_weapon_state_fire_2:
+		case _first_person_weapon_state_misfire_1:
+		case _first_person_weapon_state_misfire_2:
+			interpolation_frames = FIRST_PERSON_WEAPON_FIRING_INTERPOLATION_FRAMES;
+			break;
+		default:
+			interpolation_frames = FIRST_PERSON_WEAPON_INTERPOLATION_FRAMES;
+			break;
 		}
 
 		if (first_person_weapon->unit_index != NONE && first_person_weapon->weapon_index != NONE)
@@ -1115,13 +982,6 @@ static void first_person_weapon_set_state(short local_player_index, short state,
 
 				if (animation_index != NONE)
 				{
-					if (reset_sounds && first_person_weapon->current_sound_index != NONE && first_person_weapon->current_sound_state != _first_person_weapon_state_overheating)
-					{
-						sound_stop_impulse(first_person_weapon->current_sound_index);
-						first_person_weapon->current_sound_index = NONE;
-						first_person_weapon->current_sound_state = NONE;
-					}
-
 					if (interpolation_frames > 0)
 					{
 						first_person_weapon_start_interpolation(local_player_index, interpolation_frames);
@@ -1157,6 +1017,8 @@ static void first_person_weapon_switch_weapons(short local_player_index)
 		{
 			struct weapon_datum *weapon = weapon_get(weapon_index);
 			struct weapon_definition *definition = weapon_definition_get(weapon->definition_index);
+
+			predicted_resources_precache(&definition->weapon.predicted_resources);
 
 			if (definition->weapon.interface_definition.first_person_model.index != NONE && definition->weapon.interface_definition.first_person_animations.index != NONE)
 			{
@@ -1200,9 +1062,7 @@ static void first_person_weapon_switch_weapons(short local_player_index)
 						first_person_weapon->firing_push_back = 0.0f;
 						first_person_weapon->firing_push_back_velocity = 0.0f;
 						first_person_weapon->ticks_idle = 0;
-						first_person_weapon->current_sound_index = NONE;
-						first_person_weapon->current_sound_state = NONE;
-						first_person_weapon_set_state(local_player_index, _first_person_weapon_state_idle, TRUE);
+						first_person_weapon_set_state(local_player_index, _first_person_weapon_state_idle);
 						first_person_weapon->interpolation_frame_count = 0;
 
 						if (was_visible)
@@ -1214,8 +1074,6 @@ static void first_person_weapon_switch_weapons(short local_player_index)
 			}
 		}
 	}
-
-	first_person_weapon_predict(local_player_index);
 }
 
 static void first_person_weapon_new_unit(short local_player_index, long unit_index)
@@ -1261,6 +1119,9 @@ static void first_person_weapon_message(short local_player_index, short message_
 
 				switch (definition->weapon.weapon_type)
 				{
+				case 0:
+					break;
+
 				case _weapon_type_shotgun:
 					if (message_type == _first_person_weapon_message_reload_while_empty || message_type == _first_person_weapon_message_reload_while_full)
 					{
@@ -1269,12 +1130,10 @@ static void first_person_weapon_message(short local_player_index, short message_
 						short rounds_total = weapon->weapon.magazines[0].rounds_total;
 
 						if (first_person_weapon->state != _first_person_weapon_state_enter &&
-							first_person_weapon->state != _first_person_weapon_state_o_h_exit &&
-							first_person_weapon->state != _first_person_weapon_state_exit_empty &&
+											first_person_weapon->state != _first_person_weapon_state_exit_empty &&
 							first_person_weapon->state != _first_person_weapon_state_exit_full &&
 							first_person_weapon->state != _first_person_weapon_state_reload_empty &&
-							first_person_weapon->state != _first_person_weapon_state_reload_full &&
-							!weapon->weapon.magazines[0].state)
+							first_person_weapon->state != _first_person_weapon_state_reload_full)
 						{
 							first_person_weapon->shotgun_shells_to_reload = MIN(magazine_definition->rounds_loaded_maximum - rounds_loaded, rounds_total);
 							first_person_weapon->shotgun_empty = rounds_loaded == 0;
@@ -1301,18 +1160,71 @@ static void first_person_weapon_message(short local_player_index, short message_
 						}
 					}
 					break;
+
+				default:
+					match_halt(THIS_FILE, 1457);
+					break;
 				}
 			}
 		}
 
 		if (new_state == NONE)
 		{
-			new_state = first_person_weapon_state_from_weapon_message(message_type);
+				switch (message_type)
+				{
+				case _first_person_weapon_message_primary_fire:
+					new_state = _first_person_weapon_state_fire_1;
+					break;
+				case _first_person_weapon_message_secondary_fire:
+					new_state = _first_person_weapon_state_fire_2;
+					break;
+				case _first_person_weapon_message_primary_misfire:
+					new_state = _first_person_weapon_state_misfire_1;
+					break;
+				case _first_person_weapon_message_secondary_misfire:
+					new_state = _first_person_weapon_state_misfire_2;
+					break;
+				case _first_person_weapon_message_melee:
+					new_state = _first_person_weapon_state_melee;
+					break;
+				case _first_person_weapon_message_light_on:
+					new_state = _first_person_weapon_state_light_on;
+					break;
+				case _first_person_weapon_message_light_off:
+					new_state = _first_person_weapon_state_light_off;
+					break;
+				case _first_person_weapon_message_reload_while_empty:
+					new_state = _first_person_weapon_state_reload_empty;
+					break;
+				case _first_person_weapon_message_reload_while_full:
+					new_state = _first_person_weapon_state_reload_full;
+					break;
+				case _first_person_weapon_message_put_away:
+					new_state = _first_person_weapon_state_put_away;
+					break;
+				case _first_person_weapon_message_ready:
+					new_state = _first_person_weapon_state_ready;
+					break;
+				case _first_person_weapon_message_charged:
+					new_state = _first_person_weapon_state_overcharged;
+					break;
+				case _first_person_weapon_message_overheating:
+					new_state = _first_person_weapon_state_overheating;
+					break;
+				case _first_person_weapon_message_throw_grenade:
+					new_state = _first_person_weapon_state_throw_grenade;
+					break;
+				case _first_person_weapon_message_drop:
+					break;
+				default:
+					match_halt(THIS_FILE, 1485);
+					break;
+				}
 		}
 
 		if (new_state != NONE)
 		{
-			first_person_weapon_set_state(local_player_index, new_state, TRUE);
+			first_person_weapon_set_state(local_player_index, new_state);
 		}
 
 		switch (message_type)
@@ -1342,14 +1254,12 @@ static void first_person_weapon_next_state(short local_player_index)
 	case _first_person_weapon_state_light_off:
 	case _first_person_weapon_state_ready:
 	case _first_person_weapon_state_throw_grenade:
-	case _first_person_weapon_state_o_h_exit:
 		new_state = _first_person_weapon_state_idle;
 		break;
 
 	case _first_person_weapon_state_overheating:
 	case _first_person_weapon_state_overheating_again:
 	case _first_person_weapon_state_throw_overheated:
-	case _first_person_weapon_state_o_h_s_enter:
 		new_state = _first_person_weapon_state_overheated;
 		break;
 
@@ -1406,19 +1316,13 @@ static void first_person_weapon_next_state(short local_player_index)
 
 	if (new_state != NONE)
 	{
-		first_person_weapon_set_state(local_player_index, new_state, FALSE);
+		first_person_weapon_set_state(local_player_index, new_state);
 	}
 }
 
 static void first_person_weapon_update(short local_player_index)
 {
 	struct first_person_weapon *first_person_weapon = first_person_weapon_get(local_player_index);
-
-	if (first_person_weapon->weapon_index != NONE && !weapon_try_and_get(first_person_weapon->weapon_index))
-	{
-		error(_error_log, "local player %d, weapon (0x%x), deleted unexpectedly", local_player_index, first_person_weapon->weapon_index);
-		first_person_weapon->weapon_index = NONE;
-	}
 
 	if (first_person_weapon->unit_index != NONE && first_person_weapon->weapon_index != NONE)
 	{
@@ -1428,17 +1332,9 @@ static void first_person_weapon_update(short local_player_index)
 		struct model *model = (struct model *)tag_get(MODEL_DEFINITION_TAG, definition->weapon.interface_definition.first_person_model.index);
 		struct animation_graph *animation_graph = (struct animation_graph *)tag_get(ANIMATION_GRAPH_DEFINITION_TAG, definition->weapon.interface_definition.first_person_animations.index);
 
-		if (first_person_weapon->state == _first_person_weapon_state_overheated || first_person_weapon->state == _first_person_weapon_state_overheating)
+		if (first_person_weapon->state == _first_person_weapon_state_overheated && !TEST_FLAG(weapon->weapon.flags, _weapon_overheated_bit))
 		{
-			if (TEST_FLAG(weapon->weapon.flags, _weapon_overheated_exit_bit))
-			{
-				first_person_weapon_set_state(local_player_index, _first_person_weapon_state_o_h_exit, TRUE);
-			}
-
-			if (!TEST_FLAG(weapon->weapon.flags, _weapon_overheated_bit))
-			{
-				first_person_weapon_set_state(local_player_index, _first_person_weapon_state_idle, TRUE);
-			}
+			first_person_weapon_set_state(local_player_index, _first_person_weapon_state_idle);
 		}
 
 		{
@@ -1454,10 +1350,9 @@ static void first_person_weapon_update(short local_player_index)
 				first_person_weapon_next_state(local_player_index);
 			}
 
-			if (sound_definition_index != NONE && director_get_perspective(local_player_index) == _director_perspective_first_person)
+			if (sound_definition_index != NONE)
 			{
-				first_person_weapon->current_sound_index = object_impulse_sound_new(first_person_weapon->weapon_index, sound_definition_index, NONE, global_origin3d, global_forward3d, 1.0f);
-				first_person_weapon->current_sound_state = first_person_weapon->state;
+				unspatialized_impulse_sound_new(sound_definition_index, 1.0f);
 			}
 		}
 
@@ -1556,47 +1451,31 @@ static void first_person_weapon_update(short local_player_index)
 			first_person_weapon->position.i == 0.0f &&
 			first_person_weapon->position.j == 0.0f &&
 			first_person_weapon->turning.i == 0.0f &&
-			first_person_weapon->turning.j == 0.0f)
+			first_person_weapon->turning.j == 0.0f &&
+			first_person_weapon->state == _first_person_weapon_state_idle)
 		{
-			if (first_person_weapon->state == _first_person_weapon_state_idle)
+			struct game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, struct game_globals_player_information);
+
+			if (!first_person_weapon->ticks_until_pose)
 			{
-				struct game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, struct game_globals_player_information);
-
-				if (!first_person_weapon->ticks_until_pose)
-				{
-					first_person_weapon->ticks_until_pose = (short)(real_local_random_range(
-						player_information->first_person_idle_time_lower_bound,
-						player_information->first_person_idle_time_upper_bound) * TICKS_PER_SECOND);
-				}
-
-				if (++first_person_weapon->ticks_idle > first_person_weapon->ticks_until_pose)
-				{
-					first_person_weapon->ticks_until_pose = 0;
-
-					if (real_local_random() >= player_information->first_person_idle_skip_fraction)
-					{
-						first_person_weapon_set_state(local_player_index, _first_person_weapon_state_posing, TRUE);
-					}
-				}
+				first_person_weapon->ticks_until_pose = (short)(real_local_random_range(
+					player_information->first_person_idle_time_lower_bound,
+					player_information->first_person_idle_time_upper_bound) * TICKS_PER_SECOND);
 			}
-			else
+
+			if (++first_person_weapon->ticks_idle > first_person_weapon->ticks_until_pose)
 			{
-				first_person_weapon->ticks_idle = 0;
+				first_person_weapon->ticks_until_pose = 0;
+
+				if (real_local_random() >= player_information->first_person_idle_skip_fraction)
+				{
+					first_person_weapon_set_state(local_player_index, _first_person_weapon_state_posing);
+				}
 			}
 		}
 		else
 		{
 			first_person_weapon->ticks_idle = 0;
-
-			if (first_person_weapon->state == _first_person_weapon_state_posing)
-			{
-				first_person_weapon_set_state(local_player_index, _first_person_weapon_state_idle, TRUE);
-			}
 		}
-	}
-
-	if (--first_person_weapon->ticks_until_predict <= 0)
-	{
-		first_person_weapon_predict(local_player_index);
 	}
 }

@@ -18,7 +18,6 @@ struct sound_location
 	real_point3d position;
 	real_vector3d forward;
 	real_vector3d translational_velocity;
-	struct location game_location;
 };
 
 enum
@@ -52,19 +51,14 @@ typedef boolean (*sound_track_proc)(long source_identifier, void const *track_da
 
 void sound_initialize(void);
 void sound_dispose(void);
-void sound_initialize_for_new_map(void);
 void sound_dispose_from_old_map(void);
 void sound_render(void);
 void sound_idle(void);
-long sound_render_time(void);
-void sound_pause(boolean paused);
-void sound_reconnect_to_structure_bsp(void);
 long sound_new_impulse(long definition_index, struct sound_source *source, long source_identifier, sound_track_proc track_proc, void const *track_data, short track_data_size);
 void sound_stop_impulse(long sound_index);
 void sound_stop_impulse_by_source_and_definition(long source_identifier, long definition_index);
-boolean sound_refresh_looping(long definition_index, long loop_identifier, struct sound_source *source, short state, boolean alternate, real scale);
+boolean sound_refresh_looping(long definition_index, long loop_identifier, struct sound_source *source, short state, boolean alternate);
 void sound_stop_all(void);
-boolean sound_try_and_get(long sound_index);
 boolean sound_is_active(void);
 void sound_enable(boolean enable);
 boolean sound_scripted_dialog_is_playing(void);

@@ -18,6 +18,7 @@ struct sound_attachment_data
 
 /* ---------- forward declarations */
 
+struct location;
 struct sound_location;
 struct sound_source;
 
@@ -33,7 +34,7 @@ void game_sound_update(real dt);
 long game_looping_sound_new(long object_index, long definition_index, char const *marker_name, short function_index);
 void game_looping_sound_delete(long looping_sound_index);
 long object_impulse_sound_new(long object_index, long definition_index, short node_index, real_point3d const *position, real_vector3d const *forward, real scale);
-long unattached_impulse_sound_new(long definition_index, struct sound_location const *location, real scale);
+long unattached_impulse_sound_new(long definition_index, struct sound_location const *location, struct location const *game_location, real scale);
 long unspatialized_impulse_sound_new(long definition_index, real scale);
 void scripted_sound_new(long definition_index, long source_object_index, real scale);
 long scripted_sound_time(long definition_index);

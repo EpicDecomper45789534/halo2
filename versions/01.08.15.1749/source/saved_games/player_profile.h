@@ -43,11 +43,12 @@ long player_profile_new(short local_player_index, wchar_t *name);
 boolean player_profile_get(long saved_game_file_index, struct player_profile *profile);
 void player_profile_delete(long saved_game_file_index);
 short player_profile_number_of_available_primary_colors(void);
-void player_profiles_enumerate_available_to_local_player_index(short local_player_index, unsigned short *count, long *indices, boolean include_create_new);
+void player_profiles_enumerate_available_to_local_player_index(short local_player_index, unsigned short *count, long *indices);
 void player_profile_get_highest_completed_solo_level(struct player_profile *profile, short *level, short *difficulty);
 void player_profile_save(long saved_game_file_index, struct player_profile *profile);
 boolean player_profile_get_enclosing_directory_path(long saved_game_file_index, char *path);
 
+boolean player_profile_is_default(long saved_game_file_index);
 void player_profiles_initialize(void);
 void player_profiles_dispose(void);
 boolean player_profile_get_from_path(char const *full_path, struct player_profile *profile);
@@ -55,7 +56,6 @@ real_rgb_color player_profile_get_rgb_color(long color_index);
 real_argb_color player_profile_get_argb_color(long color_index);
 long player_profile_get_random_good_color(void);
 long player_profile_get_random_color(void);
-void player_profile_save_last_level_played(short local_player_index);
 void player_profile_save_level_completed(short local_player_index);
 
 #endif

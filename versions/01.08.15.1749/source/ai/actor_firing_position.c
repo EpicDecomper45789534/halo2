@@ -1245,7 +1245,7 @@ short actor_select_firing_position(
 		match_assert(THIS_FILE, 1527, !actor->input.vehicle_passenger);
 
 #ifdef DEBUG
-		ai_profile.meters[_ai_meter_firing_position_selection].current_count++;
+		ai_debug.meters[_ai_meter_firing_position_selection].current_count++;
 #endif
 
 		encounter_build_firing_position_owner_actor_indices(actor->meta.encounter_index, owner_actor_indices);

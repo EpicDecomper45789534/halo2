@@ -151,7 +151,7 @@ boolean aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d cons
 	boolean visible = FALSE;
 	struct collision_result collision;
 
-	collision_log_begin_user(THIS_FILE, 350, _collision_user_aim_assist);
+	global_current_collision_user = _collision_user_aim_assist;
 
 	if (!collision_test_line(_collision_test_for_line_of_sight_flags, p0, p1, object_get_ultimate_parent(ignore_object_index), &collision))
 	{
@@ -162,7 +162,7 @@ boolean aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d cons
 		visible = TRUE;
 	}
 
-	collision_log_end_user(THIS_FILE, 367);
+	global_current_collision_user = _collision_user_unknown;
 
 	return visible;
 }
@@ -386,7 +386,7 @@ long player_aim_projectile(long player_index, real_point3d const *position, real
 
 	match_assert_valid_real_normal3d(THIS_FILE, 77, direction);
 
-	collision_log_begin_user(THIS_FILE, 79, _collision_user_aim_assist);
+	global_current_collision_user = _collision_user_aim_assist;
 
 	if (unit_get_aim_assist_parameters(unit_index, unit_get_zoom_level(unit_index), &parameters))
 	{
@@ -444,7 +444,7 @@ long player_aim_projectile(long player_index, real_point3d const *position, real
 		}
 	}
 
-	collision_log_end_user(THIS_FILE, 140);
+	global_current_collision_user = _collision_user_unknown;
 
 	player->aim_assist_unit_index = target_object_index;
 	player->aim_assist_timestamp = game_time_get();

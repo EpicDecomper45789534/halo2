@@ -84,9 +84,9 @@ struct game_state_globals
 
 char const *global_game_difficulty_level_names[NUMBER_OF_GAME_DIFFICULTY_LEVELS] =
 {
-	"easy",
 	"normal",
-	"hard"
+	"hard",
+	"impossible"
 };
 
 struct game_variant game_variant_global;
@@ -224,7 +224,6 @@ void game_precache_new_map(char const *map_name, boolean precache)
 			{
 				status = cache_files_precache_map_status(&game_globals->loading_progress);
 				main_pregame_render();
-				main_rasterizer_throttle();
 				main_present_frame();
 			}
 			while (status == 0);
@@ -297,7 +296,6 @@ void game_unload(void)
 		{
 			status = cache_files_precache_map_status(&game_globals->loading_progress);
 			main_pregame_render();
-			main_rasterizer_throttle();
 			main_present_frame();
 		}
 		while (status == 0);
@@ -346,7 +344,6 @@ void game_initialize_for_new_map(void)
 	particles_initialize_for_new_map();
 	effects_initialize_for_new_map();
 	particle_systems_initialize_for_new_map();
-	sound_initialize_for_new_map();
 	sound_classes_initialize_for_new_map();
 	game_sound_initialize_for_new_map();
 	weather_particle_systems_initialize_for_new_map();
@@ -422,7 +419,6 @@ void game_frame(real dt)
 
 	match_assert(THIS_FILE, 447, game_globals->active);
 
-	collision_log_begin_period(1);
 	particles_update(seconds_elapsed);
 	contrails_update(seconds_elapsed);
 	particle_systems_update(seconds_elapsed);
@@ -431,7 +427,6 @@ void game_frame(real dt)
 	scenario_frame_update(seconds_elapsed);
 	rasterizer_frame_update(seconds_elapsed);
 	numeric_countdown_timer_update();
-	collision_log_end_period();
 }
 
 void remove_quitting_players_from_game(void)
@@ -440,7 +435,7 @@ void remove_quitting_players_from_game(void)
 void game_tick(void)
 {
 	profile_tick_start();
-	collision_log_begin_period(0);
+	collision_log_reset();
 	real_math_reset_precision();
 
 	{
@@ -469,8 +464,6 @@ void game_tick(void)
 
 		profile_function_exit(game_tick);
 	}
-
-	collision_log_end_period();
 	profile_tick_end();
 }
 
@@ -478,7 +471,7 @@ void game_options_new(struct game_options *options)
 {
 	csmemset(options, 0, sizeof(struct game_options));
 	options->code_version = 0;
-	options->difficulty = _game_difficulty_level_easy;
+	options->difficulty = _game_difficulty_level_normal;
 	options->random_seed = 0xdeadbeef;
 }
 
@@ -649,8 +642,5 @@ boolean game_is_cooperative(void)
 
 void game_set_game_variant_from_name(char const *name)
 {
-	struct game_variant variant = game_engine_get_variant_by_name(name);
-	struct game_variant new_variant = variant;
-
-	game_set_game_variant(&new_variant);
+	game_set_game_variant(game_engine_get_variant_by_name(name));
 }

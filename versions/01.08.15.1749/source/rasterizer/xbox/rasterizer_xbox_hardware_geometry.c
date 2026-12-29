@@ -55,9 +55,7 @@ boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, short 
 	{
 		if (success)
 		{
-			rasterizer_globals.current_lock_operation = 2;
 			IDirect3DVertexBuffer8_Lock(d3d_vertex_buffer, 0, buffer_size, &data, 0);
-			rasterizer_globals.current_lock_operation = 0;
 
 			if (data)
 			{

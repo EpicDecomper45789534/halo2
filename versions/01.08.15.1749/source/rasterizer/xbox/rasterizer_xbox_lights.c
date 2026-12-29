@@ -112,7 +112,7 @@ void rasterizer_sun_glow_draw(
 					short target;
 					short pass;
 
-					rasterizer_set_vertex_shader_permutation(0x38, 6, 0);
+					rasterizer_set_vertex_shader_permutation(0x48, 6, 0);
 					SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CCW);
 					SetRenderStateSmart(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
 					SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, FALSE);
@@ -132,7 +132,7 @@ void rasterizer_sun_glow_draw(
 					D3DDevice_SetVertexData2f(VSDE_VERTEX, bounds.x0, bounds.y1);
 					IDirect3DDevice8_End(global_d3d_device);
 
-					rasterizer_set_vertex_shader_permutation(0x38, 6, 0);
+					rasterizer_set_vertex_shader_permutation(0x48, 6, 0);
 					rasterizer_set_texture_direct(0, global_rasterizer_data->glow.index, 0);
 					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
 					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
@@ -172,7 +172,7 @@ void rasterizer_sun_glow_draw(
 					rasterizer_sun_glow_copy_source(&screen_bounds, _rasterizer_target_sun_glow_secondary);
 					target= rasterizer_sun_glow_convolve(_rasterizer_target_sun_glow_primary, _rasterizer_target_sun_glow_secondary, NUMBER_OF_SUN_GLOW_CONVOLUTION_PASSES);
 
-					rasterizer_set_vertex_shader_permutation(0x38, 6, 0);
+					rasterizer_set_vertex_shader_permutation(0x48, 6, 0);
 					rasterizer_set_target_as_texture(0, target, 0);
 					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
 					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
@@ -298,7 +298,7 @@ static void rasterizer_sun_glow_copy_source(
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
-	rasterizer_set_vertex_shader_permutation(0x26, 8, 0);
+	rasterizer_set_vertex_shader_permutation(0x00, 8, 0);
 
 	{
 		real vsh_constants__texanim[VSH_CONSTANTS__TEXANIM_COUNT][4]=
@@ -369,7 +369,7 @@ static short rasterizer_sun_glow_convolve(
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
-		rasterizer_set_vertex_shader_permutation(0x26, 8, 0);
+		rasterizer_set_vertex_shader_permutation(0x00, 8, 0);
 
 		{
 			real const offset= 1.0f/128.0f;

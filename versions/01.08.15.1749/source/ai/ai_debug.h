@@ -6,6 +6,7 @@
 #include "cseries/cseries.h"
 #include "math/color_math.h"
 #include "ai/actor_firing_position.h"
+#include "ai/ai_profile.h"
 #include "ai/path.h"
 #include "game/game_time.h"
 #include "main/main.h"
@@ -321,7 +322,9 @@ struct ai_debug_globals
 	boolean render_vector_avoidance_objects;
 	boolean render_vector_avoidance_intermediate;
 	boolean render_postcombat;
+	byte unknown_f4[4];
 	long current_render_id;
+	short render_spray;
 	boolean lineoffire_valid;
 	boolean lineoffire_success;
 	real_point3d lineoffire_origin;
@@ -348,7 +351,6 @@ struct ai_debug_globals
 	real ballistic_pillwidth[MAXIMUM_BALLISTIC_PILLS];
 	long ballistic_numpoints;
 	real_point3d ballistic_points[MAXIMUM_BALLISTIC_POINTS];
-	byte unknown_4c7d8[0x10];
 	boolean path_start_valid;
 	real_point3d path_start_point;
 	long path_start_surface_index;
@@ -357,6 +359,7 @@ struct ai_debug_globals
 	struct path_destination path_destination;
 	boolean path_state_valid;
 	struct path_state path_state;
+	byte unknown_path_state[0xC];
 	struct path_result path;
 	struct path_debug_storage path_debug;
 	boolean firing_position_context_valid;
@@ -372,6 +375,7 @@ struct ai_debug_globals
 	short prop_idle_look_count;
 	long prop_idle_look_indices[MAXIMUM_IDLE_LOOK_PROPS];
 	real prop_idle_look_distances[MAXIMUM_IDLE_LOOK_PROPS];
+	struct ai_meter meters[MAXIMUM_NUMBER_OF_AI_METERS];
 	boolean speak_active;
 	boolean speak_list;
 	boolean speak_list_skip_unused;
@@ -398,6 +402,7 @@ void ai_debug_dispose_from_old_map(void);
 __inline void ai_debug_dispose_from_old_map(void) {}
 #endif
 void ai_debug_clear_storage(void);
+short ai_debug_change_render_spray(void);
 #ifdef DEBUG
 void ai_debug_actor_deleted(long actor_index);
 #else

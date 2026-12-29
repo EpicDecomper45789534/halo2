@@ -120,18 +120,18 @@ void structure_render_lightmaps(
 
 	if (structure_render_globals.dynamic_triangles_valid)
 	{
-		short lightmap_mode= rasterizer_globals.lightmap_mode;
+		short lightmap_mode= rasterizer_debug_options.lightmap_mode;
 
-		if (global_structure_bsp_get()->lightmap_group.index==NONE && rasterizer_globals.lightmap_mode==0)
+		if (global_structure_bsp_get()->lightmap_group.index==NONE && rasterizer_debug_options.lightmap_mode==0)
 		{
-			rasterizer_globals.lightmap_mode= 1;
+			rasterizer_debug_options.lightmap_mode= 1;
 		}
 
 		rasterizer_environment_lightmaps_begin();
 		structure_render_pass(render.environment_surface_indices, render.environment_surface_count, structure_render_globals.dynamic_triangle_buffer_index,
 			rasterizer_environment_lightmap_begin, rasterizer_environment_lightmap_draw, rasterizer_environment_lightmap_end, NULL);
 		rasterizer_environment_lightmaps_end();
-		rasterizer_globals.lightmap_mode= lightmap_mode;
+		rasterizer_debug_options.lightmap_mode= lightmap_mode;
 	}
 
 	profile_function_exit(render_structure_lightmaps);
@@ -162,18 +162,18 @@ void structure_render_specular_lightmaps(
 {
 	if (structure_render_globals.dynamic_triangles_valid)
 	{
-		short lightmap_mode= rasterizer_globals.lightmap_mode;
+		short lightmap_mode= rasterizer_debug_options.lightmap_mode;
 
-		if (global_structure_bsp_get()->lightmap_group.index==NONE && rasterizer_globals.lightmap_mode==0)
+		if (global_structure_bsp_get()->lightmap_group.index==NONE && rasterizer_debug_options.lightmap_mode==0)
 		{
-			rasterizer_globals.lightmap_mode= 1;
+			rasterizer_debug_options.lightmap_mode= 1;
 		}
 
 		rasterizer_environment_specular_lightmaps_begin();
 		structure_render_pass(render.environment_surface_indices, render.environment_surface_count, structure_render_globals.dynamic_triangle_buffer_index,
 			rasterizer_environment_specular_lightmap_begin, rasterizer_environment_specular_lightmap_draw, rasterizer_environment_specular_lightmap_end, NULL);
 		rasterizer_environment_specular_lightmaps_end();
-		rasterizer_globals.lightmap_mode= lightmap_mode;
+		rasterizer_debug_options.lightmap_mode= lightmap_mode;
 	}
 
 	return;
@@ -283,8 +283,7 @@ void structure_render_specular_light(
 	struct rasterizer_light_submit_parameters const *light,
 	real_point3d const *center,
 	real radius,
-	short cluster_count,
-	short *cluster_indices)
+	boolean environment_surfaces_only)
 {
 	long local_surface_indices[MAXIMUM_LIGHT_SURFACES];
 	long *surface_indices= local_surface_indices;
@@ -294,9 +293,9 @@ void structure_render_specular_light(
 		long surface_count;
 		long dynamic_triangle_buffer_index;
 
-		if (cluster_indices)
+		if (!environment_surfaces_only)
 		{
-			surface_count= structure_visibility_build_surfaces(local_surface_indices, MAXIMUM_LIGHT_SURFACES, center, radius, NULL, 0, NULL, cluster_count, cluster_indices);
+			surface_count= structure_visibility_build_surfaces(local_surface_indices, MAXIMUM_LIGHT_SURFACES, center, radius, NULL, 0, NULL);
 			dynamic_triangle_buffer_index= structure_render_build_dynamic_triangles(local_surface_indices, surface_count, NULL);
 		}
 		else
@@ -312,7 +311,7 @@ void structure_render_specular_light(
 			rasterizer_environment_specular_light_begin((long)light);
 			structure_render_pass(surface_indices, surface_count, dynamic_triangle_buffer_index, NULL, rasterizer_environment_specular_light_draw, NULL, NULL);
 			rasterizer_environment_specular_light_end();
-			if (cluster_indices)
+			if (!environment_surfaces_only)
 			{
 				rasterizer_dynamic_triangles_delete(dynamic_triangle_buffer_index);
 			}
@@ -328,8 +327,7 @@ void structure_render_diffuse_light(
 	struct rasterizer_light_submit_parameters const *light,
 	real_point3d const *center,
 	real radius,
-	short cluster_count,
-	short *cluster_indices)
+	boolean environment_surfaces_only)
 {
 	long local_surface_indices[MAXIMUM_LIGHT_SURFACES];
 	long *surface_indices= local_surface_indices;
@@ -339,9 +337,9 @@ void structure_render_diffuse_light(
 		long surface_count;
 		long dynamic_triangle_buffer_index;
 
-		if (cluster_indices)
+		if (!environment_surfaces_only)
 		{
-			surface_count= structure_visibility_build_surfaces(local_surface_indices, MAXIMUM_LIGHT_SURFACES, center, radius, NULL, 0, NULL, cluster_count, cluster_indices);
+			surface_count= structure_visibility_build_surfaces(local_surface_indices, MAXIMUM_LIGHT_SURFACES, center, radius, NULL, 0, NULL);
 			dynamic_triangle_buffer_index= structure_render_build_dynamic_triangles(local_surface_indices, surface_count, NULL);
 		}
 		else
@@ -356,10 +354,7 @@ void structure_render_diffuse_light(
 			profile_function_enter(render_structure_diffuse_lights_draw);
 			rasterizer_environment_diffuse_light_begin((long)light);
 			structure_render_pass(surface_indices, surface_count, dynamic_triangle_buffer_index, NULL, rasterizer_environment_diffuse_light_draw, NULL, NULL);
-			if (cluster_indices)
-			{
-				rasterizer_dynamic_triangles_delete(dynamic_triangle_buffer_index);
-			}
+			rasterizer_dynamic_triangles_delete(dynamic_triangle_buffer_index);
 			rasterizer_environment_diffuse_light_end();
 			profile_function_exit(render_structure_diffuse_lights_draw);
 		}
@@ -380,7 +375,7 @@ void structure_render_shadow(
 
 	profile_function_enter(render_structure_shadows);
 	{
-		long surface_count= structure_visibility_build_surfaces(surface_indices, MAXIMUM_LIGHT_SURFACES, center, radius, bounds, plane_count, planes, 0, NULL);
+		long surface_count= structure_visibility_build_surfaces(surface_indices, MAXIMUM_LIGHT_SURFACES, center, radius, bounds, plane_count, planes);
 		long dynamic_triangle_buffer_index= structure_render_build_dynamic_triangles(surface_indices, surface_count, NULL);
 
 		if (dynamic_triangle_buffer_index!=NONE)

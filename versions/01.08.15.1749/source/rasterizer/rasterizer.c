@@ -143,14 +143,9 @@ void rasterizer_windows_end(void)
 	_rasterizer_windows_end();
 }
 
-void rasterizer_frame_end(void)
+void rasterizer_frame_end(struct bitmap_data *screenshot_bitmap)
 {
-	_rasterizer_frame_end();
-}
-
-void rasterizer_present(struct bitmap_data *screenshot_bitmap, long unknown)
-{
-	_rasterizer_present(screenshot_bitmap, unknown);
+	_rasterizer_frame_end(screenshot_bitmap);
 }
 
 void rasterizer_dispose(void)
@@ -358,9 +353,9 @@ void rasterizer_model_draw(struct shader const *shader, short shader_permutation
 	_rasterizer_model_draw(shader, shader_permutation_index, triangle_buffer, dynamic_triangle_buffer_index, triangle_count, vertex_buffer, dynamic_vertex_buffer_index);
 }
 
-struct transparent_geometry_group *rasterizer_model_transparent_geometry_submit(struct shader const *shader, short shader_permutation_index, struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index, long triangle_count, struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index, real_point3d const *centroid, struct render_sort_filth *sort_filth)
+struct transparent_geometry_group *rasterizer_model_transparent_geometry_submit(struct shader const *shader, short shader_permutation_index, struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index, long triangle_count, struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index, real_point3d const *centroid)
 {
-	return _rasterizer_model_transparent_geometry_submit(shader, shader_permutation_index, triangle_buffer, dynamic_triangle_buffer_index, triangle_count, vertex_buffer, dynamic_vertex_buffer_index, centroid, sort_filth);
+	return _rasterizer_model_transparent_geometry_submit(shader, shader_permutation_index, triangle_buffer, dynamic_triangle_buffer_index, triangle_count, vertex_buffer, dynamic_vertex_buffer_index, centroid);
 }
 
 void rasterizer_model_end(void)
@@ -769,15 +764,11 @@ void rasterizer_models_begin(boolean first_person)
 		struct collision_result collision;
 		real_vector3d vector;
 
-		collision_log_begin_user(THIS_FILE, 740, _collision_user_debugging);
-
 		scale_vector3d(&global_window_parameters.camera.forward, 10000.0f, &vector);
 		if (collision_test_vector(0xfff80, &global_window_parameters.camera.position, &vector, render.local_player_index, &collision))
 		{
 			debug_model_object_index = collision.object_index;
 		}
-
-		collision_log_end_user(THIS_FILE, 756);
 	}
 	else
 	{

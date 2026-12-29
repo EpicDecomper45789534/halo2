@@ -24,7 +24,7 @@ enum
 {
 	_rasterizer_vertex_register_texcoord = 4,
 	_rasterizer_vertex_register_tint_factor = 10,
-	_rasterizer_vertex_shader_widget = 56,
+	_rasterizer_vertex_shader_widget = 72,
 	_rasterizer_vertex_type_widget = 6,
 	VSH_CONSTANTS__SCREENPROJ_OFFSET = -68,
 	VSH_CONSTANTS__SCREENPROJ_COUNT = 5
@@ -81,16 +81,12 @@ void _rasterizer_widget_submit(
 			group->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
 			group->centroid = *centroid;
 			group->plane = plane;
-			group->active_camouflage_transparent_source_object_index = 0;
-			group->cortana_hack = FALSE;
 			group->node_matrices = NULL;
 			group->node_matrix_count = 0;
 			group->lighting = NULL;
 			group->animation = NULL;
 			group->model_base_map_scale.j = 1.0f;
 			group->model_base_map_scale.i = 1.0f;
-			group->prev_group_presorted_index = NONE;
-			group->next_group_presorted_index = NONE;
 		}
 		else if (!warned)
 		{

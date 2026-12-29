@@ -121,8 +121,6 @@ void item_in_unit_inventory(long item_index, long owner_unit_index)
 		SET_FLAG(item->item.flags, _item_belongs_to_player_bit, unit->unit.player_index != NONE);
 		item->object.owner_player_index = unit->unit.player_index;
 		object_set_garbage(item_index, FALSE);
-		SET_FLAG(item->item.flags, _item_on_structure_bit, FALSE);
-		SET_FLAG(item->item.flags, _item_does_not_accelerate_bit, FALSE);
 		item->object.location.leaf_index = NONE;
 		item->object.location.cluster_index = NONE;
 		scenario_location_award_bonus(&item->object.location);
@@ -191,14 +189,13 @@ static void item_adjust_for_angular_velocity_change(long item_index)
 			scale_vector3d(&item->object.angular_velocity, 1.0f / magnitude, &item->item.rotation_axis);
 			item->item.rotation_sine = sine(magnitude);
 			item->item.rotation_cosine = cosine(magnitude);
+			return;
 		}
 	}
-	else
-	{
-		SET_FLAG(item->item.flags, _item_has_nonzero_angular_velocity_bit, FALSE);
-		item->item.rotation_sine = 0.0f;
-		item->item.rotation_cosine = 1.0f;
-	}
+
+	SET_FLAG(item->item.flags, _item_has_nonzero_angular_velocity_bit, FALSE);
+	item->item.rotation_sine = 0.0f;
+	item->item.rotation_cosine = 1.0f;
 }
 
 void item_accelerate(long item_index, real_vector3d const *acceleration, boolean detonates_explosives)
@@ -206,31 +203,35 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, boolean
 	struct item_datum *item = item_get(item_index);
 	struct item_definition *definition = item_definition_get(item->definition_index);
 
-	if (!TEST_FLAG(item->item.flags, _item_does_not_accelerate_bit))
+	if (item->object.parent_object_index == NONE)
 	{
-
-		if (item->object.parent_object_index == NONE)
+		if (detonates_explosives && !game_engine_running() && TEST_FLAG(definition->item.flags, _item_destroyed_by_explosions_bit))
 		{
-			if (detonates_explosives && !game_engine_running() && TEST_FLAG(definition->item.flags, _item_destroyed_by_explosions_bit))
-			{
-				item_detonate(item_index);
-			}
+			item_detonate(item_index);
+		}
 
-			if (TEST_FLAG(item->item.flags, _item_on_structure_bit))
+		if (TEST_FLAG(item->item.flags, _item_on_structure_bit))
+		{
+			if (!(magnitude3d(acceleration) <= 0.001f))
 			{
-				if (!(magnitude_squared3d(acceleration) < _real_epsilon))
+				struct collision_result collision;
+
+				if (!collision_test_vector(0xff9f9, &item->object.position, acceleration, item->item.ignore_object_index, &collision) ||
+					collision.type != 2)
 				{
 					struct object_marker marker;
 
 					if (object_get_marker_by_name(item_index, "ground point", &marker, 1))
 					{
-						struct collision_bsp *bsp = global_collision_bsp_get();
-						struct collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, item->item.rested_surface_index, struct collision_surface);
-						real_plane3d plane;
-						real_point3d new_position;
+						real_point3d new_position = marker.matrix.position;
+						real offset = 0.0f;
 
-						bsp3d_get_plane_from_designator(&bsp->bsp3d, surface->plane_designator, &plane);
-						point_from_line3d(&marker.matrix.position, &plane.n, 0.05f - plane3d_distance_to_point(&plane, &marker.matrix.position), &new_position);
+						while (collision_test_point(0xff9f9, &new_position, item_index) && offset < 0.3f)
+						{
+							point_from_line3d(&marker.matrix.position, &item->item.rotation_axis, offset, &new_position);
+							offset += 0.05f;
+						}
+
 						object_translate(item_index, &new_position, NULL);
 					}
 
@@ -238,56 +239,49 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, boolean
 					SET_FLAG(item->item.flags, _item_on_structure_bit, FALSE);
 				}
 			}
-			else
-			{
-				SET_FLAG(item->object.flags, _object_at_rest_bit, FALSE);
-			}
-
-			add_vectors3d(&item->object.translational_velocity, acceleration, &item->object.translational_velocity);
-
-			if (item->item.ignore_object_index == NONE && TEST_FLAG(item->item.flags, _item_on_structure_bit) && magnitude_squared3d(acceleration) < _real_epsilon)
-			{
-				struct object_marker marker;
-				real_vector3d up;
-				real_vector3d rotation;
-
-				if (object_get_marker_by_name(item_index, "ground point", &marker, 1))
-				{
-					up = marker.matrix.up;
-				}
-				else
-				{
-					up = *global_up3d;
-				}
-
-				scale_vector3d(&up, real_random_range(-_quarter_circle, _quarter_circle), &rotation);
-				add_vectors3d(&item->object.angular_velocity, &rotation, &item->object.angular_velocity);
-			}
-			else
-			{
-				real magnitude = magnitude3d(acceleration);
-				real_vector3d axis;
-
-				if (magnitude < _real_epsilon)
-				{
-					magnitude = real_random();
-				}
-
-				cross_product3d(global_up3d, acceleration, &axis);
-
-				if (!(normalize3d(&axis) > 0.0f))
-				{
-					random_direction3d(&axis);
-				}
-
-				scale_vector3d(&axis, real_random() * magnitude * _quarter_circle, &axis);
-				add_vectors3d(&item->object.angular_velocity, &axis, &item->object.angular_velocity);
-			}
-
-			item_adjust_for_angular_velocity_change(item_index);
-			object_set_garbage(item_index, FALSE);
+		}
+		else
+		{
+			SET_FLAG(item->object.flags, _object_at_rest_bit, FALSE);
 		}
 
+		add_vectors3d(&item->object.translational_velocity, acceleration, &item->object.translational_velocity);
+
+		if (item->item.ignore_object_index == NONE && TEST_FLAG(item->item.flags, _item_on_structure_bit) && magnitude3d(acceleration) <= 0.001f)
+		{
+			struct object_marker marker;
+			real_vector3d up;
+			real_vector3d rotation;
+
+			if (object_get_marker_by_name(item_index, "ground point", &marker, 1))
+			{
+				up = marker.matrix.up;
+			}
+			else
+			{
+				up = *global_up3d;
+			}
+
+			scale_vector3d(&up, real_random_range(-_quarter_circle, _quarter_circle), &rotation);
+			add_vectors3d(&item->object.angular_velocity, &rotation, &item->object.angular_velocity);
+		}
+		else
+		{
+			real_vector3d axis;
+
+			cross_product3d(global_up3d, acceleration, &axis);
+
+			if (!(normalize3d(&axis) > 0.0f))
+			{
+				random_direction3d(&axis);
+			}
+
+			scale_vector3d(&axis, real_random() * magnitude3d(acceleration) * _quarter_circle, &axis);
+			add_vectors3d(&item->object.angular_velocity, &axis, &item->object.angular_velocity);
+		}
+
+		item_adjust_for_angular_velocity_change(item_index);
+		object_set_garbage(item_index, FALSE);
 	}
 }
 
@@ -303,11 +297,6 @@ static void item_align_to_normal_and_point(long item_index, real_vector3d const 
 		real_matrix4x3 ground_point_matrix;
 		real_vector3d forward;
 		real scale;
-
-		if (!position)
-		{
-			position = &marker.matrix.position;
-		}
 
 		if (!new_position)
 		{
@@ -337,7 +326,7 @@ static void item_align_to_normal_and_point(long item_index, real_vector3d const 
 
 		normalize3d(&forward);
 
-		matrix4x3_from_point_and_vectors(&ground_point_matrix, position, &forward, normal);
+		matrix4x3_from_point_and_vectors(&ground_point_matrix, new_position, &forward, normal);
 		match_assert(THIS_FILE, 680, valid_real_matrix4x3(&ground_point_matrix));
 		object_align_marker_to_matrix(object_get(item_index), &marker, &ground_point_matrix);
 		*new_position = item->object.position;
@@ -390,37 +379,37 @@ boolean item_update(long item_index)
 				new_position.y = item->object.position.y + new_velocity.j;
 				new_position.z = item->object.position.z + new_velocity.k;
 
+				global_current_collision_user = _collision_user_items;
+
 				if (collision_test_line(
 					_collision_test_item_flags,
 					&item->object.position,
 					&new_position,
 					item->item.ignore_object_index,
-					&collision))
+					&collision) &&
+					(collision.type != _collision_result_object || collision.object_index != item_index))
 				{
-					real scale;
-
 					point_from_line3d(&new_position, &collision.plane.n, 0.05f, &new_position);
-					scale = magnitude3d(&new_velocity) / item_maximum_speed;
-					scale = PIN(scale, 0.0f, 1.0f);
 
 					if (definition->item.material_effects.index != NONE && material_effect_visible(&collision.point))
 					{
+						real scale = magnitude3d(&new_velocity) / item_maximum_speed;
+
+						scale = PIN(scale, 0.0f, 1.0f);
 						material_effect_new(definition->item.material_effects.index, 8, collision.material_type, &collision.point, &collision.plane.n, &collision.location, scale);
+
+						if (definition->item.collision_sound.index != NONE)
+						{
+							struct sound_location location;
+
+							location.position = new_position;
+							location.forward = collision.plane.n;
+							location.translational_velocity = *global_zero_vector3d;
+							unattached_impulse_sound_new(definition->item.collision_sound.index, &location, &item->object.location, scale);
+						}
 					}
 
-					if (definition->item.collision_sound.index != NONE)
-					{
-						struct sound_location location;
-
-						location.position = new_position;
-						location.forward = collision.plane.n;
-						location.translational_velocity = *global_zero_vector3d;
-						location.game_location = item->object.location;
-						unattached_impulse_sound_new(definition->item.collision_sound.index, &location, scale);
-					}
-
-					if ((collision.type == _collision_result_structure ||
-						(collision.type == _collision_result_object && TEST_FLAG(_object_mask_scenery | _object_mask_device, object_get_type(collision.object_index)))) &&
+					if (collision.type == _collision_result_structure &&
 						collision.plane.n.k > 0.7071f &&
 						-dot_product3d(&new_velocity, &collision.plane.n) < 0.05f)
 					{
@@ -429,42 +418,20 @@ boolean item_update(long item_index)
 						scale_vector3d(&collision.plane.n, dot_product3d(&collision.plane.n, &item->object.angular_velocity), &item->object.angular_velocity);
 						new_velocity.i = new_velocity.j = new_velocity.k = 0.0f;
 
-						if (!game_engine_running() && item->object.owner_player_index == NONE)
+						if (item->object.owner_player_index == NONE)
 						{
 							object_set_garbage(item_index, TRUE);
 						}
 
+						SET_FLAG(item->item.flags, _item_on_structure_bit, TRUE);
 						SET_FLAG(item->object.flags, _object_at_rest_bit, TRUE);
-
-						switch (collision.type)
-						{
-						case _collision_result_structure:
-							SET_FLAG(item->item.flags, _item_on_structure_bit, TRUE);
-							item->item.rested_surface_index = (short)collision.surface_index;
-							break;
-						case _collision_result_object:
-							SET_FLAG(item->item.flags, _item_on_object_bit, TRUE);
-							break;
-
-						default:
-							match_unreachable(THIS_FILE, 208);
-							break;
-						}
-
 						item->item.rotation_axis = collision.plane.n;
 						item_adjust_for_angular_velocity_change(item_index);
 						item->item.ignore_object_index = NONE;
 					}
 					else
 					{
-						real bounce = -dot_product3d(&new_velocity, &collision.plane.n) * 1.4f;
-
-						if (collision.type != _collision_result_structure)
-						{
-							bounce = MIN(1.5f, bounce);
-						}
-
-						point_from_line3d((real_point3d const *)&new_velocity, &collision.plane.n, bounce, (real_point3d *)&new_velocity);
+						point_from_line3d((real_point3d const *)&new_velocity, &collision.plane.n, dot_product3d(&new_velocity, &collision.plane.n) * -1.4f, (real_point3d *)&new_velocity);
 						new_position = collision.point;
 
 						if (collision_test_point(_collision_test_item_flags, &new_position, item_index))
@@ -479,33 +446,27 @@ boolean item_update(long item_index)
 					}
 				}
 
+				global_current_collision_user = _collision_user_unknown;
+
 				item->object.translational_velocity = new_velocity;
 				object_translate(item_index, &new_position, &collision.location);
 			}
 			else if (!TEST_FLAG(definition->item.flags, _item_antigravity_bit))
 			{
 				struct object_marker marker;
+				real_point3d position;
 
-				object_get_marker_by_name(item_index, "ground point", &marker, 1);
-
-				if (TEST_FLAG(item->item.flags, _item_on_structure_bit) &&
-					item->item.rested_surface_index != NONE)
+				if (object_get_marker_by_name(item_index, "ground point", &marker, 1))
 				{
-					struct collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&global_collision_bsp_get()->surfaces, item->item.rested_surface_index, struct collision_surface);
-
-					if (TEST_FLAG(surface->flags, _collision_surface_breakable_bit) && !breakable_surface_extant(surface->breakable_surface_index))
-					{
-						real_vector3d acceleration;
-
-						scale_vector3d(global_down3d, global_gravity, &acceleration);
-						SET_FLAG(item->item.flags, _item_on_structure_bit, FALSE);
-						item->item.rested_surface_index = NONE;
-						item_accelerate(item_index, &acceleration, FALSE);
-					}
+					point_from_line3d(&marker.matrix.position, &item->item.rotation_axis, 0.25f, &position);
 				}
-				else if (TEST_FLAG(item->item.flags, _item_on_object_bit))
+				else
 				{
-					real_point3d position = item->object.position;
+					position = item->object.position;
+				}
+
+				if (TEST_FLAG(item->item.flags, _item_on_structure_bit))
+				{
 					struct collision_result collision;
 
 					if (!collision_test_vector(_collision_test_item_flags, &position, global_down3d, item->item.ignore_object_index, &collision))
@@ -513,7 +474,7 @@ boolean item_update(long item_index)
 						real_vector3d acceleration;
 
 						scale_vector3d(global_down3d, global_gravity, &acceleration);
-						SET_FLAG(item->item.flags, _item_on_object_bit, FALSE);
+						SET_FLAG(item->item.flags, _item_on_structure_bit, FALSE);
 						item_accelerate(item_index, &acceleration, FALSE);
 					}
 				}
@@ -555,12 +516,27 @@ boolean item_update(long item_index)
 				}
 			}
 		}
+		else
+		{
+			SET_FLAG(item->item.flags, _item_on_structure_bit, FALSE);
+		}
 
 		if (item->item.detonation_ticks > 0 && --item->item.detonation_ticks == 0)
 		{
 			effect_new_from_object(definition->item.detonation_effect.index, item_index, item_index, NONE, 0.0f, 0.0f, NULL, NULL);
 			object_delete(item_index);
 		}
+	}
+
+	if (TEST_FLAG(item->object.flags, _object_connected_to_map_bit) &&
+		(TEST_FLAG(item->object.flags, _object_at_rest_bit) || TEST_FLAG(item->object.flags, _object_outside_of_map_bit)) &&
+		item->object.parent_object_index == NONE)
+	{
+		item->object.idle_ticks++;
+	}
+	else
+	{
+		item->object.idle_ticks = 0;
 	}
 
 	if (TEST_FLAG(item->item.flags, _item_in_unit_inventory_bit))

@@ -4,7 +4,6 @@ CACHE_FILES_DECOMPRESS_WINDOWS.C
 
 /* ---------- headers */
 
-#include <stddef.h>
 #include <xtl.h>
 #include "cseries/cseries.h"
 #include "cseries/errors.h"
@@ -16,23 +15,21 @@ CACHE_FILES_DECOMPRESS_WINDOWS.C
 
 #define THIS_FILE "c:\\halo\\SOURCE\\cache\\cache_files_decompress_windows.c"
 
+#define FILE_BLOCK_SIZE decompressor_globals.file_block_size
+
 enum
 {
-	FILE_BLOCK_SIZE = 0x20000,
-	WRITE_FILE_BLOCK_SIZE = 0x400000,
-	NUMBER_OF_READ_BUFFERS = 8,
+	SMALL_FILE_BLOCK_SIZE = 0x40000,
+	LARGE_FILE_BLOCK_SIZE = 0x400000,
+	NUMBER_OF_READ_BUFFERS = 2,
 	NUMBER_OF_WRITE_BUFFERS = 1,
-	TOTAL_READ_WRITE_BUFFER_SIZE = NUMBER_OF_READ_BUFFERS * FILE_BLOCK_SIZE + NUMBER_OF_WRITE_BUFFERS * WRITE_FILE_BLOCK_SIZE,
-	ZLIB_BUFFER_SIZE = 0x12000,
-	TOTAL_BUFFER_SIZE = TOTAL_READ_WRITE_BUFFER_SIZE + ZLIB_BUFFER_SIZE,
+	MIN_ZLIB_BUFFER_SIZE = 0x12000,
+
+	CACHE_HEADER_SIZE = 0x800,
+	COMPRESSED_CACHE_FILE_SIZE_MASK = CACHE_HEADER_SIZE - 1,
 
 	CACHE_COPY_THREAD_STACK_SIZE = 0x4000,
-#ifdef DEBUG
-	CACHE_COPY_TIMEOUT_MILLISECONDS = 5000,
-#else
-	CACHE_COPY_TIMEOUT_MILLISECONDS = 10000,
-#endif
-	CACHE_COPY_BLOCKING_SLEEP_MILLISECONDS = 16
+	CACHE_COPY_TIMEOUT_MILLISECONDS = 30000
 };
 
 enum
@@ -55,28 +52,17 @@ enum
 
 enum
 {
-	_first_read_index = 0,
-	_last_read_index = 7,
-	_raw_read_index = 8,
-	_first_write_index = 9,
-	_last_write_index = 9,
-	_raw_write_index = 1,
-	_read_buffer_base = 0,
-	_write_buffer_base = 9,
-	_raw_read_offset = 8,
-	_raw_write_offset = 10,
-	NUMBER_OF_OVERLAPPED_STRUCTURES = 11
+	_wait_timed_out = 0,
+	_wait_stopped,
+	_wait_signaled
 };
 
 enum
 {
-	_timing_initialize = 0,
-	_timing_read_file,
+	_timing_read_file = 0,
+	_timing_blocked_on_read,
 	_timing_write_file,
 	_timing_zlib,
-	_timing_zlib_during_write,
-	_timing_blocked,
-	_timing_blocked_on_read,
 	_timing_blocked_on_write,
 	_timing_copying,
 	NUMBER_OF_TIMINGS
@@ -84,80 +70,45 @@ enum
 
 /* ---------- types */
 
-struct cache_copy_read_request
-{
-	short read_sequence_index;
-};
-
-struct cache_copy_write_request
-{
-	short write_sequence_index;
-};
-
 struct simple_decompressor_definition
 {
-	char source_file_name[260];
-	struct cache_file_header header;
-	long volatile flags;
 	z_stream zlib_stream;
 	byte *zlib_buffer;
 	long zlib_buffer_size;
 	byte *next_allocation;
-	HANDLE copy_start_event;
-	HANDLE copy_stop_event;
+	long volatile flags;
 	HANDLE copy_complete_event;
-	HANDLE progress_update_event;
-	HANDLE copy_thread;
-	byte *allocated_buffer;
-	byte *read_buffers[NUMBER_OF_READ_BUFFERS];
-	byte *write_buffers[NUMBER_OF_WRITE_BUFFERS];
-	boolean blocking;
-	HANDLE write_file_handle;
+	HANDLE copy_stop_event;
+	HANDLE copy_start_event;
+	HANDLE write_start_event;
+	HANDLE read_sleep_events[NUMBER_OF_READ_BUFFERS];
+	HANDLE write_sleep_events[NUMBER_OF_READ_BUFFERS];
+	long unknown68;
 	HANDLE read_file_handle;
-	unsigned long overlapped_in_use_flags[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)];
-	unsigned long overlapped_completed_flags[BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)];
-	OVERLAPPED overlapped[NUMBER_OF_OVERLAPPED_STRUCTURES];
-	struct cache_copy_read_request read_requests[NUMBER_OF_READ_BUFFERS];
-	struct cache_copy_write_request write_requests[NUMBER_OF_WRITE_BUFFERS];
-	long read_file_size;
-	long async_read_bytes_left;
+	HANDLE write_file_handle;
+	HANDLE read_thread;
+	HANDLE write_thread;
+	byte *read_buffers[NUMBER_OF_READ_BUFFERS];
+	long read_buffer_sizes[NUMBER_OF_READ_BUFFERS];
 	long read_bytes_left;
-	long async_write_bytes_left;
-	long write_bytes_left;
-	real volatile read_progress;
-	long current_write_offset;
-	long current_read_offset;
-	struct cache_copy_read_request *current_request;
-	struct cache_copy_write_request *current_write_request;
-	long write_requests_pending;
-	short current_read_sequence_index;
-	unsigned short current_sequence_index;
-	short current_write_buffer_index;
-	short current_write_sequence_index;
-	short next_write_sequence_index;
-	short current_read_sequence_count;
-	LARGE_INTEGER issue_times[NUMBER_OF_OVERLAPPED_STRUCTURES];
-	byte unknown_B20[0x30];
+	byte *write_buffer;
+	long volatile write_bytes_left;
+	long total_size;
+	long destination_file_size;
+	long file_block_size;
+	boolean blocking;
+	byte unknownA5[3];
+	char source_file_name[260];
+	char unknown1AC[260];
+	struct cache_file_header header;
 };
 
 /* ---------- prototypes */
 
 static boolean copy_should_stop(void);
-static void cache_copy_initialize_zlib(struct simple_decompressor_definition *self);
-static void cache_copy_dispose_zlib(struct simple_decompressor_definition *self);
 static voidpf cache_copy_compressed_alloc(voidpf opaque, uInt items, uInt size);
 static void cache_copy_compressed_free(voidpf opaque, voidpf address);
-static void cache_copy_initialize_and_fill_with_garbage(struct simple_decompressor_definition *self);
-static void cache_copy_initialize_read_data(struct simple_decompressor_definition *self);
-static VOID WINAPI cache_copy_FileIOCompletionRoutine(DWORD dwErrorCode, DWORD dwNumberOfBytesTransfered, OVERLAPPED *lpOverlapped);
-static void wait_for_raw_read(struct simple_decompressor_definition *self);
-static void wait_for_raw_write(struct simple_decompressor_definition *self);
-static long get_read_request_size(struct simple_decompressor_definition *self, struct cache_copy_read_request *request);
-static byte *get_read_request_buffer(struct simple_decompressor_definition *self, struct cache_copy_read_request *request);
-static byte *get_write_buffer(struct simple_decompressor_definition *self, short write_buffer_index);
-static long get_write_buffer_size(struct simple_decompressor_definition *self, short write_buffer_index);
-static boolean any_bit_vector_flag_set(unsigned long *vector, long count);
-static void wait_for_io_to_complete(struct simple_decompressor_definition *self);
+static short wait_for_event(HANDLE event);
 static void set_copy_error(short error_code);
 static long get_copy_error_flags(void);
 static void initialize_timing(void);
@@ -165,67 +116,112 @@ static void begin_timing(long timing_index);
 static void end_timing(long timing_index);
 static void print_timing(void);
 static void give_up_time_if_necessary(void);
-static void cache_copy_issue_read_internal(struct simple_decompressor_definition *self, void *buffer, long size, long offset, short overlapped_index);
-static void cache_copy_issue_write_internal(struct simple_decompressor_definition *self, void *buffer, long size, long offset, short write_index);
-static void cache_copy_issue_read_raw(struct simple_decompressor_definition *self, void *buffer, long size, long offset);
-static void cache_copy_issue_write_raw(struct simple_decompressor_definition *self, void *buffer, long size, long offset);
-static void cache_copy_issue_read_request_internal(struct simple_decompressor_definition *self, struct cache_copy_read_request *request, short read_buffer_index);
-static void cache_copy_issue_read_request(struct simple_decompressor_definition *self, struct cache_copy_read_request *request);
-static void cache_copy_issue_read(struct simple_decompressor_definition *self, short read_buffer_index);
-static void release_read_request(struct simple_decompressor_definition *self, struct cache_copy_read_request *request);
-static void cache_copy_issue_write(struct simple_decompressor_definition *self, short write_buffer_index);
-static void cache_copy_initialize_file_data(struct simple_decompressor_definition *self);
-static void cache_copy_initialize_read_buffers(struct simple_decompressor_definition *self);
-static void cache_copy_update_write_buffers(struct simple_decompressor_definition *self);
-static void cache_copy_run_decompression(struct simple_decompressor_definition *self);
-static DWORD WINAPI simple_cache_copy_thread(void);
+static DWORD WINAPI cache_copy_compressed_read_thread_proc(void);
+static DWORD WINAPI cache_copy_compressed_write_thread_proc(void);
 
 /* ---------- globals */
 
-static struct simple_decompressor_definition decompressor_globals;
-static struct simple_decompressor_definition *global_self = &decompressor_globals;
-static long timing_frequency = 1;
+static char error_message[256];
 static long timing_totals[NUMBER_OF_TIMINGS];
 static LARGE_INTEGER timing_start_times[NUMBER_OF_TIMINGS];
-
-boolean decompressor_print_timing;
+static struct simple_decompressor_definition decompressor_globals;
 
 /* ---------- public code */
 
 static boolean copy_should_stop(
 	void)
 {
-	return WaitForSingleObject(global_self->copy_stop_event, 0) == WAIT_OBJECT_0;
+	return WaitForSingleObject(decompressor_globals.copy_stop_event, 0) == WAIT_OBJECT_0;
 }
 
 long cache_copy_buffer_size(
 	boolean fast)
 {
-	cache_copy_set_priority(fast);
+	decompressor_globals.blocking = fast;
+	if (fast)
+	{
+		decompressor_globals.file_block_size = LARGE_FILE_BLOCK_SIZE;
+		SetThreadPriority(decompressor_globals.read_thread, THREAD_PRIORITY_HIGHEST);
+		SetThreadPriority(decompressor_globals.write_thread, THREAD_PRIORITY_HIGHEST);
+	}
+	else
+	{
+		decompressor_globals.file_block_size = SMALL_FILE_BLOCK_SIZE;
+		SetThreadPriority(decompressor_globals.read_thread, THREAD_PRIORITY_NORMAL);
+		SetThreadPriority(decompressor_globals.write_thread, THREAD_PRIORITY_NORMAL);
+	}
 
-	return TOTAL_BUFFER_SIZE;
+	return FILE_BLOCK_SIZE * (NUMBER_OF_READ_BUFFERS + NUMBER_OF_WRITE_BUFFERS) + MIN_ZLIB_BUFFER_SIZE;
 }
 
 void cache_copy_set_priority(
 	boolean fast)
 {
-	global_self->blocking = fast;
+	decompressor_globals.blocking = fast;
 	if (fast)
 	{
-		SetThreadPriority(global_self->copy_thread, THREAD_PRIORITY_ABOVE_NORMAL);
+		SetThreadPriority(decompressor_globals.read_thread, THREAD_PRIORITY_HIGHEST);
+		SetThreadPriority(decompressor_globals.write_thread, THREAD_PRIORITY_HIGHEST);
 	}
 	else
 	{
-		SetThreadPriority(global_self->copy_thread, THREAD_PRIORITY_NORMAL);
+		SetThreadPriority(decompressor_globals.read_thread, THREAD_PRIORITY_NORMAL);
+		SetThreadPriority(decompressor_globals.write_thread, THREAD_PRIORITY_NORMAL);
 	}
 
 	return;
 }
 
-boolean cache_copy_compressed_file_complete(
+static void initialize_timing(
 	void)
 {
-	return WaitForSingleObject(global_self->copy_complete_event, 0) == WAIT_OBJECT_0;
+	csmemset(timing_totals, 0, sizeof(timing_totals));
+
+	return;
+}
+
+static void begin_timing(
+	long timing_index)
+{
+	QueryPerformanceCounter(&timing_start_times[timing_index]);
+
+	return;
+}
+
+static void end_timing(
+	long timing_index)
+{
+	LARGE_INTEGER time;
+
+	QueryPerformanceCounter(&time);
+	timing_totals[timing_index] += time.LowPart - timing_start_times[timing_index].LowPart;
+
+	return;
+}
+
+static void print_timing(
+	void)
+{
+	error(2, "Timing for copying last cache file:");
+	error(2, "\tTotal read thread file time: %d", timing_totals[_timing_read_file]);
+	error(2, "\tTotal read thread blocked time: %d", timing_totals[_timing_blocked_on_read]);
+	error(2, "\tTotal write thread file time: %d", timing_totals[_timing_write_file]);
+	error(2, "\tTotal write thread zlib time: %d", timing_totals[_timing_zlib]);
+	error(2, "\tTotal write thread blocked time: %d", timing_totals[_timing_blocked_on_write]);
+	error(2, "\tTotal copying time: %d", timing_totals[_timing_copying]);
+
+	return;
+}
+
+static void give_up_time_if_necessary(
+	void)
+{
+	if (!decompressor_globals.blocking)
+	{
+		SwitchToThread();
+	}
+
+	return;
 }
 
 void cache_copy_begin(
@@ -240,25 +236,44 @@ void cache_copy_begin(
 		match_assert(THIS_FILE, 307, source_file_name);
 		match_assert(THIS_FILE, 308, destination_file!=INVALID_HANDLE_VALUE);
 		match_assert(THIS_FILE, 309, buffer);
-		match_assert(THIS_FILE, 310, size>= TOTAL_BUFFER_SIZE);
+		match_assert(THIS_FILE, 310, size>= decompressor_globals.file_block_size*(NUMBER_OF_READ_BUFFERS+NUMBER_OF_WRITE_BUFFERS)+MIN_ZLIB_BUFFER_SIZE);
 		match_assert(THIS_FILE, 311, destination_file_size==GetFileSize(destination_file, NULL));
-		match_assert(THIS_FILE, 530, global_self->copy_complete_event);
-		match_assert(THIS_FILE, 531, global_self->copy_stop_event);
-		match_assert(THIS_FILE, 532, global_self->copy_start_event);
-		match_assert(THIS_FILE, 533, global_self->progress_update_event);
-		match_assert(THIS_FILE, 535, global_self->copy_thread);
-		match_assert(THIS_FILE, 537, global_self->zlib_stream.zalloc);
-		match_assert(THIS_FILE, 538, global_self->zlib_stream.zfree);
+		match_assert(THIS_FILE, 313, decompressor_globals.copy_complete_event);
+		match_assert(THIS_FILE, 314, decompressor_globals.copy_stop_event);
+		match_assert(THIS_FILE, 315, decompressor_globals.copy_start_event);
+		match_assert(THIS_FILE, 316, decompressor_globals.write_start_event);
+		match_assert(THIS_FILE, 317, decompressor_globals.read_sleep_events[0]);
+		match_assert(THIS_FILE, 318, decompressor_globals.read_sleep_events[1]);
+		match_assert(THIS_FILE, 319, decompressor_globals.write_sleep_events[0]);
+		match_assert(THIS_FILE, 320, decompressor_globals.write_sleep_events[1]);
+		match_assert(THIS_FILE, 322, decompressor_globals.read_thread);
+		match_assert(THIS_FILE, 323, decompressor_globals.write_thread);
+		match_assert(THIS_FILE, 325, decompressor_globals.zlib_stream.zalloc);
+		match_assert(THIS_FILE, 326, decompressor_globals.zlib_stream.zfree);
 
-		global_self->flags = 0;
-		global_self->allocated_buffer = buffer;
-		csstrcpy(global_self->source_file_name, source_file_name);
-		global_self->write_file_handle = destination_file;
-		global_self->read_progress = 0.0f;
-		ResetEvent(global_self->copy_complete_event);
-		ResetEvent(global_self->copy_stop_event);
-		csmemset(&global_self->header, 0, sizeof(global_self->header));
-		SetEvent(global_self->copy_start_event);
+		decompressor_globals.destination_file_size = destination_file_size;
+		decompressor_globals.flags = 0;
+		decompressor_globals.read_buffers[0] = buffer;
+		decompressor_globals.read_buffers[1] = (byte *)buffer + FILE_BLOCK_SIZE;
+		decompressor_globals.write_buffer = (byte *)buffer + 2 * FILE_BLOCK_SIZE;
+		decompressor_globals.zlib_buffer = (byte *)buffer + 3 * FILE_BLOCK_SIZE;
+		decompressor_globals.next_allocation = decompressor_globals.zlib_buffer;
+		decompressor_globals.zlib_buffer_size = MIN_ZLIB_BUFFER_SIZE;
+		csstrcpy(decompressor_globals.source_file_name, source_file_name);
+		decompressor_globals.write_file_handle = destination_file;
+		decompressor_globals.total_size = NONE;
+		decompressor_globals.zlib_stream.total_in = 0;
+		decompressor_globals.zlib_stream.total_out = 0;
+		inflateInit(&decompressor_globals.zlib_stream);
+		ResetEvent(decompressor_globals.copy_complete_event);
+		ResetEvent(decompressor_globals.copy_stop_event);
+		SetEvent(decompressor_globals.read_sleep_events[0]);
+		SetEvent(decompressor_globals.read_sleep_events[1]);
+		ResetEvent(decompressor_globals.write_sleep_events[0]);
+		ResetEvent(decompressor_globals.write_sleep_events[1]);
+		initialize_timing();
+		begin_timing(_timing_copying);
+		SetEvent(decompressor_globals.copy_start_event);
 	}
 	else
 	{
@@ -266,6 +281,12 @@ void cache_copy_begin(
 	}
 
 	return;
+}
+
+boolean cache_copy_compressed_file_complete(
+	void)
+{
+	return WaitForSingleObject(decompressor_globals.copy_complete_event, 0) == WAIT_OBJECT_0;
 }
 
 short cache_copy_get_status(
@@ -276,20 +297,17 @@ short cache_copy_get_status(
 
 	match_assert(THIS_FILE, 391, progress);
 
-	if (global_self->blocking)
+	if (!flags && decompressor_globals.read_thread && decompressor_globals.write_thread)
 	{
-		Sleep(CACHE_COPY_BLOCKING_SLEEP_MILLISECONDS);
-	}
-
-	if (!flags && global_self->copy_thread)
-	{
-		if (global_self->header.size > 0)
+		if (decompressor_globals.total_size != NONE)
 		{
-			status = cache_copy_compressed_file_complete() ? _cache_copy_finised : _cache_copy_in_progress;
-			if (WaitForSingleObject(global_self->progress_update_event, 0) == WAIT_OBJECT_0)
-			{
-				*progress = PIN(global_self->read_progress, 0.0f, 1.0f);
-			}
+			long bytes_written;
+
+			status = cache_copy_compressed_file_complete() || WaitForSingleObject(decompressor_globals.copy_stop_event, 0) == WAIT_OBJECT_0 ? _cache_copy_finised : _cache_copy_in_progress;
+			bytes_written = decompressor_globals.total_size - InterlockedExchangeAdd((long *)&decompressor_globals.write_bytes_left, 0);
+
+			*progress = (real)bytes_written;
+			*progress /= (real)decompressor_globals.total_size;
 		}
 		else
 		{
@@ -326,32 +344,24 @@ void cache_copy_queue_end(
 {
 	if (!cache_copy_compressed_file_complete())
 	{
-		SetEvent(global_self->copy_stop_event);
+		SetEvent(decompressor_globals.copy_stop_event);
 	}
 
 	return;
 }
 
-static void cache_copy_initialize_zlib(
-	struct simple_decompressor_definition *self)
+void cache_copy_end(
+	void)
 {
-	self->zlib_stream.next_in = NULL;
-	self->zlib_stream.avail_in = 0;
-	self->zlib_stream.next_out = NULL;
-	self->zlib_stream.avail_out = 0;
-	inflateInit(&self->zlib_stream);
-
-	return;
-}
-
-static void cache_copy_dispose_zlib(
-	struct simple_decompressor_definition *self)
-{
-	inflateEnd(&self->zlib_stream);
-	self->zlib_stream.next_in = NULL;
-	self->zlib_stream.avail_in = 0;
-	self->zlib_stream.next_out = NULL;
-	self->zlib_stream.avail_out = 0;
+	end_timing(_timing_copying);
+	print_timing();
+	if (!cache_copy_compressed_file_complete())
+	{
+		SetEvent(decompressor_globals.copy_stop_event);
+		error(2, "waiting for precaching to terminate");
+		WaitForSingleObject(decompressor_globals.copy_complete_event, INFINITE);
+		error(2, "precaching terminated");
+	}
 
 	return;
 }
@@ -361,10 +371,10 @@ static voidpf cache_copy_compressed_alloc(
 	uInt items,
 	uInt size)
 {
-	byte *address = global_self->next_allocation;
+	byte *address = decompressor_globals.next_allocation;
 
-	global_self->next_allocation += items * size;
-	match_assert(THIS_FILE, 501, global_self->next_allocation-global_self->zlib_buffer<global_self->zlib_buffer_size);
+	decompressor_globals.next_allocation += items * size;
+	match_assert(THIS_FILE, 462, decompressor_globals.next_allocation-decompressor_globals.zlib_buffer<decompressor_globals.zlib_buffer_size);
 
 	return address;
 }
@@ -373,238 +383,43 @@ static void cache_copy_compressed_free(
 	voidpf opaque,
 	voidpf address)
 {
-	match_assert(THIS_FILE, 510, (byte*)address<=global_self->next_allocation);
-	global_self->next_allocation = address;
+	match_assert(THIS_FILE, 471, (byte*)address<=decompressor_globals.next_allocation);
+	decompressor_globals.next_allocation = address;
 
 	return;
 }
 
-static void cache_copy_initialize_and_fill_with_garbage(
-	struct simple_decompressor_definition *self)
+static short wait_for_event(
+	HANDLE event)
 {
-	short read_buffer_index;
-	short write_buffer_index;
-	byte *buffer = self->allocated_buffer;
-
-	for (read_buffer_index = 0; read_buffer_index < NUMBER_OF_READ_BUFFERS; read_buffer_index++)
-	{
-		global_self->read_buffers[read_buffer_index] = buffer;
-		buffer += FILE_BLOCK_SIZE;
-	}
-	for (write_buffer_index = 0; write_buffer_index < NUMBER_OF_WRITE_BUFFERS; write_buffer_index++)
-	{
-		global_self->write_buffers[write_buffer_index] = buffer;
-		buffer += WRITE_FILE_BLOCK_SIZE;
-	}
-
-#ifdef DEBUG
-	XPhysicalProtect(self->allocated_buffer, TOTAL_BUFFER_SIZE, PAGE_READWRITE);
-	csmemset(self->allocated_buffer, 0xfd, TOTAL_READ_WRITE_BUFFER_SIZE);
-#endif
-	XPhysicalProtect(self->allocated_buffer, TOTAL_READ_WRITE_BUFFER_SIZE, PAGE_READONLY);
-
-	self->zlib_buffer_size = ZLIB_BUFFER_SIZE;
-	self->zlib_buffer = self->allocated_buffer + TOTAL_READ_WRITE_BUFFER_SIZE;
-	self->next_allocation = self->zlib_buffer;
-
-	csmemset(&self->read_file_handle, 0xfa, sizeof(*self) - offsetof(struct simple_decompressor_definition, read_file_handle));
-
-	return;
-}
-
-static void cache_copy_initialize_read_data(
-	struct simple_decompressor_definition *self)
-{
-	short read_buffer_index;
-	short write_buffer_index;
-
-	self->read_file_handle = CreateFileA(self->source_file_name, GENERIC_READ, 0, NULL, OPEN_EXISTING,
-		FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING, NULL);
-	self->read_bytes_left = GetFileSize(self->read_file_handle, NULL);
-	self->read_file_size = self->read_bytes_left;
-	self->async_read_bytes_left = self->read_bytes_left;
-	csmemset(self->overlapped, 0, sizeof(self->overlapped));
-	match_assert(THIS_FILE, 760, self->read_bytes_left>=sizeof(self->header));
-	csmemset(self->overlapped_in_use_flags, 0, sizeof(self->overlapped_in_use_flags));
-	csmemset(self->overlapped_completed_flags, 0, sizeof(self->overlapped_completed_flags));
-	for (read_buffer_index = 0; read_buffer_index < NUMBER_OF_READ_BUFFERS; read_buffer_index++)
-	{
-		self->read_requests[read_buffer_index].read_sequence_index = NONE;
-	}
-	for (write_buffer_index = 0; write_buffer_index < NUMBER_OF_WRITE_BUFFERS; write_buffer_index++)
-	{
-		self->write_requests[write_buffer_index].write_sequence_index = NONE;
-	}
-
-	self->current_read_sequence_index = 0;
-	self->current_sequence_index = 0;
-	self->current_write_sequence_index = 0;
-	self->next_write_sequence_index = 0;
-	self->write_requests_pending = 0;
-	self->current_write_buffer_index = NONE;
-
-	return;
-}
-
-static VOID WINAPI cache_copy_FileIOCompletionRoutine(
-	DWORD dwErrorCode,
-	DWORD dwNumberOfBytesTransfered,
-	OVERLAPPED *lpOverlapped)
-{
-	unsigned long *in_use_flags = global_self->overlapped_in_use_flags;
-	unsigned long *completed_flags = global_self->overlapped_completed_flags;
-	long overlapped_index = lpOverlapped - global_self->overlapped;
-
-	match_assert(THIS_FILE, 1067, dwErrorCode==0);
-
-	if (overlapped_index >= 0 && overlapped_index < NUMBER_OF_OVERLAPPED_STRUCTURES)
-	{
-		LARGE_INTEGER time;
-
-		QueryPerformanceCounter(&time);
-		BIT_VECTOR_SET_FLAG(in_use_flags, overlapped_index, FALSE);
-		BIT_VECTOR_SET_FLAG(completed_flags, overlapped_index, TRUE);
-	}
-
-	if (overlapped_index >= _first_read_index && overlapped_index <= _last_read_index)
-	{
-		match_assert(THIS_FILE, 1087, global_self->async_read_bytes_left>0);
-		global_self->async_read_bytes_left -= dwNumberOfBytesTransfered;
-		ResetEvent(global_self->progress_update_event);
-		global_self->read_progress = (real)(global_self->header.size - global_self->async_read_bytes_left) / (real)global_self->header.size;
-		SetEvent(global_self->progress_update_event);
-	}
-	else if (overlapped_index >= _first_write_index && overlapped_index <= _last_write_index)
-	{
-		match_assert(THIS_FILE, 1096, global_self->async_write_bytes_left>0);
-		global_self->async_write_bytes_left -= dwNumberOfBytesTransfered;
-	}
-
-	return;
-}
-
-static void wait_for_raw_read(
-	struct simple_decompressor_definition *self)
-{
-	DWORD wait_result = WaitForSingleObjectEx(self->copy_stop_event, CACHE_COPY_TIMEOUT_MILLISECONDS, TRUE);
-
-	match_assert(THIS_FILE, 1265, !BIT_VECTOR_TEST_FLAG(self->overlapped_in_use_flags, _raw_read_offset));
-	match_assert(THIS_FILE, 1266, wait_result==WAIT_IO_COMPLETION);
-	BIT_VECTOR_SET_FLAG(self->overlapped_in_use_flags, _raw_read_offset, FALSE);
-
-	return;
-}
-
-static void wait_for_raw_write(
-	struct simple_decompressor_definition *self)
-{
+	HANDLE events[2];
 	DWORD wait_result;
+	short status;
 
-	match_assert(THIS_FILE, 1277, BIT_VECTOR_TEST_FLAG(self->overlapped_in_use_flags, _raw_write_offset));
-	wait_result = WaitForSingleObjectEx(self->copy_stop_event, CACHE_COPY_TIMEOUT_MILLISECONDS, TRUE);
-	match_assert(THIS_FILE, 1281, !BIT_VECTOR_TEST_FLAG(self->overlapped_in_use_flags, _raw_write_offset));
-	match_assert(THIS_FILE, 1282, wait_result==WAIT_IO_COMPLETION);
-	BIT_VECTOR_SET_FLAG(self->overlapped_in_use_flags, _raw_write_offset, FALSE);
-
-	return;
-}
-
-struct cache_copy_read_request *acquire_read_request(
-	struct simple_decompressor_definition *self,
-	short read_sequence_index)
-{
-	struct cache_copy_read_request *request = NULL;
-	short read_buffer_index;
-
-	for (read_buffer_index = 0; read_buffer_index < NUMBER_OF_READ_BUFFERS; read_buffer_index++)
+	events[0] = decompressor_globals.copy_stop_event;
+	events[1] = event;
+	wait_result = WaitForMultipleObjects(2, events, FALSE, CACHE_COPY_TIMEOUT_MILLISECONDS);
+	if (wait_result == WAIT_OBJECT_0)
 	{
-		if (self->read_requests[read_buffer_index].read_sequence_index == read_sequence_index && BIT_VECTOR_TEST_FLAG(self->overlapped_completed_flags, read_buffer_index))
-		{
-			request = &self->read_requests[read_buffer_index];
-			XPhysicalProtect(self->read_buffers[read_buffer_index], FILE_BLOCK_SIZE, PAGE_READONLY);
-			break;
-		}
+		status = _wait_stopped;
+	}
+	else
+	{
+		status = wait_result == WAIT_OBJECT_0 + 1 ? _wait_signaled : _wait_timed_out;
+		match_vassert(THIS_FILE, 493, status==_wait_stopped || wait_result==WAIT_OBJECT_0+1, csprintf(error_message, "wait timed out, status= %x", wait_result));
 	}
 
-	return request;
-}
-
-static long get_read_request_size(
-	struct simple_decompressor_definition *self,
-	struct cache_copy_read_request *request)
-{
-	return FILE_BLOCK_SIZE;
-}
-
-static byte *get_read_request_buffer(
-	struct simple_decompressor_definition *self,
-	struct cache_copy_read_request *request)
-{
-	short read_buffer_index = (short)(request - self->read_requests);
-
-	match_assert(THIS_FILE, 1389, read_buffer_index>=0 && read_buffer_index<NUMBER_OF_READ_BUFFERS);
-
-	return self->read_buffers[read_buffer_index];
-}
-
-static byte *get_write_buffer(
-	struct simple_decompressor_definition *self,
-	short write_buffer_index)
-{
-	match_assert(THIS_FILE, 1416, write_buffer_index>=0 && write_buffer_index<NUMBER_OF_WRITE_BUFFERS);
-
-	return self->write_buffers[write_buffer_index];
-}
-
-static long get_write_buffer_size(
-	struct simple_decompressor_definition *self,
-	short write_buffer_index)
-{
-	match_assert(THIS_FILE, 1425, write_buffer_index>=0 && write_buffer_index<NUMBER_OF_WRITE_BUFFERS);
-
-	return WRITE_FILE_BLOCK_SIZE;
-}
-
-static boolean any_bit_vector_flag_set(
-	unsigned long *vector,
-	long count)
-{
-	boolean result = FALSE;
-	short i;
-
-	for (i = 0; i < count; i++)
-	{
-		result = result || vector[i] != 0;
-	}
-
-	return result;
-}
-
-static void wait_for_io_to_complete(
-	struct simple_decompressor_definition *self)
-{
-	short attempts = NUMBER_OF_OVERLAPPED_STRUCTURES;
-
-	while (any_bit_vector_flag_set(self->overlapped_in_use_flags, BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)) && attempts--)
-	{
-		DWORD wait_result = SleepEx(CACHE_COPY_TIMEOUT_MILLISECONDS, TRUE);
-
-		match_assert(THIS_FILE, 1478, wait_result==WAIT_IO_COMPLETION);
-	}
-	match_assert(THIS_FILE, 1482, !any_bit_vector_flag_set(self->overlapped_in_use_flags, BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)));
-	csmemset(self->overlapped_completed_flags, 0, sizeof(self->overlapped_completed_flags));
-
-	return;
+	return status;
 }
 
 static void set_copy_error(
 	short error_code)
 {
-	long previous = InterlockedExchangeAdd((long *)&global_self->flags, FLAG(error_code));
+	long previous = InterlockedExchangeAdd((long *)&decompressor_globals.flags, FLAG(error_code));
 
 	if (previous & FLAG(_copy_error_read))
 	{
-		InterlockedExchangeAdd((long *)&global_self->flags, -FLAG(error_code));
+		InterlockedExchangeAdd((long *)&decompressor_globals.flags, -FLAG(error_code));
 	}
 
 	return;
@@ -613,568 +428,293 @@ static void set_copy_error(
 static long get_copy_error_flags(
 	void)
 {
-	return InterlockedExchangeAdd((long *)&global_self->flags, 0);
+	return InterlockedExchangeAdd((long *)&decompressor_globals.flags, 0);
 }
 
-static void initialize_timing(
+static DWORD WINAPI cache_copy_compressed_read_thread_proc(
 	void)
 {
-	csmemset(timing_totals, 0, sizeof(timing_totals));
-
-	return;
-}
-
-static void begin_timing(
-	long timing_index)
-{
-	QueryPerformanceCounter(&timing_start_times[timing_index]);
-
-	return;
-}
-
-static void end_timing(
-	long timing_index)
-{
-	LARGE_INTEGER time;
-
-	QueryPerformanceCounter(&time);
-	timing_totals[timing_index] = timing_totals[timing_index] + time.LowPart - timing_start_times[timing_index].LowPart;
-
-	return;
-}
-
-static void print_timing(
-	void)
-{
-	error(2, "Timing for copying last cache file:");
-	error(2, "    Total read file time: %.3f", (double)timing_totals[_timing_read_file] / timing_frequency);
-	error(2, "    Total write file time: %.3f", (double)timing_totals[_timing_write_file] / timing_frequency);
-	error(2, "    Total zlib time: %.3f", (double)timing_totals[_timing_zlib] / timing_frequency);
-	error(2, "    Total zlib during write file time: %.3f", (double)timing_totals[_timing_zlib_during_write] / timing_frequency);
-	error(2, "    Total thread blocked time: %.3f", (double)timing_totals[_timing_blocked] / timing_frequency);
-	error(2, "    Total thread blocked on read time: %.3f", (double)timing_totals[_timing_blocked_on_read] / timing_frequency);
-	error(2, "    Total thread blocked on write time: %.3f", (double)timing_totals[_timing_blocked_on_write] / timing_frequency);
-	error(2, "    Total copying time: %.3f", (double)timing_totals[_timing_copying] / timing_frequency);
-
-	return;
-}
-
-static void give_up_time_if_necessary(
-	void)
-{
-	if (!global_self->blocking)
-	{
-		SwitchToThread();
-	}
-
-	return;
-}
-
-void cache_copy_end(
-	void)
-{
-	if (!cache_copy_compressed_file_complete())
-	{
-		SetEvent(global_self->copy_stop_event);
-		WaitForSingleObject(global_self->copy_complete_event, INFINITE);
-	}
-	if (decompressor_print_timing)
-	{
-		print_timing();
-	}
-
-	return;
-}
-
-static void cache_copy_issue_read_internal(
-	struct simple_decompressor_definition *self,
-	void *buffer,
-	long size,
-	long offset,
-	short overlapped_index)
-{
-	HANDLE file;
-	OVERLAPPED *overlapped;
-	BOOL success;
-	DWORD error_code;
-
-	begin_timing(_timing_read_file);
-	file = self->read_file_handle;
-	overlapped = &self->overlapped[overlapped_index];
-	match_assert(THIS_FILE, 1117, !BIT_VECTOR_TEST_FLAG(self->overlapped_in_use_flags, overlapped_index));
-	BIT_VECTOR_SET_FLAG(self->overlapped_in_use_flags, overlapped_index, TRUE);
-	overlapped->hEvent = (HANDLE)overlapped_index;
-	overlapped->Offset = offset;
-	overlapped->OffsetHigh = 0;
-	QueryPerformanceCounter(&self->issue_times[overlapped_index]);
-
-	do
-	{
-		SleepEx(0, TRUE);
-		SetLastError(0);
-		success = ReadFileEx(file, buffer, size, overlapped, cache_copy_FileIOCompletionRoutine);
-		error_code = GetLastError();
-	}
-	while (!success && (error_code == ERROR_INVALID_USER_BUFFER || error_code == ERROR_NOT_ENOUGH_MEMORY || error_code == ERROR_NO_SYSTEM_RESOURCES));
-
-	if (!success)
-	{
-		match_vassert(THIS_FILE, 1152, FALSE, "couldn't issue an asynchronous read");
-		set_copy_error(_copy_error_read);
-	}
-	end_timing(_timing_read_file);
-
-	return;
-}
-
-static void cache_copy_issue_write_internal(
-	struct simple_decompressor_definition *self,
-	void *buffer,
-	long size,
-	long offset,
-	short write_index)
-{
-	HANDLE file;
-	OVERLAPPED *overlapped;
-	BOOL success;
-	DWORD error_code;
-	long overlapped_index;
-
-	begin_timing(_timing_write_file);
-	overlapped_index = write_index + _first_write_index;
-	file = self->write_file_handle;
-	overlapped = &self->overlapped[overlapped_index];
-	match_assert(THIS_FILE, 1194, !BIT_VECTOR_TEST_FLAG(self->overlapped_in_use_flags, overlapped_index));
-	BIT_VECTOR_SET_FLAG(self->overlapped_in_use_flags, overlapped_index, TRUE);
-	overlapped->hEvent = (HANDLE)overlapped_index;
-	overlapped->Offset = offset;
-	overlapped->OffsetHigh = 0;
-	QueryPerformanceCounter(&self->issue_times[overlapped_index]);
-
-	do
-	{
-		SleepEx(0, TRUE);
-		SetLastError(0);
-		success = WriteFileEx(file, buffer, size, overlapped, cache_copy_FileIOCompletionRoutine);
-		error_code = GetLastError();
-	}
-	while (!success && (error_code == ERROR_INVALID_USER_BUFFER || error_code == ERROR_NOT_ENOUGH_MEMORY || error_code == ERROR_NO_SYSTEM_RESOURCES));
-
-	if (!success)
-	{
-		match_vassert(THIS_FILE, 1224, FALSE, "couldn't issue an asynchronous write");
-		set_copy_error(_copy_error_write);
-	}
-	end_timing(_timing_write_file);
-
-	return;
-}
-
-static void cache_copy_issue_read_raw(
-	struct simple_decompressor_definition *self,
-	void *buffer,
-	long size,
-	long offset)
-{
-	cache_copy_issue_read_internal(self, buffer, size, offset, _raw_read_index);
-
-	return;
-}
-
-static void cache_copy_issue_write_raw(
-	struct simple_decompressor_definition *self,
-	void *buffer,
-	long size,
-	long offset)
-{
-	cache_copy_issue_write_internal(self, buffer, size, offset, _raw_write_index);
-
-	return;
-}
-
-static void cache_copy_issue_read_request_internal(
-	struct simple_decompressor_definition *self,
-	struct cache_copy_read_request *request,
-	short read_buffer_index)
-{
-	byte *buffer = get_read_request_buffer(self, request);
-	long size = self->read_bytes_left < get_read_request_size(self, request) ? self->read_bytes_left : get_read_request_size(self, request);
-
-	match_assert(THIS_FILE, 1299, read_buffer_index>=0 && read_buffer_index<NUMBER_OF_READ_BUFFERS);
-	match_assert(THIS_FILE, 1300, request->read_sequence_index==NONE);
-	request->read_sequence_index = self->current_read_sequence_index;
-	XPhysicalProtect(buffer, size, PAGE_READWRITE);
-	cache_copy_issue_read_internal(self, buffer, size, self->current_read_offset, read_buffer_index);
-	self->current_read_sequence_index++;
-	self->read_bytes_left -= size;
-	self->current_read_offset += size;
-	match_assert(THIS_FILE, 1320, self->current_read_offset<=self->read_file_size);
-
-	return;
-}
-
-static void cache_copy_issue_read_request(
-	struct simple_decompressor_definition *self,
-	struct cache_copy_read_request *request)
-{
-	cache_copy_issue_read_request_internal(self, request, (short)(request - self->read_requests));
-
-	return;
-}
-
-static void cache_copy_issue_read(
-	struct simple_decompressor_definition *self,
-	short read_buffer_index)
-{
-	struct cache_copy_read_request *request = &self->read_requests[read_buffer_index];
-
-	match_assert(THIS_FILE, 1344, read_buffer_index>=0 && read_buffer_index<NUMBER_OF_READ_BUFFERS);
-	cache_copy_issue_read_request_internal(self, request, read_buffer_index);
-
-	return;
-}
-
-static void release_read_request(
-	struct simple_decompressor_definition *self,
-	struct cache_copy_read_request *request)
-{
-	short read_buffer_index = (short)(request - self->read_requests);
-
-	match_assert(THIS_FILE, 1401, read_buffer_index>=0 && read_buffer_index<NUMBER_OF_READ_BUFFERS);
-	match_assert(THIS_FILE, 1402, BIT_VECTOR_TEST_FLAG(self->overlapped_completed_flags, _read_buffer_base+read_buffer_index));
-	BIT_VECTOR_SET_FLAG(self->overlapped_completed_flags, _read_buffer_base + read_buffer_index, FALSE);
-	request->read_sequence_index = NONE;
-	cache_copy_issue_read_request(self, request);
-
-	return;
-}
-
-static void cache_copy_issue_write(
-	struct simple_decompressor_definition *self,
-	short write_buffer_index)
-{
-	byte *buffer = get_write_buffer(self, write_buffer_index);
-	long size = self->write_bytes_left < get_write_buffer_size(self, write_buffer_index) ?
-		self->write_bytes_left : get_write_buffer_size(self, write_buffer_index);
-
-	match_assert(THIS_FILE, 1437, write_buffer_index>=0 && write_buffer_index<NUMBER_OF_WRITE_BUFFERS);
-	XPhysicalProtect(buffer, WRITE_FILE_BLOCK_SIZE, PAGE_READONLY);
-	cache_copy_issue_write_internal(self, get_write_buffer(self, write_buffer_index), size, self->current_write_offset, write_buffer_index);
-	self->current_write_offset += size;
-	self->write_bytes_left -= size;
-	match_assert(THIS_FILE, 1449, self->current_write_offset<=self->header.size);
-
-	return;
-}
-
-static void cache_copy_initialize_file_data(
-	struct simple_decompressor_definition *self)
-{
-	self->async_write_bytes_left = 0;
-	csmemset(&self->header, 0, sizeof(self->header));
-	cache_copy_issue_write_raw(self, &self->header, sizeof(self->header), 0);
-	wait_for_raw_write(self);
-	match_assert(THIS_FILE, 799, global_self->async_write_bytes_left==0);
-	cache_copy_issue_read_raw(self, &self->header, sizeof(self->header), 0);
-	wait_for_raw_read(self);
-	cache_file_header_verify(&self->header, "blah", TRUE);
-
-	self->read_bytes_left -= sizeof(self->header);
-	self->current_read_offset = sizeof(self->header);
-	self->current_write_offset = sizeof(self->header);
-	self->read_progress = 0.0f;
-	self->current_request = NULL;
-	self->current_read_sequence_count = 0;
-	self->current_write_request = NULL;
-
-	return;
-}
-
-static void cache_copy_initialize_read_buffers(
-	struct simple_decompressor_definition *self)
-{
-	short read_buffer_index;
-
-	for (read_buffer_index = 0; read_buffer_index < NUMBER_OF_READ_BUFFERS; read_buffer_index++)
-	{
-		long overlapped_index = _read_buffer_base + read_buffer_index;
-
-		match_assert(THIS_FILE, 842, !BIT_VECTOR_TEST_FLAG(self->overlapped_in_use_flags, overlapped_index));
-		cache_copy_issue_read(self, read_buffer_index);
-		BIT_VECTOR_SET_FLAG(self->overlapped_in_use_flags, overlapped_index, TRUE);
-	}
-
-	return;
-}
-
-static void cache_copy_update_write_buffers(
-	struct simple_decompressor_definition *self)
-{
-	short write_buffer_index;
-
-	if (self->write_requests_pending > 0 && self->current_write_request)
-	{
-		for (write_buffer_index = 0; write_buffer_index < NUMBER_OF_WRITE_BUFFERS; write_buffer_index++)
-		{
-			if (BIT_VECTOR_TEST_FLAG(self->overlapped_completed_flags, _write_buffer_base + write_buffer_index))
-			{
-				self->write_requests[write_buffer_index].write_sequence_index = NONE;
-				BIT_VECTOR_SET_FLAG(self->overlapped_completed_flags, _write_buffer_base + write_buffer_index, FALSE);
-				self->write_requests_pending--;
-				self->current_write_request = NULL;
-				match_assert(THIS_FILE, 871, self->write_requests_pending>=0);
-			}
-		}
-	}
-
-	if (self->write_bytes_left && !self->current_write_request && self->write_requests_pending > 0)
-	{
-		if (self->current_write_buffer_index == NONE ||
-			self->write_requests[self->current_write_buffer_index].write_sequence_index > self->current_write_sequence_index)
-		{
-			for (write_buffer_index = 0; write_buffer_index < NUMBER_OF_WRITE_BUFFERS; write_buffer_index++)
-			{
-				if (self->current_write_buffer_index != write_buffer_index &&
-					self->write_requests[write_buffer_index].write_sequence_index == self->current_write_sequence_index)
-				{
-					self->current_write_request = &self->write_requests[write_buffer_index];
-					cache_copy_issue_write(self, write_buffer_index);
-					self->current_write_sequence_index++;
-					break;
-				}
-			}
-		}
-	}
-
-	if (self->current_write_buffer_index == NONE && self->write_requests_pending < NUMBER_OF_WRITE_BUFFERS)
-	{
-		for (write_buffer_index = 0; write_buffer_index < NUMBER_OF_WRITE_BUFFERS; write_buffer_index++)
-		{
-			if (self->write_requests[write_buffer_index].write_sequence_index == NONE)
-			{
-				self->write_requests[write_buffer_index].write_sequence_index = self->next_write_sequence_index++;
-				self->write_requests_pending++;
-				self->current_write_buffer_index = write_buffer_index;
-				XPhysicalProtect(self->write_buffers[write_buffer_index], WRITE_FILE_BLOCK_SIZE, PAGE_READWRITE);
-				break;
-			}
-		}
-		match_assert(THIS_FILE, 920, self->current_write_buffer_index!=NONE);
-		match_assert(THIS_FILE, 921, self->write_requests_pending<=NUMBER_OF_WRITE_BUFFERS);
-		match_assert(THIS_FILE, 922, self->write_requests[self->current_write_buffer_index].write_sequence_index+1==self->next_write_sequence_index);
-	}
-
-	return;
-}
-
-static void cache_copy_run_decompression(
-	struct simple_decompressor_definition *self)
-{
-	z_stream *zlib_stream = &self->zlib_stream;
-
 	for (;;)
 	{
-		SleepEx(0, TRUE);
-		cache_copy_update_write_buffers(self);
+		short buffer_index = 0;
 
-		if (!zlib_stream->avail_in)
+		WaitForSingleObject(decompressor_globals.copy_start_event, INFINITE);
+		give_up_time_if_necessary();
+		decompressor_globals.read_file_handle = CreateFileA(decompressor_globals.source_file_name, GENERIC_READ, 0, NULL,
+			OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+		decompressor_globals.read_bytes_left = GetFileSize(decompressor_globals.read_file_handle, NULL);
+		match_assert(THIS_FILE, 527, (decompressor_globals.read_bytes_left & COMPRESSED_CACHE_FILE_SIZE_MASK)==0);
+
+		if (decompressor_globals.read_file_handle != INVALID_HANDLE_VALUE)
 		{
-			match_assert(THIS_FILE, 945, !self->current_request);
-			match_assert(THIS_FILE, 946, !self->current_read_sequence_count);
-			self->current_request = acquire_read_request(self, self->current_sequence_index);
-			if (!self->current_request)
-			{
-				break;
-			}
-			zlib_stream->avail_in = FILE_BLOCK_SIZE;
-			zlib_stream->next_in = get_read_request_buffer(self, self->current_request);
-			self->current_read_sequence_count = 1;
-			match_assert(THIS_FILE, 959, zlib_stream->avail_in==FILE_BLOCK_SIZE);
-		}
-		match_assert(THIS_FILE, 968, self->current_request);
+			long header_size = CACHE_HEADER_SIZE;
 
-		if (self->current_write_buffer_index == NONE)
-		{
-			break;
-		}
-		if (!zlib_stream->avail_out)
-		{
-			zlib_stream->next_out = get_write_buffer(self, self->current_write_buffer_index);
-			zlib_stream->avail_out = get_write_buffer_size(self, self->current_write_buffer_index);
-		}
-
-		if (zlib_stream->avail_in && zlib_stream->avail_out)
-		{
-			int code;
-
-			give_up_time_if_necessary();
-			begin_timing(_timing_zlib);
-			if (self->write_requests_pending > 1)
+			if (ReadFile(decompressor_globals.read_file_handle, &decompressor_globals.header, header_size, &header_size, NULL))
 			{
-				begin_timing(_timing_zlib_during_write);
-			}
-			code = inflate(zlib_stream, Z_NO_FLUSH);
-			end_timing(_timing_zlib);
-			if (self->write_requests_pending > 1)
-			{
-				end_timing(_timing_zlib_during_write);
-			}
+				long remainder;
+				byte *buffer;
 
-			if (code == Z_OK || code == Z_STREAM_END)
-			{
-				if (!zlib_stream->avail_in)
-				{
-					release_read_request(self, self->current_request);
-					self->current_sequence_index++;
-					self->current_read_sequence_count--;
-					self->current_request = NULL;
-				}
-				if (!zlib_stream->avail_out || code == Z_STREAM_END)
-				{
-					self->current_write_buffer_index = NONE;
-				}
+				match_assert(THIS_FILE, 534, header_size==CACHE_HEADER_SIZE);
+				decompressor_globals.read_bytes_left -= header_size;
+
+				/* the partial block at the end is read first, so that the rest is read in whole blocks */
+				SetLastError(0);
+				remainder = decompressor_globals.read_bytes_left % FILE_BLOCK_SIZE;
+				SetFilePointer(decompressor_globals.read_file_handle,
+					decompressor_globals.read_bytes_left - remainder + header_size, NULL, FILE_BEGIN);
+				buffer = decompressor_globals.read_buffers[0];
+				match_assert(THIS_FILE, 545, GetLastError()==S_OK);
+				match_vassert(THIS_FILE, 549, ReadFile(decompressor_globals.read_file_handle, buffer,
+					remainder, &remainder, NULL), "well, sometimes cache files just don't work");
+				SetFilePointer(decompressor_globals.read_file_handle, header_size, NULL, FILE_BEGIN);
+				SetEvent(decompressor_globals.write_start_event);
 			}
 			else
 			{
-				if (!copy_should_stop())
+				decompressor_globals.read_bytes_left = 0;
+				set_copy_error(_copy_error_read);
+			}
+		}
+		else
+		{
+			/* bug: the buffer argument is missing */
+			match_vassert(THIS_FILE, 569, FALSE, csprintf("couldn't open '%s'", decompressor_globals.source_file_name));
+		}
+
+		while (decompressor_globals.read_bytes_left)
+		{
+			boolean success = FALSE;
+			short status;
+
+			begin_timing(_timing_blocked_on_read);
+			status = wait_for_event(decompressor_globals.read_sleep_events[buffer_index]);
+			end_timing(_timing_blocked_on_read);
+
+			if (status == _wait_signaled)
+			{
+				byte *buffer = decompressor_globals.read_buffers[buffer_index];
+				long *bytes_read = &decompressor_globals.read_buffer_sizes[buffer_index];
+				long file_offset;
+				long read_size;
+
+				read_size = MIN(FILE_BLOCK_SIZE, decompressor_globals.read_bytes_left);
+				*bytes_read = read_size;
+				csprintf(error_message, "reading %d bytes begin: %d bytes left\n", read_size, decompressor_globals.read_bytes_left);
+				csmemset(buffer, 0xca, read_size);
+				file_offset = SetFilePointer(decompressor_globals.read_file_handle, 0, NULL, FILE_CURRENT);
+				match_vassert(THIS_FILE, 596, GetFileSize(decompressor_globals.read_file_handle, NULL) - file_offset == decompressor_globals.read_bytes_left,
+					"reads out of sync");
+				SetLastError(0);
+				begin_timing(_timing_read_file);
+				if (ReadFile(decompressor_globals.read_file_handle, buffer, read_size, bytes_read, NULL))
 				{
-					match_vassert(THIS_FILE, 1044, FALSE,
-						csprintf(temporary, "decompression fucked up with error code (%d), msg '%s'",
-							code, zlib_stream->msg ? zlib_stream->msg : ""));
-					set_copy_error(_copy_error_bad_file);
+					end_timing(_timing_read_file);
+					match_assert(THIS_FILE, 608, *bytes_read==FILE_BLOCK_SIZE || decompressor_globals.read_bytes_left==*bytes_read);
+					match_assert(THIS_FILE, 610, decompressor_globals.read_bytes_left>FILE_BLOCK_SIZE || decompressor_globals.read_bytes_left==*bytes_read);
+					decompressor_globals.read_bytes_left -= *bytes_read;
+					csprintf(error_message, "compressed bytes left: %d, compressed bytes read: %d\n",
+						decompressor_globals.read_bytes_left, *bytes_read);
+					if (decompressor_globals.read_bytes_left == *bytes_read)
+					{
+						*bytes_read -= decompressor_globals.header.compressed_file_padding;
+					}
+					SetEvent(decompressor_globals.write_sleep_events[buffer_index]);
+					buffer_index = (short)(buffer_index + 1) % NUMBER_OF_READ_BUFFERS;
+					success = TRUE;
 				}
+				else
+				{
+					match_vassert(THIS_FILE, 639, FALSE, csprintf(error_message,
+						"read from compressed cache file failed, last error (%d), last file pointer (%x), last read size (%x), bytes left to read (%x), file pointer should be (%x)",
+						GetLastError(), SetFilePointer(decompressor_globals.read_file_handle, 0, NULL, FILE_CURRENT), read_size,
+						decompressor_globals.read_bytes_left, GetFileSize(decompressor_globals.read_file_handle, NULL) - decompressor_globals.read_bytes_left));
+					set_copy_error(_copy_error_read);
+				}
+			}
+			else if (status == _wait_timed_out)
+			{
+				match_vassert(THIS_FILE, 645, FALSE, "timeout of 30 seconds waiting for next read buffer");
+			}
+			else if (status != _wait_stopped)
+			{
+				match_unreachable(THIS_FILE, 655);
+			}
+
+			if (!success)
+			{
 				break;
 			}
 		}
-	}
 
-	return;
+		CloseHandle(decompressor_globals.read_file_handle);
+		decompressor_globals.read_file_handle = NULL;
+	}
 }
 
-static DWORD WINAPI simple_cache_copy_thread(
+static DWORD WINAPI cache_copy_compressed_write_thread_proc(
 	void)
 {
-	struct simple_decompressor_definition *self = global_self;
+	z_stream *zlib_stream = &decompressor_globals.zlib_stream;
+	DWORD sector_size = XGetDiskSectorSizeA("z:\\");
 
 	for (;;)
 	{
-		WaitForSingleObject(self->copy_start_event, INFINITE);
-		initialize_timing();
-		begin_timing(_timing_copying);
-		cache_copy_initialize_and_fill_with_garbage(self);
-		cache_copy_initialize_read_data(self);
+		long total_bytes_written = 0;
+		short buffer_index = 0;
+		struct cache_file_header empty_header;
+		long bytes_written;
 
-		if (!copy_should_stop())
+		WaitForSingleObject(decompressor_globals.write_start_event, INFINITE);
+		decompressor_globals.write_bytes_left = 0;
+		zlib_stream->avail_out = 0;
+		decompressor_globals.total_size = NONE;
+
+		/* the header is written last, so that an incomplete copy does not have one */
+		bytes_written = CACHE_HEADER_SIZE;
+		SetFilePointer(decompressor_globals.write_file_handle, 0, NULL, FILE_BEGIN);
+		if (WriteFile(decompressor_globals.write_file_handle, &empty_header, bytes_written, &bytes_written, NULL))
 		{
-			begin_timing(_timing_initialize);
-			cache_copy_initialize_file_data(self);
-			cache_copy_initialize_zlib(self);
-			end_timing(_timing_initialize);
+			match_assert(THIS_FILE, 707, bytes_written==CACHE_HEADER_SIZE);
+			decompressor_globals.total_size = decompressor_globals.header.size;
+			decompressor_globals.write_bytes_left = decompressor_globals.total_size - CACHE_HEADER_SIZE;
+		}
+		if (decompressor_globals.total_size == NONE)
+		{
+			match_assert(THIS_FILE, 715, FALSE);
+			set_copy_error(_copy_error_write);
+		}
 
-			if (cache_file_header_verify(&self->header, "cache decompressed", TRUE))
+		while (decompressor_globals.write_bytes_left)
+		{
+			boolean success = FALSE;
+			short status;
+
+			begin_timing(_timing_blocked_on_write);
+			status = wait_for_event(decompressor_globals.write_sleep_events[buffer_index]);
+			end_timing(_timing_blocked_on_write);
+			give_up_time_if_necessary();
+
+			if (status == _wait_signaled)
 			{
-				boolean decompressing = TRUE;
+				int inflate_status;
 
-				self->write_bytes_left = self->header.size - sizeof(self->header);
-				self->async_write_bytes_left = self->write_bytes_left;
-				cache_copy_initialize_read_buffers(self);
-
-				while (!copy_should_stop() && self->write_bytes_left > 0 && decompressing)
+				zlib_stream->next_in = decompressor_globals.read_buffers[buffer_index];
+				zlib_stream->avail_in = decompressor_globals.read_buffer_sizes[buffer_index];
+				if (!zlib_stream->avail_out)
 				{
-					DWORD wait_result;
+					zlib_stream->next_out = decompressor_globals.write_buffer;
+					zlib_stream->avail_out = FILE_BLOCK_SIZE;
+				}
 
-					if (self->overlapped_in_use_flags[0])
+				do
+				{
+					begin_timing(_timing_zlib);
+					inflate_status = inflate(zlib_stream, Z_NO_FLUSH);
+					end_timing(_timing_zlib);
+					give_up_time_if_necessary();
+
+					if (inflate_status == Z_OK || inflate_status == Z_STREAM_END)
 					{
-						boolean waiting_for_read = !acquire_read_request(self, self->current_sequence_index);
-						boolean waiting_for_write = self->write_requests_pending == 1 && self->current_write_buffer_index == NONE;
-
-						if (waiting_for_read || waiting_for_write)
+						if (!zlib_stream->avail_out || inflate_status == Z_STREAM_END)
 						{
-							if (waiting_for_read)
+							bytes_written = (FILE_BLOCK_SIZE - zlib_stream->avail_out + sector_size - 1) & ~(sector_size - 1);
+							begin_timing(_timing_write_file);
+							if (WriteFile(decompressor_globals.write_file_handle, decompressor_globals.write_buffer,
+								bytes_written, &bytes_written, NULL))
 							{
-								begin_timing(_timing_blocked_on_read);
+								end_timing(_timing_write_file);
+								InterlockedExchangeAdd((long *)&decompressor_globals.write_bytes_left, -bytes_written);
+								match_assert(THIS_FILE, 777, (inflate_status==Z_STREAM_END && decompressor_globals.write_bytes_left==0) || FILE_BLOCK_SIZE==bytes_written);
+								total_bytes_written += bytes_written;
+								match_assert(THIS_FILE, 782, total_bytes_written==zlib_stream->total_out);
+								zlib_stream->avail_out = FILE_BLOCK_SIZE;
+								zlib_stream->next_out = decompressor_globals.write_buffer;
+								success = TRUE;
+								give_up_time_if_necessary();
 							}
-							if (waiting_for_write)
+							else
 							{
-								begin_timing(_timing_blocked_on_write);
+								match_vassert(THIS_FILE, 793, FALSE, "couldn't write decompressed data to the scratch map file");
+								set_copy_error(_copy_error_write);
+								success = FALSE;
+								break;
 							}
-							begin_timing(_timing_blocked);
-							SetEvent(self->progress_update_event);
-							wait_result = WaitForSingleObjectEx(self->copy_stop_event, CACHE_COPY_TIMEOUT_MILLISECONDS, TRUE);
-							end_timing(_timing_blocked);
-							if (waiting_for_write)
-							{
-								end_timing(_timing_blocked_on_write);
-							}
-							if (waiting_for_read)
-							{
-								end_timing(_timing_blocked_on_read);
-							}
-						}
-						else
-						{
-							wait_result = WAIT_IO_COMPLETION;
 						}
 					}
 					else
 					{
-						wait_result = WAIT_IO_COMPLETION;
-					}
-
-					decompressing = FALSE;
-					switch (wait_result)
-					{
-					case WAIT_OBJECT_0:
-						break;
-					case WAIT_IO_COMPLETION:
-						match_assert(THIS_FILE, 649, any_bit_vector_flag_set(self->overlapped_completed_flags, BIT_VECTOR_SIZE_IN_LONGS(NUMBER_OF_OVERLAPPED_STRUCTURES)));
-						cache_copy_update_write_buffers(self);
-						cache_copy_run_decompression(self);
-						decompressing = !(get_copy_error_flags() & MASK(NUMBER_OF_COPY_ERRORS));
-						break;
-					case WAIT_TIMEOUT:
-						match_vassert(THIS_FILE, 664, FALSE, "timeout for asynchronous i/o");
-						break;
-					default:
-						match_unreachable(THIS_FILE, 672);
+						match_vassert(THIS_FILE, 802, FALSE, "decompression fucked up");
+						set_copy_error(_copy_error_bad_file);
+						success = FALSE;
 						break;
 					}
 				}
+				while (!copy_should_stop() && inflate_status == Z_OK && zlib_stream->avail_in);
 
-				if (!self->write_bytes_left)
+				if (!copy_should_stop())
 				{
-					wait_for_io_to_complete(self);
-					cache_copy_issue_write_raw(self, &self->header, sizeof(self->header), 0);
+					SetEvent(decompressor_globals.read_sleep_events[buffer_index]);
+					buffer_index = (short)(buffer_index + 1) % NUMBER_OF_READ_BUFFERS;
 				}
 			}
-			cache_copy_dispose_zlib(self);
+			else if (status != _wait_timed_out)
+			{
+				if (status != _wait_stopped)
+				{
+					match_unreachable(THIS_FILE, 833);
+				}
+			}
+			else
+			{
+				match_vassert(THIS_FILE, 824, FALSE, "timeout of 30 seconds waiting for next read buffer");
+			}
+
+			if (!success)
+			{
+				break;
+			}
 		}
 
-		CloseHandle(self->read_file_handle);
-		self->read_file_handle = NULL;
-		wait_for_io_to_complete(self);
-		end_timing(_timing_copying);
-		self->write_file_handle = NULL;
-		SetEvent(self->copy_complete_event);
+		if (!decompressor_globals.write_bytes_left)
+		{
+			bytes_written = CACHE_HEADER_SIZE;
+			SetFilePointer(decompressor_globals.write_file_handle, 0, NULL, FILE_BEGIN);
+			if (!WriteFile(decompressor_globals.write_file_handle, &decompressor_globals.header, bytes_written, &bytes_written, NULL) ||
+				bytes_written != CACHE_HEADER_SIZE)
+			{
+				set_copy_error(_copy_error_write);
+			}
+		}
+		inflateEnd(zlib_stream);
+		decompressor_globals.write_file_handle = NULL;
+		SetEvent(decompressor_globals.copy_complete_event);
 	}
 }
 
 void cache_copy_initialize(
 	void)
 {
-	LARGE_INTEGER freq;
-
-	QueryPerformanceFrequency(&freq);
-	match_assert(THIS_FILE, 270, freq.u.HighPart==0);
-	timing_frequency = freq.u.LowPart;
-
-	global_self->copy_complete_event = CreateEventA(NULL, TRUE, TRUE, NULL);
-	global_self->copy_start_event = CreateEventA(NULL, FALSE, FALSE, NULL);
-	global_self->copy_stop_event = CreateEventA(NULL, TRUE, FALSE, NULL);
-	global_self->progress_update_event = CreateEventA(NULL, TRUE, FALSE, NULL);
-	global_self->zlib_stream.zalloc = cache_copy_compressed_alloc;
-	global_self->zlib_stream.zfree = cache_copy_compressed_free;
-	global_self->copy_thread = CreateThread(NULL, CACHE_COPY_THREAD_STACK_SIZE, (LPTHREAD_START_ROUTINE)simple_cache_copy_thread, NULL, 0, NULL);
+	decompressor_globals.copy_complete_event = CreateEventA(NULL, TRUE, TRUE, NULL);
+	decompressor_globals.copy_stop_event = CreateEventA(NULL, TRUE, FALSE, NULL);
+	decompressor_globals.copy_start_event = CreateEventA(NULL, FALSE, FALSE, NULL);
+	decompressor_globals.write_start_event = CreateEventA(NULL, FALSE, FALSE, NULL);
+	decompressor_globals.read_sleep_events[0] = CreateEventA(NULL, FALSE, FALSE, NULL);
+	decompressor_globals.read_sleep_events[1] = CreateEventA(NULL, FALSE, FALSE, NULL);
+	decompressor_globals.write_sleep_events[0] = CreateEventA(NULL, FALSE, FALSE, NULL);
+	decompressor_globals.write_sleep_events[1] = CreateEventA(NULL, FALSE, FALSE, NULL);
+	decompressor_globals.read_buffers[0] = NULL;
+	decompressor_globals.read_buffers[1] = NULL;
+	decompressor_globals.write_buffer = NULL;
+	decompressor_globals.read_thread = CreateThread(NULL, CACHE_COPY_THREAD_STACK_SIZE,
+		(LPTHREAD_START_ROUTINE)cache_copy_compressed_read_thread_proc, NULL, 0, NULL);
+	decompressor_globals.write_thread = CreateThread(NULL, CACHE_COPY_THREAD_STACK_SIZE,
+		(LPTHREAD_START_ROUTINE)cache_copy_compressed_write_thread_proc, NULL, 0, NULL);
+	decompressor_globals.zlib_buffer = NULL;
+	decompressor_globals.next_allocation = NULL;
+	decompressor_globals.source_file_name[0] = 0;
+	decompressor_globals.unknown1AC[0] = 0;
+	decompressor_globals.zlib_stream.zalloc = cache_copy_compressed_alloc;
+	decompressor_globals.zlib_stream.zfree = cache_copy_compressed_free;
 
 	return;
 }

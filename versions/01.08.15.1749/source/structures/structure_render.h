@@ -23,8 +23,8 @@ void structure_render_reflections(void);
 void structure_render_transparent_geometry(void);
 void structure_render_fog(void);
 void structure_render_fog_screen(void);
-void structure_render_specular_light(struct rasterizer_light_submit_parameters const *light, real_point3d const *center, real radius, short cluster_count, short *cluster_indices);
-void structure_render_diffuse_light(struct rasterizer_light_submit_parameters const *light, real_point3d const *center, real radius, short cluster_count, short *cluster_indices);
+void structure_render_specular_light(struct rasterizer_light_submit_parameters const *light, real_point3d const *center, real radius, boolean environment_surfaces_only);
+void structure_render_diffuse_light(struct rasterizer_light_submit_parameters const *light, real_point3d const *center, real radius, boolean environment_surfaces_only);
 void structure_render_shadow(real_point3d const *center, real radius, real_rectangle3d const *bounds, short plane_count, real_plane3d const *planes);
 
 #endif

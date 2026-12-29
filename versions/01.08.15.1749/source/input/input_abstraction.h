@@ -37,12 +37,9 @@ enum
 
 struct gamepad_input_preferences
 {
-	real yaw_rate;
-	real pitch_rate;
 	byte control_to_gamepad_button_mapping[NUMBER_OF_CONTROL_BUTTONS];
-	short joystick_controls;
+	byte joystick_controls;
 	boolean invert_look;
-	boolean invert_aircraft_control;
 };
 
 struct game_input_state
@@ -58,10 +55,9 @@ struct game_input_state
 
 void input_abstraction_initialize(void);
 void input_abstraction_dispose(void);
-void input_abstraction_reset_controller_detection_timer(void);
 void input_abstraction_update(void);
 void input_abstraction_get_local_player_preferences(short local_player_index, struct gamepad_input_preferences *preferences);
-void input_abstraction_update_local_player_preferences(short controller_index, struct gamepad_input_preferences const *preferences);
+void input_abstraction_update_local_player_preferences(short local_player_index, struct gamepad_input_preferences const *preferences);
 struct game_input_state const *input_abstraction_get_input_state(short local_player_index);
 void input_abstraction_update_device_changes(unsigned long device_change_flags);
 

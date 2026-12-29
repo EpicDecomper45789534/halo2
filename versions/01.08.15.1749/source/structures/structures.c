@@ -35,11 +35,6 @@ enum
 	_render_fog_planar_mode_immersed
 };
 
-enum
-{
-	_render_fog_runtime_screen_use_sky_interpolator_bit = 0
-};
-
 #define STRUCTURE_TEST_VECTOR_STEP (1.0f / 4096.0f)
 
 /* ---------- prototypes */
@@ -211,53 +206,6 @@ boolean structure_render_surface_from_point_and_leaf(
 	return success;
 }
 
-long structure_get_planar_fog_definition_index(
-	struct structure_bsp const *structure_bsp,
-	short cluster_index,
-	boolean get_fog_from_sky)
-{
-	long definition_index= NONE;
-
-	if (cluster_index!=NONE)
-	{
-		struct structure_cluster *cluster= TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, cluster_index, struct structure_cluster);
-
-		if (get_fog_from_sky)
-		{
-			struct sky *sky= scenario_get_sky(0);
-
-			if (sky)
-			{
-				definition_index= sky->indoor_fog_plane.index;
-			}
-		}
-		else if (cluster->fog_designator!=NONE)
-		{
-			short region_index;
-
-			if (cluster->fog_designator&FLAG(_cluster_fog_designator_plane_bit))
-			{
-				region_index= TAG_BLOCK_GET_ELEMENT(&structure_bsp->fog_planes, cluster->fog_designator&MASK(_cluster_fog_designator_plane_bit), struct structure_fog_plane)->region_index;
-			}
-			else
-			{
-				region_index= cluster->fog_designator&MASK(_cluster_fog_designator_plane_bit);
-			}
-
-			if (region_index!=NONE)
-			{
-				struct structure_fog_region *region= TAG_BLOCK_GET_ELEMENT(&structure_bsp->fog_regions, region_index, struct structure_fog_region);
-
-				if (region->fog_palette_index!=NONE)
-				{
-					definition_index= TAG_BLOCK_GET_ELEMENT(&structure_bsp->fog_palette, region->fog_palette_index, struct structure_fog_palette_entry)->fog.index;
-				}
-			}
-		}
-	}
-
-	return definition_index;
-}
 
 boolean sphere_intersects_cluster_portal(
 	struct structure_bsp *structure_bsp,
@@ -382,7 +330,7 @@ boolean structure_test_vector(
 	{
 		done= TRUE;
 
-		collision_log_begin_user(THIS_FILE, 404, _collision_user_structure_lighting);
+		global_current_collision_user = _collision_user_structure_lighting;
 
 		if (collision_test_vector(FLAG(_collision_test_front_facing_surfaces_bit)|FLAG(_collision_test_structure_bit), collision_point, v, NONE, &collision))
 		{
@@ -402,7 +350,7 @@ boolean structure_test_vector(
 			}
 		}
 
-		collision_log_end_user(THIS_FILE, 424);
+		global_current_collision_user = _collision_user_unknown;
 	}
 	while (!done);
 
@@ -414,66 +362,66 @@ void structure_get_planar_fog(
 	struct render_fog *fog)
 {
 	struct structure_bsp *structure_bsp= global_structure_bsp_get();
-	boolean fog_from_sky= FALSE;
-	long definition_index;
 
-	match_assert(THIS_FILE, 482, fog);
-
-	fog->planar_mode= _render_fog_planar_mode_none;
-	fog->fog_definition_flags= 0;
-	fog->screen= NULL;
-
-	definition_index= structure_get_planar_fog_definition_index(structure_bsp, cluster_index, FALSE);
-	if (definition_index==NONE)
+	if (cluster_index!=NONE)
 	{
-		definition_index= structure_get_planar_fog_definition_index(structure_bsp, cluster_index, TRUE);
-		fog_from_sky= TRUE;
-	}
+		struct structure_cluster *cluster= TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, cluster_index, struct structure_cluster);
 
-	if (definition_index!=NONE)
-	{
-		struct structure_bsp *structure= global_structure_bsp_get();
-		struct structure_cluster *cluster= TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, struct structure_cluster);
-		struct fog_definition *definition= (struct fog_definition *)tag_get(FOG_DEFINITION_TAG, definition_index);
+		if (cluster->fog_designator!=NONE)
+		{
+			short region_index;
+			struct structure_fog_region *region;
 
-		if (fog_from_sky)
-		{
-			fog->runtime_flags|= FLAG(_render_fog_runtime_screen_use_sky_interpolator_bit);
-			fog->fog_definition_flags= (word)definition->flags;
-			fog->screen= &definition->screen;
-		}
-		else
-		{
 			if (cluster->fog_designator&FLAG(_cluster_fog_designator_plane_bit))
 			{
+				struct structure_fog_plane *plane= TAG_BLOCK_GET_ELEMENT(&structure_bsp->fog_planes, cluster->fog_designator&MASK(_cluster_fog_designator_plane_bit), struct structure_fog_plane);
+
+				region_index= plane->region_index;
 				fog->planar_mode= _render_fog_planar_mode_surface;
-				fog->plane= TAG_BLOCK_GET_ELEMENT(&structure->fog_planes, cluster->fog_designator&MASK(_cluster_fog_designator_plane_bit), struct structure_fog_plane)->plane;
+				fog->plane= plane->plane;
 			}
 			else
 			{
+				region_index= cluster->fog_designator&MASK(_cluster_fog_designator_plane_bit);
 				fog->planar_mode= _render_fog_planar_mode_immersed;
 			}
 
-			fog->planar_color= definition->color;
-			fog->planar_maximum_density= definition->maximum_density;
-			fog->planar_maximum_depth= definition->maximum_depth;
-			fog->planar_maximum_distance= definition->maximum_distance;
-
-			if (cluster->fog_designator&FLAG(_cluster_fog_designator_plane_bit))
+			region= TAG_BLOCK_GET_ELEMENT(&structure_bsp->fog_regions, region_index, struct structure_fog_region);
+			if (region->fog_palette_index!=NONE)
 			{
-				struct structure_fog_plane *plane= TAG_BLOCK_GET_ELEMENT(&structure->fog_planes, cluster->fog_designator&MASK(_cluster_fog_designator_plane_bit), struct structure_fog_plane);
-				real offset= definition->animation_distance*0.0f;
-				real_vector3d offset_vector;
+				long definition_index= TAG_BLOCK_GET_ELEMENT(&structure_bsp->fog_palette, region->fog_palette_index, struct structure_fog_palette_entry)->fog.index;
 
-				fog->plane.d+= offset;
-				scale_vector3d(&fog->plane.n, offset, &offset_vector);
-				structure_render_set_fog_offset(&offset_vector);
+				if (definition_index!=NONE)
+				{
+					struct fog_definition *definition= (struct fog_definition *)tag_get(FOG_DEFINITION_TAG, definition_index);
+
+					fog->planar_color= definition->color;
+					fog->planar_maximum_density= definition->maximum_density;
+					fog->planar_maximum_depth= definition->maximum_depth;
+					fog->planar_maximum_distance= definition->maximum_distance;
+
+					if (cluster->fog_designator&FLAG(_cluster_fog_designator_plane_bit))
+					{
+						struct structure_fog_plane *plane= TAG_BLOCK_GET_ELEMENT(&structure_bsp->fog_planes, cluster->fog_designator&MASK(_cluster_fog_designator_plane_bit), struct structure_fog_plane);
+						real offset= definition->animation_distance*0.0f;
+						real_vector3d offset_vector;
+
+						fog->plane.d+= offset;
+						scale_vector3d(&fog->plane.n, offset, &offset_vector);
+						structure_render_set_fog_offset(&offset_vector);
+					}
+
+					fog->fog_definition_flags= (word)definition->flags;
+					fog->screen= &definition->screen;
+
+					return;
+				}
 			}
-
-			fog->fog_definition_flags= (word)definition->flags;
-			fog->screen= &definition->screen;
 		}
 	}
+
+	fog->planar_mode= _render_fog_planar_mode_none;
+	fog->screen= NULL;
 
 	return;
 }

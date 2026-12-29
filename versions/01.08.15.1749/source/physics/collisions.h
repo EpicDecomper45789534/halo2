@@ -26,7 +26,6 @@ enum
 	_collision_test_back_facing_surfaces_bit,
 	_collision_test_ignore_two_sided_surfaces_bit,
 	_collision_test_ignore_invisible_surfaces_bit,
-	_collision_test_ignore_breakable_surfaces_bit,
 	_collision_test_structure_bit,
 	_collision_test_media_bit,
 	_collision_test_objects_bit,
@@ -62,7 +61,7 @@ enum
 		FLAG(_collision_test_objects_scenery_bit) |
 		FLAG(_collision_test_objects_machines_bit),
 
-	_collision_test_objects_all_types_flags = 0xfff00,
+	_collision_test_objects_all_types_flags = 0x7ff80,
 
 	_collision_test_for_projectiles_flags =
 		FLAG(_collision_test_front_facing_surfaces_bit) |

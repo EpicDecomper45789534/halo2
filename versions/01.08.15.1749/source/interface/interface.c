@@ -482,7 +482,6 @@ static void render_debug_profile(void)
 					effects_information.location_count);
 				sprintf(buffer + csstrlen(buffer), "% 5d particles|n", particle_data->actual_count);
 				ai_profile_display(buffer);
-				collision_log_display(buffer);
 				rasterizer_draw_string(NULL, NULL, NULL, 0, buffer);
 
 			}
@@ -540,7 +539,7 @@ static void render_debug_profile(void)
 
 		if (profile_graph)
 		{
-			__int64 current_vblank_index = rasterizer_globals.flip_index;
+			__int64 current_vblank_index = rasterizer_globals.frame_index;
 			boolean first = TRUE;
 			struct profile_frame_iterator iterator;
 			__int64 vblank_index;

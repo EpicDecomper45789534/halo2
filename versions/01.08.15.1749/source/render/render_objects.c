@@ -317,7 +317,7 @@ static void render_object_list(
 					render_model(definition->object.model.index, level_of_detail_pixels, object_get_node_matrices(object_index),
 						object->object.region_permutations, object->object.outgoing_change_colors, object->object.outgoing_function_values,
 						data->lighting, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius, &model_effect,
-						object_index, object->object.forced_shader_permutation_index, data->no_planar_fog ? 4 : 0);
+						object_index, data->no_planar_fog ? 4 : 0);
 
 					if (debug_objects)
 					{
@@ -329,7 +329,7 @@ static void render_object_list(
 					render_model(definition->object.model.index, level_of_detail_pixels*0.3f, object_get_node_matrices(object_index),
 						object->object.region_permutations, object->object.outgoing_change_colors, object->object.outgoing_function_values,
 						data->lighting, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius, NULL,
-						object_index, object->object.forced_shader_permutation_index, 2);
+						object_index, 2);
 				}
 
 				if (!data->shadow && object->object.first_widget_index!=NONE)

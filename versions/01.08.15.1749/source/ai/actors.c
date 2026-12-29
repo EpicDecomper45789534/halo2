@@ -155,7 +155,6 @@ struct data_array *swarm_data;
 struct data_array *swarm_component_data;
 
 #ifdef DEBUG
-long global_updating_actor_index = NONE;
 #endif
 
 /* ---------- code */
@@ -636,11 +635,6 @@ void actor_switch_props(
 	if (actor->target.target_prop_index == prop_index)
 	{
 		actor->target.target_prop_index = replacement_prop_index;
-
-		if (replacement_prop_index == NONE)
-		{
-			actor->target.target_type = 0;
-		}
 	}
 
 	if (actor->control.current_fire_target_type == 1 && actor->control.current_fire_target_prop_index == prop_index)
@@ -719,22 +713,6 @@ void actor_switch_props(
 		actor->control.idle_minor_direction.prop_index = replacement_prop_index;
 	}
 
-	if (actor->meta.swarm && actor->meta.swarm_cache_index != NONE)
-	{
-		struct swarm_datum *swarm = swarm_get(actor->meta.swarm_cache_index);
-		short i;
-
-		for (i = 0; i < swarm->unit_count; i++)
-		{
-			struct swarm_component_datum *component = swarm_component_get(swarm->component_indices[i]);
-
-			if (component->combat_target_prop_index == prop_index)
-			{
-				component->combat_target_prop_index = replacement_prop_index;
-			}
-		}
-	}
-
 	actor_action_replace_prop(actor_index, prop_index, replacement_prop_index);
 
 	return;
@@ -799,7 +777,16 @@ void actor_flush_structure_indices(
 boolean actor_has_unlimited_grenades(
 	long actor_index)
 {
-	return TRUE;
+	boolean result = FALSE;
+
+	if (actor_index != NONE)
+	{
+		struct actor_datum *actor = actor_get(actor_index);
+
+		result = TEST_FLAG(actor_variant_definition_get(actor->meta.variant_definition_index)->flags, 2);
+	}
+
+	return result;
 }
 
 void actor_handle_damage(
@@ -1010,12 +997,16 @@ static void actor_debug_preupdate(
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
-	global_updating_actor_index = actor_index;
-
 #ifdef DEBUG
 	if (ai_debug.enter_debugger && ai_debug.selected_actor_index == actor_index)
 	{
 		ai_debug.enter_debugger = FALSE;
+	}
+
+	ai_debug.meters[_ai_meter_actor].current_count++;
+	if (!actor->meta.dormant)
+	{
+		ai_debug.meters[_ai_meter_actor_active].current_count++;
 	}
 #endif
 
@@ -1025,8 +1016,6 @@ static void actor_debug_preupdate(
 static void actor_debug_postupdate(
 	void)
 {
-	global_updating_actor_index = NONE;
-
 	return;
 }
 #endif
@@ -1036,23 +1025,11 @@ static boolean actor_get_timeslice(
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
-	boolean important = FALSE;
 
-	if (actor->state.action == _actor_action_charge)
-	{
-		short goal = actor->state.action_data.charge.goal;
-
-		if (goal == 2 || goal == 3 || goal == 4 || goal == 5)
-		{
-			important = TRUE;
-		}
-	}
-
-	actor->meta.service_timer += important ? 3 : 1;
+	actor->meta.service_timer++;
 
 	if (!ai_globals->time_given_this_frame &&
-		actor->meta.service_timer > ai_globals->last_highest_service_timer &&
-		actor->meta.service_timer > 15)
+		actor->meta.service_timer > ai_globals->last_highest_service_timer)
 	{
 		actor->meta.service_timer = 0;
 		ai_globals->time_given_this_frame = TRUE;
@@ -1788,8 +1765,6 @@ void actor_delete(
 	struct data_iterator iterator;
 	struct prop_datum *prop;
 
-	match_assert(THIS_FILE, 1486, actor_index != global_updating_actor_index);
-
 #ifdef DEBUG
 	if (ai_debug.selected_actor_index == actor_index)
 	{
@@ -1839,7 +1814,6 @@ void actor_delete(
 		}
 	}
 
-	ai_debug_actor_deleted(actor_index);
 	ai_conversation_actor_deleted(actor_index);
 	datum_delete(actor_data, actor_index);
 
@@ -1928,11 +1902,9 @@ boolean actor_get_running_blind_vector(
 
 void actor_kill(
 	long actor_index,
-	boolean silent,
-	boolean delayed)
+	boolean silent)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long encounter_index = actor->meta.encounter_index;
 
 	if (actor->meta.swarm)
 	{
@@ -1951,11 +1923,6 @@ void actor_kill(
 				SET_FLAG(unit->object.damage_flags, _object_die_act_of_god_bit, TRUE);
 			}
 
-			if (!delayed)
-			{
-				actor_swarm_detach_from_unit(actor_index, unit_index);
-			}
-
 			unit_index = unit->unit.swarm_next_unit_index;
 		}
 	}
@@ -1971,21 +1938,6 @@ void actor_kill(
 		{
 			SET_FLAG(unit->object.damage_flags, _object_die_act_of_god_bit, TRUE);
 		}
-
-		if (!delayed)
-		{
-			actor_detach_from_unit(actor_index);
-		}
-	}
-
-	if (!delayed)
-	{
-		actor_delete(actor_index, TRUE);
-
-		if (encounter_index != NONE)
-		{
-			encounter_update_status(encounter_index);
-		}
 	}
 
 	return;
@@ -1998,35 +1950,12 @@ void actor_died(
 	struct actor_variant_definition *variant = actor_variant_definition_get(actor->meta.variant_definition_index);
 	long encounter_index = actor->meta.encounter_index;
 
-	if (actor->state.mode == 3 && actor->state.combat_status >= 2)
+	if (actor->state.mode == 3 && actor->state.combat_status >= 2 &&
+		unit_controllable(actor->meta.unit_index) &&
+		real_seed_random(get_global_random_seed_address()) < variant->ranged_combat.death_wildfire_chance)
 	{
-		struct unit_datum *unit = unit_get(actor->meta.unit_index);
-
-		if (unit_controllable(actor->meta.unit_index) &&
-			unit_inventory_get_weapon(actor->meta.unit_index,
-				unit_get(actor->meta.unit_index)->unit.current_weapon_index) != NONE &&
-			unit->unit.weapon_drop_delay_ticks > 0)
-		{
-			real chance = PIN(variant->ranged_combat.death_wildfire_chance, 0.1f, 0.6f);
-
-			if (actor->emotions.berserk ||
-				(actor->control.current_fire_target_type > 0 && actor->control.current_fire_target_distance < 3.0f))
-			{
-				real boosted_chance = MIN(chance * 4.0f, 0.6f);
-
-				chance = MAX(chance, boosted_chance);
-			}
-
-			if (real_seed_random(get_global_random_seed_address()) < chance)
-			{
-				short ticks = (short)((variant->ranged_combat.death_wildfire_time == 0.0f ?
-					real_random_range(0.8f, 1.3f) :
-					PIN(variant->ranged_combat.death_wildfire_time, 0.8f, 1.3f)) * 30.0f);
-
-				unit_persistent_control(actor->meta.unit_index, ticks, 0x800);
-				unit->unit.weapon_drop_delay_ticks = (char)ticks;
-			}
-		}
+		unit_persistent_control(actor->meta.unit_index,
+			variant->ranged_combat.death_wildfire_time * 30.0f, 0x800);
 	}
 
 	{
@@ -2116,7 +2045,6 @@ void actor_braindead(
 		actor->state.action = 0;
 		actor_delete_props(actor_index);
 		actor_freeze(actor_index);
-		actor_set_dormant(actor_index, FALSE);
 	}
 	else if (actor->state.mode == 0)
 	{
@@ -2257,11 +2185,6 @@ boolean actor_set_active(
 		if (active && result)
 		{
 			actor->meta.active = TRUE;
-
-			if (actor->state.mode == 0)
-			{
-				actor_set_dormant(actor_index, FALSE);
-			}
 		}
 	}
 
@@ -2402,34 +2325,9 @@ boolean actor_general_update(long actor_index)
 	struct encounter_datum *encounter;
 	boolean force_active;
 
-#ifdef DEBUG
-	ai_profile.meters[_ai_meter_actor].current_count++;
-	if (!actor->meta.dormant)
-	{
-		ai_profile.meters[_ai_meter_actor_active].current_count++;
-	}
-
-	if (actor->meta.swarm)
-	{
-		ai_profile.meters[_ai_meter_actor_unit].current_count += actor->meta.swarm_unit_count;
-		if (!actor->meta.dormant)
-		{
-			ai_profile.meters[_ai_meter_actor_unit_active].current_count += actor->meta.swarm_unit_count;
-		}
-	}
-	else
-	{
-		ai_profile.meters[_ai_meter_actor_unit].current_count++;
-		if (!actor->meta.dormant)
-		{
-			ai_profile.meters[_ai_meter_actor_unit_active].current_count++;
-		}
-	}
-#endif
-
 	if (actor->meta.swarm && actor->meta.swarm_cache_index == NONE)
 	{
-		match_vwarn(THIS_FILE, 2716, FALSE, csprintf(temporary, "tried to update a swarm actor without a swarm cache, erasing %d units", actor->meta.swarm_unit_count));
+		match_vwarn(THIS_FILE, 2490, FALSE, csprintf(temporary, "tried to update a swarm actor without a swarm cache, erasing %d units", actor->meta.swarm_unit_count));
 		actor_erase(actor_index);
 
 		return FALSE;

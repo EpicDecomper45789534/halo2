@@ -43,7 +43,6 @@ struct debug_key
 
 void ai_debug_change_selected_encounter(boolean next);
 void ai_debug_change_selected_actor(boolean next);
-void ai_profile_change_render_spray(void);
 void ai_scripting_erase_all(void);
 
 static void debug_key_select_this_actor(boolean key_is_down);
@@ -217,7 +216,7 @@ static void debug_key_render_spray(boolean key_is_down)
 {
 	if (key_is_down)
 	{
-		ai_profile_change_render_spray();
+		ai_debug_change_render_spray();
 	}
 
 	return;

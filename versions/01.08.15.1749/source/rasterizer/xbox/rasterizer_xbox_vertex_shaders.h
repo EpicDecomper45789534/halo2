@@ -9,7 +9,7 @@
 
 enum
 {
-	NUMBER_OF_VERTEX_SHADERS = 67
+	NUMBER_OF_VERTEX_SHADERS = 76
 };
 
 /* ---------- types */

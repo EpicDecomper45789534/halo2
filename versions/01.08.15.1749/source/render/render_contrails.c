@@ -188,7 +188,7 @@ static void render_contrail(
 				if (TEST_FLAG(point->flags, _contrail_point_transitioning_bit))
 				{
 					struct contrail_point_state *next_state = TAG_BLOCK_GET_ELEMENT(&definition->states, point->state_index+1, struct contrail_point_state);
-					real t = point->time;
+					real t = point->time / point->delta;
 					real next_color_scale = contrail_scale(point->density, 1.0f, next_state->scale_flags, _contrail_state_color_bit);
 					real next_width = contrail_scale(point->density, next_state->width, next_state->scale_flags, _contrail_state_width_bit);
 					real_argb_color next_color;

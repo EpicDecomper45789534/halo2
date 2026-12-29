@@ -2712,7 +2712,7 @@ void encounters_update(
 	encounter_iterator_new(&iterator, TRUE);
 	while (encounter_iterator_next(&iterator))
 	{
-		ai_profile.meters[_ai_meter_encounter].current_count++;
+		ai_debug.meters[_ai_meter_encounter].current_count++;
 		if ((short)(DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index) % 15) == time_slice)
 		{
 			encounter_update_status(iterator.index);

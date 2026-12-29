@@ -27,9 +27,9 @@ enum
 {
 	NUMBER_OF_SHADOW_CONVOLUTION_STAGES = 4,
 
-	_vsh_shadow_convolve = 38,
-	_vsh_shadow_environment = 29,
-	_vsh_shadow_model = 39,
+	_vsh_shadow_convolve = 0,
+	_vsh_shadow_environment = 20,
+	_vsh_shadow_model = 43,
 
 	VSH_CONSTANTS__SHADOW_OFFSET = -81,
 	VSH_CONSTANTS__SHADOW_COUNT = 5,

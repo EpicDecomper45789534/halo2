@@ -204,7 +204,6 @@ void display_error(short error_index, short local_player_index, boolean modal, b
 void display_error_when_main_menu_loaded(short error_index);
 boolean main_menu_is_active(void);
 void display_error_deferred(short error_index, short local_player_index, boolean modal, boolean pause_game_time);
-boolean filesystem_check_thread_is_active(void);
 void display_error_abort_to_dashboard_deferred(short error_index, boolean modal);
 void display_error_damaged_media(void);
 void display_scenario_help(short help_index);

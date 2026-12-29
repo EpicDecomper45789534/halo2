@@ -70,10 +70,10 @@ enum
 	MAXIMUM_UNOPPOSABLE_ENEMIES = 16
 };
 
-/* ai_profile.meters */
+/* ai_debug.meters */
 enum
 {
-	_ai_meter_prop_dead_acknowledged = 9,
+	_ai_meter_prop_dead_acknowledged = 7,
 	_ai_meter_prop_dead_orphaned,
 	_ai_meter_prop_dead_unacknowledged,
 	_ai_meter_prop_enemy_acknowledged,
@@ -4346,45 +4346,45 @@ void actor_perception_update(
 			{
 				if (prop_acknowledged(prop))
 				{
-					ai_profile.meters[_ai_meter_prop_dead_acknowledged].current_count++;
+					ai_debug.meters[_ai_meter_prop_dead_acknowledged].current_count++;
 				}
 				else if (prop_orphaned(prop))
 				{
-					ai_profile.meters[_ai_meter_prop_dead_orphaned].current_count++;
+					ai_debug.meters[_ai_meter_prop_dead_orphaned].current_count++;
 				}
 				else if (prop->state >= _prop_state_unacknowledged && prop->state <= _prop_state_becoming_aware)
 				{
-					ai_profile.meters[_ai_meter_prop_dead_unacknowledged].current_count++;
+					ai_debug.meters[_ai_meter_prop_dead_unacknowledged].current_count++;
 				}
 			}
 			else if (prop->enemy)
 			{
 				if (prop_acknowledged(prop))
 				{
-					ai_profile.meters[_ai_meter_prop_enemy_acknowledged].current_count++;
+					ai_debug.meters[_ai_meter_prop_enemy_acknowledged].current_count++;
 				}
 				else if (prop_orphaned(prop))
 				{
-					ai_profile.meters[_ai_meter_prop_enemy_orphaned].current_count++;
+					ai_debug.meters[_ai_meter_prop_enemy_orphaned].current_count++;
 				}
 				else if (prop->state >= _prop_state_unacknowledged && prop->state <= _prop_state_becoming_aware)
 				{
-					ai_profile.meters[_ai_meter_prop_enemy_unacknowledged].current_count++;
+					ai_debug.meters[_ai_meter_prop_enemy_unacknowledged].current_count++;
 				}
 			}
 			else
 			{
 				if (prop_acknowledged(prop))
 				{
-					ai_profile.meters[_ai_meter_prop_friend_acknowledged].current_count++;
+					ai_debug.meters[_ai_meter_prop_friend_acknowledged].current_count++;
 				}
 				else if (prop_orphaned(prop))
 				{
-					ai_profile.meters[_ai_meter_prop_friend_orphaned].current_count++;
+					ai_debug.meters[_ai_meter_prop_friend_orphaned].current_count++;
 				}
 				else if (prop->state >= _prop_state_unacknowledged && prop->state <= _prop_state_becoming_aware)
 				{
-					ai_profile.meters[_ai_meter_prop_friend_unacknowledged].current_count++;
+					ai_debug.meters[_ai_meter_prop_friend_unacknowledged].current_count++;
 				}
 			}
 #endif

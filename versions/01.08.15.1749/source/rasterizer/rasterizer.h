@@ -19,7 +19,6 @@ struct bitmap_data;
 struct detail_object_view_data;
 struct shader;
 struct transparent_geometry_group;
-struct render_sort_filth;
 struct rasterizer_model_begin_parameters;
 struct rasterizer_light_submit_parameters;
 struct model_geometry_part;
@@ -86,15 +85,6 @@ struct render_model_effect
 	struct render_animation modifier_animation;
 };
 
-struct render_sort_filth
-{
-	short *prev_group_presorted_index;
-	short *next_group_presorted_index;
-	short group_presorted_index;
-	short next_filthy_part_index;
-	short part_index;
-};
-
 struct rasterizer_model_begin_parameters
 {
 	unsigned long geometry_flags;
@@ -141,8 +131,15 @@ enum
 	_rasterizer_target_sun_glow_primary,
 	_rasterizer_target_sun_glow_secondary,
 	_rasterizer_target_water,
+	_rasterizer_target_unknown7,
+	_rasterizer_target_unknown8,
+	_rasterizer_target_unknown9,
+	_rasterizer_target_unknown10,
+	_rasterizer_target_unknown11,
 	_rasterizer_target_render_primary_z,
-	NUMBER_OF_RASTERIZER_TARGETS
+	NUMBER_OF_RASTERIZER_TARGETS,
+
+	NUMBER_OF_UNKNOWN_TARGETS = _rasterizer_target_render_primary_z - _rasterizer_target_unknown8
 };
 
 struct rasterizer_window_begin_parameters
@@ -169,21 +166,12 @@ struct rasterizer_global_defaults
 struct rasterizer_globals
 {
 	boolean active;
-	short current_lock_operation;
 	rectangle2d screen_bounds;
 	rectangle2d frame_bounds;
-	byte unknown_14[0x4];
-	__int64 unknown_18;
-	unsigned long last_flip_count;
-	byte unknown_24[0x4];
-	volatile __int64 frame_index;
-	volatile __int64 flip_index;
+	__int64 frame_index;
 	short pushbuffer_size;
 	short pushbuffer_kickoff_size;
 	boolean use_floating_point_zbuffer;
-	boolean use_rasterizer_frame_rate_throttle;
-	boolean use_rasterizer_frame_rate_stabilization;
-	short refresh_rate;
 	real z_near;
 	real z_far;
 	real z_near_first_person;
@@ -191,9 +179,7 @@ struct rasterizer_globals
 	void *default_2d_hardware_format;
 	void *default_3d_hardware_format;
 	void *default_cm_hardware_format;
-	short lightmap_mode;
 	short maximum_nodes_per_model;
-	byte unknown_64[4];
 };
 
 struct rasterizer_debug_options
@@ -206,11 +192,11 @@ struct rasterizer_debug_options
 	short debug_model_lod;
 	boolean debug_transparent_geometry_enabled;
 	boolean debug_meter_shader_enabled;
+	boolean debug_font_cache;
 	boolean draw_models;
 	boolean draw_model_transparent_geometry;
 	boolean draw_first_person_weapon_first;
 	boolean stencil_mask_enabled;
-	boolean draw_sky;
 	boolean draw_environment;
 	boolean draw_environment_lightmaps;
 	boolean draw_environment_shadows;
@@ -260,7 +246,6 @@ struct rasterizer_debug_options
 	boolean soft_filter_enabled;
 	boolean secondary_render_target_debug_enabled;
 	boolean profile_log_enabled;
-	real detail_object_screen_facing_offset_multiplier;
 	long zbias;
 	real zoffset;
 	boolean force_all_player_views_to_default_player;
@@ -269,9 +254,6 @@ struct rasterizer_debug_options
 	boolean zsprite_enabled;
 	boolean filthy_decal_fog_hack_enabled;
 	boolean smart_states_enabled;
-	boolean splitscreen_VB_optimization_enabled;
-	boolean profile_print_locks;
-	real profile_objectlock_time;
 	real pad3_scale;
 	real f[6];
 	boolean unknown_88;
@@ -289,8 +271,7 @@ void rasterizer_window_get_fog(struct render_fog *fog);
 void rasterizer_window_set_fog(struct render_fog const *fog);
 void rasterizer_window_end(void);
 void rasterizer_windows_end(void);
-void rasterizer_frame_end(void);
-void rasterizer_present(struct bitmap_data *screenshot_bitmap, long unknown);
+void rasterizer_frame_end(struct bitmap_data *screenshot_bitmap);
 void rasterizer_dispose(void);
 void rasterizer_set_vblank_callback(void (__cdecl *callback)(void const *));
 void rasterizer_profile_enable(boolean enable);
@@ -351,7 +332,7 @@ void rasterizer_model_draw(struct shader const *shader, short shader_permutation
 	long dynamic_triangle_buffer_index, long triangle_count, struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index);
 struct transparent_geometry_group *rasterizer_model_transparent_geometry_submit(struct shader const *shader, short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index, long triangle_count,
-	struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index, real_point3d const *centroid, struct render_sort_filth *sort_filth);
+	struct vertex_buffer const *vertex_buffer, long dynamic_vertex_buffer_index, real_point3d const *centroid);
 void rasterizer_model_end(void);
 void rasterizer_models_end(void);
 void rasterizer_debug_model_vertices(long object_index, struct render_skinning const *skinning, struct model_geometry_part const *part);

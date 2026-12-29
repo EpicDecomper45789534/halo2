@@ -28,7 +28,6 @@ enum
 	_first_person_weapon_message_drop,
 	_first_person_weapon_message_charged,
 	_first_person_weapon_message_overheating,
-	_first_person_weapon_message_overheating_super_recoil,
 	_first_person_weapon_message_throw_grenade,
 	NUMBER_OF_FIRST_PERSON_WEAPON_MESSAGES
 };

@@ -114,8 +114,8 @@ enum
 
 enum
 {
-	_weapon_animation_time_length = 0,
-	_weapon_animation_time_key_frame
+	_first_person_animation_time_end = 0,
+	_first_person_animation_time_key_frame
 };
 
 enum
@@ -138,8 +138,6 @@ enum
 enum
 {
 	_weapon_overheated_bit = 0,
-	_weapon_overheated_exit_bit,
-	_weapon_overheat_recoil_bit,
 	_weapon_reload_requested_bit
 };
 
@@ -368,12 +366,6 @@ long weapon_place(long weapon_index, struct scenario_weapon_datum *scenario_weap
 
 	SET_FLAG(weapon->object.flags, _object_at_rest_bit, TEST_FLAG(scenario_weapon->flags, _weapon_created_at_rest_bit));
 	SET_FLAG(weapon->object.flags, _object_cannot_be_garbage_bit, TRUE);
-	SET_FLAG(weapon->item.flags, _item_does_not_accelerate_bit, !TEST_FLAG(scenario_weapon->flags, _weapon_does_accelerate_bit));
-
-	if (!TEST_FLAG(scenario_weapon->flags, _weapon_created_at_rest_bit))
-	{
-		weapon->object.position.z += 0.05f;
-	}
 
 	return weapon_index;
 }
@@ -433,10 +425,7 @@ boolean weapon_can_be_fired(long weapon_index)
 	{
 		return FALSE;
 	}
-	else if (game_engine_running() &&
-		definition->weapon.magazines.count > 0 &&
-		TAG_BLOCK_GET_ELEMENT(&definition->weapon.magazines, 0, struct weapon_magazine_definition)->rounds_loaded_maximum > 0 &&
-		!weapon->weapon.magazines[_weapon_magazine_primary].rounds_loaded &&
+	else if (!weapon->weapon.magazines[_weapon_magazine_primary].rounds_loaded &&
 		!weapon->weapon.magazines[_weapon_magazine_primary].rounds_total)
 	{
 		return FALSE;
@@ -536,7 +525,7 @@ boolean weapon_prevents_grenade_throwing(long weapon_index)
 	return prevents_grenade_throwing;
 }
 
-short weapon_get_first_person_animation_time(long weapon_index, short type, short animation, short shotgun_reload_type)
+short weapon_get_first_person_animation_time(long weapon_index, short mode, short animation, short shotgun_reload_type)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *definition = weapon_definition_get(weapon->definition_index);
@@ -555,13 +544,13 @@ short weapon_get_first_person_animation_time(long weapon_index, short type, shor
 			{
 				struct animation *first_person_animation = TAG_BLOCK_GET_ELEMENT(&animation_graph->animations, animation_index, struct animation);
 
-				switch (type)
+				switch (mode)
 				{
-				case _weapon_animation_time_length:
+				case _first_person_animation_time_end:
 					time = first_person_animation->frame_count;
 					break;
 
-				case _weapon_animation_time_key_frame:
+				case _first_person_animation_time_key_frame:
 					time = first_person_animation->private_key_frame_index;
 					break;
 
@@ -570,19 +559,25 @@ short weapon_get_first_person_animation_time(long weapon_index, short type, shor
 					break;
 				}
 
-				if (type == _weapon_animation_time_length && definition->weapon.weapon_type == _weapon_type_shotgun)
+				if (definition->weapon.weapon_type == _weapon_type_shotgun)
 				{
 					struct animation *enter_animation = TAG_BLOCK_GET_ELEMENT(&animation_graph->animations, _first_person_animation_enter < animations->animations.count ? ((short *)animations->animations.address)[_first_person_animation_enter] : NONE, struct animation);
 					struct animation *exit_empty_animation = TAG_BLOCK_GET_ELEMENT(&animation_graph->animations, _first_person_animation_exit_empty < animations->animations.count ? ((short *)animations->animations.address)[_first_person_animation_exit_empty] : NONE, struct animation);
 					struct animation *exit_full_animation = TAG_BLOCK_GET_ELEMENT(&animation_graph->animations, _first_person_animation_exit_full < animations->animations.count ? ((short *)animations->animations.address)[_first_person_animation_exit_full] : NONE, struct animation);
 
+					match_assert(THIS_FILE, 1490, mode == _first_person_animation_time_end);
+
 					switch (shotgun_reload_type)
 					{
-					case _shotgun_reload_type_first_round:
-						time = enter_animation->frame_count;
+					case _shotgun_reload_type_first_and_last_round:
+						time = enter_animation->frame_count + exit_empty_animation->frame_count;
 						break;
 
-					case _shotgun_reload_type_first_and_last_round:
+					case _shotgun_reload_type_last_round:
+						time += exit_empty_animation->frame_count;
+						break;
+
+					case _shotgun_reload_type_first_round:
 						time = enter_animation->frame_count;
 						break;
 					}
@@ -1028,7 +1023,6 @@ boolean weapon_new(long weapon_index)
 		struct weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&definition->weapon.triggers, trigger_index, struct weapon_trigger_definition);
 
 		trigger->charging_effect_index = NONE;
-		trigger->idle_ticks = CHAR_MAX;
 	}
 
 	return TRUE;
@@ -1036,12 +1030,7 @@ boolean weapon_new(long weapon_index)
 
 void weapon_delete(long weapon_index)
 {
-#ifdef DEBUG
-	if (game_engine_running())
-	{
-		match_assert(THIS_FILE, 159, !weapon_is_flag(weapon_index));
-	}
-#endif
+	return;
 }
 
 void weapon_export_function_values(long weapon_index)
@@ -1195,10 +1184,6 @@ void weapon_export_function_values(long weapon_index)
 				break;
 			}
 
-			case _weapon_function_integrated_light:
-				magnitude = weapon->weapon.integrated_light_power;
-				break;
-
 			case _weapon_function_age:
 				magnitude = weapon->weapon.age;
 				break;
@@ -1209,7 +1194,7 @@ void weapon_export_function_values(long weapon_index)
 	}
 }
 
-boolean weapon_handle_potential_inventory_item(long weapon_index, long item_index, short local_player_index, short *rounds_picked_up)
+boolean weapon_handle_potential_inventory_item(long weapon_index, long item_index, short *rounds_picked_up)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *definition = weapon_definition_get(weapon->definition_index);
@@ -1222,65 +1207,52 @@ boolean weapon_handle_potential_inventory_item(long weapon_index, long item_inde
 		struct weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
 		struct weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&definition->weapon.magazines, magazine_index, struct weapon_magazine_definition);
 
-		if (magazine->rounds_total < magazine_definition->rounds_total_maximum)
+		short rounds_needed = magazine_definition->rounds_total_maximum - magazine->rounds_total;
+		short rounds = 0;
+
+		if (weapon->definition_index == item_definition_index)
 		{
-			short rounds_needed = magazine_definition->rounds_total_maximum - magazine->rounds_total;
-			short rounds = 0;
+			struct weapon_datum *item_weapon = weapon_get(item_index);
+			struct weapon_magazine *item_magazine = weapon_magazine_get(item_weapon, magazine_index);
 
-			if (weapon->definition_index == item_definition_index)
+			rounds = MIN(item_magazine->rounds_total, rounds_needed);
+
+			if (rounds > 0)
 			{
-				struct weapon_datum *item_weapon = weapon_get(item_index);
-				struct weapon_magazine *item_magazine = weapon_magazine_get(item_weapon, magazine_index);
+				item_magazine->rounds_total -= rounds;
 
-				rounds = MIN(item_magazine->rounds_total, rounds_needed);
-
-				if (rounds > 0)
+				if (!item_magazine->rounds_total)
 				{
-					item_magazine->rounds_total -= rounds;
+					object_delete(item_index);
+				}
+			}
 
-					if (definition->weapon.pickup_sound.index != NONE && local_player_index != NONE)
-					{
-						unspatialized_impulse_sound_new(definition->weapon.pickup_sound.index, 1.0f);
-					}
+			handled = TRUE;
+		}
+		else
+		{
+			short ammunition_index;
 
-					if (!item_magazine->rounds_total)
+			for (ammunition_index = 0; ammunition_index < magazine_definition->ammunition_objects.count; ammunition_index++)
+			{
+				struct weapon_ammunition_object *ammunition_object = TAG_BLOCK_GET_ELEMENT(&magazine_definition->ammunition_objects, ammunition_index, struct weapon_ammunition_object);
+
+				if (ammunition_object->object.index == item_definition_index)
+				{
+					rounds = MIN(ammunition_object->rounds, rounds_needed);
+
+					if (rounds > 0)
 					{
 						object_delete(item_index);
-					}
-				}
-
-				handled = TRUE;
-			}
-			else
-			{
-				short ammunition_index;
-
-				for (ammunition_index = 0; ammunition_index < magazine_definition->ammunition_objects.count; ammunition_index++)
-				{
-					struct weapon_ammunition_object *ammunition_object = TAG_BLOCK_GET_ELEMENT(&magazine_definition->ammunition_objects, ammunition_index, struct weapon_ammunition_object);
-
-					if (ammunition_object->object.index == item_definition_index)
-					{
-						rounds = MIN(ammunition_object->rounds, rounds_needed);
-
-						if (rounds > 0)
-						{
-							if (local_player_index != NONE)
-							{
-								equipment_definition_handle_pickup(ammunition_object->object.index);
-							}
-
-							object_delete(item_index);
-							handled = TRUE;
-							break;
-						}
+						handled = TRUE;
+						break;
 					}
 				}
 			}
-
-			magazine->rounds_total += rounds;
-			*rounds_picked_up = rounds;
 		}
+
+		magazine->rounds_total += rounds;
+		*rounds_picked_up = rounds;
 	}
 
 	return handled;
@@ -1453,7 +1425,7 @@ static void weapon_magazine_start_reload(long weapon_index, short magazine_index
 			}
 
 			magazine->state = _magazine_reloading;
-			magazine->state_timer = weapon_get_first_person_animation_time(weapon_index, _weapon_animation_time_length, _first_person_animation_reload_empty, shotgun_reload_type);
+			magazine->state_timer = weapon_get_first_person_animation_time(weapon_index, _first_person_animation_time_end, _first_person_animation_reload_empty, shotgun_reload_type);
 			magazine->original_time = magazine->state_timer;
 		}
 
@@ -1586,7 +1558,7 @@ static void weapon_reset(long weapon_index)
 		struct weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&definition->weapon.magazines, magazine_index, struct weapon_magazine_definition);
 
 		if (magazine->state == _magazine_reloading &&
-			2 * magazine->state_timer < weapon_get_first_person_animation_time(weapon_index, _weapon_animation_time_length, _first_person_animation_reload_empty, NONE))
+			2 * magazine->state_timer < magazine->original_time)
 		{
 			weapon_magazine_finish_reload(weapon_index, magazine_index);
 		}
@@ -1707,7 +1679,7 @@ void weapon_ready(long weapon_index)
 	weapon_set_state(weapon_index, _weapon_state_ready, TRUE);
 	first_person_weapon_message_from_weapon(weapon_index, _first_person_weapon_message_ready);
 	weapon_effect_new(weapon_index, definition->weapon.ready_effect.index, 0.0f, 0.0f);
-	weapon->weapon.state_timer = weapon_get_first_person_animation_time(weapon_index, _weapon_animation_time_length, _first_person_animation_ready, NONE);
+	weapon->weapon.state_timer = weapon_get_first_person_animation_time(weapon_index, _first_person_animation_time_end, _first_person_animation_ready, NONE);
 }
 
 boolean weapon_put_away(long weapon_index, boolean immediately)
@@ -1893,7 +1865,6 @@ static void trigger_create_projectiles(long weapon_index, short trigger_index)
 
 		if (projectile_definition_index != NONE)
 		{
-			real_vector3d first_forward;
 			long projectile_owner_object_index = weapon_get_projectile_owner_object_index(weapon_index);
 			short projectile_index;
 
@@ -1923,16 +1894,6 @@ static void trigger_create_projectiles(long weapon_index, short trigger_index)
 				if (!TEST_FLAG(trigger_definition->flags, _weapon_trigger_use_error_when_unzoomed_bit) || !TEST_FLAG(weapon->weapon.control_flags, _weapon_control_zoomed_bit))
 				{
 					random_vector_in_cone3d(&data.forward, trigger_definition->projectile_error_inner_cone_angle, desired_error_angle, &data.forward);
-				}
-
-				if (!projectile_index)
-				{
-					first_forward = data.forward;
-				}
-
-				if (TEST_FLAG(trigger_definition->flags, _weapon_trigger_projectiles_have_identical_error_bit))
-				{
-					data.forward = first_forward;
 				}
 
 				normalize3d(perpendicular3d(&data.forward, &data.up));
@@ -2202,11 +2163,6 @@ static void weapon_trigger_fire(long weapon_index, short trigger_index)
 			data.origin = data.epicenter = unit->object.bounding_sphere_center;
 			object_cause_damage(&data, owner_object_index, NONE, NONE, NONE, NULL);
 		}
-
-		if (definition->weapon.weapon_type == _weapon_type_plasma_pistol && trigger_index == _weapon_trigger_secondary)
-		{
-			SET_FLAG(weapon->weapon.flags, _weapon_overheat_recoil_bit, TRUE);
-		}
 	}
 
 	if (weapon->weapon.heat > definition->weapon.heat_detonation_threshold && real_random() < definition->weapon.overheated_explosion_fraction)
@@ -2258,7 +2214,7 @@ static void weapon_trigger_begin_firing(long weapon_index, short trigger_index, 
 		can_begin_firing = FALSE;
 	}
 
-	if (!scenario_location_underwater(&weapon->object.location, &weapon->object.position, NULL) && can_begin_firing)
+	if (can_begin_firing)
 	{
 		if (!force_firing && trigger_definition->charging_time > 0.0f)
 		{
@@ -2395,51 +2351,13 @@ boolean weapon_update(long weapon_index)
 		item_detonate(weapon_index);
 	}
 
-	if (weapon->weapon.integrated_light_power > 0.0f)
-	{
-		boolean light_decays = TRUE;
-
-		if (weapon->object.parent_object_index != NONE)
-		{
-			struct unit_datum *unit = unit_try_and_get(weapon->object.parent_object_index);
-
-			if (unit && unit->definition_index != NONE)
-			{
-				struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-
-				if (TEST_FLAG(unit_definition->unit.flags, _unit_integrated_light_controls_weapon_directly_bit))
-				{
-					light_decays = FALSE;
-				}
-			}
-		}
-
-		if (light_decays)
-		{
-			weapon->weapon.integrated_light_power -= 1.0f / 24.0f;
-
-			if (weapon->weapon.integrated_light_power < 0.0f)
-			{
-				weapon->weapon.integrated_light_power = 0.0f;
-			}
-		}
-	}
-
 	if (weapon->weapon.heat > 0.0f)
 	{
 		if (weapon->weapon.heat >= definition->weapon.heat_overheated_threshold && !TEST_FLAG(weapon->weapon.flags, _weapon_overheated_bit))
 		{
 			SET_FLAG(weapon->weapon.flags, _weapon_overheated_bit, TRUE);
 
-			if (definition->weapon.weapon_type == _weapon_type_plasma_pistol && TEST_FLAG(weapon->weapon.flags, _weapon_overheat_recoil_bit))
-			{
-				SET_FLAG(weapon->weapon.flags, _weapon_overheat_recoil_bit, FALSE);
-				first_person_weapon_message_from_weapon(weapon_index, _first_person_weapon_message_overheating_super_recoil);
-			}
-			else
-			{
-				first_person_weapon_message_from_weapon(weapon_index, _first_person_weapon_message_overheating);
-			}
+			first_person_weapon_message_from_weapon(weapon_index, _first_person_weapon_message_overheating);
 
 			weapon->weapon.overheated_effect_index = weapon_effect_looping_new(weapon_index, definition->weapon.overheated_effect.index);
 		}
@@ -2459,20 +2377,11 @@ boolean weapon_update(long weapon_index)
 			{
 				weapon->weapon.heat = 0.0f;
 			}
-
-			if (TEST_FLAG(weapon->weapon.flags, _weapon_overheated_bit) && !TEST_FLAG(weapon->weapon.flags, _weapon_overheated_exit_bit))
-			{
-				if ((weapon->weapon.heat - definition->weapon.heat_recovery_threshold) / heat_loss <= 1.0f)
-				{
-					SET_FLAG(weapon->weapon.flags, _weapon_overheated_exit_bit, TRUE);
-				}
-			}
 		}
 
 		if (TEST_FLAG(weapon->weapon.flags, _weapon_overheated_bit) && weapon->weapon.heat < definition->weapon.heat_recovery_threshold)
 		{
 			SET_FLAG(weapon->weapon.flags, _weapon_overheated_bit, FALSE);
-			SET_FLAG(weapon->weapon.flags, _weapon_overheated_exit_bit, FALSE);
 
 			if (weapon->weapon.overheated_effect_index != NONE)
 			{
@@ -2560,13 +2469,10 @@ boolean weapon_update(long weapon_index)
 
 		switch (magazine->state)
 		{
-		case _magazine_reloading:
-			if (magazine->state_timer - 1 > 0)
+		case _magazine_chambering:
+			if (!magazine->state_timer)
 			{
-			}
-			else
-			{
-				weapon_magazine_finish_reload(weapon_index, magazine_index);
+				weapon_magazine_finish_chamber(weapon_index, magazine_index);
 			}
 
 			break;
@@ -2575,10 +2481,10 @@ boolean weapon_update(long weapon_index)
 			weapon_magazine_start_chamber(weapon_index, magazine_index);
 			break;
 
-		case _magazine_chambering:
+		case _magazine_reloading:
 			if (!magazine->state_timer)
 			{
-				weapon_magazine_finish_chamber(weapon_index, magazine_index);
+				weapon_magazine_finish_reload(weapon_index, magazine_index);
 			}
 
 			break;

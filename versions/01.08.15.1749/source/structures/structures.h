@@ -27,7 +27,6 @@ void structure_cluster_marker_end(void);
 boolean structure_render_surface_from_point_and_leaf(real_point3d const *point, long leaf_index, long plane_index, short *lightmap_index, short *material_index, long *surface_index, real *s, real *t);
 boolean structure_test_vector(real_point3d const *point, real_vector3d const *vector, real_point3d *collision_point, short *lightmap_index, short *material_index, long *surface_index, real *s, real *t);
 void render_debug_fog_planes(void);
-long structure_get_planar_fog_definition_index(struct structure_bsp const *structure, short cluster_index, boolean get_fog_from_sky);
 void structure_get_planar_fog(short cluster_index, struct render_fog *fog);
 
 #endif

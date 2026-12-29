@@ -292,9 +292,11 @@ boolean collision_test_vector(unsigned long flags, real_point3d const *point, re
 		SET_FLAG(bsp_flags, _collision_bsp_test_back_facing_surfaces_bit, TEST_FLAG(flags, _collision_test_back_facing_surfaces_bit));
 		SET_FLAG(bsp_flags, _collision_bsp_test_ignore_two_sided_surfaces_bit, TEST_FLAG(flags, _collision_test_ignore_two_sided_surfaces_bit));
 		SET_FLAG(bsp_flags, _collision_bsp_test_ignore_invisible_surfaces_bit, TEST_FLAG(flags, _collision_test_ignore_invisible_surfaces_bit));
-		SET_FLAG(bsp_flags, _collision_bsp_test_ignore_breakable_surfaces_bit, TEST_FLAG(flags, _collision_test_ignore_breakable_surfaces_bit));
 
-		collision_log_begin_function(_collision_function_vector_structure);
+		if (collision_log_usage_enable)
+		{
+			collision_log_usage(global_current_collision_user, _collision_function_vector_structure);
+		}
 
 		if (collision_bsp_test_vector(bsp_flags, global_collision_bsp_get(), MAXIMUM_BREAKABLE_SURFACES_PER_MAP, breakable_surface_flags_get(), point, vector, REAL_MAX, &structure_result) &&
 			TEST_FLAG(flags, _collision_test_structure_bit))
@@ -324,8 +326,6 @@ boolean collision_test_vector(unsigned long flags, real_point3d const *point, re
 			collision->location.leaf_index = structure_result.leaf_indices[structure_result.leaf_count - 1];
 			collision->location.cluster_index = leaf_get_cluster_index(collision->location.leaf_index);
 		}
-
-		collision_log_end_function(_collision_function_vector_structure);
 
 		if (TEST_FLAG(flags, _collision_test_media_bit) && collision->location.cluster_index != NONE)
 		{
@@ -375,7 +375,10 @@ boolean collision_test_vector(unsigned long flags, real_point3d const *point, re
 		{
 			long leaf_index_index;
 
-			collision_log_begin_function(_collision_function_vector_objects);
+			if (collision_log_usage_enable)
+			{
+				collision_log_usage(global_current_collision_user, _collision_function_vector_objects);
+			}
 
 			if (!(flags & _collision_test_objects_all_types_flags))
 			{
@@ -410,7 +413,6 @@ boolean collision_test_vector(unsigned long flags, real_point3d const *point, re
 			object_marker_end();
 			structure_cluster_marker_end();
 
-			collision_log_end_function(_collision_function_vector_objects);
 		}
 
 		if (!hit)
@@ -677,7 +679,10 @@ boolean collision_get_features_in_sphere(unsigned long flags, real_point3d const
 		}
 #endif
 
-		collision_log_begin_function(_collision_function_features_in_sphere);
+		if (collision_log_usage_enable)
+		{
+			collision_log_usage(global_current_collision_user, _collision_function_features_in_sphere);
+		}
 		radius += 1.0f / 16.0f;
 
 		if (collision_bsp_test_sphere(bsp, MAXIMUM_BREAKABLE_SURFACES_PER_MAP, breakable_surface_flags_get(), center, radius, &structure_result) &&
@@ -723,7 +728,6 @@ boolean collision_get_features_in_sphere(unsigned long flags, real_point3d const
 			object_marker_end();
 			structure_cluster_marker_end();
 		}
-		collision_log_end_function(_collision_function_features_in_sphere);
 	}
 
 	return features->count[_collision_feature_sphere] || features->count[_collision_feature_cylinder] || features->count[_collision_feature_prism];
@@ -797,6 +801,8 @@ boolean collision_fix_pill(
 	struct collision_feature_list features;
 	struct collision_plane initial_collision;
 	boolean result = FALSE;
+
+	global_current_collision_user = _collision_user_bipeds;
 
 	{
 		real_point3d test_center;
@@ -879,6 +885,8 @@ boolean collision_fix_pill(
 			result = TRUE;
 		}
 	}
+
+	global_current_collision_user = _collision_user_unknown;
 
 	return result;
 }
@@ -1134,6 +1142,8 @@ short collision_move_pill(
 	real_point3d test_center;
 	real test_radius;
 
+	global_current_collision_user = _collision_user_bipeds;
+
 	point_from_line3d(old_position, old_velocity, 0.5f, &test_center);
 	test_center.z += 0.5f * height;
 	test_radius = magnitude3d(old_velocity) * 0.5f + 0.5f * height + width;
@@ -1147,6 +1157,8 @@ short collision_move_pill(
 		add_vectors3d((real_vector3d const *)old_position, old_velocity, (real_vector3d *)new_position);
 		*new_velocity = *old_velocity;
 	}
+
+	global_current_collision_user = _collision_user_unknown;
 
 	return collision_count;
 }

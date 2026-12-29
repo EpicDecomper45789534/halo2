@@ -549,9 +549,11 @@ static boolean actor_look_find_random_vector(real_point3d const *center_point, r
 			struct collision_result collision;
 			real_vector3d test_vector;
 
-			ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+			ai_debug.meters[_ai_meter_collision_vector].current_count += 1;
 			scale_vector3d(&random_vector, 3.0f, &test_vector);
+			global_current_collision_user = _collision_user_ai_look;
 			clear = !collision_test_vector(0x21, center_point, &test_vector, NONE, &collision);
+			global_current_collision_user = _collision_user_unknown;
 		}
 
 		if (clear)

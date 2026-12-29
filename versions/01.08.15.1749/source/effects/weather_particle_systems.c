@@ -288,14 +288,12 @@ static void weather_particle_update_physics(short local_player_index, short type
 	struct weather_particle_type_definition *type_definition = TAG_BLOCK_GET_ELEMENT(&definition->particle_types, type_index, struct weather_particle_type_definition);
 	struct weather_particle_datum *particle = weather_particle_get(particle_index);
 	unsigned long seed;
-	real_vector3d jitter;
+	real_vector3d direction;
 	long flags;
 
-	if (type_definition->acceleration_lower_bound != 0.0f || type_definition->acceleration_upper_bound != 0.0f)
 	{
 		real magnitude = normalize3d(&particle->acceleration);
 		real remaining = 1.0f - type_definition->acceleration_turning_rate;
-		real_vector3d direction;
 
 		magnitude += real_local_random_range(-type_definition->acceleration_magnitude_rate, type_definition->acceleration_magnitude_rate);
 		magnitude = PIN(magnitude, type_definition->acceleration_lower_bound, type_definition->acceleration_upper_bound);
@@ -322,7 +320,7 @@ static void weather_particle_update_physics(short local_player_index, short type
 		particle->radius,
 		system->time_delta);
 
-	point_from_line3d(&particle->position, seed_random_direction3d(&seed, &jitter), 0.001f, &particle->position);
+	point_from_line3d(&particle->position, seed_random_direction3d(&seed, &direction), 0.001f, &particle->position);
 	weather_particle_system_wrap_point(&particle->position, system_type->box_width, &particle->position);
 }
 
@@ -623,39 +621,36 @@ static void weather_particle_system_render(short local_player_index)
 
 void weather_particle_systems_render(void)
 {
-	if (render_particle_systems_enabled && weather)
+	if (render.local_player_index != NONE)
 	{
-		if (render.local_player_index != NONE)
+		struct weather_particle_system *system = weather_particle_system_get(render.local_player_index);
+		long definition_index = NONE;
+
+		system->location.cluster_index = (short)render.cluster_index;
+		system->location.leaf_index = render.leaf_index;
+		system->underwater = scenario_location_underwater(&system->location, &render.camera.position, &system->weather_palette_index);
+
+		if (system->weather_palette_index != NONE)
 		{
-			struct weather_particle_system *system = weather_particle_system_get(render.local_player_index);
-			long definition_index = NONE;
+			definition_index = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->weather_palette, system->weather_palette_index, struct structure_weather_palette_entry)->particle_system.index;
+		}
 
-			system->location.cluster_index = (short)render.cluster_index;
-			system->location.leaf_index = render.leaf_index;
-			system->underwater = scenario_location_underwater(&system->location, &render.camera.position, &system->weather_palette_index);
-
-			if (system->weather_palette_index != NONE)
-			{
-				definition_index = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->weather_palette, system->weather_palette_index, struct structure_weather_palette_entry)->particle_system.index;
-			}
-
-			if (system->definition_index != definition_index)
-			{
-				if (system->definition_index != NONE)
-				{
-					weather_particle_system_delete(render.local_player_index);
-				}
-
-				if (definition_index != NONE)
-				{
-					weather_particle_system_new(render.local_player_index, definition_index, 1.0f);
-				}
-			}
-
+		if (system->definition_index != definition_index)
+		{
 			if (system->definition_index != NONE)
 			{
-				weather_particle_system_render(render.local_player_index);
+				weather_particle_system_delete(render.local_player_index);
 			}
+
+			if (definition_index != NONE)
+			{
+				weather_particle_system_new(render.local_player_index, definition_index, 1.0f);
+			}
+		}
+
+		if (system->definition_index != NONE)
+		{
+			weather_particle_system_render(render.local_player_index);
 		}
 	}
 }

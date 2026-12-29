@@ -31,11 +31,9 @@ __inline void *texture_cache_bitmap_load(struct bitmap_data *bitmap)
 	void *result;
 
 #ifdef DEBUG
-	profile_texture_start();
 #endif
 	result = _texture_cache_bitmap_get_hardware_format(bitmap, TRUE, TRUE);
 #ifdef DEBUG
-	profile_texture_end();
 #endif
 
 	return result;

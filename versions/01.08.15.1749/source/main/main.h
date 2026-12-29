@@ -55,7 +55,6 @@ char const *main_get_solo_level_name(short level);
 void main_run_demos(void);
 void compute_window_bounds(long player_index, long player_count, rectangle2d *viewport_bounds, rectangle2d *window_bounds);
 long main_get_window_count(void);
-void main_rasterizer_throttle(void);
 long main_taking_screenshot(void);
 void main_movie_start(real frame_rate);
 void main_movie_stop(void);

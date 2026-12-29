@@ -28,9 +28,9 @@ enum
 {
 	_rasterizer_vertex_register_position = 0,
 	_rasterizer_vertex_register_texcoord = 4,
-	_rasterizer_vertex_shader_screen2 = 4,
-	_rasterizer_vertex_shader_model_active_camouflage_fallback = 13,
-	_rasterizer_vertex_shader_model_active_camouflage = 64
+	_rasterizer_vertex_shader_screen2 = 35,
+	_rasterizer_vertex_shader_model_active_camouflage_fallback = 44,
+	_rasterizer_vertex_shader_model_active_camouflage = 38
 };
 
 /* ---------- macros */

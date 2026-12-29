@@ -18,6 +18,7 @@ enum
 	_damage_kill_instantly_bit,
 	_damage_from_weapon_bit,
 	_damage_silent_bit,
+	_damage_opens_machines_bit,
 	_damage_bypasses_shields_bit,
 	_damage_damaged_one_object_bit,
 	_damage_no_statistics_bit,
@@ -77,12 +78,12 @@ void object_cause_damage(struct damage_data *damage_data, long object_index, sho
 void area_of_effect_cause_damage(struct damage_data *damage_data, long unlucky_object_index);
 void object_damage_update(long object_index);
 void render_debug_object_damage(void);
-real object_get_maximum_body_vitality(long object_index, boolean ignore_difficulty);
-real object_get_maximum_shield_vitality(long object_index, boolean ignore_difficulty);
-real object_get_actual_body_vitality(long object_index, boolean ignore_difficulty);
-real object_get_actual_shield_vitality(long object_index, boolean ignore_difficulty);
+real object_get_maximum_body_vitality(long object_index);
+real object_get_maximum_shield_vitality(long object_index);
+real object_get_actual_body_vitality(long object_index);
+real object_get_actual_shield_vitality(long object_index);
 boolean object_restore_body(long object_index);
-boolean object_double_charge_shield(long object_index);
+void object_double_charge_shield(long object_index);
 void object_can_take_damage(long object_list_index);
 void object_cannot_take_damage(long object_list_index);
 void object_set_ranged_attack_inhibited(long object_index, boolean inhibited);

@@ -266,7 +266,6 @@ struct object_placement_data
 
 struct object_cluster_iterator
 {
-	struct cluster_partition *cluster_partition;
 	long reference_index;
 };
 
@@ -336,9 +335,6 @@ void object_set_garbage(long object_index, boolean garbage);
 void objects_fix_for_deleted_object(long deleted_object_index);
 void garbage_collect_now(void);
 void objects_information_get(struct objects_information *information);
-void object_pvs_set_object(long object_index);
-void object_pvs_set_camera_point(short camera_point_index);
-void object_pvs_clear(void);
 short objects_get_activating_cluster_index(void);
 void object_definition_predict(long definition_index);
 void object_predict(long object_index);

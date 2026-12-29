@@ -568,7 +568,7 @@ void actor_delete_props(long actor_index);
 void actor_delete(long actor_index, boolean died);
 long actor_swarm_cache_new(long actor_index);
 boolean actor_get_running_blind_vector(long actor_index, real_vector3d *run_vector);
-void actor_kill(long actor_index, boolean silent, boolean delayed);
+void actor_kill(long actor_index, boolean silent);
 void actor_died(long actor_index);
 void actor_swarm_unit_died(long actor_index, long unit_index);
 void actor_braindead(long actor_index, boolean braindead);

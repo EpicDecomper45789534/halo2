@@ -140,8 +140,8 @@ real weapon_get_field_of_view(long weapon_index, real default_field_of_view, sho
 void weapon_melee_attack(long weapon_index);
 boolean weapon_prevents_melee_attack(long weapon_index);
 boolean weapon_prevents_grenade_throwing(long weapon_index);
-short weapon_get_first_person_animation_time(long weapon_index, short type, short animation, short shotgun_reload_type);
-boolean weapon_handle_potential_inventory_item(long weapon_index, long item_index, short local_player_index, short *rounds_picked_up);
+short weapon_get_first_person_animation_time(long weapon_index, short mode, short animation, short shotgun_reload_type);
+boolean weapon_handle_potential_inventory_item(long weapon_index, long item_index, short *rounds_picked_up);
 void weapon_set_integrated_light_power(long weapon_index, real power);
 boolean weapon_aim(long weapon_index, short trigger_index, real_point3d const *origin, real_point3d const *target_point, boolean lob, real_vector3d *result_aim_vector, real *result_ticks, real *result_distance, boolean *result_linear);
 real weapon_estimate_time_to_target(long weapon_index, short trigger_index, real target_distance);

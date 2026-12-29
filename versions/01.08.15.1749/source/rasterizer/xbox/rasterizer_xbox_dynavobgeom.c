@@ -28,7 +28,7 @@ enum
 
 	NUMBER_OF_SCREEN_MAPS = 3,
 
-	_vsh_screen = 4,
+	_vsh_screen = 35,
 
 	VSH_CONSTANTS__SCREENPROJ_OFFSET = -68,
 	VSH_CONSTANTS__SCREENPROJ_COUNT = 5,
@@ -109,10 +109,6 @@ void _rasterizer_dynamic_unlit_geometry_draw(struct shader const *shader, struct
 			group->centroid = *centroid;
 			group->plane = plane;
 			group->model_base_map_scale.i = group->model_base_map_scale.j = 1.0f;
-			group->prev_group_presorted_index = NONE;
-			group->next_group_presorted_index = NONE;
-			group->active_camouflage_transparent_source_object_index = 0;
-			group->cortana_hack = FALSE;
 
 			if (shader->base.type == _shader_type_effect)
 			{
@@ -303,10 +299,6 @@ void _rasterizer_psuedo_dynamic_screen_quad_draw(
 			pixel_shader.definition.PSConstant0[0] = real_argb_color_to_pixel32(&color0);
 			pixel_shader.definition.PSConstant1[0] = real_argb_color_to_pixel32(&color1);
 			pixel_shader.definition.PSConstant0[1] = real_argb_color_to_pixel32(&color2);
-			pixel_shader.definition.PSConstant0[4] = real_argb_color_to_pixel32(&parameters->plasma_fade);
-			pixel_shader.definition.PSConstant0[5] = real_argb_color_to_pixel32(&parameters->plasma_fade);
-			pixel_shader.definition.PSConstant0[6] = real_argb_color_to_pixel32(&parameters->plasma_fade);
-			pixel_shader.definition.PSConstant0[7] = real_argb_color_to_pixel32(&parameters->plasma_fade);
 
 			pixel_shader.definition.PSRGBOutputs[0] = 0x89;
 			pixel_shader.definition.PSAlphaOutputs[0] = 0x89;
@@ -382,7 +374,7 @@ void _rasterizer_psuedo_dynamic_screen_quad_draw(
 				case _screen_blend_function_blend:
 					if (parameters->map0_to_1_blend_function == _screen_blend_function_dot)
 					{
-						pixel_shader.definition.PSRGBInputs[stage_count] = parameters->doing_plasma_effect ? 0x0C010A04 : 0x0C010A20;
+						pixel_shader.definition.PSRGBInputs[stage_count] = 0x0C010A20;
 					}
 					else
 					{

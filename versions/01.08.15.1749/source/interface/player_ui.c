@@ -9,15 +9,11 @@ PLAYER_UI.C
 #include "game/game.h"
 #include "game/game_engine.h"
 #include "game/game_time.h"
-#include "game/players.h"
 #include "input/input.h"
 #include "input/input_abstraction.h"
-#include "interface/hud_messaging.h"
 #include "interface/player_ui.h"
 #include "interface/ui_widget.h"
-#include "interface/virtual_keyboard.h"
 #include "main/main.h"
-#include "memory/data.h"
 #include "networking/network_game_globals.h"
 #include "saved_games/game_variant.h"
 #include "saved_games/player_profile.h"
@@ -31,18 +27,13 @@ PLAYER_UI.C
 
 enum
 {
+	MAXIMUM_EDIT_PROFILE_NAME_LENGTH = 128
+};
+
+enum
+{
 	_saved_game_file_player_profile = 0,
 	_saved_game_file_playlist_profile
-};
-
-enum
-{
-	_saved_game_file_default_bit = 30
-};
-
-enum
-{
-	k_number_of_look_sensitivities = 10
 };
 
 /* ---------- types */
@@ -63,19 +54,17 @@ union player_ui_edit_profile_data
 struct player_ui_globals
 {
 	struct player_ui_local_player local_players[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-	boolean joined_multiplayer_game[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	short single_player_local_player_controllers[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	struct game_variant game_variant;
 	boolean game_variant_specified;
 	long edit_profile_index;
 	union player_ui_edit_profile_data edit_profile;
-	union player_ui_edit_profile_data original_profile;
-	boolean unknown_22c;
+	wchar_t original_edit_profile_name[MAXIMUM_EDIT_PROFILE_NAME_LENGTH];
+	boolean unknown_2c0;
 };
 
 /* ---------- prototypes */
 
-static void hud_message_to_all(unsigned short const *message);
 static void generate_default_player_profile(struct player_profile *profile);
 static void set_local_player_controls_from_player_profile(short local_player_index);
 static void clear_profile_edit_data(void);
@@ -99,7 +88,7 @@ void player_ui_initialize(void)
 	}
 
 	clear_profile_edit_data();
-	player_ui_globals.unknown_22c = TRUE;
+	player_ui_globals.unknown_2c0 = TRUE;
 }
 
 void player_ui_dispose(void)
@@ -149,7 +138,6 @@ void player_ui_local_player_joined_multiplayer_game(short local_player_index)
 	match_assert(THIS_FILE, 141, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
 	player_ui_globals.local_players[local_player_index].wants_to_play_multiplayer = TRUE;
-	player_ui_globals.joined_multiplayer_game[local_player_index] = TRUE;
 }
 
 boolean player_ui_local_player_wants_to_play_multiplayer(short local_player_index)
@@ -159,23 +147,6 @@ boolean player_ui_local_player_wants_to_play_multiplayer(short local_player_inde
 	return player_ui_globals.local_players[local_player_index].wants_to_play_multiplayer;
 }
 
-void player_ui_clear_multiplayer_autojoin_for_local_player(short local_player_index)
-{
-	match_assert(THIS_FILE, 175, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
-
-	player_ui_globals.local_players[local_player_index].wants_to_play_multiplayer = FALSE;
-}
-
-void player_ui_autojoin_players_to_next_multiplayer_game(void)
-{
-	long local_player_index;
-
-	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
-	{
-		player_ui_globals.local_players[local_player_index].wants_to_play_multiplayer = player_ui_globals.joined_multiplayer_game[local_player_index];
-	}
-}
-
 void player_ui_clear_multiplayer_joins(void)
 {
 	long local_player_index;
@@ -183,7 +154,7 @@ void player_ui_clear_multiplayer_joins(void)
 	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
 	{
 		player_ui_globals.local_players[local_player_index].wants_to_play_multiplayer = FALSE;
-		player_ui_globals.joined_multiplayer_game[local_player_index] = FALSE;
+		reset_local_player_profile((short)local_player_index);
 	}
 }
 
@@ -213,19 +184,9 @@ void player_ui_get_active_player_profile(short local_player_index, struct player
 
 long player_ui_get_active_player_profile_index(short local_player_index)
 {
-	if (local_player_index >= 0 && local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
-	{
-		return player_ui_globals.local_players[local_player_index].profile_index;
-	}
+	match_assert(THIS_FILE, 208, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
-	return NONE;
-}
-
-short player_ui_get_last_single_player_level_played(short local_player_index)
-{
-	match_assert(THIS_FILE, 264, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
-
-	return player_ui_globals.local_players[local_player_index].profile.last_single_player_map_played;
+	return player_ui_globals.local_players[local_player_index].profile_index;
 }
 
 void player_ui_set_game_variant(struct game_variant *variant)
@@ -250,77 +211,16 @@ boolean player_ui_game_variant_specified(struct game_variant *variant)
 
 boolean player_ui_rumble_disabled(short local_player_index)
 {
-	if (local_player_index == NONE)
-	{
-		return FALSE;
-	}
-
 	match_assert(THIS_FILE, 240, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
 	return player_ui_globals.local_players[local_player_index].profile.controller_settings.vibration_disabled;
 }
 
-boolean player_ui_autolevel_enabled(short controller_index)
-{
-	short local_player_index;
-
-	match_assert(THIS_FILE, 319, (controller_index>=0) && (controller_index<MAXIMUM_GAMEPADS));
-
-	if (!network_game_is_active())
-	{
-		local_player_index = player_ui_get_single_player_local_player_from_controller(controller_index);
-	}
-	else
-	{
-		local_player_index = controller_index;
-	}
-
-	if (local_player_index == NONE)
-	{
-		return FALSE;
-	}
-
-	match_assert(THIS_FILE, 339, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
-
-	return player_ui_globals.local_players[local_player_index].profile.controller_settings.autocenter;
-}
-
 boolean player_ui_get_path_to_local_player_profile_directory(short local_player_index, char *path)
 {
-	if (local_player_index >= 0 && local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
-	{
-		return player_profile_get_enclosing_directory_path(player_ui_globals.local_players[local_player_index].profile_index, path);
-	}
+	match_assert(THIS_FILE, 251, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
-	return FALSE;
-}
-
-void player_ui_remember_player1_profile(void)
-{
-	char path[256];
-
-	if (player_ui_globals.local_players[0].profile_index != NONE &&
-		player_profile_get_enclosing_directory_path(player_ui_globals.local_players[0].profile_index, path))
-	{
-		saved_game_file_remember_player1_last_used_profile_directory(path);
-	}
-	else
-	{
-		error(_error_silent, "player 1 has no active player profile assigned");
-	}
-}
-
-long player_ui_get_player1_last_used_profile_index(void)
-{
-	long result = NONE;
-	char path[256];
-
-	if (saved_game_file_retrieve_player1_last_used_profile_directory(path))
-	{
-		result = saved_game_file_find_profile_index_for_directory_path(path, _saved_game_file_player_profile);
-	}
-
-	return result;
+	return player_profile_get_enclosing_directory_path(player_ui_globals.local_players[local_player_index].profile_index, path);
 }
 
 void player_ui_fast_setup_network_server(void)
@@ -359,87 +259,6 @@ void player_ui_fast_setup_network_server(void)
 	}
 }
 
-boolean player_ui_edit_profile_is_default_profile(void)
-{
-	boolean result = FALSE;
-
-	if (player_ui_globals.edit_profile_index != NONE)
-	{
-		switch (saved_game_file_get_type(player_ui_globals.edit_profile_index))
-		{
-		case _saved_game_file_player_profile:
-		case _saved_game_file_playlist_profile:
-			result = TEST_FLAG(player_ui_globals.edit_profile_index, _saved_game_file_default_bit);
-			break;
-		default:
-			error(_error_silent, "unknown saved game file type being edited");
-			break;
-		}
-	}
-
-	return result;
-}
-
-boolean player_ui_edit_profile_name_is_dirty(void)
-{
-	boolean result = FALSE;
-
-	if (player_ui_globals.edit_profile_index != NONE)
-	{
-		switch (saved_game_file_get_type(player_ui_globals.edit_profile_index))
-		{
-		default:
-			error(_error_silent, "unknown saved game file type being edited");
-			break;
-		case _saved_game_file_player_profile:
-			if (ustrncmp(player_ui_globals.edit_profile.player.player_name, player_ui_globals.original_profile.player.player_name, NUMBEROF(player_ui_globals.edit_profile.player.player_name)) != 0)
-			{
-				result = TRUE;
-			}
-			break;
-		case _saved_game_file_playlist_profile:
-			if (ustrncmp(player_ui_globals.edit_profile.playlist.human_readable_game_description, player_ui_globals.original_profile.playlist.human_readable_game_description, NUMBEROF(player_ui_globals.edit_profile.playlist.human_readable_game_description)) != 0)
-			{
-				result = TRUE;
-			}
-			break;
-		}
-	}
-	else
-	{
-		error(_error_silent, "not currently editing a saved game file");
-	}
-
-	return result;
-}
-
-boolean player_ui_prompt_user_to_rename_edit_profile(void)
-{
-	boolean result = FALSE;
-
-	if (player_ui_globals.edit_profile_index != NONE)
-	{
-		switch (saved_game_file_get_type(player_ui_globals.edit_profile_index))
-		{
-		default:
-			error(_error_silent, "unknown saved game file type being edited");
-			break;
-		case _saved_game_file_player_profile:
-			result = virtual_keyboard_launch(player_ui_globals.edit_profile.player.player_name, sizeof(player_ui_globals.edit_profile.player.player_name), 10);
-			break;
-		case _saved_game_file_playlist_profile:
-			result = virtual_keyboard_launch(player_ui_globals.edit_profile.playlist.human_readable_game_description, sizeof(player_ui_globals.edit_profile.playlist.human_readable_game_description), 10);
-			break;
-		}
-	}
-	else
-	{
-		error(_error_silent, "not currently editing a saved game file");
-	}
-
-	return result;
-}
-
 struct player_profile *player_ui_get_edit_player_profile(void)
 {
 	return saved_game_file_get_type(player_ui_globals.edit_profile_index) == _saved_game_file_player_profile ?
@@ -454,7 +273,7 @@ struct game_variant *player_ui_get_edit_playlist_profile(void)
 
 void player_ui_begin_editing_profile(long saved_game_file_index)
 {
-	player_ui_globals.edit_profile_index = NONE;
+	clear_profile_edit_data();
 
 	switch (saved_game_file_get_type(saved_game_file_index))
 	{
@@ -462,10 +281,11 @@ void player_ui_begin_editing_profile(long saved_game_file_index)
 		error(_error_silent, "invalid profile index (#%08lX)", saved_game_file_index);
 		break;
 	case _saved_game_file_playlist_profile:
-		if (playlist_profile_get(saved_game_file_index, &player_ui_globals.original_profile.playlist))
+		if (playlist_profile_get(saved_game_file_index, &player_ui_globals.edit_profile.playlist))
 		{
-			csmemcpy(&player_ui_globals.edit_profile, &player_ui_globals.original_profile, sizeof(struct game_variant));
 			player_ui_globals.edit_profile_index = saved_game_file_index;
+			ustrncpy(player_ui_globals.original_edit_profile_name, player_ui_globals.edit_profile.playlist.human_readable_game_description, MAXIMUM_EDIT_PROFILE_NAME_LENGTH - 1);
+			player_ui_globals.original_edit_profile_name[MAXIMUM_EDIT_PROFILE_NAME_LENGTH - 1] = 0;
 		}
 		else
 		{
@@ -473,10 +293,11 @@ void player_ui_begin_editing_profile(long saved_game_file_index)
 		}
 		break;
 	case _saved_game_file_player_profile:
-		if (player_profile_get(saved_game_file_index, &player_ui_globals.original_profile.player))
+		if (player_profile_get(saved_game_file_index, &player_ui_globals.edit_profile.player))
 		{
-			csmemcpy(&player_ui_globals.edit_profile, &player_ui_globals.original_profile, sizeof(struct player_profile));
 			player_ui_globals.edit_profile_index = saved_game_file_index;
+			ustrncpy(player_ui_globals.original_edit_profile_name, player_ui_globals.edit_profile.player.player_name, MAXIMUM_EDIT_PROFILE_NAME_LENGTH - 1);
+			player_ui_globals.original_edit_profile_name[MAXIMUM_EDIT_PROFILE_NAME_LENGTH - 1] = 0;
 		}
 		else
 		{
@@ -486,63 +307,9 @@ void player_ui_begin_editing_profile(long saved_game_file_index)
 	}
 }
 
-boolean player_ui_edit_profile_is_dirty(void)
-{
-	boolean result = FALSE;
-	word original_flags;
-	word edit_flags;
-
-	if (player_ui_globals.edit_profile_index != NONE)
-	{
-		switch (saved_game_file_get_type(player_ui_globals.edit_profile_index))
-		{
-		default:
-			error(_error_silent, "unknown profile type being edited");
-			break;
-		case _saved_game_file_playlist_profile:
-		{
-			original_flags = player_ui_globals.original_profile.playlist.flags;
-			edit_flags = player_ui_globals.edit_profile.playlist.flags;
-
-			player_ui_globals.original_profile.playlist.flags = 0;
-			player_ui_globals.edit_profile.playlist.flags = 0;
-
-			if (csmemcmp(&player_ui_globals.original_profile, &player_ui_globals.edit_profile, sizeof(struct game_variant)) != 0)
-			{
-				result = TRUE;
-			}
-
-			player_ui_globals.edit_profile.playlist.flags = edit_flags;
-			player_ui_globals.original_profile.playlist.flags = original_flags;
-			break;
-		}
-		case _saved_game_file_player_profile:
-		{
-			original_flags = player_ui_globals.original_profile.player.flags;
-			edit_flags = player_ui_globals.edit_profile.player.flags;
-
-			player_ui_globals.original_profile.player.flags = 0;
-			player_ui_globals.edit_profile.player.flags = 0;
-
-			if (csmemcmp(&player_ui_globals.original_profile, &player_ui_globals.edit_profile, sizeof(struct player_profile)) != 0)
-			{
-				result = TRUE;
-			}
-
-			player_ui_globals.edit_profile.player.flags = edit_flags;
-			player_ui_globals.original_profile.player.flags = original_flags;
-			break;
-		}
-		}
-	}
-
-	return result;
-}
-
 boolean player_ui_save_profile(void)
 {
 	boolean result = FALSE;
-	char path[256];
 
 	switch (saved_game_file_get_type(player_ui_globals.edit_profile_index))
 	{
@@ -550,95 +317,77 @@ boolean player_ui_save_profile(void)
 		error(_error_silent, "failed to save profile because we are not editing one");
 		break;
 	case _saved_game_file_playlist_profile:
-#ifdef DEBUG
-		if (!player_ui_edit_profile_is_dirty())
+		if (ustrcmp(player_ui_globals.original_edit_profile_name, player_ui_globals.edit_profile.playlist.human_readable_game_description) != 0 &&
+			playlist_profile_is_default(player_ui_globals.edit_profile_index))
 		{
-			error(_error_silent, "### WARNING: saving player profile even though it hasn't been changed");
-		}
-#endif
+			long new_index = playlist_profile_new(0, player_ui_globals.edit_profile.playlist.human_readable_game_description);
 
-		if (player_ui_globals.edit_profile_index & FLAG(_saved_game_file_default_bit))
-		{
-			if (ustrncmp(player_ui_globals.edit_profile.player.player_name, player_ui_globals.original_profile.player.player_name, NUMBEROF(player_ui_globals.edit_profile.player.player_name)) != 0)
+			player_ui_globals.edit_profile.playlist.flags = 0;
+
+			if (new_index != NONE)
 			{
-				long new_index;
-
-				player_ui_globals.edit_profile.playlist.flags &= ~1;
-				new_index = playlist_profile_new(0, player_ui_globals.edit_profile.playlist.human_readable_game_description);
-
-				if (new_index != NONE)
-				{
-					playlist_profile_save(new_index, &player_ui_globals.edit_profile.playlist);
-					player_ui_globals.edit_profile_index = new_index;
-
-					if (saved_game_file_get_path_to_enclosing_directory(new_index, path))
-					{
-						saved_game_file_remember_last_used_multiplayer_variant_directory(path);
-					}
-					result = TRUE;
-				}
-				else
-				{
-					error(_error_silent, "failed to save renamed profile to disk");
-				}
+				playlist_profile_save(new_index, &player_ui_globals.edit_profile.playlist);
+				result = TRUE;
 			}
 			else
 			{
-				error(_error_silent, "cannot save over default profiles; must rename and save-as a new profile");
+				error(_error_silent, "failed to save renamed profile to disk");
 			}
 		}
 		else
 		{
 			playlist_profile_save(player_ui_globals.edit_profile_index, &player_ui_globals.edit_profile.playlist);
-
-			if (saved_game_file_get_path_to_enclosing_directory(player_ui_globals.edit_profile_index, path))
-			{
-				saved_game_file_remember_last_used_multiplayer_variant_directory(path);
-			}
 			result = TRUE;
 		}
+
+		player_ui_set_game_variant(&player_ui_globals.edit_profile.playlist);
 		break;
 	case _saved_game_file_player_profile:
-#ifdef DEBUG
-		if (player_ui_globals.edit_profile_index & FLAG(_saved_game_file_default_bit))
+		if (ustrcmp(player_ui_globals.original_edit_profile_name, player_ui_globals.edit_profile.player.player_name) != 0 &&
+			player_profile_is_default(player_ui_globals.edit_profile_index))
 		{
-			error(_error_silent, "### WARNING: saving over a default player profile");
-		}
-#endif
+			long new_index = player_profile_new(0, player_ui_globals.edit_profile.player.player_name);
 
-#ifdef DEBUG
-		if (!player_ui_edit_profile_is_dirty())
+			if (new_index != NONE)
+			{
+				player_ui_globals.edit_profile.player.flags = 0;
+				player_profile_save(new_index, &player_ui_globals.edit_profile.player);
+				result = TRUE;
+			}
+			else
+			{
+				error(_error_silent, "failed to save renamed profile to disk");
+			}
+		}
+		else
 		{
-			error(_error_silent, "### WARNING: saving player profile even though it hasn't been changed");
+			player_profile_save(player_ui_globals.edit_profile_index, &player_ui_globals.edit_profile.player);
+			result = TRUE;
 		}
-#endif
 
-		player_profile_save(player_ui_globals.edit_profile_index, &player_ui_globals.edit_profile.player);
-		result = TRUE;
+		player_ui_set_active_player_profile(0, player_ui_globals.edit_profile_index, &player_ui_globals.edit_profile.player);
 		break;
 	}
 
-	player_ui_globals.edit_profile_index = NONE;
+	clear_profile_edit_data();
 
 	return result;
 }
 
 void player_ui_end_editing_profile(void)
 {
-	player_ui_globals.edit_profile_index = NONE;
+	clear_profile_edit_data();
 }
 
 void player_ui_activate_all_solo_levels(void)
 {
 	long map_index;
-	long difficulty;
 
-	for (map_index = 0; map_index < 10; map_index++)
+	for (map_index = 0; map_index < NUMBER_OF_SINGLE_PLAYER_LEVELS; map_index++)
 	{
-		for (difficulty = 0; difficulty < NUMBER_OF_GAME_DIFFICULTY_LEVELS; difficulty++)
-		{
-			SET_FLAG(player_ui_globals.local_players[0].profile.single_player_map_flags[map_index], difficulty, TRUE);
-		}
+		SET_FLAG(player_ui_globals.local_players[0].profile.single_player_map_flags[map_index], _game_difficulty_level_normal, TRUE);
+		SET_FLAG(player_ui_globals.local_players[0].profile.single_player_map_flags[map_index], _game_difficulty_level_hard, TRUE);
+		SET_FLAG(player_ui_globals.local_players[0].profile.single_player_map_flags[map_index], _game_difficulty_level_impossible, TRUE);
 	}
 
 	if (player_ui_globals.local_players[0].profile_index != NONE)
@@ -653,49 +402,17 @@ void player0_look_invert_pitch(boolean invert)
 
 	if (player_ui_globals.local_players[0].profile_index != NONE)
 	{
-		hud_message_to_all(L"Saving...");
 		player_profile_save(player_ui_globals.local_players[0].profile_index, &player_ui_globals.local_players[0].profile);
 	}
-
-	set_local_player_controls_from_player_profile(0);
-}
-
-boolean player0_look_pitch_is_inverted(void)
-{
-	return player_ui_globals.local_players[0].profile.controller_settings.invert_look;
-}
-
-boolean player0_joystick_set_is_normal(void)
-{
-	byte joystick_preset = player_ui_globals.local_players[0].profile.controller_settings.joystick_preset;
-
-	return joystick_preset == _joystick_preset_standard || joystick_preset == _joystick_preset_south_paw;
 }
 
 /* ---------- private code */
-
-static void hud_message_to_all(unsigned short const *message)
-{
-	struct data_iterator iterator;
-	struct player_datum *player;
-
-	data_iterator_new(&iterator, player_data);
-
-	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
-	{
-		if (player->local_player_index != NONE)
-		{
-			hud_print_message(player->local_player_index, message);
-		}
-	}
-}
 
 static void generate_default_player_profile(struct player_profile *profile)
 {
 	match_assert(THIS_FILE, 506, profile);
 
 	csmemset(profile, 0, sizeof(struct player_profile));
-	profile->primary_color_index = NONE;
 	profile->controller_settings.button_preset = 0;
 	profile->controller_settings.joystick_preset = _joystick_preset_standard;
 }
@@ -703,23 +420,11 @@ static void generate_default_player_profile(struct player_profile *profile)
 static void set_local_player_controls_from_player_profile(short local_player_index)
 {
 	struct gamepad_input_preferences preferences = { 0 };
-	real pitch_rates[k_number_of_look_sensitivities] = { 40.0f, 50.0f, 60.0f, 70.0f, 80.0f, 90.0f, 100.0f, 110.0f, 120.0f, 130.0f };
-	real yaw_rates[k_number_of_look_sensitivities] = { 80.0f, 100.0f, 120.0f, 140.0f, 160.0f, 180.0f, 200.0f, 220.0f, 240.0f, 260.0f };
 	struct player_profile_controller_settings *settings;
-	short controller_index;
-	long sensitivity;
-	short pitch_index;
-	short yaw_index;
 
 	match_assert(THIS_FILE, 521, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
 	settings = &player_ui_globals.local_players[local_player_index].profile.controller_settings;
-	sensitivity = settings->look_sensitivity - 1;
-	pitch_index = PIN(sensitivity, 0, k_number_of_look_sensitivities - 1);
-	yaw_index = PIN(sensitivity, 0, k_number_of_look_sensitivities - 1);
-	preferences.pitch_rate = pitch_rates[pitch_index];
-	preferences.yaw_rate = yaw_rates[yaw_index];
-	preferences.joystick_controls = MIN(settings->joystick_preset, NUMBER_OF_JOYSTICK_PRESETS - 1);
 
 	switch (settings->button_preset)
 	{
@@ -765,53 +470,26 @@ static void set_local_player_controls_from_player_profile(short local_player_ind
 		preferences.control_to_gamepad_button_mapping[_button_crouch] = 14;
 		preferences.control_to_gamepad_button_mapping[_button_scope_zoom] = 15;
 		break;
-	case 3:
-		preferences.control_to_gamepad_button_mapping[_button_jump] = 0;
-		preferences.control_to_gamepad_button_mapping[_button_switch_grenade] = 4;
-		preferences.control_to_gamepad_button_mapping[_button_action_reload] = 2;
-		preferences.control_to_gamepad_button_mapping[_button_switch_weapon] = 3;
-		preferences.control_to_gamepad_button_mapping[_button_melee_attack] = 6;
-		preferences.control_to_gamepad_button_mapping[_button_flashlight] = 5;
-		preferences.control_to_gamepad_button_mapping[_button_throw_grenade] = 1;
-		preferences.control_to_gamepad_button_mapping[_button_fire] = 7;
-		preferences.control_to_gamepad_button_mapping[_button_start] = 12;
-		preferences.control_to_gamepad_button_mapping[_button_back] = 13;
-		preferences.control_to_gamepad_button_mapping[_button_crouch] = 14;
-		preferences.control_to_gamepad_button_mapping[_button_scope_zoom] = 15;
+	}
+
+	switch (settings->joystick_preset)
+	{
+	case 0:
+		preferences.joystick_controls = _joystick_preset_standard;
 		break;
-	case 4:
-		preferences.control_to_gamepad_button_mapping[_button_jump] = 0;
-		preferences.control_to_gamepad_button_mapping[_button_switch_grenade] = 4;
-		preferences.control_to_gamepad_button_mapping[_button_action_reload] = 2;
-		preferences.control_to_gamepad_button_mapping[_button_switch_weapon] = 3;
-		preferences.control_to_gamepad_button_mapping[_button_melee_attack] = 15;
-		preferences.control_to_gamepad_button_mapping[_button_flashlight] = 5;
-		preferences.control_to_gamepad_button_mapping[_button_throw_grenade] = 6;
-		preferences.control_to_gamepad_button_mapping[_button_fire] = 7;
-		preferences.control_to_gamepad_button_mapping[_button_start] = 12;
-		preferences.control_to_gamepad_button_mapping[_button_back] = 13;
-		preferences.control_to_gamepad_button_mapping[_button_crouch] = 14;
-		preferences.control_to_gamepad_button_mapping[_button_scope_zoom] = 1;
+	case 1:
+		preferences.joystick_controls = _joystick_preset_south_paw;
 		break;
 	}
 
 	preferences.invert_look = settings->invert_look;
-	preferences.invert_aircraft_control = settings->flight_stick_aircraft_controls;
 
-	controller_index = player_ui_globals.single_player_local_player_controllers[local_player_index];
-
-	if (controller_index != NONE)
-	{
-		input_abstraction_update_local_player_preferences(controller_index, &preferences);
-	}
-	else
-	{
-		input_abstraction_update_local_player_preferences(local_player_index, &preferences);
-	}
+	input_abstraction_update_local_player_preferences(local_player_index, &preferences);
 }
 
 static void clear_profile_edit_data(void)
 {
+	player_ui_globals.original_edit_profile_name[0] = 0;
 	player_ui_globals.edit_profile_index = NONE;
 }
 

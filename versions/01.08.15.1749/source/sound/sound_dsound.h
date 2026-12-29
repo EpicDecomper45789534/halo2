@@ -12,7 +12,7 @@ __inline long dsound_volume_from_gain(real gain, long maximum)
 {
 	long volume;
 
-	match_assert("c:\\halo\\source\\sound\\sound_dsound.h", 35, gain>=0.f && gain<=1.f);
+	match_assert("c:\\halo\\source\\sound\\sound_dsound.h", 37, gain>=0.f && gain<=1.f);
 
 	if (gain==0.f)
 	{
@@ -20,7 +20,7 @@ __inline long dsound_volume_from_gain(real gain, long maximum)
 	}
 	else
 	{
-		volume = (long)(log10(gain)*2000.0 + maximum);
+		volume = (long)(log10(1.f/gain)*-1000.0 + maximum);
 		volume = PIN(volume, DSBVOLUME_MIN, maximum);
 	}
 
@@ -29,7 +29,7 @@ __inline long dsound_volume_from_gain(real gain, long maximum)
 
 __inline long dsound_frequency_from_pitch(long samples_per_second, real pitch)
 {
-	match_assert("c:\\halo\\source\\sound\\sound_dsound.h", 54, samples_per_second==22050 || samples_per_second==44100);
+	match_assert("c:\\halo\\source\\sound\\sound_dsound.h", 56, samples_per_second==22050 || samples_per_second==44100);
 
 	return (long)PIN(samples_per_second*pitch, DSSTREAMFREQUENCY_MIN, DSSTREAMFREQUENCY_MAX);
 }

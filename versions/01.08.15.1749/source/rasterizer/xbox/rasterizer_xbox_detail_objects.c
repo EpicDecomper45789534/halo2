@@ -124,7 +124,7 @@ void _rasterizer_detail_objects_begin(
 			real vsh_constants__detailobj[VSH_CONSTANTS__DETAILOBJ_COUNT][4]=
 			{
 				{ 1.0f/256.0f, 16.0f, 541.0f, 659.0f },
-				{ 8.0f, 8.0f, 8.0f, rasterizer_debug_options.detail_object_screen_facing_offset_multiplier },
+				{ 8.0f, 8.0f, 8.0f, 0.0f },
 				{ 1.0f, 1.0f, 0.5f, 0.0f },
 				{ 0.0f, 1.0f, -0.5f, 0.0f },
 				{ 0.0f, 0.0f, -0.5f, 1.0f },
@@ -246,7 +246,7 @@ void _rasterizer_detail_objects_draw(
 
 			if (collection_definition->collection_type!=NONE)
 			{
-				rasterizer_set_vertex_shader_permutation(33, _rasterizer_vertex_type_detail_object, collection_definition->collection_type);
+				rasterizer_set_vertex_shader_permutation(3, _rasterizer_vertex_type_detail_object, collection_definition->collection_type);
 			}
 
 			frame_count= 0;

@@ -113,7 +113,7 @@ short sound_definition_find_pitch_range_by_pitch(struct sound_definition *defini
 
 void try_to_reset_permutations(struct sound_pitch_range *range)
 {
-	if (!(~range->runtime_permutation_flags & MASK(range->actual_permutation_count)))
+	if (range->runtime_permutation_flags & MASK(range->actual_permutation_count))
 	{
 		range->runtime_permutation_flags = 0;
 
@@ -152,7 +152,6 @@ short sound_definition_next_permutation(struct sound_definition *definition, sho
 	{
 		result = range->runtime_discarded_permutation_index;
 		range->runtime_discarded_permutation_index = NONE;
-		range->runtime_last_permutation_index = result;
 	}
 	else if (TEST_FLAG(definition->flags, _sound_definition_linked_permutations_bit) && permutation_index != NONE)
 	{
@@ -184,9 +183,9 @@ short sound_definition_next_permutation(struct sound_definition *definition, sho
 				result = 0;
 			}
 		}
-
-		range->runtime_last_permutation_index = result;
 	}
+
+	range->runtime_last_permutation_index = result;
 
 	return result;
 }
