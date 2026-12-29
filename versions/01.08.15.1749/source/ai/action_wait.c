@@ -59,7 +59,7 @@ boolean action_wait_perform(
 				struct prop_datum *prop = prop_get(actor->external_orders.pursuit_group_prop_index);
 
 				if ((!state_data->was_actively_searching || state_data->move_failed) &&
-					(prop->visibility < 2 || !(prop->distance < 8.0f)))
+					(prop->visibility != 2 || !(prop->distance < 8.0f)))
 				{
 					state_data->wait_done = TRUE;
 				}

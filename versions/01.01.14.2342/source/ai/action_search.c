@@ -264,17 +264,11 @@ void action_search_begin(
 
 	if (state_data->pursuit_location.type == 0)
 	{
-		real upper_bound = actor_definition->pursuit.target_location_time_upper_bound;
-		real lower_bound = actor_definition->pursuit.target_location_time_lower_bound;
-
-		time = real_seed_random_range(get_global_random_seed_address(), lower_bound, upper_bound);
+		time = real_random_range(actor_definition->pursuit.target_location_time_lower_bound, actor_definition->pursuit.target_location_time_upper_bound);
 	}
 	else
 	{
-		real upper_bound = actor_definition->pursuit.pursuit_position_time_upper_bound;
-		real lower_bound = actor_definition->pursuit.pursuit_position_time_lower_bound;
-
-		time = real_seed_random_range(get_global_random_seed_address(), lower_bound, upper_bound);
+		time = real_random_range(actor_definition->pursuit.pursuit_position_time_lower_bound, actor_definition->pursuit.pursuit_position_time_upper_bound);
 	}
 
 	ticks = (long)(time * TICKS_PER_SECOND);
@@ -290,6 +284,8 @@ boolean action_search_perform(
 
 	if (!actor->meta.swarm && actor->meta.timeslice && !state_data->search_done)
 	{
+		boolean failed = FALSE;
+
 		state_data->at_destination = TRUE;
 
 		if (state_data->pursuit_location.type == 0 && actor->target.target_prop_index != NONE)
@@ -353,13 +349,15 @@ boolean action_search_perform(
 
 			if (!state_data->tenacious && searching_count >= (short)(state_data->pursuit_location.type == 1 ? 2 : 4))
 			{
+				struct prop_datum *target_prop = NULL;
 				long last_perceived_time = NONE;
 
 				state_data->search_done = TRUE;
 
 				if (actor->target.target_prop_index != NONE)
 				{
-					last_perceived_time = prop_get(actor->target.target_prop_index)->last_perceived_time;
+					target_prop = prop_get(actor->target.target_prop_index);
+					last_perceived_time = target_prop->last_perceived_time;
 				}
 
 				if (actor->meta.encounter_index != NONE)
@@ -379,18 +377,15 @@ boolean action_search_perform(
 			{
 				if (!actor_move_to_prop(actor_index, actor->target.target_prop_index, 2.5f))
 				{
-					state_data->search_done = TRUE;
-					state_data->search_failed = TRUE;
+					failed = TRUE;
 				}
 			}
 			else if (state_data->pursuit_location.type == 1)
 			{
 				actor->firing_positions.current_position_index = NONE;
-
 				if (!actor_move_to_firing_position(actor_index, state_data->pursuit_location.firing_position_index, NULL))
 				{
-					state_data->search_done = TRUE;
-					state_data->search_failed = TRUE;
+					failed = TRUE;
 				}
 			}
 			else
@@ -401,6 +396,12 @@ boolean action_search_perform(
 		else
 		{
 			actor_move_halt(actor_index);
+		}
+
+		if (failed)
+		{
+			state_data->search_done = TRUE;
+			state_data->search_failed = TRUE;
 		}
 	}
 

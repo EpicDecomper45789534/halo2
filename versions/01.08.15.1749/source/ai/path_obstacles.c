@@ -109,7 +109,7 @@ void obstacles_get_discs_in_sphere(
 			continue;
 		}
 
-		if (object->object.type == _object_type_biped && TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+		if (TEST_FLAG(object->object.damage_flags, _object_dead_bit))
 		{
 			continue;
 		}
@@ -133,8 +133,7 @@ void obstacles_get_discs_in_sphere(
 			struct object_definition *object_definition = object_definition_get(object->definition_index);
 			struct collision_model *collision_model = (struct collision_model *)tag_get(COLLISION_MODEL_DEFINITION_TAG, object_definition->object.collision_model.index);
 
-			if (!TEST_FLAG(object_definition->object.flags, _object_not_pathfinding_obstacle_bit) &&
-				collision_model->pathfinding_spheres.count > 0)
+			if (collision_model->pathfinding_spheres.count > 0)
 			{
 				real_matrix4x3 world_matrix;
 				short sphere_index;

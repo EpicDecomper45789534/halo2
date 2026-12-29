@@ -404,8 +404,8 @@ __inline void object_get_bounding_sphere(long object_index, real_point3d *center
 {
 	struct object_datum *object= object_get(object_index);
 
-	match_assert("..\\objects\\objects.h", 535, center);
-	match_assert("..\\objects\\objects.h", 536, radius);
+	match_assert("..\\objects\\objects.h", 519, center);
+	match_assert("..\\objects\\objects.h", 520, radius);
 
 	*center= object->object.bounding_sphere_center;
 	*radius= object->object.bounding_sphere_radius;

@@ -191,7 +191,7 @@ static void heap_down(
 		{
 			short smallest_index = heap_index;
 			short left_index = heap_left_index(heap_index);
-			short right_index;
+			short right_index = heap_right_index(heap_index);
 			short temporary_index;
 
 			if (left_index < path->heap_count && heap_cost(path, smallest_index) > heap_cost(path, left_index))
@@ -199,7 +199,6 @@ static void heap_down(
 				smallest_index = left_index;
 			}
 
-			right_index = heap_right_index(heap_index);
 			if (right_index < path->heap_count && heap_cost(path, smallest_index) > heap_cost(path, right_index))
 			{
 				smallest_index = right_index;
@@ -219,7 +218,7 @@ static void heap_down(
 	}
 }
 
-boolean heap_insert(
+static boolean heap_insert(
 	struct obstacle_path *path,
 	short step_index)
 {
@@ -269,19 +268,22 @@ void render_debug_path(
 	if (path->step_count > 0)
 	{
 		struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&path->structure->collision_bsp, 0, struct collision_bsp);
-		real_point3d p1;
-		real_point3d p0;
 		unsigned long flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_OBSTACLE_AVOIDANCE_STEPS)];
 		short step_index;
 
-		collision_surface_project_point2d(bsp, path->steps[0].surface_index, _z, TRUE, &path->steps[0].point, &p0);
-		collision_surface_project_point2d(bsp, path->goal_surface_index, _z, TRUE, &path->goal, &p1);
+		{
+			real_point3d p0;
+			real_point3d p1;
 
-		render_debug_point(TRUE, &p0, 0.125f, path->goal_step_index != NONE ? global_real_argb_white : global_real_argb_yellow);
-		render_debug_point(TRUE, &p1, 0.125f, path->goal_step_index != NONE ? global_real_argb_white : global_real_argb_yellow);
+			collision_surface_project_point2d(bsp, path->steps[0].surface_index, _z, TRUE, &path->steps[0].point, &p0);
+			collision_surface_project_point2d(bsp, path->goal_surface_index, _z, TRUE, &path->goal, &p1);
 
-		csmemset(flags, 0, BIT_VECTOR_SIZE_IN_BYTES(path->step_count));
+			render_debug_point(TRUE, &p0, 0.125f, path->goal_step_index != NONE ? global_real_argb_white : global_real_argb_yellow);
+			render_debug_point(TRUE, &p1, 0.125f, path->goal_step_index != NONE ? global_real_argb_white : global_real_argb_yellow);
+		}
+
 		step_index = path->goal_step_index;
+		csmemset(flags, 0, BIT_VECTOR_SIZE_IN_BYTES(path->step_count));
 		while (step_index != NONE)
 		{
 			struct step const *step = path_get_step((struct obstacle_path *)path, step_index);
@@ -298,6 +300,9 @@ void render_debug_path(
 			{
 				struct step const *previous_step = path_get_step((struct obstacle_path *)path, step->previous_step_index);
 
+				real_point3d p0;
+				real_point3d p1;
+
 				collision_surface_project_point2d(bsp, previous_step->surface_index, _z, TRUE, &previous_step->point, &p0);
 				collision_surface_project_point2d(bsp, step->surface_index, _z, TRUE, &step->point, &p1);
 
@@ -313,22 +318,23 @@ static short path_add_step(
 	long surface_index,
 	short obstacle_index,
 	boolean obstacle_direction_index,
-	real distance,
+	real previous_distance,
 	short previous_step_index)
 {
 	short step_index = NONE;
 
 	if (path->step_count < MAXIMUM_OBSTACLE_AVOIDANCE_STEPS)
 	{
-		boolean goal_obstructed = FALSE;
+		boolean blocked_by_goal = FALSE;
 		boolean valid = TRUE;
-		real_vector2d direction;
+		real_vector2d desired_direction;
 		struct step *step;
 		short i;
 
-		vector_from_points2d(point, &path->goal, &direction);
+		vector_from_points2d(point, &path->goal, &desired_direction);
 
-		for (i = previous_step_index; i != NONE; i = step->previous_step_index)
+		i = previous_step_index;
+		while (i != NONE)
 		{
 			step = path_get_step(path, i);
 
@@ -339,6 +345,8 @@ static short path_add_step(
 					valid = FALSE;
 					break;
 				}
+
+				i = step->previous_step_index;
 			}
 			else
 			{
@@ -346,23 +354,23 @@ static short path_add_step(
 				{
 					short other_step_index = step->obstructed_goal_step_indices[!obstacle_direction_index];
 
-					goal_obstructed = TRUE;
+					blocked_by_goal = TRUE;
 
 					if (other_step_index != NONE)
 					{
 						struct step const *other_step = path_get_step(path, other_step_index);
 						struct step const *previous_step = path_get_step(path, previous_step_index);
 
-						if (dot_product2d(&direction, &other_step->direction) > 0.0f &&
-							cross_product2d(&other_step->direction, &direction) * cross_product2d(&other_step->direction, &previous_step->direction) < 0.0f)
+						if (dot_product2d(&desired_direction, &other_step->direction) > 0.0f &&
+							cross_product2d(&other_step->direction, &previous_step->direction) * cross_product2d(&other_step->direction, &desired_direction) < 0.0f)
 						{
 							valid = FALSE;
+							break;
 						}
 					}
 
-					if (valid &&
-						(step->obstructed_goal_step_indices[obstacle_direction_index] == previous_step_index ||
-						step->obstructed_goal_step_indices[obstacle_direction_index] == NONE))
+					if (step->obstructed_goal_step_indices[obstacle_direction_index] == previous_step_index ||
+						step->obstructed_goal_step_indices[obstacle_direction_index] == NONE)
 					{
 						step->obstructed_goal_step_indices[obstacle_direction_index] = path->step_count;
 					}
@@ -378,15 +386,15 @@ static short path_add_step(
 			step = path_get_step(path, step_index);
 			step->point = *point;
 			step->surface_index = surface_index;
-			step->direction = direction;
+			step->direction = desired_direction;
 			step->distance = normalize2d(&step->direction);
 			step->obstacle_index = obstacle_index;
 			step->obstacle_direction_index = obstacle_direction_index;
 			step->previous_step_index = previous_step_index;
-			step->total_distance = step->distance + distance;
+			step->total_distance = step->distance + previous_distance;
 			csmemset(step->obstructed_goal_step_indices, NONE, sizeof(step->obstructed_goal_step_indices));
 
-			if (goal_obstructed && step->distance < path->best_goal_blocked_distance)
+			if (blocked_by_goal && step->distance < path->best_goal_blocked_distance)
 			{
 				path->best_goal_blocked_distance = step->distance;
 				path->best_goal_blocked_step_index = step_index;
@@ -678,7 +686,7 @@ boolean path_avoid_obstacles(
 	struct obstacles local_obstacles;
 	struct obstacle_path local_path;
 	struct collision_bsp const *bsp = global_collision_bsp_get();
-	real radius = MAX(state->input.pathfinding_radius, 0.2f);
+	real radius = 0.2f;
 	struct path_debug_storage *debug = state->debug;
 	boolean success = TRUE;
 	real_point3d previous_point;
@@ -703,6 +711,7 @@ boolean path_avoid_obstacles(
 		long goal_surface_index;
 		real_vector3d movement_direction;
 		boolean need_obstacles = TRUE;
+		boolean path_found;
 
 		if (input_step_index > 0)
 		{
@@ -737,10 +746,6 @@ boolean path_avoid_obstacles(
 		{
 			obstacles_new(obstacles);
 			obstacles_get_discs_in_sphere(obstacles, start, 4.0f, &movement_direction, state->input.ignore_source_object_index, state->input.ignore_target_object_index);
-			if (state->input.attractor_valid)
-			{
-				obstacles_add_disc(obstacles, NONE, FLAG(_disc_optional_bit), &state->input.attractor_point, state->input.attractor_radius);
-			}
 			obstacles_recompute(obstacles, radius);
 
 			debug = state->debug;
@@ -750,9 +755,13 @@ boolean path_avoid_obstacles(
 			}
 		}
 
-		if (path_find(obstacle_path, state->input.ignore_broken_surfaces, obstacles, radius, (real_point2d const *)start, start_surface_index, (real_point2d const *)goal, goal_surface_index, finishing, FALSE) ||
-			(obstacles->disc_optional_count > 0 &&
-			path_find(obstacle_path, state->input.ignore_broken_surfaces, obstacles, radius, (real_point2d const *)start, start_surface_index, (real_point2d const *)goal, goal_surface_index, finishing, TRUE)))
+		path_found = path_find(obstacle_path, state->input.ignore_broken_surfaces, obstacles, radius, (real_point2d const *)start, start_surface_index, (real_point2d const *)goal, goal_surface_index, finishing, FALSE);
+		if (!path_found && obstacles->disc_optional_count > 0)
+		{
+			path_found = path_find(obstacle_path, state->input.ignore_broken_surfaces, obstacles, radius, (real_point2d const *)start, start_surface_index, (real_point2d const *)goal, goal_surface_index, finishing, TRUE);
+		}
+
+		if (path_found)
 		{
 			struct path_step raw_steps[MAXIMUM_OBSTACLE_AVOIDANCE_STEPS];
 			boolean overflow = FALSE;
@@ -814,6 +823,7 @@ boolean path_avoid_obstacles(
 		}
 		else
 		{
+#ifdef DEBUG
 			if (debug_obstacle_path_on_failure)
 			{
 				error(2, "obstacle path failure!");
@@ -830,6 +840,7 @@ boolean path_avoid_obstacles(
 				debug_obstacles = *obstacles;
 				debug_path = *obstacle_path;
 			}
+#endif
 
 			success = FALSE;
 			break;

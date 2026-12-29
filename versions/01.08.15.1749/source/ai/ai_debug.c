@@ -70,7 +70,7 @@ enum
 	MAXIMUM_ACTOR_DEBUG_INFOS = 256,
 	MAXIMUM_NUMBER_OF_FIRING_POSITION_GROUPS = 8,
 	MAXIMUM_VOCALIZATION_TYPE_BITS = 2048,
-	NUMBER_OF_AI_COMMUNICATION_TYPES = 57,
+	NUMBER_OF_AI_COMMUNICATION_TYPES = 47,
 	NUMBER_OF_AI_RENDER_SPRAY_MODES = 3,
 	AI_DEBUG_METER_HISTORY_TICKS = 60
 };
@@ -218,10 +218,11 @@ static char const *ai_debug_render_spray_names[NUMBER_OF_AI_RENDER_SPRAY_MODES] 
 void ai_debug_initialize(void)
 {
 	csmemset(&ai_debug, 0, sizeof(ai_debug));
-	ai_debug.selected_encounter_index = NONE;
 	ai_debug.selected_actor_index = NONE;
+	ai_debug.selected_encounter_index = NONE;
 	ai_debug.current_render_id = 1;
 	ai_debug.render = TRUE;
+	ai_debug.show = TRUE;
 
 	if (!actor_debug_array)
 	{
@@ -291,17 +292,16 @@ void ai_debug_actor_deleted(long actor_index)
 struct path_debug_storage *ai_debug_get_last_path(long actor_index)
 {
 	short best_index = NONE;
-	long best_time = NONE;
 	short index;
 
 	for (index = 0; index < MAXIMUM_PATH_DEBUG_STORAGE; index++)
 	{
 		struct path_debug_storage *path = &actor_path_debug_array[index];
 
-		if (path->valid && path->actor_index == actor_index && path->path_time > best_time)
+		if (path->valid && path->actor_index == actor_index)
 		{
 			best_index = index;
-			best_time = path->path_time;
+			break;
 		}
 	}
 
@@ -507,9 +507,7 @@ static void ai_debug_render_lineoffire(void)
 		real_point3d end_point;
 		long pill_index;
 
-		end_point.x = ai_debug.lineoffire_origin.x + ai_debug.lineoffire_vector.i;
-		end_point.y = ai_debug.lineoffire_origin.y + ai_debug.lineoffire_vector.j;
-		end_point.z = ai_debug.lineoffire_origin.z + ai_debug.lineoffire_vector.k;
+		point_from_line3d(&ai_debug.lineoffire_origin, &ai_debug.lineoffire_vector, 1.0f, &end_point);
 		render_debug_line(TRUE, &ai_debug.lineoffire_origin, &end_point, ai_debug.lineoffire_success ? global_real_argb_green : global_real_argb_red);
 
 		for (pill_index = 0; pill_index < ai_debug.lineoffire_numpills; pill_index++)
@@ -959,7 +957,8 @@ void ai_debug_vocalize(
 					speech.priority = priority;
 					speech.vocalization_type = vocalization_type;
 					speech.sound_definition_index = sound_definition_index;
-					ai_communication_packet_new(&speech.ai);
+					speech.ai.dialogue_type_index = NONE;
+					speech.ai.information_type = _ai_information_none;
 					unit_speak(actor->meta.unit_index, play_type, &speech);
 				}
 			}
@@ -981,10 +980,11 @@ static void ai_debug_speech_update(void)
 			}
 			if (ai_debug.speak_delay_timer > 0)
 			{
-				if (--ai_debug.speak_delay_timer > 0)
-				{
-					return;
-				}
+				ai_debug.speak_delay_timer--;
+			}
+			if (ai_debug.speak_delay_timer != 0)
+			{
+				return;
 			}
 
 			if (ai_debug.vocalization_type >= 0 && ai_debug.vocalization_type < NUMBER_OF_VOCALIZATION_TYPES)
@@ -998,12 +998,13 @@ static void ai_debug_speech_update(void)
 				{
 					struct unit_speech_item speech;
 
-					csmemset(&speech, 0, sizeof(speech));
 					speech.vocalization_type = vocalization_type;
 					speech.sound_definition_index = sound_definition_index;
-					speech.priority = _unit_speech_communicate;
+					speech.priority = _unit_speech_talk;
+					speech.delay_time = 0;
 					speech.pause_time = 15;
-					ai_communication_packet_new(&speech.ai);
+					speech.ai_notification_delay = 0;
+					csmemset(&speech.ai, 0, sizeof(speech.ai));
 					unit_speak(ai_debug.speaking_unit_index, play_type, &speech);
 				}
 
@@ -1289,7 +1290,6 @@ static void ai_debug_render_spatial_effects(void)
 			real_argb_color const **colors[] =
 			{
 				&global_real_argb_blue,
-				&global_real_argb_yellow,
 				&global_real_argb_red
 			};
 			real_point3d point;
@@ -1392,7 +1392,7 @@ static void ai_debug_show_sound_distance(void)
 		struct location sound_location;
 		struct location camera_location;
 		char buffer[512];
-		boolean obstructed = FALSE;
+		boolean obstructed;
 		real distance;
 
 		if (!ai_debug.sound_point_valid)
@@ -1401,9 +1401,10 @@ static void ai_debug_show_sound_distance(void)
 			ai_debug.sound_point_valid = TRUE;
 		}
 
+		obstructed = FALSE;
 		scenario_location_from_point(&sound_location, &ai_debug.sound_point);
 		scenario_location_from_point(&camera_location, &camera->position);
-		distance = distance3d(&camera->position, &ai_debug.sound_point);
+		distance = distance3d(&ai_debug.sound_point, &camera->position);
 
 		if (sound_location.cluster_index != NONE && camera_location.cluster_index != NONE)
 		{
@@ -1529,8 +1530,8 @@ void ai_debug_update(void)
 
 				if (surface_index != NONE)
 				{
-					ai_debug.path_start_point = point;
 					ai_debug.path_start_surface_index = surface_index;
+					ai_debug.path_start_point = point;
 					ai_debug.path_start_unit_index = unit_index;
 					ai_debug.path_start_valid = TRUE;
 				}
@@ -1547,14 +1548,12 @@ void ai_debug_update(void)
 				struct collision_result collision;
 
 				ai_debug.meters[_ai_meter_collision_vector].current_count++;
-				vector.i = global_down3d->i * 1000.0f;
-				vector.j = global_down3d->j * 1000.0f;
-				vector.k = global_down3d->k * 1000.0f;
+				scale_vector3d(global_down3d, 1000.0f, &vector);
 
 				if (collision_test_vector(FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_structure_bit), &camera->position, &vector, NONE, &collision))
 				{
-					ai_debug.path_destination.point = collision.point;
 					ai_debug.path_destination_valid = TRUE;
+					ai_debug.path_destination.point = collision.point;
 					ai_debug.path_destination.surface_index = collision.surface_index;
 					ai_debug.path_destination.target_radius = 0.0f;
 				}
@@ -1695,13 +1694,13 @@ void ai_debug_change_selected_encounter(boolean search_forwards)
 		}
 		else
 		{
-			if (encounter_definition->manual_structure_bsp_reference_index == NONE)
+			if (encounter_definition->runtime_structure_bsp_reference_index == NONE)
 			{
 				csstrcpy(bsp_string, "NONE");
 			}
 			else
 			{
-				sprintf(bsp_string, "%d", encounter_definition->manual_structure_bsp_reference_index);
+				sprintf(bsp_string, "%d", encounter_definition->runtime_structure_bsp_reference_index);
 			}
 			sprintf(description, "%s-bsp %s", TEST_FLAG(encounter_definition->flags, 6) ? "manual" : "auto", bsp_string);
 		}
@@ -2000,17 +1999,15 @@ static void ai_debug_render_speech(void)
 		{
 			if (unit->unit.speech.current.priority > 0)
 			{
-				char const *sound_name = unit->unit.speech.current.sound_definition_index == NONE ? "NONE" : tag_name_strip_path(tag_get_name(unit->unit.speech.current.sound_definition_index));
 				char const *vocalization_name = unit->unit.speech.current.vocalization_type == NONE ? "NONE" : dialogue_get_vocalization_name(unit->unit.speech.current.vocalization_type, FALSE);
 
-				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "%s %s %s (%d %d)", unit_get_speech_priority_name(unit->unit.speech.current.priority), vocalization_name, sound_name, unit->unit.speech.sound_timer, unit->unit.speech.post_delay_timer), global_real_argb_white);
+				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "%s %s (%d %d)", unit_get_speech_priority_name(unit->unit.speech.current.priority), vocalization_name, unit->unit.speech.sound_timer, unit->unit.speech.post_delay_timer), global_real_argb_white);
 			}
 			if (unit->unit.speech.queued.priority > 0)
 			{
-				char const *sound_name = unit->unit.speech.queued.sound_definition_index == NONE ? "NONE" : tag_name_strip_path(tag_get_name(unit->unit.speech.queued.sound_definition_index));
 				char const *vocalization_name = unit->unit.speech.queued.vocalization_type == NONE ? "NONE" : dialogue_get_vocalization_name(unit->unit.speech.queued.vocalization_type, FALSE);
 
-				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "%s %s %s", unit_get_speech_priority_name(unit->unit.speech.queued.priority), vocalization_name, sound_name), global_real_argb_yellow);
+				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "%s %s", unit_get_speech_priority_name(unit->unit.speech.queued.priority), vocalization_name), global_real_argb_yellow);
 			}
 		}
 
@@ -2220,8 +2217,8 @@ static void ai_debug_render_path_nodes(
 
 	if (state->destination_valid)
 	{
-		short node_index = path_node_from_hash_table(state, state->destination.surface_index);
 		struct path_node *child_node = NULL;
+		short node_index = path_node_from_hash_table(state, state->destination.surface_index);
 
 		while (node_index != NONE)
 		{
@@ -2291,7 +2288,7 @@ static void ai_debug_render_path_nodes(
 				}
 
 				ai_debug_render_path_node(state->structure, state, node, child_node,
-					child_node ? &node->entry_point : &point,
+					!child_node ? &point : &node->entry_point,
 					global_real_argb_blue, polygon_color, cost_color, attractor_distance_color, attractor_weight_color, closest_color);
 				node->debug_render_traverse_index = render_traverse_index;
 				child_node = node;
@@ -2406,13 +2403,13 @@ static void ai_debug_render_path(void)
 		{
 			color = global_real_argb_green;
 		}
-		else if (ai_debug.path_state.node_count < PATH_NODE_LIST_SIZE)
+		else if (ai_debug.path_state.node_count >= PATH_NODE_LIST_SIZE)
 		{
-			color = global_real_argb_pink;
+			color = global_real_argb_yellow;
 		}
 		else
 		{
-			color = global_real_argb_yellow;
+			color = global_real_argb_pink;
 		}
 		render_debug_line(TRUE, &ai_debug.path_start_point, &ai_debug.path_destination.point, color);
 	}
@@ -3793,7 +3790,7 @@ static void ai_debug_render_actor(
 				}
 			}
 
-			if (actor_debug->firing_decision >= 0 && actor_debug->firing_decision < 20)
+			if (actor_debug->firing_decision >= 0 && actor_debug->firing_decision < 17)
 			{
 				char const *firing_decision_names[] =
 				{
@@ -3813,10 +3810,7 @@ static void ai_debug_render_actor(
 					"bursting",
 					"in midair",
 					"not crouching",
-					"not standing",
-					"not stationary",
-					"underwater",
-					"minimum range"
+					"underwater"
 				};
 
 				render_debug_string_at_point(TRUE, ai_debug_drawstack(), firing_decision_names[actor_debug->firing_decision], global_real_argb_blue);
@@ -4400,7 +4394,6 @@ static void ai_debug_render_actor(
 				}
 			}
 		}
-
 	}
 }
 

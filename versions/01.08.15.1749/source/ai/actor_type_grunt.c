@@ -48,7 +48,7 @@ void grunt_decide_action(
 		actor_action_handle_panic_from_attached_projectiles(actor_index);
 		actor_action_handle_panic_from_attached_melee_attackers(actor_index);
 		actor_action_handle_panic_from_burning_to_death(actor_index);
-		actor_action_handle_panic_transition(actor_index, 1, friends_elite, 7);
+		actor_action_handle_panic_transition(actor_index, 1, friends_elite, 6);
 		actor_action_handle_combat_transition(actor_index);
 		actor_action_handle_vehicle_entry(actor_index);
 		actor_action_handle_vehicle_exit(actor_index);

@@ -143,7 +143,7 @@ boolean action_wait_setup(
 		state_data->exit_timer = 0;
 		state_data->look_timer = 120;
 		state_data->desire_move = TRUE;
-		state_data->query_timer = seed_random_range(get_global_random_seed_address(), 300, 600);
+		state_data->query_timer = random_range(300, 600);
 		result = TRUE;
 	}
 
@@ -164,7 +164,7 @@ void action_wait_update(
 				ai_communication_event(17, actor->meta.unit_index, NONE, NONE, NONE, NONE, NULL);
 			}
 
-			actor->state.action_data.wait.query_timer = seed_random_range(get_global_random_seed_address(), 300, 600);
+			actor->state.action_data.wait.query_timer = random_range(300, 600);
 		}
 	}
 

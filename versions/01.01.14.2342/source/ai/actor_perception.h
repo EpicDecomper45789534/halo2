@@ -24,6 +24,11 @@ enum
 	_prop_lighting_bright = 2
 };
 
+enum
+{
+	MAXIMUM_OPTIONAL_PROPS = 128
+};
+
 /* ---------- types */
 
 struct actor_optional_prop
@@ -37,7 +42,7 @@ struct actor_prop_environment
 {
 	short existing_count;
 	short optional_count;
-	struct actor_optional_prop optional_props[128];
+	struct actor_optional_prop optional_props[MAXIMUM_OPTIONAL_PROPS];
 };
 
 struct actor_unopposable_enemy

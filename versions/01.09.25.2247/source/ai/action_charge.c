@@ -43,6 +43,7 @@ enum
 
 /* ---------- prototypes */
 
+boolean unit_melee_attack_begin(long unit_index, boolean continuous, real_vector2d const *alignment_vector);
 static real action_charge_find_target_range(long actor_index, short goal, struct charge_state_data *state_data);
 static boolean action_charge_valid_melee_destination(long actor_index, short goal, real_point3d *destination);
 
@@ -69,36 +70,34 @@ static real action_charge_find_target_range(
 	struct charge_state_data *state_data)
 {
 	struct actor_datum *actor= actor_get(actor_index);
-	real range= 0.f;
+	real melee_range= 0.f;
 
-	if (goal != _charge_goal_melee && goal != _charge_goal_leap)
+	if (goal == _charge_goal_melee || goal == _charge_goal_leap)
 	{
-		if (goal == _charge_goal_vehicle ||
-			(goal == _charge_goal_attack && actor_has_ranged_weapon(actor_index) && actor->target.target_type >= 7))
-		{
-			range= MAX(range, actor->control.weapon_maximum_range);
-		}
-	}
-	else
-	{
-		struct actor_definition *definition= (struct actor_definition *)tag_get('actr', actor->meta.definition_index);
+		struct actor_definition *actor_definition= (struct actor_definition *)tag_get('actr', actor->meta.definition_index);
 
 		if (goal == _charge_goal_leap)
 		{
-			range= MAX(range, definition->berserk.melee_leap_range_upper_bound);
+			melee_range= MAX(melee_range, actor_definition->berserk.melee_leap_range_upper_bound);
 		}
 
 		if (state_data->melee_suicide)
 		{
-			range= MAX(range, definition->berserk.melee_attack_range + state_data->melee_danger_range);
+			melee_range= MAX(melee_range, actor_definition->berserk.melee_attack_range);
 		}
 		else
 		{
-			range= MAX(range, definition->berserk.melee_attack_range);
+			melee_range= MAX(melee_range, actor_definition->berserk.melee_attack_range + state_data->melee_danger_range);
 		}
 	}
+	else if ((goal == _charge_goal_vehicle || goal == _charge_goal_attack) &&
+		actor_has_ranged_weapon(actor_index) &&
+		actor->target.target_type >= 7)
+	{
+		melee_range= MAX(melee_range, actor->control.weapon_maximum_range);
+	}
 
-	return range;
+	return melee_range;
 }
 
 void action_charge_update(
@@ -208,15 +207,12 @@ boolean action_charge_perform(
 {
 	struct actor_datum *actor= actor_get(actor_index);
 	struct actor_definition *definition= (struct actor_definition *)tag_get('actr', actor->meta.definition_index);
-	struct actor_variant_definition *firing_variant;
 	struct actor_variant_definition *variant= actor_variant_definition_get(actor->meta.variant_definition_index);
+	struct actor_variant_definition *firing_variant= actor_combat_get_firing_variant_definition(actor_index);
 	struct charge_state_data *state_data= &actor->state.action_data.charge;
 	struct prop_datum *prop= NULL;
 	boolean result= FALSE;
 	long time;
-	real target_range;
-
-	firing_variant= actor_combat_get_firing_variant_definition(actor_index);
 
 	if (actor->target.target_prop_index != NONE)
 	{
@@ -234,9 +230,9 @@ boolean action_charge_perform(
 			}
 			else if (state_data->goal == _charge_goal_melee || state_data->goal == _charge_goal_leap)
 			{
-				boolean berserk= actor->emotions.berserk;
 				real abort_range= REAL_MAX;
 				boolean can_abort= TRUE;
+				boolean berserk= actor->emotions.berserk;
 
 				if (!actor_has_ranged_weapon(actor_index))
 				{
@@ -302,15 +298,15 @@ boolean action_charge_perform(
 			}
 			else
 			{
-				state_data->goal= (definition->flags & 0x20000 && actor->state.combat_status >= 5 && !actor->emotions.berserk) ? _charge_goal_stalk : _charge_goal_attack;
+				boolean stalk= definition->flags & 0x20000 && actor->state.combat_status >= 5 && !actor->emotions.berserk;
+
+				state_data->goal= stalk ? _charge_goal_stalk : _charge_goal_attack;
 
 				if (state_data->goal == _charge_goal_stalk)
 				{
-					boolean exposed= (prop->line_of_sight == 0 || prop->line_of_sight == 1) && prop->quantized_facing <= 2;
+					state_data->stalking_currently_exposed= (prop->line_of_sight == 0 || prop->line_of_sight == 1) && prop->quantized_facing <= 2;
 
-					state_data->stalking_currently_exposed= exposed;
-
-					if (exposed && definition->flags & 0x40000)
+					if (state_data->stalking_currently_exposed && definition->flags & 0x40000)
 					{
 						state_data->advancing= FALSE;
 					}
@@ -319,14 +315,14 @@ boolean action_charge_perform(
 						state_data->advancing= TRUE;
 					}
 
-					if (exposed)
+					if (state_data->stalking_currently_exposed)
 					{
 						state_data->stalking_discovery_timer++;
 					}
 
 					state_data->stalking_catch_target= FALSE;
 
-					if (!exposed && prop->quantized_closing_speed <= 1)
+					if (!state_data->stalking_currently_exposed && prop->quantized_closing_speed <= 1)
 					{
 						state_data->stalking_catch_target= TRUE;
 					}
@@ -395,12 +391,11 @@ boolean action_charge_perform(
 		(state_data->goal == _charge_goal_melee || state_data->goal == _charge_goal_leap) &&
 		prop)
 	{
+		boolean attack= FALSE;
 #ifdef DEBUG
 		struct actor_debug_info *debug_info= &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 #endif
-		boolean attack= FALSE;
 		real_vector3d vector;
-		real_point3d estimated_position;
 		real distance;
 
 #ifdef DEBUG
@@ -424,23 +419,28 @@ boolean action_charge_perform(
 		{
 			struct unit_datum *unit= (struct unit_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
 			real speed;
-			real factor= 0.f;
+			real factor;
 
 #ifdef DEBUG
 			debug_info->melee_point_blank= FALSE;
 #endif
 
-			speed= magnitude3d(&prop->velocity);
-			if (speed > 0.f)
 			{
-				factor= (dot_product3d(&prop->velocity, &prop->actor_to_prop) / speed + 1.f) * 0.5f;
-			}
+				real_point3d estimated_position;
 
-			point_from_line3d(&prop->body_position, &prop->velocity, state_data->melee_ticks_until_dangerous * factor, &estimated_position);
-			vector_from_points3d(&actor->input.position.body_position, &estimated_position, &vector);
+				factor= 0.f;
+			speed= magnitude3d(&prop->velocity);
+				if (speed > 0.f)
+				{
+					factor= (dot_product3d(&prop->velocity, &prop->actor_to_prop) / speed + 1.f) * 0.5f;
+				}
+
+				point_from_line3d(&prop->body_position, &prop->velocity, state_data->melee_ticks_until_dangerous * factor, &estimated_position);
+				vector_from_points3d(&actor->input.position.body_position, &estimated_position, &vector);
 #ifdef DEBUG
-			point_from_line3d(&estimated_position, global_up3d, 0.05f, &debug_info->melee_estimated_target_position);
+				point_from_line3d(&estimated_position, global_up3d, 0.05f, &debug_info->melee_estimated_target_position);
 #endif
+			}
 
 			if (dot_product3d(&vector, &prop->actor_to_prop) < 0.f)
 			{
@@ -473,24 +473,25 @@ boolean action_charge_perform(
 					real velocity_minimum= definition->berserk.melee_leap_velocity * 0.3f;
 					real vertical_velocity;
 					real horizontal_velocity;
+					real_vector3d aim_vector;
 
 					if (projectile_aim_ballistic(definition->berserk.melee_leap_velocity, 1.f,
 						&actor->input.position.body_position, &prop->body_position,
 						&velocity_minimum, &definition->berserk.melee_leap_ballistic, NULL, FALSE,
-						(real_vector3d *)&estimated_position, NULL, NULL, NULL,
+						&aim_vector, NULL, NULL, NULL,
 						&vertical_velocity, &horizontal_velocity))
 					{
-						if (normalize2d((real_vector2d *)&estimated_position) == 0.f)
+						if (normalize2d((real_vector2d *)&aim_vector) == 0.f)
 						{
-							*(real_vector3d *)&estimated_position= actor->input.facing_vector;
-							if (normalize2d((real_vector2d *)&estimated_position) == 0.f)
+							aim_vector= actor->input.facing_vector;
+							if (normalize2d((real_vector2d *)&aim_vector) == 0.f)
 							{
-								*(real_vector3d *)&estimated_position= *global_forward3d;
+								aim_vector= *global_forward3d;
 							}
 						}
 
-						state_data->leap_alignment_vector= *(real_vector2d *)&estimated_position;
 						state_data->leap_pending= TRUE;
+						state_data->leap_alignment_vector= *(real_vector2d *)&aim_vector;
 						state_data->leap_horizontal_velocity= horizontal_velocity;
 						state_data->leap_vertical_velocity= vertical_velocity;
 					}
@@ -592,7 +593,7 @@ boolean action_charge_perform(
 			}
 		}
 		else if (definition->berserk.melee_attack_charge_timer > 0.f &&
-			definition->berserk.melee_attack_charge_timer * 30.f + state_data->charge_start_time < time)
+			time >= definition->berserk.melee_attack_charge_timer * 30.f + state_data->charge_start_time)
 		{
 			state_data->aborted_melee_attack= TRUE;
 		}
@@ -603,29 +604,32 @@ boolean action_charge_perform(
 		actor->emotions.last_vehicle_charge_time= time;
 	}
 
-	target_range= action_charge_find_target_range(actor_index, state_data->goal, state_data);
-	state_data->acceptable_target_range= target_range;
+	state_data->acceptable_target_range= action_charge_find_target_range(actor_index, state_data->goal, state_data);
 
 	if (!actor->meta.swarm && actor->meta.timeslice)
 	{
+		boolean moving= FALSE;
+
 		state_data->unable_to_advance= FALSE;
 
 		if (!state_data->launched_melee_attack && !state_data->launched_leap && !state_data->leap_pending && state_data->advancing)
 		{
-			real accept_radius= MAX(state_data->goal == _charge_goal_leap ? 4.f : 1.5f, target_range);
+			real minimum_range= state_data->goal == _charge_goal_leap ? 4.f : 1.5f;
+			real movement_required_range= MAX(minimum_range, state_data->acceptable_target_range);
 
-			if (actor_move_to_prop(actor_index, actor->target.target_prop_index, accept_radius))
+			if (actor_move_to_prop(actor_index, actor->target.target_prop_index, movement_required_range))
 			{
 				actor_move_keep_moving_past_destination(actor_index);
+				moving= TRUE;
 			}
 			else
 			{
 				state_data->unable_to_advance= TRUE;
 				state_data->advancing= FALSE;
-				actor_move_halt(actor_index);
 			}
 		}
-		else
+
+		if (!moving)
 		{
 			actor_move_halt(actor_index);
 		}
@@ -633,8 +637,13 @@ boolean action_charge_perform(
 		if (actor->target.target_type >= 7)
 		{
 			struct prop_datum *target_prop= prop_get(actor->target.target_prop_index);
-			boolean out_of_range= target_prop->distance > state_data->acceptable_target_range;
 			boolean unreachable= FALSE;
+			boolean out_of_range= FALSE;
+
+			if (target_prop->distance > state_data->acceptable_target_range)
+			{
+				out_of_range= TRUE;
+			}
 
 			if (((state_data->goal != _charge_goal_melee && state_data->goal != _charge_goal_leap) ||
 				(!state_data->launched_leap && !state_data->leap_pending)) &&
@@ -668,30 +677,37 @@ boolean action_charge_perform(
 static boolean action_charge_valid_melee_destination(
 	long actor_index,
 	short goal,
-	real_point3d *destination)
+	real_point3d *melee_target_point)
 {
 	struct actor_datum *actor= actor_get(actor_index);
-	real_point3d position;
+	real_point3d estimated_position;
 	struct collision_result collision;
+	boolean valid= TRUE;
 
 	if (actor->control.path.at_destination)
 	{
-		position= actor->input.position.head_position;
+		estimated_position= actor->input.position.head_position;
 	}
 	else if (actor->control.path.path.valid)
 	{
-		unit_estimate_position(actor->meta.unit_index, 1, &actor->control.path.path.endpoint.point, NULL, NULL, &position);
+		unit_estimate_position(actor->meta.unit_index, 1, &actor->control.path.path.endpoint.point, NULL, NULL, &estimated_position);
 	}
 	else
 	{
-		return FALSE;
+		valid= FALSE;
 	}
 
-	collision_log_begin_user(THIS_FILE, 889, _collision_user_ai_melee);
-	collision_test_line(0x33, &position, destination, NONE, &collision);
-	collision_log_end_user(THIS_FILE, 897);
+	if (valid)
+	{
+		collision_log_begin_user(THIS_FILE, 889, _collision_user_ai_melee);
+		if (!collision_test_line(0x33, &estimated_position, melee_target_point, NONE, &collision))
+		{
+			valid= TRUE;
+		}
+		collision_log_end_user(THIS_FILE, 897);
+	}
 
-	return TRUE;
+	return valid;
 }
 
 boolean action_charge_setup(
@@ -714,7 +730,7 @@ boolean action_charge_setup(
 	csmemset(state_data, 0, sizeof(struct charge_state_data));
 	state_data->charge_start_time= game_time_get();
 
-	if (goal != _charge_goal_vehicle && goal != _charge_goal_vehicle_ram)
+	if (goal != _charge_goal_vehicle_ram && goal != _charge_goal_vehicle)
 	{
 		if (goal == _charge_goal_melee)
 		{
@@ -749,11 +765,13 @@ boolean action_charge_setup(
 				{
 					struct prop_datum *prop= prop_get(actor->target.target_prop_index);
 					boolean leaping;
-					short start_tick_count;
-					short end_tick_count;
-					real start_range;
-					real end_range;
-					real accept_radius;
+					short melee_start_tick;
+					short melee_end_tick;
+					real melee_start_range;
+					real melee_end_range;
+					real movement_required_range;
+					real minimum_range;
+					boolean valid;
 
 					if (definition->berserk.melee_leap_range_upper_bound != 0.f && definition->berserk.melee_leap_chance != 0.f)
 					{
@@ -771,11 +789,6 @@ boolean action_charge_setup(
 								leaping= FALSE;
 							}
 						}
-
-						if (leaping)
-						{
-							goal= _charge_goal_leap;
-						}
 					}
 					else
 					{
@@ -783,21 +796,26 @@ boolean action_charge_setup(
 						leaping= FALSE;
 					}
 
+					if (leaping)
+					{
+						goal= _charge_goal_leap;
+					}
+
 #ifdef DEBUG
 					debug_info->charge_leaping= leaping;
 #endif
 
-					if (unit_get_melee_range_and_ticks(actor->meta.unit_index, leaping, &start_tick_count, &start_range, &end_tick_count, &end_range))
+					if (unit_get_melee_range_and_ticks(actor->meta.unit_index, leaping, &melee_start_tick, &melee_start_range, &melee_end_tick, &melee_end_range))
 					{
 						if (definition->flags & 0x8000000)
 						{
-							state_data->melee_ticks_until_dangerous= end_tick_count;
+							state_data->melee_ticks_until_dangerous= melee_end_tick;
 							state_data->melee_danger_range= 0.f;
 							state_data->melee_suicide= TRUE;
 						}
 						else
 						{
-							if (start_tick_count == 0)
+							if (melee_start_tick == 0)
 							{
 								struct actor_variant_definition *variant= actor_variant_definition_get(actor->meta.variant_definition_index);
 
@@ -806,21 +824,26 @@ boolean action_charge_setup(
 									error(2, "actor %s melee animation has no damage keyframe", variant->actor_reference.name);
 								}
 
-								start_tick_count= end_tick_count / 2;
-								start_range= end_range * 0.5f;
+								melee_start_tick= melee_end_tick / 2;
+								melee_start_range= melee_end_range * 0.5f;
 							}
 
-							state_data->melee_ticks_until_dangerous= start_tick_count;
-							state_data->melee_danger_range= end_range - start_range;
+							state_data->melee_ticks_until_dangerous= melee_start_tick;
+							state_data->melee_danger_range= melee_end_range - melee_start_range;
 						}
 
-						accept_radius= action_charge_find_target_range(actor_index, goal, state_data);
-						state_data->acceptable_target_range= accept_radius;
-						accept_radius= MAX(goal == _charge_goal_leap ? 4.f : 1.5f, accept_radius);
+						state_data->acceptable_target_range= action_charge_find_target_range(actor_index, goal, state_data);
+						minimum_range= goal == _charge_goal_leap ? 4.f : 1.5f;
+						movement_required_range= MAX(minimum_range, state_data->acceptable_target_range);
 
-						if (actor_move_to_prop(actor_index, actor->target.target_prop_index, accept_radius) &&
-							(actor_move_keep_moving_past_destination(actor_index),
-							action_charge_valid_melee_destination(actor_index, goal, &prop->center_of_mass)))
+						valid= FALSE;
+						if (actor_move_to_prop(actor_index, actor->target.target_prop_index, movement_required_range))
+						{
+							actor_move_keep_moving_past_destination(actor_index);
+							valid= action_charge_valid_melee_destination(actor_index, goal, &prop->center_of_mass);
+						}
+
+						if (valid)
 						{
 							success= TRUE;
 #ifdef DEBUG
@@ -831,7 +854,7 @@ boolean action_charge_setup(
 						{
 #ifdef DEBUG
 							debug_info->charge_decision= 6;
-							debug_info->charge_accept_radius= accept_radius;
+							debug_info->charge_accept_radius= movement_required_range;
 #endif
 						}
 					}

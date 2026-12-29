@@ -34,7 +34,6 @@ enum
 
 /* ---------- prototypes */
 
-void ai_communication_packet_new(struct ai_information_packet *information);
 void ai_communication_started(long unit_index, short priority, short vocalization_type, struct ai_information_packet *ai_information);
 void ai_communication_notify(long unit_index, short priority, short vocalization_type, struct ai_information_packet *ai_information);
 void ai_communication_finished(long unit_index, short priority, short vocalization_type, boolean reply_to_player, long preselected_reply_actor_index, struct ai_information_packet *ai_information);
@@ -44,7 +43,6 @@ void ai_communication_initialize_for_new_map(void);
 void ai_communication_dispose_from_old_map(void);
 char const *ai_communication_get_type_name(short communication_type);
 short ai_communication_get_type_by_name(char const *name);
-short actor_communication_team(long actor_index);
 short ai_conversation_status(short conversation_definition_index);
 short ai_conversation_line(short conversation_definition_index);
 void ai_conversation_advance(short conversation_definition_index);

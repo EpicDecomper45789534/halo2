@@ -53,7 +53,7 @@ void action_fight_update(
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
-	if (actor->state.action_data.fight.firing_position_timer > 0 && actor->control.path.at_destination)
+	if (actor->state.action_data.fight.firing_position_timer > 0 && !actor->control.moving)
 	{
 		if (--actor->state.action_data.fight.firing_position_timer == 0)
 		{
@@ -82,7 +82,7 @@ void action_fight_control(
 	actor->orders.move.dive_into_cover = FALSE;
 	actor->orders.move.emerge_from_cover = FALSE;
 
-	if (actor->input.vehicle_driver_type != 4 && actor->state.combat_status >= 5)
+	if (actor->input.vehicle_driver_type != 3 && actor->state.combat_status >= 5)
 	{
 		actor->orders.combat.shoot_at_target = TRUE;
 		actor->orders.look.primary_priority = 7;
@@ -165,17 +165,6 @@ boolean action_fight_perform(
 					real upper_bound = actor_definition->firing_position.combat_position_time_upper_bound;
 					real lower_bound = actor_definition->firing_position.combat_position_time_lower_bound;
 					real time = real_seed_random_range(get_global_random_seed_address(), lower_bound, upper_bound);
-
-					if (actor->input.vehicle_driver_type > 0)
-					{
-						struct object_datum *vehicle = (struct object_datum *)object_get_and_verify_type(actor->input.vehicle_index, _object_mask_vehicle);
-						struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
-
-						if (vehicle_definition->vehicle.ai_movement_max_time > 0.0f && time > vehicle_definition->vehicle.ai_movement_max_time)
-						{
-							time = vehicle_definition->vehicle.ai_movement_max_time;
-						}
-					}
 
 					actor->state.action_data.fight.firing_position_timer = (short)(time * 30.0f);
 				}

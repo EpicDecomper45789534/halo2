@@ -65,9 +65,6 @@ static void actor_stimulus_combat(
 	if (actor->state.mode < 3 && combat_transition >= actor->stimuli.combat_transition)
 	{
 		actor->stimuli.combat_transition = combat_transition;
-
-		actor->stimuli.combat_transition_guard_point_surface_index = guard_point_surface_index;
-
 		if (!guard_point)
 		{
 			actor->stimuli.combat_transition_guard_at_point = FALSE;
@@ -76,10 +73,9 @@ static void actor_stimulus_combat(
 		{
 			actor->stimuli.combat_transition_guard_at_point = TRUE;
 			actor->stimuli.combat_transition_guard_point = *guard_point;
+			actor->stimuli.combat_transition_guard_point_surface_index = guard_point_surface_index;
+			actor->stimuli.combat_transition_guard_point_distance = guard_point_distance;
 		}
-
-		actor->stimuli.combat_transition_guard_point_distance = guard_point_distance;
-
 		if (!vector)
 		{
 			actor->stimuli.combat_transition_has_vector = FALSE;
@@ -89,7 +85,6 @@ static void actor_stimulus_combat(
 			actor->stimuli.combat_transition_has_vector = TRUE;
 			actor->stimuli.combat_transition_vector = *vector;
 		}
-
 		actor->stimuli.combat_transition_prop_index = prop_index;
 		actor->stimuli.combat_transition_prop_look_timer = prop_look_timer;
 		actor->stimuli.combat_transition_prop_look_while_moving = prop_look_while_moving;
@@ -263,7 +258,7 @@ void actor_stimulus_prop_acknowledged(
 		}
 	}
 
-	if (prop->player && prop->enemy && !prop->dead && actor->meta.type != _actor_type_mounted_weapon && cheat.medusa)
+	if (prop->player && prop->enemy && !prop->dead && cheat.medusa)
 	{
 		actor_kill(actor_index, FALSE);
 	}
@@ -348,33 +343,26 @@ void actor_stimulus_weapon_impact(
 	}
 	else
 	{
+		real_vector3d vector;
+		real distance;
+
+		vector_from_points3d(&actor->input.position.head_position, position, &vector);
+		distance = normalize3d(&vector);
+
+		if (actor->state.mode < 3 && distance < actor_definition->panic.surprise_distance)
 		{
-			real_vector3d vector;
-			real distance;
-
-			vector_from_points3d(&actor->input.position.head_position, position, &vector);
-			distance = normalize3d(&vector);
-
-			if (fabs(distance) < _real_epsilon)
-			{
-				vector = actor->input.facing_vector;
-			}
-
-			if (actor->state.mode < 3 && distance < actor_definition->panic.surprise_distance)
-			{
-				actor_stimulus_surprise(actor_index, 2, NONE, &vector);
-			}
-
-			actor_stimulus_combat(actor_index, 3, NULL, NONE, 0.0f, &vector, 90, NONE, 0, FALSE);
+			actor_stimulus_surprise(actor_index, 2, NONE, &vector);
 		}
 
-		{
-			struct direction_specification direction;
+		actor_stimulus_combat(actor_index, 3, NULL, NONE, 0.0f, &vector, 90, NONE, 0, FALSE);
+	}
 
-			direction.type = _direction_specification_point;
-			direction.point = *position;
-			actor_look_secondary(actor_index, 3, 1, &direction);
-		}
+	{
+		struct direction_specification direction;
+
+		direction.type = _direction_specification_point;
+		direction.point = *position;
+		actor_look_secondary(actor_index, 3, 1, &direction);
 	}
 
 	return;
@@ -595,7 +583,11 @@ void actor_stimulus_vehicle_eviction(
 }
 
 void actor_stimulus_danger_zone_attached_to_us(
-	long actor_index)
+	long actor_index,
+	short danger_type,
+	short danger_hostility,
+	long danger_object_index,
+	real_point3d const *position)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 

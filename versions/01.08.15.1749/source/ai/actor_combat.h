@@ -42,10 +42,7 @@ enum
 	_firing_decision_bursting,
 	_firing_decision_in_midair,
 	_firing_decision_must_crouch,
-	_firing_decision_must_stand,
-	_firing_decision_must_stop,
-	_firing_decision_underwater,
-	_firing_decision_minimum_range
+	_firing_decision_underwater
 };
 
 enum

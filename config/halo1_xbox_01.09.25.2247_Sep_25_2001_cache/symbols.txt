@@ -1113,6 +1113,7 @@ _global_temporary_render_color = 0x003B5C60 <common> size:0x10
 
 # actions.obj
 _global_action_functions = 0x001E9A58 actions.obj size:0x310
+_global_dive_animation_table = 0x001E9D68 actions.obj size:0x38
 
 # actor_type_sentinel.obj
 _actor_type_sentinel = 0x00226BC0 actor_type_sentinel.obj size:0x20
@@ -2283,3 +2284,17 @@ _bitmap_group_sprite_block_fields = 0x0024B1A8 bitmap_group.obj size:0x6C
 
 # leaf_map.obj
 _map_leaf_face_vertex_block_fields = 0x00264684 leaf_map.obj size:0x18
+
+# actor_moving.obj
+_sense_ray_offsets = 0x001EA004 actor_moving.obj size:0x24
+_sense_ray_divergences = 0x001EA028 actor_moving.obj size:0x24
+_sense_ray_angles = 0x001EA04C actor_moving.obj size:0x24
+_avoidance_ray_angles = 0x001EA074 actor_moving.obj size:0x20
+_avoidance_ray_offsets = 0x001EA094 actor_moving.obj size:0x8
+_avoidance_ray_divergence = 0x001EA09C actor_moving.obj size:0x8
+_sense_ray_avoidance_weights = 0x001EA0A8 actor_moving.obj size:0x120
+_avoid_ray_avoidance_weights = 0x001EA1C8 actor_moving.obj size:0x8
+_avoid_ray_adjacent_fractions = 0x001EA1D4 actor_moving.obj size:0x8
+outside 0x001EA048 actor_moving.obj _sense_ray_angles -0x4 in @actor_move_initialize@0 at 0x31
+outside 0x001EA024 actor_moving.obj _sense_ray_divergences -0x4 in @actor_move_initialize@0 at 0x3F
+outside 0x001EA000 actor_moving.obj _sense_ray_offsets -0x4 in @actor_move_initialize@0 at 0x53

@@ -5774,3 +5774,17 @@ _parse_unicode_string = 0x0058B8F0 draw_string.obj
 _unit_animation_busy = 0x00598010 units.obj
 _unit_animation_state_can_be_entered_without_animation = 0x005981F0 units.obj
 constant 0x00657C00 ai_debug.obj
+
+# actor_moving.obj
+_sense_ray_divergences = 0x00645348 actor_moving.obj size:0x24
+_sense_ray_angles = 0x0064536C actor_moving.obj size:0x24
+_avoidance_ray_angles = 0x00645394 actor_moving.obj size:0x20
+
+# ai_debug.obj
+?last_time@?1??ai_debug_highlight_cluster@@9@9 = 0x006B7450 ai_debug.obj size:0x4
+
+# path_obstacle_avoidance.obj
+_debug_obstacle_path = 0x0071BE49 path_obstacle_avoidance.obj size:0x1
+
+# props.obj
+?last_error_time@?1??prop_add@@9@9 = 0x006B7D78 props.obj size:0x4

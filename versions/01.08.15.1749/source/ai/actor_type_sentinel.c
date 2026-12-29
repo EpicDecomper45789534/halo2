@@ -42,6 +42,7 @@ void sentinel_decide_action(
 	if (!actor_action_deny_transition(actor_index))
 	{
 		actor_action_handle_combat_transition(actor_index);
+		actor_action_handle_grenade_throwing(actor_index);
 		actor_action_handle_danger_avoidance(actor_index);
 	}
 

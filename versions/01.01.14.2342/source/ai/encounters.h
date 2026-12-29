@@ -154,7 +154,11 @@ void encounter_iterator_new(struct encounter_iterator *iterator, boolean active_
 struct encounter_datum *encounter_iterator_next(struct encounter_iterator *iterator);
 struct actor_datum *encounter_actor_iterator_prev(struct encounter_actor_iterator *iterator);
 void encounterless_activate(long actor_index);
+#ifdef DEBUG
 void encounter_verify_firing_position_owner_actor_indices(long encounter_index);
+#else
+__inline void encounter_verify_firing_position_owner_actor_indices(long encounter_index) {}
+#endif
 void encounter_force_deactivate(long encounter_index);
 long encounter_get_by_name(char const *name);
 void encounter_compute_activation_cluster_bit_vector(long update_actor_dormancy, boolean active_area, long param2, dword const *param3, dword *param4);

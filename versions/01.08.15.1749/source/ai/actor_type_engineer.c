@@ -45,7 +45,7 @@ void engineer_decide_action(
 		actor_action_handle_panic_from_attached_projectiles(actor_index);
 		actor_action_handle_panic_from_attached_melee_attackers(actor_index);
 		actor_action_handle_panic_from_burning_to_death(actor_index);
-		actor_action_handle_panic_transition(actor_index, 1, FALSE, 9);
+		actor_action_handle_panic_transition(actor_index, 1, FALSE, 8);
 		actor_action_handle_combat_transition(actor_index);
 		actor_action_handle_grenade_throwing(actor_index);
 		actor_action_handle_danger_avoidance(actor_index);

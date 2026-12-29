@@ -22,20 +22,6 @@ ACTION_CONVERSE.C
 
 #define THIS_FILE "c:\\halo\\SOURCE\\ai\\action_converse.c"
 
-/* ---------- types */
-
-struct conversation_datum
-{
-	short identifier;
-	short conversation_definition_index;
-	byte unknown_4[0xC];
-	long triggering_player_unit_index;
-};
-
-/* ---------- globals */
-
-extern struct data_array *conversation_data;
-
 /* ---------- code */
 
 boolean action_converse_setup(
@@ -44,7 +30,7 @@ boolean action_converse_setup(
 	union action_state_data *action_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	struct conversation_datum *conversation = DATUM_GET(conversation_data, conversation_index, struct conversation_datum);
+	struct conversation_datum *conversation = conversation_get(conversation_index);
 	struct ai_conversation *conversation_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_conversations, conversation->conversation_definition_index, struct ai_conversation);
 	struct converse_state_data *state_data = &action_data->converse;
 
@@ -121,7 +107,7 @@ void action_converse_control(
 
 	if (actor->state.action_data.converse.conversation_index != NONE)
 	{
-		conversation = DATUM_GET(conversation_data, actor->state.action_data.converse.conversation_index, struct conversation_datum);
+		conversation = conversation_get(actor->state.action_data.converse.conversation_index);
 	}
 
 	if (actor->state.action_data.converse.run_to_prop_index != NONE)

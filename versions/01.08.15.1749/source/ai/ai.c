@@ -71,7 +71,7 @@ struct line_of_fire_pill
 /* ---------- prototypes */
 
 static void ai_flush_spatial_effects(void);
-static void ai_generate_line_of_fire_pill(long prop_index, struct line_of_fire_pill *pill, long unit_index);
+static void ai_generate_line_of_fire_pill(long unit_index, long prop_index, struct line_of_fire_pill *pill);
 static short ai_find_line_of_fire_friend_pills(long actor_index, short maximum_count, struct line_of_fire_pill *pills);
 
 /* ---------- globals */
@@ -303,7 +303,7 @@ boolean ai_try_vehicle_eviction(
 	return result;
 }
 
-long ai_get_responsible_unit(
+static long ai_get_responsible_unit(
 	long object_index,
 	boolean responsible_for_weapon_fire)
 {
@@ -756,7 +756,7 @@ void ai_handle_enter_vehicle(
 
 	if (unit->unit.actor_index != NONE)
 	{
-		ai_communication_event(34, unit_index, NONE, NONE, NONE, NONE, NULL);
+		ai_communication_event(35, unit_index, NONE, NONE, NONE, NONE, NULL);
 	}
 
 	return;
@@ -770,7 +770,7 @@ void ai_handle_exit_vehicle(
 
 	if (unit->unit.actor_index != NONE)
 	{
-		ai_communication_event(35, unit_index, NONE, NONE, NONE, NONE, NULL);
+		ai_communication_event(36, unit_index, NONE, NONE, NONE, NONE, NULL);
 	}
 
 	return;
@@ -806,9 +806,6 @@ void ai_disconnect_from_structure_bsp(
 			while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
 			{
 				boolean transition = FALSE;
-#ifdef DEBUG
-				char description[256];
-#endif
 
 				if (actor->target.target_type >= 10)
 				{
@@ -839,6 +836,8 @@ void ai_disconnect_from_structure_bsp(
 					if (actor->meta.swarm)
 					{
 #ifdef DEBUG
+						char description[256];
+
 						ai_debug_describe_actor(iterator.index, NONE, TRUE, description, sizeof(description));
 						error(_error_silent, "%s: swarm actors cannot transition across BSPs yet", description);
 #endif
@@ -846,6 +845,8 @@ void ai_disconnect_from_structure_bsp(
 					else
 					{
 #ifdef DEBUG
+						char description[256];
+
 						ai_debug_describe_actor(iterator.index, NONE, TRUE, description, sizeof(description));
 						error(_error_silent, "%s: disconnect and transition to new bsp", description);
 #endif
@@ -1041,9 +1042,9 @@ boolean ai_consider_major_upgrade(
 }
 
 static void ai_generate_line_of_fire_pill(
+	long unit_index,
 	long prop_index,
-	struct line_of_fire_pill *pill,
-	long unit_index)
+	struct line_of_fire_pill *pill)
 {
 	real height, width;
 
@@ -1061,6 +1062,7 @@ static void ai_generate_line_of_fire_pill(
 	return;
 }
 
+
 static short ai_find_line_of_fire_friend_pills(
 	long actor_index,
 	short maximum_count,
@@ -1068,8 +1070,6 @@ static short ai_find_line_of_fire_friend_pills(
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	short count = 0;
-	struct prop_iterator prop_iterator;
-	struct prop_datum *prop;
 
 	if (actor->meta.encounter_index != NONE)
 	{
@@ -1084,32 +1084,37 @@ static short ai_find_line_of_fire_friend_pills(
 				friend_actor->meta.unit_index != NONE &&
 				friend_actor->input.vehicle_index == NONE)
 			{
-				ai_generate_line_of_fire_pill(prop_get_active_by_unit_index(actor_index, friend_actor->meta.unit_index),
-					&pills[count], friend_actor->meta.unit_index);
+				ai_generate_line_of_fire_pill(friend_actor->meta.unit_index,
+					prop_get_active_by_unit_index(actor_index, friend_actor->meta.unit_index), &pills[count]);
 				count++;
 			}
 		}
 	}
 
-	prop_iterator_new(&prop_iterator, actor_index);
-	while ((prop = prop_iterator_next(&prop_iterator)) != NULL)
 	{
-		if (!prop->enemy && !prop->dead && prop->state == 3 && prop->vehicle_index == NONE)
+		struct prop_iterator prop_iterator;
+		struct prop_datum *prop;
+
+		prop_iterator_new(&prop_iterator, actor_index);
+		while ((prop = prop_iterator_next(&prop_iterator)) != NULL)
 		{
-			struct object_datum *object = (struct object_datum *)object_get_and_verify_type(prop->unit_index, NONE);
-
-			if (TEST_FLAG(_object_mask_biped, object->object.type))
+			if (!prop->enemy && !prop->dead && prop->state == 3 && prop->vehicle_index == NONE)
 			{
-				if (actor->meta.encounter_index != NONE && prop->actor_index != NONE &&
-					actor_get(prop->actor_index)->meta.encounter_index == actor->meta.encounter_index)
-				{
-					continue;
-				}
+				struct object_datum *object = (struct object_datum *)object_get_and_verify_type(prop->unit_index, NONE);
 
-				if (count < maximum_count)
+				if (TEST_FLAG(_object_mask_biped, object->object.type))
 				{
-					ai_generate_line_of_fire_pill(prop_iterator.index, &pills[count], prop->unit_index);
-					count++;
+					if (actor->meta.encounter_index != NONE && prop->actor_index != NONE &&
+						actor_get(prop->actor_index)->meta.encounter_index == actor->meta.encounter_index)
+					{
+						continue;
+					}
+
+					if (count < maximum_count)
+					{
+						ai_generate_line_of_fire_pill(prop->unit_index, prop_iterator.index, &pills[count]);
+						count++;
+					}
 				}
 			}
 		}
@@ -1117,6 +1122,7 @@ static short ai_find_line_of_fire_friend_pills(
 
 	return count;
 }
+
 
 boolean ai_test_line_of_fire(
 	long actor_index,
@@ -1148,7 +1154,7 @@ boolean ai_test_line_of_fire(
 
 			if (pills[pill_index].sphere)
 			{
-				hit = fast_vector_intersects_sphere(origin, vector, &pills[pill_index].base, pills[pill_index].width);
+				hit = fast_vector_intersects_sphere(origin, vector, &pills[pill_index].base, (pills[pill_index].width));
 			}
 			else
 			{
@@ -1194,7 +1200,7 @@ short ai_test_line_of_sight(
 	short p1_cluster_index,
 	short mode,
 	long ignore_object_index,
-	boolean ignore_glass)
+	boolean ignore_vehicles)
 {
 	short result;
 
@@ -1205,11 +1211,10 @@ short ai_test_line_of_sight(
 	}
 #endif
 
+	global_current_collision_user = _collision_user_ai_lineofsight;
 #ifdef DEBUG
 	ai_debug.meters[_ai_meter_line_of_sight].current_count++;
 #endif
-
-	global_current_collision_user = _collision_user_ai_lineofsight;
 
 	if (p0_cluster_index != NONE && p1_cluster_index != NONE && !scenario_test_pvs(p0_cluster_index, p1_cluster_index))
 	{
@@ -1217,26 +1222,22 @@ short ai_test_line_of_sight(
 	}
 	else
 	{
-		unsigned long flags = 0xC2A3;
+		unsigned long flags = 0x6157;
 		struct collision_result collision;
-		boolean clear;
-		real obstruction;
+		real collision_t;
+		boolean clear_line_of_sight;
 		real fog;
 
-		if (!game_connection()
 #ifdef DEBUG
-			&& ai_debug.fast_los
-#endif
-			)
+		if (!game_connection() && ai_debug.fast_los)
 		{
-			flags = 0x23;
+			flags = 0x17;
 		}
+#endif
 
-		flags |= 4;
-
-		if (ignore_glass)
+		if (ignore_vehicles)
 		{
-			flags &= ~0x200;
+			flags &= ~0x100;
 		}
 
 #ifdef DEBUG
@@ -1244,105 +1245,112 @@ short ai_test_line_of_sight(
 #endif
 		if (!collision_test_line(flags, p0, p1, ignore_object_index, &collision))
 		{
-			clear = TRUE;
+			clear_line_of_sight = TRUE;
 		}
 		else
 		{
-			clear = FALSE;
-			obstruction = collision.t;
+			clear_line_of_sight = FALSE;
+			collision_t = collision.t;
 		}
 
 		result = NONE;
 		fog = scenario_fog_at_point(&collision.start_location, p0, &collision.point);
 
-		if (fog <= 0.8f)
+		if (!(fog > 0.8f))
 		{
+			boolean occluded = FALSE;
+
 			if (fog > 0.6f)
 			{
-				result = 1;
+				occluded = TRUE;
 			}
 			else if (mode != 0)
 			{
-				real_vector3d direction;
-				real_point3d point0;
+				real_vector3d perpendicular;
 
-				set_real_vector3d(&direction, p0->y - p1->y, p1->x - p0->x, 0.0f);
-				if (normalize3d(&direction) == 0.0f)
+				set_real_vector3d(&perpendicular, p0->y - p1->y, p1->x - p0->x, 0.0f);
+				if (normalize3d(&perpendicular) == 0.0f)
 				{
-					direction = *global_forward3d;
+					perpendicular = *global_forward3d;
 				}
 
 				if (mode == 1)
 				{
-					real_vector3d offset;
+					real_point3d p0a;
+					real_point3d p0b;
 
-					scale_vector3d(&direction, 0.25f, &offset);
-					point0.x = p0->x + offset.i;
-					point0.y = p0->y + offset.j;
-					point0.z = p0->z + offset.k;
-					direction.i = p0->x - offset.i;
-					direction.j = p0->y - offset.j;
-					direction.k = p0->z - offset.k;
+					p0a.x = p0->x + perpendicular.i * 0.25f;
+					p0a.y = p0->y + perpendicular.j * 0.25f;
+					p0a.z = p0->z + perpendicular.k * 0.25f;
+					p0b.x = p0->x - perpendicular.i * 0.25f;
+					p0b.y = p0->y - perpendicular.j * 0.25f;
+					p0b.z = p0->z - perpendicular.k * 0.25f;
 
-#ifdef DEBUG
-					ai_debug.meters[_ai_meter_collision_vector].current_count++;
-#endif
-					if (clear ? collision_test_line(flags, &point0, p1, ignore_object_index, &collision) :
-						!collision_test_line(flags, &point0, p1, ignore_object_index, &collision))
-					{
-						result = 1;
-					}
-					else
+					if (clear_line_of_sight)
 					{
 #ifdef DEBUG
 						ai_debug.meters[_ai_meter_collision_vector].current_count++;
 #endif
-						if (clear ? collision_test_line(flags, (real_point3d *)&direction, p1, ignore_object_index, &collision) :
-							!collision_test_line(flags, (real_point3d *)&direction, p1, ignore_object_index, &collision))
-						{
-							result = 1;
-						}
-					}
-				}
-				else if (clear)
-				{
-					real_point3d point1;
-
-					point_from_line3d(p1, &direction, 0.1f, &point0);
-					point_from_line3d(p1, &direction, -0.1f, &point1);
-					point_from_line3d(p1, global_down3d, 0.1f, (real_point3d *)&direction);
-
-#ifdef DEBUG
-					ai_debug.meters[_ai_meter_collision_vector].current_count++;
-#endif
-					if (collision_test_line(flags, &point0, p0, ignore_object_index, &collision))
-					{
-						result = 1;
-					}
-					else
-					{
-#ifdef DEBUG
-						ai_debug.meters[_ai_meter_collision_vector].current_count++;
-#endif
-						if (collision_test_line(flags, &point1, p0, ignore_object_index, &collision))
-						{
-							result = 1;
-						}
-						else
+						occluded = collision_test_line(flags, &p0a, p1, ignore_object_index, &collision);
+						if (!occluded)
 						{
 #ifdef DEBUG
 							ai_debug.meters[_ai_meter_collision_vector].current_count++;
 #endif
-							if (collision_test_line(flags, (real_point3d *)&direction, p0, ignore_object_index, &collision))
-							{
-								result = 1;
-							}
+							occluded = collision_test_line(flags, &p0b, p1, ignore_object_index, &collision);
 						}
+					}
+					else
+					{
+#ifdef DEBUG
+						ai_debug.meters[_ai_meter_collision_vector].current_count++;
+#endif
+						occluded = !collision_test_line(flags, &p0a, p1, ignore_object_index, &collision);
+						if (!occluded)
+						{
+#ifdef DEBUG
+							ai_debug.meters[_ai_meter_collision_vector].current_count++;
+#endif
+							occluded = !collision_test_line(flags, &p0b, p1, ignore_object_index, &collision);
+						}
+					}
+				}
+				else if (clear_line_of_sight)
+				{
+					real_point3d p1a;
+					real_point3d p1b;
+					real_point3d p1c;
+
+					point_from_line3d(p1, &perpendicular, 0.1f, &p1a);
+					point_from_line3d(p1, &perpendicular, -0.1f, &p1b);
+					point_from_line3d(p1, global_down3d, 0.1f, &p1c);
+
+#ifdef DEBUG
+					ai_debug.meters[_ai_meter_collision_vector].current_count++;
+#endif
+					occluded = collision_test_line(flags, &p1a, p0, ignore_object_index, &collision);
+					if (!occluded)
+					{
+#ifdef DEBUG
+						ai_debug.meters[_ai_meter_collision_vector].current_count++;
+#endif
+						occluded = collision_test_line(flags, &p1b, p0, ignore_object_index, &collision);
+					}
+					if (!occluded)
+					{
+#ifdef DEBUG
+						ai_debug.meters[_ai_meter_collision_vector].current_count++;
+#endif
+						occluded = collision_test_line(flags, &p1c, p0, ignore_object_index, &collision);
 					}
 				}
 			}
 
-			if (result == NONE && clear)
+			if (occluded)
+			{
+				result = 1;
+			}
+			else if (clear_line_of_sight)
 			{
 				result = 0;
 			}
@@ -1350,17 +1358,17 @@ short ai_test_line_of_sight(
 
 		if (result == NONE)
 		{
-			real distance = distance3d(p0, p1);
+			real total_distance = square_root(distance_squared3d(p0, p1));
 
-			if (distance < 1.0f)
+			if (total_distance < 1.0f)
 			{
 				result = 4;
 			}
-			else if (distance * obstruction < 1.0f)
+			else if (total_distance * collision_t < 1.0f)
 			{
 				result = 2;
 			}
-			else if ((1.0f - obstruction) * distance < 4.0f)
+			else if ((1.0f - collision_t) * total_distance < 4.0f)
 			{
 				result = 3;
 			}
@@ -1393,7 +1401,6 @@ boolean ai_test_ballistic_line_of_fire(
 	real_point3d point;
 	real_point3d next_point;
 	real_vector3d velocity;
-	real_vector3d vector;
 	real_vector3d pill_vector;
 	real time;
 	real next_time;
@@ -1407,8 +1414,8 @@ boolean ai_test_ballistic_line_of_fire(
 		ai_debug.ballistic_valid = TRUE;
 		ai_debug.ballistic_origin = *origin;
 		ai_debug.ballistic_initial_velocity = *arc_initial_velocity;
-		ai_debug.ballistic_numpills = MIN(count, MAXIMUM_BALLISTIC_DEBUG_PILLS);
 		ai_debug.ballistic_numpoints = 0;
+		ai_debug.ballistic_numpills = MIN(count, MAXIMUM_BALLISTIC_DEBUG_PILLS);
 
 		for (pill_index = 0; pill_index < ai_debug.ballistic_numpills; pill_index++)
 		{
@@ -1419,10 +1426,10 @@ boolean ai_test_ballistic_line_of_fire(
 	}
 #endif
 
-	flags = 0xC2B3;
+	flags = 0x6157;
 	if (ignore_vehicles)
 	{
-		flags = 0xC0B3;
+		flags = 0x6057;
 	}
 	point = *origin;
 	velocity = *arc_initial_velocity;
@@ -1432,7 +1439,6 @@ boolean ai_test_ballistic_line_of_fire(
 	do
 	{
 		struct collision_result collision;
-		real delta_time;
 
 #ifdef DEBUG
 		if (!ai_debug.ballistic_lineoffire_freeze && ai_debug.ballistic_numpoints < MAXIMUM_BALLISTIC_DEBUG_POINTS)
@@ -1441,12 +1447,10 @@ boolean ai_test_ballistic_line_of_fire(
 		}
 #endif
 
-		delta_time = next_time - time;
-		point_from_line3d(&point, &velocity, delta_time, &next_point);
-		next_point.z += delta_time * delta_time * arc_acceleration * 0.5f;
+		point_from_line3d(&point, &velocity, (next_time - time), &next_point);
+		next_point.z += (next_time - time) * (next_time - time) * arc_acceleration * 0.5f;
 
-		vector_from_points3d(&point, &next_point, &vector);
-		result = !collision_test_vector(flags, &point, &vector, ignore_object_index, &collision);
+		result = !collision_test_line(flags, &point, &next_point, ignore_object_index, &collision);
 		if (!result)
 		{
 			break;
@@ -1466,7 +1470,7 @@ boolean ai_test_ballistic_line_of_fire(
 			break;
 		}
 
-		velocity.k += delta_time * arc_acceleration;
+		velocity.k += (next_time - time) * arc_acceleration;
 		point = next_point;
 		time = next_time;
 		next_time += 6.0f;
@@ -1563,6 +1567,8 @@ void ai_handle_editing(
 			encounter_actor_iterator_new(&iterator, encounter_index);
 			while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
 			{
+				boolean deleted = FALSE;
+
 				if (actor->meta.squad_index < 0 || actor->meta.squad_index >= definition->squads.count)
 				{
 					if (definition->squads.count != 0)
@@ -1579,26 +1585,30 @@ void ai_handle_editing(
 					else
 					{
 						actor_kill(iterator.index, FALSE);
-						continue;
+						actor_delete(iterator.index, TRUE);
+						deleted = TRUE;
 					}
 				}
 
-				if (actor->meta.platoon_index < 0 || actor->meta.platoon_index >= definition->platoons.count)
+				if (!deleted)
 				{
-					actor->meta.platoon_index = NONE;
-				}
+					if (actor->meta.platoon_index < 0 || actor->meta.platoon_index >= definition->platoons.count)
+					{
+						actor->meta.platoon_index = NONE;
+					}
 
-				if (actor->state.command_list_index < 0 || actor->state.command_list_index >= scenario->ai_command_lists.count)
-				{
-					actor->state.command_list_index = NONE;
-				}
+					if (actor->state.command_list_index < 0 || actor->state.command_list_index >= scenario->ai_command_lists.count)
+					{
+						actor->state.command_list_index = NONE;
+					}
 
-				if (actor->state.action == 11)
-				{
-					action_obey_flush_command_indices(iterator.index);
-				}
+					if (actor->state.action == 11)
+					{
+						action_obey_flush_command_indices(iterator.index);
+					}
 
-				actor_flush_position_indices(iterator.index);
+					actor_flush_position_indices(iterator.index);
+				}
 			}
 		}
 		else
@@ -1612,6 +1622,7 @@ void ai_handle_editing(
 			while (actor_iterator_next(&iterator))
 			{
 				actor_kill(iterator.index, FALSE);
+				actor_delete(iterator.index, TRUE);
 			}
 
 			ai_dispose_from_old_map();
@@ -1675,76 +1686,78 @@ void ai_handle_spatial_effect(
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
-		long time = game_time_get();
+		long current_time = game_time_get();
 
-		match_assert(THIS_FILE, 1679, count>0);
-		match_assert(THIS_FILE, 1680, volume>=0 && volume<NUMBER_OF_AI_SOUND_VOLUMES);
-		match_assert(THIS_FILE, 1681, effect_type>=0 && effect_type<NUMBER_OF_AI_SPATIAL_EFFECTS);
+		match_assert(THIS_FILE, 1879, count>0);
+		match_assert(THIS_FILE, 1880, volume>=0 && volume<NUMBER_OF_AI_SOUND_VOLUMES);
+		match_assert(THIS_FILE, 1881, effect_type>=0 && effect_type<NUMBER_OF_AI_SPATIAL_EFFECTS);
 
 		if (volume > 0)
 		{
-			long recent_time = time - 30;
-			long refresh_time = time - 30;
-			long expiration_time = refresh_time - 90;
-			struct ai_spatial_effect *effect = NULL;
+			long resubmit_start_time = current_time - 30;
+			long repeating_start_time = current_time - 30;
+			long discard_start_time = repeating_start_time - 90;
+			struct ai_spatial_effect *spatial_effect = NULL;
 			boolean submit = TRUE;
-			short free_index = NONE;
-			short index;
+			short empty_effect_index = NONE;
+			short effect_index;
 
-			for (index = ai_globals->spatial_effects_first_index; index != ai_globals->spatial_effects_last_index; index = (index + 1) & 31)
+			for (effect_index = ai_globals->spatial_effects_first_index; effect_index != ai_globals->spatial_effects_last_index; effect_index = (effect_index + 1) & 31)
 			{
-				boolean matches = FALSE;
+				boolean redundant = FALSE;
 
-				if (effect_type == ai_globals->spatial_effects[index].type &&
-					distance_squared3d(position, &ai_globals->spatial_effects[index].position) < 1.0f)
+				if (effect_type == ai_globals->spatial_effects[effect_index].type &&
+					distance_squared3d(&ai_globals->spatial_effects[effect_index].position, position) < 1.0f)
 				{
-					matches = TRUE;
+					redundant = TRUE;
 				}
 
-				if (ai_globals->spatial_effects[index].last_tick <= expiration_time)
+				if (ai_globals->spatial_effects[effect_index].last_tick <= discard_start_time)
 				{
-					ai_globals->spatial_effects[index].type = NONE;
-					if (index == ai_globals->spatial_effects_first_index)
+					ai_globals->spatial_effects[effect_index].type = NONE;
+					if (effect_index == ai_globals->spatial_effects_first_index)
 					{
-						ai_globals->spatial_effects_first_index = (index + 1) & 31;
+						ai_globals->spatial_effects_first_index = (effect_index + 1) & 31;
 					}
 					else
 					{
-						free_index = index;
+						empty_effect_index = effect_index;
 					}
 				}
-				else if (matches)
+				else if (redundant)
 				{
-					effect = &ai_globals->spatial_effects[index];
-					effect->count++;
-					submit = effect->last_tick < recent_time;
+					spatial_effect = &ai_globals->spatial_effects[effect_index];
+					spatial_effect->count = spatial_effect->count + 1;
+					submit = spatial_effect->last_tick < resubmit_start_time;
 
-					if (effect->last_tick < refresh_time)
+					if (spatial_effect->last_tick < repeating_start_time)
 					{
-						effect->position = *position;
-						match_assert(THIS_FILE, 1736, submit);
+						spatial_effect->position = *position;
+						match_assert(THIS_FILE, 1936, submit);
 					}
 					else
 					{
-						real fraction = 1.0f / effect->count;
-						real remainder = 1.0f - fraction;
+						real weight = 1.0f / spatial_effect->count;
+						real one_minus_weight = 1.0f - weight;
 
-						effect->position.x = remainder * effect->position.x + fraction * position->x;
-						effect->position.y = remainder * effect->position.y + fraction * position->y;
-						effect->position.z = remainder * effect->position.z + fraction * position->z;
+						spatial_effect->position.x = one_minus_weight * spatial_effect->position.x + weight * position->x;
+						spatial_effect->position.y = one_minus_weight * spatial_effect->position.y + weight * position->y;
+						spatial_effect->position.z = one_minus_weight * spatial_effect->position.z + weight * position->z;
 					}
 					break;
 				}
 			}
 
-			if (!effect)
+			if (!spatial_effect)
 			{
+#ifdef DEBUG
 				short distance_to_effect;
 				short distance_to_end_of_queue;
+#endif
 
-				if (free_index == NONE)
+				if (empty_effect_index == NONE)
 				{
-					index = ai_globals->spatial_effects_last_index;
+					effect_index = ai_globals->spatial_effects_last_index;
 					ai_globals->spatial_effects_last_index = (ai_globals->spatial_effects_last_index + 1) & 31;
 					if (ai_globals->spatial_effects_last_index == ai_globals->spatial_effects_first_index)
 					{
@@ -1753,23 +1766,25 @@ void ai_handle_spatial_effect(
 				}
 				else
 				{
-					index = free_index;
+					effect_index = empty_effect_index;
 				}
 
-				distance_to_effect = (index - ai_globals->spatial_effects_first_index + 32) & 31;
+#ifdef DEBUG
+				distance_to_effect = (effect_index - ai_globals->spatial_effects_first_index + 32) & 31;
 				distance_to_end_of_queue = (ai_globals->spatial_effects_last_index - ai_globals->spatial_effects_first_index + 32) & 31;
-				match_assert(THIS_FILE, 1778, (distance_to_effect >= 0) && (distance_to_effect < distance_to_end_of_queue));
+				match_assert(THIS_FILE, 1978, (distance_to_effect >= 0) && (distance_to_effect < distance_to_end_of_queue));
+#endif
 
-				effect = &ai_globals->spatial_effects[index];
-				effect->position = *position;
-				effect->last_tick = time;
-				effect->type = effect_type;
-				effect->count = 1;
+				spatial_effect = &ai_globals->spatial_effects[effect_index];
+				spatial_effect->position = *position;
+				spatial_effect->last_tick = current_time;
+				spatial_effect->type = effect_type;
+				spatial_effect->count = 1;
 			}
 
 			if (submit)
 			{
-				actors_handle_spatial_effect(object_index, effect->type, &effect->position, volume, effect->count);
+				actors_handle_spatial_effect(object_index, spatial_effect->type, &spatial_effect->position, volume, spatial_effect->count);
 			}
 		}
 	}

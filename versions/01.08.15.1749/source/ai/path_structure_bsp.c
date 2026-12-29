@@ -33,6 +33,8 @@ boolean structure_test_ray2d(
 
 	while (TRUE)
 	{
+		long next_surface_index = NONE;
+
 		if (distance < surface_result.enter_t)
 		{
 			byte flags = pathfinding_surfaces[surface_result.enter_surface_index];
@@ -49,16 +51,14 @@ boolean structure_test_ray2d(
 					extant = BIT_VECTOR_TEST_FLAG(breakable_surface_flags, collision_surface->breakable_surface_index);
 				}
 
-				if (extant && surface_result.enter_surface_index != NONE)
+				if (extant)
 				{
-					surface_index = surface_result.enter_surface_index;
-					collision_surface_test_line2d(bsp, surface_index, _z, TRUE, point, direction, &surface_result);
-					continue;
+					next_surface_index = surface_result.enter_surface_index;
 				}
 			}
 		}
 
-		if (distance > surface_result.exit_t)
+		if (next_surface_index == NONE && distance > surface_result.exit_t)
 		{
 			byte flags = pathfinding_surfaces[surface_result.exit_surface_index];
 
@@ -74,16 +74,20 @@ boolean structure_test_ray2d(
 					extant = BIT_VECTOR_TEST_FLAG(breakable_surface_flags, collision_surface->breakable_surface_index);
 				}
 
-				if (extant && surface_result.exit_surface_index != NONE)
+				if (extant)
 				{
-					surface_index = surface_result.exit_surface_index;
-					collision_surface_test_line2d(bsp, surface_index, _z, TRUE, point, direction, &surface_result);
-					continue;
+					next_surface_index = surface_result.exit_surface_index;
 				}
 			}
 		}
 
-		break;
+		if (next_surface_index == NONE)
+		{
+			break;
+		}
+
+		surface_index = next_surface_index;
+		collision_surface_test_line2d(bsp, surface_index, _z, TRUE, point, direction, &surface_result);
 	}
 
 	if (distance < surface_result.enter_t)
@@ -96,14 +100,14 @@ boolean structure_test_ray2d(
 
 	if (distance > surface_result.exit_t)
 	{
-		result->surface_index = surface_index;
 		result->distance = surface_result.exit_t;
+		result->surface_index = surface_index;
 		result->edge_index = surface_result.exit_edge_index;
 		return TRUE;
 	}
 
-	result->surface_index = surface_index;
 	result->distance = distance;
+	result->surface_index = surface_index;
 	result->edge_index = NONE;
 	return FALSE;
 }
@@ -188,8 +192,8 @@ boolean structure_test_line2d(
 		{
 			struct collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, struct collision_edge);
 			boolean side = surface_index == edge->surface_indices[1];
-			struct collision_vertex const *vertex0 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[side], struct collision_vertex);
-			struct collision_vertex const *vertex1 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[!side], struct collision_vertex);
+			struct collision_vertex const *vertex0 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[!side], struct collision_vertex);
+			struct collision_vertex const *vertex1 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[side], struct collision_vertex);
 			real_vector2d e0e1;
 			real_vector2d p1e0;
 			real_vector2d p0e0;
@@ -220,10 +224,10 @@ boolean structure_test_line2d(
 
 					if (!ignore_broken_surfaces && traversable && TEST_FLAG(flags, _pathfinding_surface_breakable_bit))
 					{
-						struct collision_surface const *next_surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, next_surface_index, struct collision_surface);
+						struct collision_surface const *collision_surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, next_surface_index, struct collision_surface);
 
 						match_assert(THIS_FILE, 274, TEST_FLAG(collision_surface->flags, _collision_surface_breakable_bit));
-						traversable = BIT_VECTOR_TEST_FLAG(breakable_surface_flags, next_surface->breakable_surface_index);
+						traversable = BIT_VECTOR_TEST_FLAG(breakable_surface_flags, collision_surface->breakable_surface_index);
 					}
 
 					if (traversable)
@@ -255,23 +259,28 @@ boolean structure_test_line2d(
 
 		if (p1_outside)
 		{
-			match_assert(THIS_FILE, 316, surface_index>=0 && surface_index<structure->pathfinding_surfaces.count);
+			point_in_surface.x *= 1.0f / vertex_count;
+			point_in_surface.y *= 1.0f / vertex_count;
 
-			scale_vector3d((real_vector3d const *)&point_in_surface, 1.0f / vertex_count, (real_vector3d *)&point_in_surface);
-
-			if (!p0_in_wrong_surface && pathfinding_surfaces[surface_index])
+			if (!p0_in_wrong_surface)
 			{
 				struct path_collision_result p0_result;
 
 				if (!structure_test_line2d(structure, ignore_broken_surfaces, (real_point2d const *)&point_in_surface, surface_index, p0, NONE, &p0_result))
 				{
-					surface_index = p0_result.surface_index;
 					p0_in_wrong_surface = TRUE;
+					surface_index = p0_result.surface_index;
 					goto next_surface;
 				}
 			}
 
-			break;
+			collision_surface_project_point2d(bsp, p0_surface_index, _z, TRUE, p0, &result->point);
+			result->surface_index = NONE;
+			result->edge_index = NONE;
+			result->collision = TRUE;
+			result->t = 0.0f;
+
+			return TRUE;
 		}
 
 		if (surface_index == p1_surface_index || p1_surface_adjacent || p1_surface_index == NONE)
@@ -284,19 +293,17 @@ boolean structure_test_line2d(
 			return FALSE;
 		}
 
-		break;
+		collision_surface_project_point2d(bsp, p0_surface_index, _z, TRUE, p0, &result->point);
+		result->surface_index = NONE;
+		result->edge_index = NONE;
+		result->collision = TRUE;
+		result->t = 0.0f;
+
+		return TRUE;
 
 	next_surface:
 		;
 	}
-
-	collision_surface_project_point2d(bsp, p0_surface_index, _z, TRUE, p0, &result->point);
-	result->surface_index = NONE;
-	result->edge_index = NONE;
-	result->collision = TRUE;
-	result->t = 0.0f;
-
-	return TRUE;
 }
 
 long structure_surface_index_from_point(
@@ -332,13 +339,14 @@ boolean structure_test_pill2d(
 	struct path_collision_result *result)
 {
 	boolean collision = FALSE;
+	real_vector2d parallel;
 	real_vector2d perpendicular;
 
-	set_real_vector2d(&perpendicular, -(end_point->y - start_point->y), end_point->x - start_point->x);
+	vector_from_points2d(start_point, end_point, &parallel);
+	set_real_vector2d(&perpendicular, -parallel.j, parallel.i);
 
 	if (normalize2d(&perpendicular) > 0.0f)
 	{
-		real_vector2d offset;
 		real_point2d p0;
 		real_point2d p1;
 		real_point2d q0;
@@ -352,51 +360,55 @@ boolean structure_test_pill2d(
 		struct path_collision_result temporary;
 		struct path_collision_result const *closest_result;
 
-		scale_vector2d(&perpendicular, radius, &offset);
-		set_real_point2d(&p0, offset.i + start_point->x, offset.j + start_point->y);
+		point_from_line2d(start_point, &perpendicular, radius, &p0);
 		p0_surface_index = structure_surface_index_from_point(structure, ignore_broken_surfaces, start_point, start_surface_index, &p0);
-		set_real_point2d(&p1, offset.i + end_point->x, offset.j + end_point->y);
+		point_from_line2d(end_point, &perpendicular, radius, &p1);
 		p1_surface_index = structure_surface_index_from_point(structure, ignore_broken_surfaces, end_point, end_surface_index, &p1);
 		point_from_line2d(start_point, &perpendicular, -radius, &q0);
 		q0_surface_index = structure_surface_index_from_point(structure, ignore_broken_surfaces, start_point, start_surface_index, &q0);
 		point_from_line2d(end_point, &perpendicular, -radius, &q1);
 		q1_surface_index = structure_surface_index_from_point(structure, ignore_broken_surfaces, end_point, end_surface_index, &q1);
 
-		if (p0_surface_index != NONE)
-		{
-			if (structure_test_line2d(structure, ignore_broken_surfaces, &p0, p0_surface_index, &p1, p1_surface_index, &result0) &&
-				result0.surface_index != NONE &&
-				!TEST_FLAG(flags, 0))
-			{
-				if (!structure_test_line2d(structure, ignore_broken_surfaces, (real_point2d const *)&result0.point, result0.surface_index, end_point, end_surface_index, &temporary))
-				{
-					result0.collision = FALSE;
-				}
-			}
-		}
-		else
+		if (p0_surface_index == NONE)
 		{
 			result0.collision = FALSE;
 		}
-
-		if (q0_surface_index != NONE)
+		else if (structure_test_line2d(structure, ignore_broken_surfaces, &p0, p0_surface_index, &p1, p1_surface_index, &result0) &&
+			result0.surface_index != NONE &&
+			!TEST_FLAG(flags, 0))
 		{
-			if (structure_test_line2d(structure, ignore_broken_surfaces, &q0, q0_surface_index, &q1, q1_surface_index, &result1) &&
-				result1.surface_index != NONE &&
-				!TEST_FLAG(flags, 0))
+			if (!structure_test_line2d(structure, ignore_broken_surfaces, (real_point2d const *)&result0.point, result0.surface_index, end_point, end_surface_index, &temporary))
 			{
-				if (!structure_test_line2d(structure, ignore_broken_surfaces, (real_point2d const *)&result1.point, result1.surface_index, end_point, end_surface_index, &temporary))
-				{
-					result1.collision = FALSE;
-				}
+				result0.collision = FALSE;
 			}
 		}
-		else
+
+		if (q0_surface_index == NONE)
 		{
 			result1.collision = FALSE;
 		}
+		else if (structure_test_line2d(structure, ignore_broken_surfaces, &q0, q0_surface_index, &q1, q1_surface_index, &result1) &&
+			result1.surface_index != NONE &&
+			!TEST_FLAG(flags, 0))
+		{
+			if (!structure_test_line2d(structure, ignore_broken_surfaces, (real_point2d const *)&result1.point, result1.surface_index, end_point, end_surface_index, &temporary))
+			{
+				result1.collision = FALSE;
+			}
+		}
 
-		if (result0.collision && (!result1.collision || result0.t < result1.t))
+		if (result0.collision && result1.collision)
+		{
+			if (result0.t < result1.t)
+			{
+				closest_result = &result0;
+			}
+			else
+			{
+				closest_result = &result1;
+			}
+		}
+		else if (result0.collision)
 		{
 			closest_result = &result0;
 		}

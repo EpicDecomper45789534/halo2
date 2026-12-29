@@ -101,10 +101,11 @@ static void action_flee_find_flee_position(
 		{
 			evaluation_context.allow_rejected_positions = TRUE;
 			evaluation_context.allow_outside_range = TRUE;
-			evaluation_context.attractor_enable = TRUE;
-			evaluation_context.attractor_weight = 10.0f;
-			evaluation_context.attractor_radius = 6.0f;
 		}
+
+		evaluation_context.attractor_enable = TRUE;
+		evaluation_context.attractor_weight = 10.0f;
+		evaluation_context.attractor_radius = 6.0f;
 	}
 	else
 	{
@@ -238,11 +239,11 @@ boolean action_flee_setup(
 
 		csmemset(state_data, 0, sizeof(*state_data));
 
-		state_data->forced_flee_ticks = forced_flee ? 180 : 0;
-		state_data->allow_occluded_points = allow_occluded_points;
 		state_data->flee_firing_position_index = NONE;
+		state_data->forced_flee_ticks = forced_flee ? 180 : 0;
 		state_data->panic_type = panic_type;
 		state_data->flee_from_last_visible_location = flee_from_last_visible_location;
+		state_data->allow_occluded_points = allow_occluded_points;
 		state_data->flee_prop_index = prop_index;
 
 		if (prop_index != NONE)
@@ -250,7 +251,7 @@ boolean action_flee_setup(
 			actor_situation_try_new_target(actor_index, prop_index);
 		}
 
-		if (action_flee_blind_panic(panic_type) && real_seed_random(get_global_random_seed_address()) < 0.4f)
+		if (action_flee_blind_panic(panic_type) && real_random() < 0.4f)
 		{
 			state_data->flee_stationary_ticks = 45;
 			result = TRUE;
@@ -414,10 +415,7 @@ static boolean action_flee_at_flee_position(
 				{
 					struct prop_datum *prop = prop_get(actor->state.action_data.flee.flee_prop_index);
 
-					if (prop->line_of_sight == 0 || prop->line_of_sight == 1)
-					{
-						exposed = TRUE;
-					}
+					exposed = prop->line_of_sight == 0 || prop->line_of_sight == 1;
 				}
 
 				result = !exposed;
@@ -475,8 +473,8 @@ boolean action_flee_perform(
 
 					prop->visibility = 0;
 					prop->perception = MAX(prop->audibility, prop->ineffability);
-					prop->currently_damaging_me = FALSE;
 					prop->line_of_sight = 2;
+					prop->currently_damaging_me = FALSE;
 
 					actor_situation_update_target_status(actor_index);
 					actor_situation_combat_status_update(actor_index);
@@ -521,11 +519,8 @@ boolean action_flee_perform(
 			if (actor->input.vehicle_passenger)
 			{
 				state_data->find_new_flee_position = FALSE;
-
-				if (state_data->flee_firing_position_index == NONE)
-				{
-					state_data->unable_to_flee = TRUE;
-				}
+				state_data->unable_to_flee = TRUE;
+				actor->emotions.last_flee_failed_time = game_time_get();
 			}
 			else if (state_data->find_new_flee_position)
 			{
@@ -534,12 +529,11 @@ boolean action_flee_perform(
 				if (state_data->flee_firing_position_index == NONE)
 				{
 					state_data->unable_to_flee = TRUE;
+					actor->emotions.last_flee_failed_time = game_time_get();
 				}
 			}
 		}
 	}
-
-	actor->emotions.last_active_cover_seeking_time = game_time_get();
 
 	if (action_flee_blind_panic(state_data->panic_type) && actor->meta.unit_index != NONE && !unit_is_speaking(actor->meta.unit_index))
 	{

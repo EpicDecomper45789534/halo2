@@ -146,12 +146,14 @@ struct firing_position_evaluation_context
 	real target_danger_radius;
 	boolean post_evaluation_bounded;
 	real post_evaluation_bound;
+#ifdef DEBUG
 	short encounter_position_count;
 	short considered_position_count;
 	short valid_position_count;
 	short nonrejected_position_count;
 	short post_evaluated_position_count;
 	short skipped_position_count;
+#endif
 };
 
 /* ---------- prototypes */

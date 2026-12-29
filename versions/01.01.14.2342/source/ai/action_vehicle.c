@@ -516,12 +516,15 @@ boolean action_vehicle_perform(
 	{
 		if (!vehicle)
 		{
-		abandon:
+			state_data->vehicle_entry_failed= TRUE;
 			state_data->vehicle_index= NONE;
+		}
+		else if (!action_vehicle_desirable(actor_index, state_data->vehicle_index, !state_data->impromptu,
+				state_data->attempt_distance, state_data->continue_distance, FALSE, TRUE))
+		{
 			state_data->vehicle_entry_failed= TRUE;
 		}
-		else if (action_vehicle_desirable(actor_index, state_data->vehicle_index, !state_data->impromptu,
-				state_data->attempt_distance, state_data->continue_distance, FALSE, TRUE))
+		else
 		{
 			long time= game_time_get();
 			real_point3d entrance_point;
@@ -600,12 +603,8 @@ boolean action_vehicle_perform(
 			}
 			else
 			{
-				goto abandon;
+				state_data->vehicle_entry_failed= TRUE;
 			}
-		}
-		else
-		{
-			goto abandon;
 		}
 	}
 

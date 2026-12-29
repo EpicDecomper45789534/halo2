@@ -194,16 +194,16 @@ boolean ai_index_from_string(struct scenario *scenario, char const *ai_string, l
 			if (encounter_index != NONE)
 			{
 				struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_encounters, encounter_index, struct encounter_definition);
+				char const *name = separator + 1;
 
-				separator++;
-				squad_index = encounter_definition_get_squad_by_name(encounter_definition, separator);
+				squad_index = encounter_definition_get_squad_by_name(encounter_definition, name);
 				if (squad_index != NONE)
 				{
 					ai_index = AI_INDEX_NEW(_ai_index_squad, squad_index, encounter_index);
 				}
 				else
 				{
-					platoon_index = encounter_definition_get_platoon_by_name(encounter_definition, separator);
+					platoon_index = encounter_definition_get_platoon_by_name(encounter_definition, name);
 					if (platoon_index != NONE)
 					{
 						ai_index = AI_INDEX_NEW(_ai_index_platoon, platoon_index, encounter_index);
@@ -515,11 +515,12 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 			}
 			else if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_platoon)
 			{
+				long platoon_index = AI_INDEX_GET_SUBINDEX_BYTE(ai_index);
 				long i;
 
 				for (i = 0; i < encounter_definition->squads.count; i++)
 				{
-					if (TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, i, struct squad_definition)->platoon_index == AI_INDEX_GET_SUBINDEX_BYTE(ai_index))
+					if (TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, i, struct squad_definition)->platoon_index == platoon_index)
 					{
 						squad_index = i;
 						break;
@@ -917,8 +918,8 @@ void ai_scripting_timer_expire(long ai_index)
 
 static long ai_scripting_count_internal(long ai_index, short count_type, long *original_count_reference, real *strength_reference)
 {
-	long original_count = 0;
 	long count = 0;
+	long original_count = 0;
 	real strength = 0.0f;
 
 	match_assert(THIS_FILE, 1029, (count_type >= 0) && (count_type < NUMBER_OF_AI_COUNT_TYPES));
@@ -1670,11 +1671,11 @@ void ai_scripting_allegiance(short team1_index, short team2_index)
 
 	if (team1_index != NONE && team2_index != NONE)
 	{
-		boolean suspicious = FALSE;
 		short other_team_index = NONE;
 		short incident_threshold = NONE;
 		short incident_decay_time = NONE;
 		boolean requires_communication = FALSE;
+		boolean suspicious = FALSE;
 
 		if (team1_index == _game_team_player)
 		{
@@ -2591,6 +2592,7 @@ void ai_scripting_vehicle_encounter(long unit_index, long ai_index)
 			{
 				struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, AI_INDEX_GET_ENCOUNTER(absolute_index), struct encounter_definition);
 				short found_squad_index = 0;
+				short platoon_index;
 
 				switch (AI_INDEX_GET_TYPE(ai_index))
 				{
@@ -2598,9 +2600,12 @@ void ai_scripting_vehicle_encounter(long unit_index, long ai_index)
 					break;
 
 				case _ai_index_platoon:
+					platoon_index = AI_INDEX_GET_SUBINDEX_BYTE(ai_index);
 					for (found_squad_index = 0; found_squad_index < encounter_definition->squads.count; found_squad_index++)
 					{
-						if (TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, found_squad_index, struct squad_definition)->platoon_index == AI_INDEX_GET_SUBINDEX_BYTE(ai_index))
+						struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, found_squad_index, struct squad_definition);
+
+						if (squad_definition->platoon_index == platoon_index)
 						{
 							break;
 						}
@@ -3307,8 +3312,7 @@ void ai_scripting_renew(long ai_index)
 
 			if (actor_variant_definition->grenade_combat.grenade_type != NONE)
 			{
-				short desired_count = seed_random_range(get_global_random_seed_address(),
-					actor_variant_definition->items.grenades_lower_bound, actor_variant_definition->items.grenades_upper_bound + 1);
+				short desired_count = random_range(actor_variant_definition->items.grenades_lower_bound, actor_variant_definition->items.grenades_upper_bound + 1);
 				short count = unit_get_grenade_count(actor->meta.unit_index, unit_get_current_grenade_type(actor->meta.unit_index));
 
 				if (count < desired_count)

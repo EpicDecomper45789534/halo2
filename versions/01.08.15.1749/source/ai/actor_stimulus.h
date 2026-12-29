@@ -26,7 +26,7 @@ void actor_stimulus_prop_acknowledged(long actor_index, long prop_index, boolean
 void actor_stimulus_damage(long actor_index, long prop_index, real damage, real_vector3d const *damage_vector);
 void actor_stimulus_weapon_impact(long actor_index, long object_index, real_point3d const *position, short count);
 void actor_stimulus_prop_just_killed(long actor_index, long prop_index);
-void actor_stimulus_danger_zone_attached_to_us(long actor_index);
+void actor_stimulus_danger_zone_attached_to_us(long actor_index, short danger_type, short danger_hostility, long danger_object_index, real_point3d const *position);
 void actor_stimulus_noticed_danger_zone(long actor_index, short danger_type, short danger_hostility, long danger_object_index, real_point3d const *position);
 
 #endif // __ACTOR_STIMULUS_H__

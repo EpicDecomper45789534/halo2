@@ -32,6 +32,50 @@ enum
 	_ai_conversation_status_finished_prematurely
 };
 
+enum
+{
+	MAXIMUM_PARTICIPANTS_PER_CONVERSATION = 8
+};
+
+/* ---------- types */
+
+struct conversation_datum
+{
+	short identifier;
+	short conversation_definition_index;
+	boolean scripted;
+	boolean any_line_spoken;
+	boolean begun;
+	boolean finished;
+	boolean waiting_to_advance;
+	boolean told_to_advance;
+	long creation_time;
+	long triggering_player_unit_index;
+	unsigned long participant_bitmask;
+	short dialogue_indices[MAXIMUM_PARTICIPANTS_PER_CONVERSATION];
+	long actor_indices[MAXIMUM_PARTICIPANTS_PER_CONVERSATION];
+	short line_index;
+	short line_participant_index;
+	short line_delay_timer;
+	word line_flags;
+	long line_actor_index;
+	long line_unit_index;
+	long line_address_unit_index;
+	long line_sound_index;
+	boolean line_unspatialized;
+	boolean line_spoken;
+	boolean line_finished;
+	boolean line_advance;
+};
+
+/* ---------- macros */
+
+#define conversation_get(index) (DATUM_GET(conversation_data, index, struct conversation_datum))
+
+/* ---------- globals */
+
+extern struct data_array *conversation_data;
+
 /* ---------- prototypes */
 
 void ai_communication_packet_new(struct ai_information_packet *information);

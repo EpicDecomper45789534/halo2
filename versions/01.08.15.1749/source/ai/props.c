@@ -26,7 +26,7 @@ PROPS.C
 
 /* ---------- prototypes */
 
-static void prop_add(long actor_index, long prop_index, long unit_index);
+static void prop_add(long actor_index, long unit_index, long prop_index);
 static void prop_remove(long actor_index, long prop_index);
 
 /* ---------- globals */
@@ -68,13 +68,14 @@ void props_dispose_from_old_map(
 
 static void prop_add(
 	long actor_index,
-	long prop_index,
-	long unit_index)
+	long unit_index,
+	long prop_index)
 {
 	static long last_error_time = NONE;
 
 	if (prop_index == NONE)
 	{
+#ifdef DEBUG
 		long time = game_time_get();
 
 		if (last_error_time == NONE || time >= last_error_time + 30 * TICKS_PER_SECOND)
@@ -82,6 +83,7 @@ static void prop_add(
 			error(2, "AI knowledge database (%d entries) is full (warns once every 30 sec)", MAXIMUM_NUMBER_OF_PROPS);
 			last_error_time = time;
 		}
+#endif
 	}
 	else
 	{
@@ -108,8 +110,7 @@ static void prop_add(
 		if (unit_index != NONE)
 		{
 			struct unit_datum *prop_unit = unit_get(unit_index);
-			struct unit_definition *unit_definition = unit_definition_get(prop_unit->definition_index);
-			boolean dead;
+			struct unit_definition *prop_unit_definition = unit_definition_get(prop_unit->definition_index);
 
 			match_assert(THIS_FILE, 232, unit_index != actor->meta.unit_index);
 			match_assert(THIS_FILE, 233, prop_unit->object.type == _object_type_biped);
@@ -118,11 +119,10 @@ static void prop_add(
 			prop->enemy = game_team_is_enemy(actor->meta.team_index, prop->team_index);
 			prop->ally = game_team_is_ally(actor->meta.team_index, prop->team_index);
 			prop->ally_status_changed = game_team_ally_status_changed(actor->meta.team_index, prop->team_index);
-			dead = TEST_FLAG(prop_unit->object.damage_flags, _object_dead_bit);
-			prop->dead = dead;
-			prop->suicide_radius = unit_definition->unit.ai_danger_radius;
-			prop->really_dead = dead && prop_unit->unit.feign_death_timer == 0;
-			prop->dead_ticks = dead ? 1000 : 0;
+			prop->dead = TEST_FLAG(prop_unit->object.damage_flags, _object_dead_bit);
+			prop->suicide_radius = prop_unit_definition->unit.ai_danger_radius;
+			prop->really_dead = prop->dead && prop_unit->unit.feign_death_timer == 0;
+			prop->dead_ticks = prop->dead ? 1000 : 0;
 			prop->player = prop_unit->object.owner_player_index != NONE;
 
 			if (prop_unit->unit.swarm_actor_index != NONE)
@@ -142,7 +142,9 @@ static void prop_add(
 			}
 			else if (prop->actor_index != NONE)
 			{
-				prop->type = actor_get(prop->actor_index)->meta.type;
+				struct actor_datum *prop_actor = actor_get(prop->actor_index);
+
+				prop->type = prop_actor->meta.type;
 			}
 			else
 			{
@@ -162,7 +164,7 @@ static long prop_new_blank(
 {
 	long prop_index = datum_new(prop_data);
 
-	prop_add(actor_index, prop_index, NONE);
+	prop_add(actor_index, NONE, prop_index);
 
 	return prop_index;
 }
@@ -286,7 +288,7 @@ long prop_new_unacknowledged(
 		prop->identifier = identifier;
 	}
 
-	prop_add(actor_index, prop_index, unit_index);
+	prop_add(actor_index, unit_index, prop_index);
 
 	return prop_index;
 }
@@ -298,17 +300,17 @@ static void prop_setup_orphan(
 {
 	struct prop_datum *prop = prop_get(prop_index);
 	struct prop_datum *orphan_prop = prop_get(orphan_prop_index);
-	short identifier = orphan_prop->identifier;
-	long owner_actor_index = orphan_prop->owner_actor_index;
-	long next_prop_index = orphan_prop->next_prop_index;
-	long parent_prop_index = orphan_prop->parent_prop_index;
+	short saved_identifier = orphan_prop->identifier;
+	long saved_owner_actor_index = orphan_prop->owner_actor_index;
+	long saved_next_prop_index = orphan_prop->next_prop_index;
+	long saved_parent_prop_index = orphan_prop->parent_prop_index;
 
 	csmemcpy(orphan_prop, prop, sizeof(struct prop_datum));
 
-	orphan_prop->parent_prop_index = parent_prop_index;
-	orphan_prop->owner_actor_index = owner_actor_index;
-	orphan_prop->identifier = identifier;
-	orphan_prop->next_prop_index = next_prop_index;
+	orphan_prop->identifier = saved_identifier;
+	orphan_prop->owner_actor_index = saved_owner_actor_index;
+	orphan_prop->next_prop_index = saved_next_prop_index;
+	orphan_prop->parent_prop_index = saved_parent_prop_index;
 
 	orphan_prop->state = 4;
 	orphan_prop->orphan_lifespan_ticks = 30 * TICKS_PER_SECOND;
@@ -484,7 +486,7 @@ long prop_get_base_by_unit_index(
 					{
 						prop_status_refresh(actor_index, result, &sense_position);
 
-						if (prop->perception >= 2)
+						if (prop->perception == 2)
 						{
 							boolean expected = actor_expected_acknowledgement(actor_index, result);
 

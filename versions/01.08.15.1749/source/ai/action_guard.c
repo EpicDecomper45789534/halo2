@@ -133,8 +133,7 @@ void action_guard_update(
 		}
 		else if (state_data->cower_ticks > 0)
 		{
-			state_data->cower_ticks--;
-			cower_expired = state_data->cower_ticks == 0;
+			cower_expired = --state_data->cower_ticks == 0;
 		}
 
 		if (cower_expired)
@@ -500,6 +499,31 @@ void action_guard_control(
 	actor->orders.move.dive_into_cover = FALSE;
 	actor->orders.move.emerge_from_cover = FALSE;
 
+	if (state_data->guard_look_prop_index != NONE)
+	{
+		actor->orders.look.primary_priority = 5;
+		actor->orders.look.primary_direction.type = 1;
+		actor->orders.look.primary_direction.prop_index = state_data->guard_look_prop_index;
+	}
+	else if (state_data->has_guard_direction)
+	{
+		actor->orders.look.primary_priority = state_data->aim_in_guard_direction ? 5 : 3;
+		actor->orders.look.primary_direction.type = 4;
+		actor->orders.look.primary_direction.vector = state_data->guard_direction;
+	}
+	else if (actor->state.combat_status > 0 && actor->target.target_prop_index != NONE)
+	{
+		actor->orders.look.primary_priority = 3;
+		actor->orders.look.primary_direction.type = 1;
+		actor->orders.look.primary_direction.prop_index = actor->target.target_prop_index;
+	}
+	else
+	{
+		actor->orders.look.primary_priority = 0;
+	}
+
+	actor->orders.look.idle_look_type = actor->state.combat_status >= 4 ? 4 : 2;
+
 	if (actor->meta.timeslice && !actor->meta.swarm)
 	{
 		boolean at_position = FALSE;
@@ -535,7 +559,7 @@ void action_guard_control(
 				actor->firing_positions.current_position_index = state_data->guard_firing_position_index;
 				actor->firing_positions.current_position_found_outside_range = FALSE;
 
-				if (!actor_move_to_firing_position(actor_index, state_data->guard_firing_position_index, NULL))
+				if (!actor_move_to_firing_position(actor_index, actor->firing_positions.current_position_index, NULL))
 				{
 					actor_discard_firing_position(actor_index, state_data->guard_firing_position_index, FALSE);
 					actor->firing_positions.current_position_index = NONE;
@@ -546,7 +570,7 @@ void action_guard_control(
 			break;
 
 		default:
-			match_halt(THIS_FILE, 615);
+			match_halt(THIS_FILE, 530);
 		}
 
 		if (at_position)
@@ -562,29 +586,4 @@ void action_guard_control(
 			}
 		}
 	}
-
-	if (state_data->guard_look_prop_index != NONE)
-	{
-		actor->orders.look.primary_priority = 5;
-		actor->orders.look.primary_direction.type = 1;
-		actor->orders.look.primary_direction.prop_index = state_data->guard_look_prop_index;
-	}
-	else if (state_data->has_guard_direction)
-	{
-		actor->orders.look.primary_priority = state_data->aim_in_guard_direction ? 5 : 3;
-		actor->orders.look.primary_direction.type = 4;
-		actor->orders.look.primary_direction.vector = state_data->guard_direction;
-	}
-	else if (actor->state.combat_status > 0 && actor->target.target_prop_index != NONE)
-	{
-		actor->orders.look.primary_priority = 3;
-		actor->orders.look.primary_direction.type = 1;
-		actor->orders.look.primary_direction.prop_index = actor->target.target_prop_index;
-	}
-	else
-	{
-		actor->orders.look.primary_priority = 0;
-	}
-
-	actor->orders.look.idle_look_type = actor->state.combat_status >= 4 ? 4 : 2;
 }

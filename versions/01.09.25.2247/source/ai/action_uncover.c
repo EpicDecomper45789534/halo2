@@ -290,7 +290,7 @@ void action_uncover_begin(
 		upper_bound = MAX(upper_bound, actor_definition->pursuit.target_location_time_upper_bound);
 	}
 
-	time = real_seed_random_range(get_global_random_seed_address(), lower_bound, upper_bound);
+	time = real_random_range(lower_bound, upper_bound);
 	ticks = (long)(time * TICKS_PER_SECOND);
 	state_data->uncover_desired_time = ticks;
 	state_data->uncover_remaining_time = ticks;

@@ -20,6 +20,7 @@ ACTION_OBEY.C
 #include "scenario/scenario_definitions.h"
 #include "tag_files/tag_groups.h"
 #include "units/bipeds.h"
+#include "units/dialogue_definitions.h"
 #include "units/unit_dialogue.h"
 #include "units/units.h"
 #include "ai/actions.h"
@@ -145,11 +146,11 @@ static void action_obey_command_end(
 			if (unit_index == actor->meta.unit_index)
 			{
 				actor_move_halt(actor_index);
-				if (complex_control)
-				{
-					complex_control->destination_valid= FALSE;
-					complex_control->destination_facing= FALSE;
-				}
+			}
+			if (complex_control)
+			{
+				complex_control->destination_valid= FALSE;
+				complex_control->destination_facing= FALSE;
 			}
 			break;
 
@@ -187,17 +188,21 @@ static void action_obey_command_end(
 				{
 					if (command->command_index == simple_control->current_command_index)
 					{
+#ifdef DEBUG
 						char description[512];
 
 						ai_debug_describe_actor(actor_index, NONE, TRUE, description, sizeof(description));
 						error(2, "%s: command list %s entry #%d tried to loop to itself", description, command_list->name, simple_control->current_command_index);
+#endif
 					}
 					else if (simple_control->loop_counter >= 10)
 					{
+#ifdef DEBUG
 						char description[512];
 
 						ai_debug_describe_actor(actor_index, NONE, TRUE, description, sizeof(description));
 						error(2, "%s: command list %s is stuck looping (aborting on loop #%d)", description, command_list->name, simple_control->current_command_index);
+#endif
 					}
 					else
 					{
@@ -342,8 +347,6 @@ static void action_obey_individuals_iterate(
 {
 	struct actor_datum *actor= actor_get(actor_index);
 
-	match_assert(THIS_FILE, 1553, !actor->meta.swarm || (actor->meta.swarm_cache_index != NONE));
-
 	if (actor->meta.swarm)
 	{
 		struct swarm_datum *swarm= swarm_get(actor->meta.swarm_cache_index);
@@ -391,56 +394,39 @@ boolean action_obey_command_list_setup(
 	if (command_list_index >= 0 && command_list_index < scenario->ai_command_lists.count)
 	{
 		struct ai_command_list *command_list= TAG_BLOCK_GET_ELEMENT(&scenario->ai_command_lists, command_list_index, struct ai_command_list);
+		boolean initiative;
+		boolean targeting;
+		boolean allow_looking;
+		boolean allow_communication;
 
-		if (actor->meta.swarm && actor->meta.swarm_cache_index == NONE)
-		{
-			if (actor->meta.active)
-			{
-#ifdef DEBUG
-				char description[256];
-
-				ai_debug_describe_actor(actor_index, NONE, TRUE, description, sizeof(description));
-				error(2, "swarm actor %s cannot execute command list, ran out of swarm caches", description);
-#endif
-			}
-			else
-			{
-				actor->state.command_list_index= command_list_index;
-			}
-		}
-		else if (command_list->runtime_structure_bsp_reference_index != NONE &&
+		if (command_list->runtime_structure_bsp_reference_index != NONE &&
 			command_list->runtime_structure_bsp_reference_index != global_structure_bsp_index)
 		{
 			error(2, "wrong structure bsp, cannot execute command list %s", command_list);
 		}
 		else
 		{
-			boolean initiative;
-			boolean targeting;
-			boolean allow_looking;
-			boolean allow_communication;
-
 			state_data->command_list_index= command_list_index;
-			initiative= TEST_FLAG(command_list->flags, 0);
-			targeting= TEST_FLAG(command_list->flags, 1);
-			allow_looking= !TEST_FLAG(command_list->flags, 2);
-			allow_communication= !TEST_FLAG(command_list->flags, 3);
-
-			if (!allow_looking)
-			{
-				actor_look_secondary_stop(actor_index);
-			}
-
-			state_data->initiative= initiative;
-			state_data->allow_looking= allow_looking;
-			state_data->allow_communication= allow_communication;
-			action_obey_individuals_iterate(actor_index, TRUE, state_data, action_obey_individual_setup, &targeting);
-
-			return TRUE;
 		}
+
+		allow_communication= !TEST_FLAG(command_list->flags, 3);
+		initiative= TEST_FLAG(command_list->flags, 0);
+		allow_looking= !TEST_FLAG(command_list->flags, 2);
+		targeting= TEST_FLAG(command_list->flags, 1);
+
+		if (!allow_looking)
+		{
+			actor_look_secondary_stop(actor_index);
+		}
+
+		state_data->initiative= initiative;
+		state_data->allow_looking= allow_looking;
+		state_data->allow_communication= allow_communication;
+		action_obey_individuals_iterate(actor_index, TRUE, state_data, action_obey_individual_setup, &targeting);
+
 	}
 
-	return FALSE;
+	return TRUE;
 }
 
 void action_obey_flush_command_indices(
@@ -674,7 +660,7 @@ void action_obey_describe_command(
 		break;
 
 	case _ai_atom_vocalize:
-		_snprintf(buffer, buffer_size, "vocalize %s", dialogue_get_vocalization_name((word)command->atom_modifier, FALSE));
+		_snprintf(buffer, buffer_size, "vocalize %s", dialogue_get_vocalization_name(command->atom_modifier, FALSE));
 		break;
 
 	case _ai_atom_targeting:
@@ -823,8 +809,8 @@ static boolean action_obey_command_begin(
 	struct obey_individual_complex_control *complex_control)
 {
 	struct actor_datum *actor= actor_get(actor_index);
-	struct actor_definition *definition= (struct actor_definition *)tag_get('actr', actor->meta.definition_index);
-	struct actor_variant_definition *variant= actor_variant_definition_get(actor->meta.variant_definition_index);
+	struct actor_definition *actor_definition= (struct actor_definition *)tag_get('actr', actor->meta.definition_index);
+	struct actor_variant_definition *actor_variant_definition= actor_variant_definition_get(actor->meta.variant_definition_index);
 	struct ai_command_list *command_list= TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_command_lists, command_list_index, struct ai_command_list);
 	boolean result= FALSE;
 
@@ -881,17 +867,17 @@ static boolean action_obey_command_begin(
 		case _ai_atom_look_object:
 			if (complex_control)
 			{
-				long point_index= NONE;
+				short point_index= NONE;
 				long prop_index= NONE;
-				long object_index= NONE;
-				real time= command->parameter1;
+				long unit_index= NONE;
+				real duration= command->parameter1;
 
 				if (command->atom_type == _ai_atom_look)
 				{
 					if (command->point1_index >= 0 && command->point1_index < command_list->points.count)
 					{
 						point_index= command->point1_index;
-						time= command->parameter1;
+						duration= command->parameter1;
 					}
 				}
 				else if (command->atom_type == _ai_atom_look_random)
@@ -903,39 +889,41 @@ static boolean action_obey_command_begin(
 
 						if (command->parameter1 == 0.f && command->parameter2 == 0.f)
 						{
-							time= real_random_range(definition->looking.idle_look_noncombat.idle_look_time_lower_bound,
-								definition->looking.idle_look_noncombat.idle_look_time_upper_bound);
+							duration= real_random_range(actor_definition->looking.idle_look_noncombat.idle_look_time_lower_bound,
+								actor_definition->looking.idle_look_noncombat.idle_look_time_upper_bound);
 						}
 						else
 						{
-							time= real_random_range(command->parameter1, command->parameter2);
+							duration= real_random_range(command->parameter1, command->parameter2);
 						}
 					}
 				}
 				else if (command->atom_type == _ai_atom_look_player)
 				{
-					struct prop_iterator iterator;
-					struct prop_datum *prop;
-					real best_distance= REAL_MAX;
-
-					prop_iterator_new(&iterator, actor_index);
-					while ((prop= prop_iterator_next(&iterator)) != NULL)
 					{
-						if (prop->state >= 2 && prop->state <= 3 && prop->player && prop->distance < best_distance)
+						struct prop_iterator iterator;
+						struct prop_datum *prop;
+						real closest_distance_squared= REAL_MAX;
+
+						prop_iterator_new(&iterator, actor_index);
+						while ((prop= prop_iterator_next(&iterator)) != NULL)
 						{
-							best_distance= prop->distance;
-							prop_index= iterator.index;
+							if (prop->state >= 2 && prop->state <= 3 && prop->player && prop->distance < closest_distance_squared)
+							{
+								closest_distance_squared= prop->distance;
+								prop_index= iterator.index;
+							}
 						}
 					}
 
 					if (prop_index == NONE)
 					{
-						struct data_iterator player_iterator;
+						struct data_iterator iterator;
 						struct player_datum *player;
+						real closest_distance_squared= REAL_MAX;
 
-						best_distance= REAL_MAX;
-						data_iterator_new(&player_iterator, player_data);
-						while ((player= (struct player_datum *)data_iterator_next(&player_iterator)) != NULL)
+						data_iterator_new(&iterator, player_data);
+						while ((player= (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 						{
 							if (player->unit_index != NONE)
 							{
@@ -944,10 +932,10 @@ static boolean action_obey_command_begin(
 
 								unit_get_head_position(player->unit_index, &head_position);
 								distance= distance_squared3d(&head_position, &actor->input.position.head_position);
-								if (distance < best_distance)
+								if (distance < closest_distance_squared)
 								{
-									best_distance= distance;
-									object_index= player->unit_index;
+									closest_distance_squared= distance;
+									unit_index= player->unit_index;
 								}
 							}
 						}
@@ -964,13 +952,13 @@ static boolean action_obey_command_begin(
 						if (object_try_and_get_and_verify_type(named_object_index, _object_mask_unit))
 						{
 							prop_index= prop_get_active_by_unit_index(actor_index, named_object_index);
-							object_index= named_object_index;
+							unit_index= named_object_index;
 						}
 					}
 				}
 
-				if (time > 0.f &&
-					(prop_index != NONE || object_index != NONE || (point_index >= 0 && point_index < command_list->points.count)))
+				if (duration > 0.f &&
+					(prop_index != NONE || unit_index != NONE || (point_index >= 0 && point_index < command_list->points.count)))
 				{
 					short priority;
 					struct direction_specification direction;
@@ -998,77 +986,73 @@ static boolean action_obey_command_begin(
 						direction.type= 1;
 						direction.prop_index= prop_index;
 					}
-					else if (object_index != NONE)
+					else if (unit_index != NONE)
 					{
 						direction.type= 3;
-						unit_get_head_position(object_index, &direction.point);
+						unit_get_head_position(unit_index, &direction.point);
 					}
 					else
 					{
-						struct ai_command_point_definition *point= TAG_BLOCK_GET_ELEMENT(&command_list->points, (short)point_index, struct ai_command_point_definition);
+						struct ai_command_point_definition *point= TAG_BLOCK_GET_ELEMENT(&command_list->points, point_index, struct ai_command_point_definition);
 
 						direction.type= 3;
 						direction.point= point->position;
 					}
 
-					actor_look_secondary(actor_index, 0xc, priority, &direction);
-					simple_control->pause_timer= (short)(time * 30.f);
+					actor_look_secondary(actor_index, _secondary_look_scripted, priority, &direction);
+					simple_control->pause_timer= (short)(duration * 30.f);
 					result= TRUE;
 				}
 			}
 			break;
 
 		case _ai_atom_move_in_direction:
+			if (unit_index == actor->meta.unit_index)
 			{
-				real_point3d *start_position= &simple_control->directmovement.start_position;
+				simple_control->directmovement.start_position= actor->input.position.body_position;
+			}
+			else
+			{
+				object_get_origin(unit_index, &simple_control->directmovement.start_position);
+			}
 
-				if (unit_index == actor->meta.unit_index)
-				{
-					*start_position= actor->input.position.body_position;
-				}
-				else
-				{
-					object_get_origin(unit_index, start_position);
-				}
+			if (command->point1_index >= 0 && command->point1_index < command_list->points.count)
+			{
+				struct ai_command_point_definition *point= TAG_BLOCK_GET_ELEMENT(&command_list->points, command->point1_index, struct ai_command_point_definition);
 
-				if (command->point1_index >= 0 && command->point1_index < command_list->points.count)
+				vector_from_points3d(&simple_control->directmovement.start_position, &point->position, &simple_control->directmovement.vector);
+				if (!(normalize3d(&simple_control->directmovement.vector) > 0.f))
 				{
-					struct ai_command_point_definition *point= TAG_BLOCK_GET_ELEMENT(&command_list->points, command->point1_index, struct ai_command_point_definition);
-
-					vector_from_points3d(start_position, &point->position, &simple_control->directmovement.vector);
-					if (!(normalize3d(&simple_control->directmovement.vector) > 0.f))
-					{
-						result= FALSE;
-						break;
-					}
-				}
-				else if (command->parameter2 >= 0.f && command->parameter2 < 360.f)
-				{
-					vector3d_from_angle(&simple_control->directmovement.vector, command->parameter2 * 0.0174532924f);
-				}
-				else
-				{
+					result= FALSE;
 					break;
 				}
-
-				result= TRUE;
-				if (command->atom_modifier >= 0 && command->atom_modifier <= 3)
-				{
-					simple_control->directmovement.facing= command->atom_modifier;
-				}
-				else
-				{
-					simple_control->directmovement.facing= NONE;
-				}
-
-				if (unit_index == actor->meta.unit_index)
-				{
-					actor_move_halt(actor_index);
-				}
-
-				SET_FLAG(simple_control->simple_control_flags, 1, FALSE);
-				SET_FLAG(simple_control->simple_control_flags, 0, TRUE);
 			}
+			else if (command->parameter2 >= 0.f && command->parameter2 < 360.f)
+			{
+				vector3d_from_angle(&simple_control->directmovement.vector, command->parameter2 * 0.0174532924f);
+			}
+			else
+			{
+				break;
+			}
+
+			result= TRUE;
+			if (command->atom_modifier >= 0 && command->atom_modifier <= 3)
+			{
+				simple_control->directmovement.facing= command->atom_modifier;
+			}
+			else
+			{
+				simple_control->directmovement.facing= NONE;
+			}
+
+			if (unit_index == actor->meta.unit_index)
+			{
+				actor_move_halt(actor_index);
+			}
+
+			SET_FLAG(simple_control->simple_control_flags, 1, FALSE);
+			SET_FLAG(simple_control->simple_control_flags, 0, TRUE);
 			break;
 
 		case _ai_atom_move_immediate:
@@ -1102,14 +1086,14 @@ static boolean action_obey_command_begin(
 				}
 				else
 				{
-					struct object_datum *object= object_get(unit_index);
+					struct unit_datum *unit= unit_get(unit_index);
 
-					running= object->object.parent_object_index == NONE &&
-						dot_product3d(&object->object.translational_velocity, &object->object.forward) > 0.0666666701f;
+					running= unit->object.parent_object_index == NONE &&
+						dot_product3d(&unit->object.translational_velocity, &unit->object.forward) > 0.0666666701f;
 				}
 
-				simple_control->pause_timer= 60;
 				simple_control->jump.delay_ticks= running ? 0 : 10;
+				simple_control->pause_timer= 60;
 				result= TRUE;
 			}
 			break;
@@ -1176,65 +1160,65 @@ static boolean action_obey_command_begin(
 				case 0:
 					complex_control->play_action= TRUE;
 					complex_control->action_animation_impulse= 0;
-					complex_control->action_communication_type= 0x2a;
+					complex_control->action_communication_type= 0x29;
 					break;
 
 				case 1:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 4;
-					complex_control->action_communication_type= 0x29;
+					complex_control->action_animation_impulse= 3;
+					complex_control->action_communication_type= 0x28;
 					break;
 
 				case 2:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 5;
-					complex_control->action_communication_type= 0x29;
+					complex_control->action_animation_impulse= 4;
+					complex_control->action_communication_type= 0x28;
 					break;
 
 				case 3:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 6;
+					complex_control->action_animation_impulse= 5;
 					complex_control->action_communication_type= NONE;
 					break;
 
 				case 4:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 7;
+					complex_control->action_animation_impulse= 6;
 					complex_control->action_communication_type= NONE;
 					break;
 
 				case 5:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 8;
-					complex_control->action_communication_type= 0x2c;
+					complex_control->action_animation_impulse= 7;
+					complex_control->action_communication_type= 0x2b;
 					break;
 
 				case 6:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 9;
-					complex_control->action_communication_type= 0x2c;
+					complex_control->action_animation_impulse= 8;
+					complex_control->action_communication_type= 0x2b;
 					break;
 
 				case 7:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 10;
-					complex_control->action_communication_type= 0x2c;
+					complex_control->action_animation_impulse= 9;
+					complex_control->action_communication_type= 0x2b;
 					break;
 
 				case 8:
 					complex_control->play_action= TRUE;
-					complex_control->action_animation_impulse= 11;
-					complex_control->action_communication_type= 0x2c;
+					complex_control->action_animation_impulse= 10;
+					complex_control->action_communication_type= 0x2b;
 					break;
 
 				case 9:
-					complex_control->action_communication_type= 0x26;
+					complex_control->action_communication_type= 0x25;
 					complex_control->action_animation_impulse= NONE;
 					complex_control->play_action= TRUE;
 					break;
 
 				case 10:
-					complex_control->action_communication_type= 0x27;
+					complex_control->action_communication_type= 0x26;
 					complex_control->action_animation_impulse= NONE;
 					complex_control->play_action= TRUE;
 					break;
@@ -1257,12 +1241,12 @@ static boolean action_obey_command_begin(
 			break;
 
 		case _ai_atom_grenade:
-			if (complex_control && variant->grenade_combat.grenade_type != NONE &&
+			if (complex_control && actor_variant_definition->grenade_combat.grenade_type != NONE &&
 				command->point1_index >= 0 && command->point1_index < command_list->points.count)
 			{
 				struct ai_command_point_definition *point= TAG_BLOCK_GET_ELEMENT(&command_list->points, command->point1_index, struct ai_command_point_definition);
 
-				unit_add_grenade_type_to_inventory(actor->meta.unit_index, (word)variant->grenade_combat.grenade_type, 1);
+				unit_add_grenade_type_to_inventory(actor->meta.unit_index, (word)actor_variant_definition->grenade_combat.grenade_type, 1);
 				complex_control->grenade_throw_started= FALSE;
 				complex_control->grenade_throw_depress_trigger= FALSE;
 				complex_control->grenade_target= point->position;
@@ -1283,7 +1267,7 @@ static boolean action_obey_command_begin(
 				struct object_iterator iterator;
 				struct vehicle_possibility possibilities[MAXIMUM_VEHICLE_POSSIBILITIES];
 				short count= 0;
-				long seat_type= NONE;
+				short seat_desire_type= NONE;
 				short i;
 
 				object_iterator_new(&iterator, _object_mask_vehicle, 0);
@@ -1298,7 +1282,7 @@ static boolean action_obey_command_begin(
 					{
 						possibilities[count].distance_squared= distance;
 						possibilities[count].vehicle_index= iterator.index;
-						if (++count >= MAXIMUM_VEHICLE_POSSIBILITIES)
+						if (++count >= NUMBEROF(possibilities))
 						{
 							break;
 						}
@@ -1312,12 +1296,12 @@ static boolean action_obey_command_begin(
 
 				if (command->atom_modifier >= 0 && command->atom_modifier < 5)
 				{
-					seat_type= (word)command->atom_modifier;
+					seat_desire_type= command->atom_modifier;
 				}
 
 				for (i= 0; i < count; i++)
 				{
-					if (actor_action_try_to_enter_vehicle(actor_index, possibilities[i].vehicle_index, "", (short)seat_type, 0, NULL))
+					if (actor_action_try_to_enter_vehicle(actor_index, possibilities[i].vehicle_index, "", seat_desire_type, 0, NULL))
 					{
 						simple_control->metadata_flags|= 4;
 						result= TRUE;
@@ -1333,9 +1317,9 @@ static boolean action_obey_command_begin(
 				struct ai_animation_reference_definition *reference= TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_animation_references,
 					command->animation_reference_index, struct ai_animation_reference_definition);
 				long animation_graph_index= reference->animation_graph.index;
-				boolean loop= FALSE;
-				boolean hold= FALSE;
-				boolean interpolate= TRUE;
+				boolean absolute_movement= FALSE;
+				boolean ignore_collisions= FALSE;
+				boolean interpolation= TRUE;
 
 				if (animation_graph_index == NONE)
 				{
@@ -1348,31 +1332,31 @@ static boolean action_obey_command_begin(
 				switch (command->atom_modifier)
 				{
 				case 3:
-					interpolate= FALSE;
+					interpolation= FALSE;
 					break;
 
 				case 4:
-					interpolate= FALSE;
-					loop= TRUE;
+					interpolation= FALSE;
+					absolute_movement= TRUE;
 					break;
 
 				case 5:
-					interpolate= FALSE;
+					interpolation= FALSE;
 				case 2:
-					hold= TRUE;
+					ignore_collisions= TRUE;
 				case 1:
-					loop= TRUE;
+					absolute_movement= TRUE;
 					break;
 				}
 
-				if (unit_start_user_animation(unit_index, animation_graph_index, reference->animation_name, interpolate))
+				if (unit_start_user_animation(unit_index, animation_graph_index, reference->animation_name, interpolation))
 				{
 					struct biped_datum *biped= (struct biped_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_biped);
 
 					if (biped)
 					{
-						SET_FLAG(biped->biped.flags, 2, loop);
-						SET_FLAG(biped->biped.flags, 3, hold);
+						SET_FLAG(biped->biped.flags, _biped_absolute_movement_bit, absolute_movement);
+						SET_FLAG(biped->biped.flags, _biped_no_collision_bit, ignore_collisions);
 					}
 
 					result= TRUE;
@@ -1431,19 +1415,20 @@ static boolean action_obey_command_begin(
 
 		case _ai_atom_vocalize:
 			{
-				long vocalization_type= (word)command->atom_modifier;
+				short vocalization_type= command->atom_modifier;
 				long sound_definition_index= NONE;
-				short priority= unit_test_speech(unit_index, 6, TRUE, TRUE, NULL, (short *)&vocalization_type, &sound_definition_index);
+				short priority= unit_test_speech(unit_index, _unit_speech_scripted, TRUE, TRUE, NULL, &vocalization_type, &sound_definition_index);
 
 				if (priority > 0)
 				{
 					struct unit_speech_item speech_item;
 
 					csmemset(&speech_item, 0, sizeof(speech_item));
-					speech_item.vocalization_type= (short)vocalization_type;
+					speech_item.vocalization_type= vocalization_type;
 					speech_item.sound_definition_index= sound_definition_index;
-					speech_item.priority= 6;
-					ai_communication_packet_new(&speech_item.ai);
+					speech_item.priority= _unit_speech_scripted;
+					speech_item.ai.dialogue_type_index= NONE;
+					speech_item.ai.information_type= _ai_information_none;
 					unit_speak(unit_index, priority, &speech_item);
 					result= TRUE;
 				}
@@ -1462,10 +1447,10 @@ static boolean action_obey_command_begin(
 				{
 					struct ai_command_point_definition *facing_point= TAG_BLOCK_GET_ELEMENT(&command_list->points, command->point2_index, struct ai_command_point_definition);
 					struct biped_datum *biped= (struct biped_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_biped);
-					struct biped_definition *biped_definition= biped ? (struct biped_definition *)tag_get('bipd', biped->definition_index) : NULL;
+					struct biped_definition *biped_definition= !biped ? NULL : (struct biped_definition *)tag_get('bipd', biped->definition_index);
 
 					vector_from_points3d(&point->position, &facing_point->position, &facing);
-					if (biped_definition && biped_definition->biped.flags & 0x44)
+					if (biped_definition && (TEST_FLAG(biped_definition->biped.flags, _biped_definition_flying_bit) || TEST_FLAG(biped_definition->biped.flags, 6)))
 					{
 						if (normalize3d(&facing) == 0.f)
 						{
@@ -1488,7 +1473,7 @@ static boolean action_obey_command_begin(
 
 				if (unit_index == actor->meta.unit_index)
 				{
-					actor_input_sample_position(actor_index, unit_index, &actor->input.position);
+					actor_input_sample_position(actor_index, actor->meta.unit_index, &actor->input.position);
 					actor_move_halt(actor_index);
 				}
 
@@ -1504,18 +1489,17 @@ static boolean action_obey_command_begin(
 #ifdef DEBUG
 		if (ai_debug.print_command_lists)
 		{
-			struct actor_datum *debug_actor= actor_get(actor_index);
 			char name[256];
 
-			if (debug_actor->meta.encounter_index == NONE)
+			if (actor->meta.encounter_index == NONE)
 			{
 				csstrcpy(name, "<no encounter>");
 			}
 			else
 			{
 				struct encounter_definition *encounter= TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters,
-					DATUM_INDEX_TO_ABSOLUTE_INDEX(debug_actor->meta.encounter_index), struct encounter_definition);
-				struct squad_definition *squad= TAG_BLOCK_GET_ELEMENT(&encounter->squads, debug_actor->meta.squad_index, struct squad_definition);
+					DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index), struct encounter_definition);
+				struct squad_definition *squad= TAG_BLOCK_GET_ELEMENT(&encounter->squads, actor->meta.squad_index, struct squad_definition);
 
 				sprintf(name, "%s/%s", encounter->name, squad->name);
 			}
@@ -1546,6 +1530,15 @@ static boolean action_obey_command_perform(
 
 		switch (current_command->atom_type)
 		{
+		case _ai_atom_pause:
+		case _ai_atom_look:
+		case _ai_atom_move_immediate:
+		case _ai_atom_look_random:
+		case _ai_atom_look_player:
+		case _ai_atom_look_object:
+			done= simple_control->pause_timer == 0;
+			break;
+
 		case _ai_atom_go_to:
 		case _ai_atom_go_to_and_face:
 			if (unit_index == actor->meta.unit_index && complex_control)
@@ -1581,45 +1574,45 @@ static boolean action_obey_command_perform(
 						simple_control->pause_timer= 10;
 					}
 
-					if (!done || simple_control->pause_timer != 0)
+					done= done && simple_control->pause_timer == 0;
+				}
+
+				if (done && complex_control->destination_facing)
+				{
+					boolean facing_correct= TRUE;
+
+					match_assert(THIS_FILE, 984, current_command->atom_type == _ai_atom_go_to_and_face);
+
+					if (actor->state.flying)
 					{
-						return FALSE;
+						real_vector3d direction_to_point;
+
+						vector_from_points3d(&actor->input.position.body_position, &complex_control->destination_facing_point, &direction_to_point);
+						if (normalize3d(&direction_to_point) > 0.f && dot_product3d(&direction_to_point, &actor->input.facing_vector) < 0.984f) facing_correct= FALSE;
+					}
+					else
+					{
+						real_vector2d direction_to_point;
+
+						vector_from_points2d((real_point2d *)&actor->input.position.body_position,
+							(real_point2d *)&complex_control->destination_facing_point, &direction_to_point);
+						if (normalize2d(&direction_to_point) > 0.f && dot_product2d(&direction_to_point, (real_vector2d *)&actor->input.facing_vector) < 0.984f) facing_correct= FALSE;
 					}
 
-					done= TRUE;
+					if (!facing_correct)
+					{
+						done= FALSE;
+					}
 				}
 
 				if (done)
 				{
-					if (complex_control->destination_facing)
-					{
-						match_assert(THIS_FILE, 984, current_command->atom_type == _ai_atom_go_to_and_face);
-
-						if (actor->state.flying)
-						{
-							real_vector3d direction;
-
-							vector_from_points3d(&actor->input.position.body_position, &complex_control->destination_facing_point, &direction);
-							if (normalize3d(&direction) > 0.f && dot_product3d(&direction, &actor->input.facing_vector) < 0.984f)
-							{
-								return FALSE;
-							}
-						}
-						else
-						{
-							real_vector2d direction;
-
-							vector_from_points2d((real_point2d *)&actor->input.position.body_position,
-								(real_point2d *)&complex_control->destination_facing_point, &direction);
-							if (normalize2d(&direction) > 0.f && dot_product2d(&direction, (real_vector2d *)&actor->input.facing_vector) < 0.984f)
-							{
-								return FALSE;
-							}
-						}
-					}
-
 					actor_move_halt(actor_index);
 				}
+			}
+			else
+			{
+				done= TRUE;
 			}
 			break;
 
@@ -1638,10 +1631,7 @@ static boolean action_obey_command_perform(
 				}
 
 				vector_from_points3d(&simple_control->directmovement.start_position, &position, &delta);
-				if (!(dot_product3d(&simple_control->directmovement.vector, &delta) > current_command->parameter1))
-				{
-					done= FALSE;
-				}
+				done= dot_product3d(&simple_control->directmovement.vector, &delta) > current_command->parameter1;
 			}
 			break;
 
@@ -1659,13 +1649,26 @@ static boolean action_obey_command_perform(
 
 				done= simple_control->pause_timer == 0;
 			}
+			else
+			{
+				done= TRUE;
+			}
 			break;
 
 		case _ai_atom_running_jump:
 		case _ai_atom_targeted_jump:
 			if (TEST_FLAG(simple_control->simple_control_flags, 2))
 			{
-				boolean in_midair= unit_index == actor->meta.unit_index ? actor->input.in_midair : unit_flying_through_air(unit_index);
+				boolean in_midair;
+
+				if (unit_index == actor->meta.unit_index)
+				{
+					in_midair= actor->input.in_midair;
+				}
+				else
+				{
+					in_midair= unit_flying_through_air(unit_index);
+				}
 
 				if (TEST_FLAG(simple_control->simple_control_flags, 3) && in_midair)
 				{
@@ -1673,6 +1676,10 @@ static boolean action_obey_command_perform(
 				}
 
 				done= simple_control->pause_timer == 0;
+			}
+			else
+			{
+				done= TRUE;
 			}
 			break;
 
@@ -1697,15 +1704,10 @@ static boolean action_obey_command_perform(
 
 				done= simple_control->pause_timer == 0;
 			}
-			break;
-
-		case _ai_atom_pause:
-		case _ai_atom_look:
-		case _ai_atom_move_immediate:
-		case _ai_atom_look_random:
-		case _ai_atom_look_player:
-		case _ai_atom_look_object:
-			done= simple_control->pause_timer == 0;
+			else
+			{
+				done= TRUE;
+			}
 			break;
 
 		case _ai_atom_animate:
@@ -1724,6 +1726,10 @@ static boolean action_obey_command_perform(
 			if (complex_control && complex_control->play_action)
 			{
 				done= FALSE;
+			}
+			else
+			{
+				done= TRUE;
 			}
 			break;
 
@@ -1750,6 +1756,10 @@ static boolean action_obey_command_perform(
 			case 0:
 				done= actor->state.combat_status > 0;
 				break;
+
+			default:
+				done= TRUE;
+				break;
 			}
 			break;
 
@@ -1757,11 +1767,19 @@ static boolean action_obey_command_perform(
 			{
 				struct unit_datum *unit= (struct unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
 
-				done= unit->unit.speech.current.priority != 6;
+				done= unit->unit.speech.current.priority != _unit_speech_scripted;
 			}
 			break;
 
+		case _ai_atom_animation_mode:
+		case _ai_atom_crouch:
+		case _ai_atom_targeting:
+		case _ai_atom_initiative:
+		case _ai_atom_vehicle:
+		case _ai_atom_script:
 		case _ai_atom_set_radius:
+		case _ai_atom_loop:
+		case _ai_atom_die:
 		case _ai_atom_teleport:
 			done= TRUE;
 			break;
@@ -1929,10 +1947,6 @@ void action_obey_control(
 		actor->orders.look.primary_priority= 4;
 		actor->orders.look.primary_direction.type= 3;
 		actor->orders.look.primary_direction.point= complex_control->destination_facing_point;
-		if (!actor->state.flying)
-		{
-			actor->orders.look.primary_direction.point.z= actor->input.position.head_position.z;
-		}
 		actor->orders.look.idle_look_type= actor->state.mode >= 3 ? 4 : 1;
 	}
 	else if (complex_control->override_movement_type != 3 && complex_control->override_movement_type != 1)
@@ -1947,7 +1961,14 @@ void action_obey_control(
 		else
 		{
 			actor->orders.look.primary_priority= 0;
-			actor->orders.look.idle_look_type= state_data->allow_looking ? (actor->state.mode >= 3 ? 4 : 1) : 0;
+			if (state_data->allow_looking)
+			{
+				actor->orders.look.idle_look_type= actor->state.mode >= 3 ? 4 : 1;
+			}
+			else
+			{
+				actor->orders.look.idle_look_type= 0;
+			}
 		}
 	}
 	else
@@ -1994,14 +2015,11 @@ void action_obey_control(
 
 	if (TEST_FLAG(simple_control->simple_control_flags, 2))
 	{
+		boolean move_forward= TRUE;
+
 		if (TEST_FLAG(simple_control->simple_control_flags, 3))
 		{
-			if (simple_control->jump.delay_ticks > 0)
-			{
-				actor->orders.move.override_movement_direction_vector= actor->input.facing_vector;
-				actor->orders.move.override_movement_direction= TRUE;
-				actor->orders.move.override_movement_facing= 0;
-			}
+			move_forward= simple_control->jump.delay_ticks > 0;
 		}
 		else if (simple_control->jump.delay_ticks == 0 && !actor->input.in_midair && !unit_is_busy(actor->meta.unit_index))
 		{
@@ -2024,6 +2042,15 @@ void action_obey_control(
 			{
 				simple_control->jump.delay_ticks= 15;
 			}
+
+			move_forward= FALSE;
+		}
+
+		if (move_forward)
+		{
+			actor->orders.move.override_movement_direction= TRUE;
+			actor->orders.move.override_movement_direction_vector= actor->input.facing_vector;
+			actor->orders.move.override_movement_facing= 0;
 		}
 	}
 

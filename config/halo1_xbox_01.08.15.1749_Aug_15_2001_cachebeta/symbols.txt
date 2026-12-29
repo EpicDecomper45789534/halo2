@@ -1166,6 +1166,7 @@ _geosphere_primitive_triangles = 0x00260C48 geometry.obj size:0x30
 _global_temporary_render_color = 0x004C6AB0 <common> size:0x10
 
 # actions.obj
+constant 0x400000 actions.obj
 _global_actor_mode_names = 0x002A00D0 actions.obj size:0x10
 
 # ai.obj
@@ -1218,6 +1219,9 @@ _avoidance_rays = 0x004C6780 <common> size:0x2A0
 _sense_rays = 0x004C6A20 <common> size:0x90
 
 # actor_moving.obj
+_sense_ray_offsets = 0x0022FF04 actor_moving.obj size:0x14
+_sense_ray_angles = 0x0022FF18 actor_moving.obj size:0x14
+_avoidance_ray_angles = 0x0022FF30 actor_moving.obj size:0x20
 _avoidance_ray_offsets = 0x0022FF50 actor_moving.obj size:0xC
 _avoid_ray_avoidance_weights = 0x00230008 actor_moving.obj size:0xC
 
@@ -1940,3 +1944,33 @@ _spheroid_globals = 0x002F9860 spheroids.obj size:0x18
 _main_globals = 0x00311E80 main.obj size:0x284
 ?window@?1??main_pregame_render@@9@9 = 0x00311DD0 main.obj size:0xAC
 ?windows@?1??main_game_render@@9@9 = 0x00312110 main.obj size:0x35C
+
+# actions.obj
+_global_action_functions = 0x0022E780 actions.obj size:0x310
+_global_dive_animation_table = 0x0022EA90 actions.obj size:0x38
+
+# ai.obj
+?profile_section_ai_update@?2??ai_update@@9@9 = 0x002A02E8 ai.obj size:0x5F8
+
+# ai_communication.obj
+_global_communication_type_names = 0x002A0930 ai_communication.obj size:0xBC
+
+# ai_debug.obj
+_global_ai_debug_meter_definitions = 0x002A09F8 ai_debug.obj size:0xC8
+_ai_debug_render_spray_names = 0x002A0AC8 ai_debug.obj size:0xC
+
+# path.obj
+_path_find_without_destination_count = 0x004C64A0 path.obj size:0x2
+_path_find_with_destination_count = 0x004C6528 path.obj size:0x4
+
+# path_obstacles.obj
+?colors@?1??render_debug_obstacles@@9@9 = 0x002A0B08 path_obstacles.obj size:0x190
+
+# props.obj
+?last_error_time@?1??prop_add@@9@9 = 0x002A1308 props.obj size:0x4
+
+# ai_communication.obj
+_communication_timer_tolerances = 0x00231DE8 ai_communication.obj size:0x100
+_communication_play_delays = 0x00231EE8 ai_communication.obj size:0xC
+_global_dialogue_table = 0x00231F18 ai_communication.obj size:0xEB0
+_global_reply_table = 0x00232DC8 ai_communication.obj size:0x460

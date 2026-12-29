@@ -114,30 +114,30 @@ static void actor_move_avoidance_setup(struct vector_avoidance_data *avoidance_d
 static short actor_move_test_avoidance_vector(struct vector_avoidance_data *avoidance_data, struct vector_avoidance_ray const *avoidance_ray, real_point3d *ray_origin, real_vector3d *ray_direction, real *collision_t, byte *collision_timer);
 static boolean actor_move_vector_avoidance_find_direction(short direction_count, real_vector3d const *avoidance_directions, real const *avoidance_weights, real_vector3d const *direction_vector, real *approximate_direction_reference, real *approximate_weight_reference);
 static void actor_move_vector_avoidance(long actor_index, real_vector3d const *movement_direction, real_vector3d *avoidance_rotation, real *emergency_amount);
-static void actor_move_calculate_controlled_by_aiming(real_vector3d const *movement_direction, real_vector3d const *facing_direction, real_vector3d const *aiming_direction, boolean flying, real_vector3d *desired_facing_vector, short *facing_direction_reference);
+static void actor_move_calculate_controlled_by_aiming(boolean move_in_3d, real_vector3d const *movement_vector, real_vector3d const *forced_aim_direction, real_vector3d const *current_facing_vector, real_vector3d *desired_facing_vector, short *desired_facing_direction);
 static void actor_move_calculate_free(boolean flying, real_vector3d const *movement_direction, real_vector3d const *facing_direction, real_vector3d *throttle);
-static void actor_move_calculate_movement(long actor_index, boolean flying, real free_distance_squared, boolean ignore_alignment, real steering_maximum_angle, real oversteer_lower_bound, real oversteer_upper_bound, real emergency_amount, real maximum_throttle, real_vector3d const *moving_vector, real_vector3d *desired_facing_vector, short *facing_direction_reference, real_vector3d *throttle_reference, boolean *thwarted_reference, boolean *complete_reference, boolean allow_free, short facing_override);
+static void actor_move_calculate_movement(long actor_index, boolean move_in_3d, short override_facing, boolean free_movement, real free_movement_dist_sq, boolean allow_all_moving_turns, real steering_maximum_angle, real oversteer_minimum_angle, real oversteer_maximum_angle, real rotation_emergency_amount, real maximum_throttle, real_vector3d const *desired_movement_vector, real_vector3d *desired_facing_vector, short *desired_facing_direction, real_vector3d *desired_throttle, boolean *movement_thwarted, boolean *movement_complete);
 
 /* ---------- globals */
 
-real sense_ray_length = 1.0f;
-real sense_ray_offset = 0.7f;
-real sense_ray_divergence = 0.0523598776f;
-real sense_ray_offsets[NUMBER_OF_SENSE_RAYS] = { 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f };
-real sense_ray_divergences[NUMBER_OF_SENSE_RAYS] = { 0.0f, 0.3f, 0.3f, 0.3f, 0.3f, 1.0f, 1.0f, 1.0f, 1.0f };
-real sense_ray_angles[NUMBER_OF_SENSE_RAYS] =
+real const sense_ray_length = 1.0f;
+real const sense_ray_offset = 0.7f;
+real const sense_ray_divergence = 0.0523598776f;
+real const sense_ray_offsets[NUMBER_OF_SENSE_RAYS] = { 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f };
+real const sense_ray_divergences[NUMBER_OF_SENSE_RAYS] = { 0.0f, 0.3f, 0.3f, 0.3f, 0.3f, 1.0f, 1.0f, 1.0f, 1.0f };
+real const sense_ray_angles[NUMBER_OF_SENSE_RAYS] =
 {
 	0.0f, 0.0f, 1.57079637f, 3.14159274f, 4.71238898f, 0.0f, 1.57079637f, 3.14159274f, 4.71238898f
 };
-real avoidance_ray_length = 0.7f;
-real avoidance_ray_angles[NUMBER_OF_AVOIDANCE_DIRECTIONS] =
+real const avoidance_ray_length = 0.7f;
+real const avoidance_ray_angles[NUMBER_OF_AVOIDANCE_DIRECTIONS] =
 {
 	0.0f, 0.785398163f, 1.57079637f, 2.35619449f, 3.14159274f, 3.92699099f, 4.71238898f, 5.49778748f
 };
-real avoidance_ray_offsets[NUMBER_OF_AVOIDANCE_RAYS] = { 0.7f, 1.0f };
-real avoidance_ray_divergence[NUMBER_OF_AVOIDANCE_RAYS] = { 0.523598776f, 0.959931089f };
+real const avoidance_ray_offsets[NUMBER_OF_AVOIDANCE_RAYS] = { 0.7f, 1.0f };
+real const avoidance_ray_divergence[NUMBER_OF_AVOIDANCE_RAYS] = { 0.523598776f, 0.959931089f };
 
-real sense_ray_avoidance_weights[NUMBER_OF_SENSE_RAYS][NUMBER_OF_AVOIDANCE_DIRECTIONS] =
+real const sense_ray_avoidance_weights[NUMBER_OF_SENSE_RAYS][NUMBER_OF_AVOIDANCE_DIRECTIONS] =
 {
 	{ 0.0f },
 	{ 0.0f },
@@ -149,10 +149,10 @@ real sense_ray_avoidance_weights[NUMBER_OF_SENSE_RAYS][NUMBER_OF_AVOIDANCE_DIREC
 	{ 1.0f, 0.7f, 0.0f, -0.5f, -0.5f, -0.5f, 0.0f, 0.7f },
 	{ 0.0f, 0.7f, 1.0f, 0.7f, 0.0f, -0.5f, -0.5f, -0.5f }
 };
-real avoid_ray_avoidance_weights[NUMBER_OF_AVOIDANCE_RAYS] = { 0.8f, 1.2f };
-real avoid_ray_clear_bias_time = 0.0f;
-real avoid_ray_adjacent_fractions[NUMBER_OF_AVOIDANCE_RAYS] = { 0.8f, 0.5f };
-real avoid_ray_fully_obstructed_t = 0.5f;
+real const avoid_ray_avoidance_weights[NUMBER_OF_AVOIDANCE_RAYS] = { 0.8f, 1.2f };
+real const avoid_ray_clear_bias_time = 0.0f;
+real const avoid_ray_adjacent_fractions[NUMBER_OF_AVOIDANCE_RAYS] = { 0.8f, 0.5f };
+real const avoid_ray_fully_obstructed_t = 0.5f;
 
 struct vector_avoidance_ray sense_rays[NUMBER_OF_SENSE_RAYS];
 struct vector_avoidance_ray avoidance_rays[NUMBER_OF_AVOIDANCE_DIRECTIONS][NUMBER_OF_AVOIDANCE_RAYS];
@@ -622,14 +622,13 @@ static short actor_move_test_avoidance_vector(struct vector_avoidance_data *avoi
 	*collision_t = REAL_MAX;
 
 	origin_offset = *global_zero_vector3d;
-	point_from_line3d((real_point3d *)&origin_offset, &avoidance_data->forward, avoidance_ray->offset.i, (real_point3d *)&origin_offset);
-	point_from_line3d((real_point3d *)&origin_offset, &avoidance_data->left, avoidance_ray->offset.j, (real_point3d *)&origin_offset);
-	point_from_line3d((real_point3d *)&origin_offset, &avoidance_data->up, avoidance_ray->offset.k, (real_point3d *)&origin_offset);
-
+	point_from_line3d((real_point3d *)&origin_offset, &avoidance_data->forward, (avoidance_ray->offset.i), (real_point3d *)&origin_offset);
+	point_from_line3d((real_point3d *)&origin_offset, &avoidance_data->left, (avoidance_ray->offset.j), (real_point3d *)&origin_offset);
+	point_from_line3d((real_point3d *)&origin_offset, &avoidance_data->up, (avoidance_ray->offset.k), (real_point3d *)&origin_offset);
 	divergence_direction = *global_zero_vector3d;
-	point_from_line3d((real_point3d *)&divergence_direction, &avoidance_data->forward, avoidance_ray->divergence.i, (real_point3d *)&divergence_direction);
-	point_from_line3d((real_point3d *)&divergence_direction, &avoidance_data->left, avoidance_ray->divergence.j, (real_point3d *)&divergence_direction);
-	point_from_line3d((real_point3d *)&divergence_direction, &avoidance_data->up, avoidance_ray->divergence.k, (real_point3d *)&divergence_direction);
+	point_from_line3d((real_point3d *)&divergence_direction, &avoidance_data->forward, (avoidance_ray->divergence.i), (real_point3d *)&divergence_direction);
+	point_from_line3d((real_point3d *)&divergence_direction, &avoidance_data->left, (avoidance_ray->divergence.j), (real_point3d *)&divergence_direction);
+	point_from_line3d((real_point3d *)&divergence_direction, &avoidance_data->up, (avoidance_ray->divergence.k), (real_point3d *)&divergence_direction);
 
 	point_from_line3d(&avoidance_data->origin, &origin_offset, avoidance_data->avoid_width, ray_origin);
 	scale_vector3d(&divergence_direction, avoidance_ray->length * avoidance_data->avoid_distance, ray_direction);
@@ -720,9 +719,9 @@ static boolean actor_move_vector_avoidance_find_direction(short direction_count,
 void actor_move_transform_avoidance_vector(struct vector_avoidance_data *data, real_vector3d const *in_vector, real_vector3d *out_vector)
 {
 	*out_vector = *global_zero_vector3d;
-	point_from_line3d((real_point3d *)out_vector, &data->forward, in_vector->i, (real_point3d *)out_vector);
-	point_from_line3d((real_point3d *)out_vector, &data->left, in_vector->j, (real_point3d *)out_vector);
-	point_from_line3d((real_point3d *)out_vector, &data->up, in_vector->k, (real_point3d *)out_vector);
+	point_from_line3d((real_point3d *)out_vector, &data->forward, (in_vector->i), (real_point3d *)out_vector);
+	point_from_line3d((real_point3d *)out_vector, &data->left, (in_vector->j), (real_point3d *)out_vector);
+	point_from_line3d((real_point3d *)out_vector, &data->up, (in_vector->k), (real_point3d *)out_vector);
 }
 
 void actor_move_get_avoidance_direction(struct vector_avoidance_data *data, real direction, real_vector3d *out_vector)
@@ -751,10 +750,10 @@ void actor_move_get_avoidance_direction(struct vector_avoidance_data *data, real
 
 	if (angle == REAL_MAX)
 	{
+		angle = 0.0f;
 #ifdef DEBUG
 		error(2, "warning: actor_move_get_avoidance_vector couldn't find out-of-bounds direction %.4f", direction);
 #endif
-		angle = 0.0f;
 	}
 	else
 	{
@@ -783,8 +782,12 @@ void actor_move_initialize(void)
 		real offset = sense_ray_offset * sense_ray_offsets[ray_index];
 
 		sense_rays[ray_index].length = sense_ray_length;
-		set_real_vector3d(&sense_rays[ray_index].offset, 0.0f, offset * angle_cosine, offset * angle_sine);
-		set_real_vector3d(&sense_rays[ray_index].divergence, cosine(divergence), divergence_sine * angle_cosine, divergence_sine * angle_sine);
+		sense_rays[ray_index].offset.i = 0.0f;
+		sense_rays[ray_index].offset.j = offset * angle_cosine;
+		sense_rays[ray_index].offset.k = offset * angle_sine;
+		sense_rays[ray_index].divergence.i = cosine(divergence);
+		sense_rays[ray_index].divergence.j = divergence_sine * angle_cosine;
+		sense_rays[ray_index].divergence.k = divergence_sine * angle_sine;
 	}
 
 	for (ray_index = 0; ray_index < NUMBER_OF_AVOIDANCE_RAYS; ray_index++)
@@ -837,104 +840,109 @@ boolean actor_path_3d_available(long actor_index, real_point3d const *destinatio
 }
 
 static void actor_move_calculate_controlled_by_aiming(
-	real_vector3d const *movement_direction,
-	real_vector3d const *facing_direction,
-	real_vector3d const *aiming_direction,
-	boolean flying,
+	boolean move_in_3d,
+	real_vector3d const *movement_vector,
+	real_vector3d const *forced_aim_direction,
+	real_vector3d const *current_facing_vector,
 	real_vector3d *desired_facing_vector,
-	short *facing_direction_reference)
+	short *desired_facing_direction)
 {
-	real_vector3d directions[4];
-	short best_direction_index;
-	short direction_index;
-	real best_aiming_dot;
-	real best_facing_dot;
+	real_vector3d facings[4];
+	short best_facing_index;
+	short facing_index;
+	real best_desired_aiming_projection;
+	real best_facing_projection;
 
-	directions[0] = *movement_direction;
-	if (flying)
+	if (move_in_3d)
 	{
-		if (normalize3d(&directions[0]) == 0.0f)
+		facings[0] = *movement_vector;
+		if (normalize3d(&facings[0]) == 0.0f)
 		{
-			directions[0] = *facing_direction;
+			facings[0] = *current_facing_vector;
 		}
-		directions[2] = *global_zero_vector3d;
+		facings[2] = *global_zero_vector3d;
 	}
 	else
 	{
-		directions[0].k = 0.0f;
-		if (normalize3d(&directions[0]) == 0.0f)
+		facings[0] = *movement_vector;
+		facings[0].k = 0.0f;
+		if (normalize3d(&facings[0]) == 0.0f)
 		{
-			directions[0] = *facing_direction;
+			facings[0] = *current_facing_vector;
 		}
-		set_real_vector3d(&directions[2], -directions[0].j, directions[0].i, 0.0f);
+		set_real_vector3d(&facings[2], -facings[0].j, facings[0].i, 0.0f);
 	}
-	negate_vector3d(&directions[0], &directions[1]);
-	negate_vector3d(&directions[2], &directions[3]);
+	negate_vector3d(&facings[0], &facings[1]);
+	negate_vector3d(&facings[2], &facings[3]);
 
-	best_direction_index = NONE;
-	for (direction_index = 0; direction_index < 4; direction_index++)
+	best_facing_index = NONE;
+	for (facing_index = 0; facing_index < 4; facing_index++)
 	{
-		real aiming_dot;
-		real facing_dot;
+		real desired_aiming_projection;
+		real facing_projection;
 
-		if (flying)
+		if (move_in_3d)
 		{
-			aiming_dot = dot_product3d(aiming_direction, &directions[direction_index]);
-			facing_dot = dot_product3d(facing_direction, &directions[direction_index]);
+			desired_aiming_projection = dot_product3d(forced_aim_direction, &facings[facing_index]);
+			facing_projection = dot_product3d(current_facing_vector, &facings[facing_index]);
 		}
 		else
 		{
-			aiming_dot = dot_product2d((real_vector2d const *)aiming_direction, (real_vector2d const *)&directions[direction_index]);
-			facing_dot = dot_product2d((real_vector2d const *)facing_direction, (real_vector2d const *)&directions[direction_index]);
+			desired_aiming_projection = dot_product2d((real_vector2d const *)forced_aim_direction, (real_vector2d const *)&facings[facing_index]);
+			facing_projection = dot_product2d((real_vector2d const *)current_facing_vector, (real_vector2d const *)&facings[facing_index]);
 		}
 
-		if (best_direction_index == NONE ||
-			(aiming_dot > best_aiming_dot ?
-				facing_dot > best_facing_dot || best_facing_dot < 0.5f :
-				facing_dot > best_facing_dot && aiming_dot > 0.5f))
+		if (best_facing_index == NONE ||
+			(desired_aiming_projection > best_desired_aiming_projection ?
+				facing_projection > best_facing_projection || best_facing_projection < 0.5f :
+				facing_projection > best_facing_projection && desired_aiming_projection > 0.5f))
 		{
-			best_direction_index = direction_index;
-			best_aiming_dot = aiming_dot;
-			best_facing_dot = facing_dot;
+			best_facing_index = facing_index;
+			best_desired_aiming_projection = desired_aiming_projection;
+			best_facing_projection = facing_projection;
 		}
 	}
 
-	*facing_direction_reference = best_direction_index;
-	*desired_facing_vector = directions[best_direction_index];
+	*desired_facing_direction = best_facing_index;
+	*desired_facing_vector = facings[best_facing_index];
 	match_assert_valid_real_normal3d(THIS_FILE, 1892, desired_facing_vector);
 
 	return;
 }
 
 static void actor_move_calculate_free(
-	boolean flying,
+	boolean move_in_3d,
 	real_vector3d const *movement_direction,
 	real_vector3d const *facing_direction,
 	real_vector3d *throttle)
 {
-	if (flying)
+	if (move_in_3d)
 	{
-		real_vector3d left;
-		real_vector3d up;
+		real_vector3d facing_left_direction;
+		real_vector3d facing_up_direction;
 
 		match_assert_valid_real_normal3d(THIS_FILE, 1909, movement_direction);
 		match_assert_valid_real_normal3d(THIS_FILE, 1910, facing_direction);
 
-		biped_build_flying_axes(facing_direction, &left, &up);
+		biped_build_flying_axes(facing_direction, &facing_left_direction, &facing_up_direction);
 		throttle->i = dot_product3d(facing_direction, movement_direction);
-		throttle->j = dot_product3d(&left, movement_direction);
-		throttle->k = dot_product3d(&up, movement_direction);
+		throttle->j = dot_product3d(&facing_left_direction, movement_direction);
+		throttle->k = dot_product3d(&facing_up_direction, movement_direction);
 		normalize3d(throttle);
 	}
 	else
 	{
+		real_vector2d left;
+
 		match_assert_valid_real_normal2d(THIS_FILE, 1925, (real_vector2d *) movement_direction);
 		match_assert_valid_real_normal2d(THIS_FILE, 1926, (real_vector2d *) facing_direction);
 		match_assert_valid_realcmp(THIS_FILE, 1927, movement_direction->k, 0.0f);
 		match_assert_valid_realcmp(THIS_FILE, 1928, facing_direction->k, 0.0f);
 
-		throttle->i = dot_product2d((real_vector2d const *)movement_direction, (real_vector2d const *)facing_direction);
-		throttle->j = facing_direction->i * movement_direction->j - facing_direction->j * movement_direction->i;
+		left.i = -facing_direction->j;
+		left.j = facing_direction->i;
+		throttle->i = dot_product2d((real_vector2d const *)facing_direction, (real_vector2d const *)movement_direction);
+		throttle->j = dot_product2d(&left, (real_vector2d const *)movement_direction);
 		throttle->k = 0.0f;
 		normalize3d(throttle);
 	}
@@ -1353,7 +1361,7 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d const *m
 					rotation_emergency = obstruction_emergency;
 					rotation_vector = *global_zero_vector3d;
 					point_from_line3d((real_point3d *)&rotation_vector, &avoidance_data.left, -avoidance_directions[best_avoidance_direction].k, (real_point3d *)&rotation_vector);
-					point_from_line3d((real_point3d *)&rotation_vector, &avoidance_data.up, avoidance_directions[best_avoidance_direction].j, (real_point3d *)&rotation_vector);
+					point_from_line3d((real_point3d *)&rotation_vector, &avoidance_data.up, (avoidance_directions[best_avoidance_direction].j), (real_point3d *)&rotation_vector);
 
 					if (normalize3d(&rotation_vector) > 0.0f)
 					{
@@ -1437,7 +1445,6 @@ boolean actor_path_refresh(long actor_index, boolean new_destination, struct pat
 			actor->control.path.destination.point = actor->control.path.destination_orders.raw.point;
 			actor->control.path.destination.surface_index = actor->control.path.destination_orders.raw.surface_index;
 			actor->control.path.destination.target_radius = 0.0f;
-			success = TRUE;
 			break;
 		case _destination_move_position:
 			success = FALSE;
@@ -1467,7 +1474,6 @@ boolean actor_path_refresh(long actor_index, boolean new_destination, struct pat
 				actor->control.path.destination.point = firing_position->position;
 				actor->control.path.destination.surface_index = firing_position->surface_index;
 				actor->control.path.destination.target_radius = 0.0f;
-				success = TRUE;
 			}
 			else
 			{
@@ -1495,8 +1501,8 @@ boolean actor_path_refresh(long actor_index, boolean new_destination, struct pat
 			}
 			break;
 		default:
-			match_halt(THIS_FILE, 2943);
 			success = FALSE;
+			match_halt(THIS_FILE, 2943);
 			break;
 		}
 
@@ -1825,45 +1831,46 @@ boolean actor_move_to_prop(long actor_index, long prop_index, real accept_radius
 
 static void actor_move_calculate_movement(
 	long actor_index,
-	boolean flying,
-	real free_distance_squared,
-	boolean ignore_alignment,
+	boolean move_in_3d,
+	short override_facing,
+	boolean free_movement,
+	real free_movement_dist_sq,
+	boolean allow_all_moving_turns,
 	real steering_maximum_angle,
-	real oversteer_lower_bound,
-	real oversteer_upper_bound,
-	real emergency_amount,
+	real oversteer_minimum_angle,
+	real oversteer_maximum_angle,
+	real rotation_emergency_amount,
 	real maximum_throttle,
-	real_vector3d const *moving_vector,
+	real_vector3d const *desired_movement_vector,
 	real_vector3d *desired_facing_vector,
-	short *facing_direction_reference,
-	real_vector3d *throttle_reference,
-	boolean *thwarted_reference,
-	boolean *complete_reference,
-	boolean allow_free,
-	short facing_override)
+	short *desired_facing_direction,
+	real_vector3d *desired_throttle,
+	boolean *movement_thwarted,
+	boolean *movement_complete)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
-	real minimum_alignment = 0.866f;
-	short facing_type = NONE;
+	real angle_tolerance = 0.8660254f;
+	short facing_direction = NONE;
 	real_vector3d facing_vector;
-	real_vector3d movement_vector;
 	real_vector3d free_throttle;
 	real_vector3d throttle;
-	real alignment;
-	boolean aligned;
-	real distance_squared;
+	real facing_angle;
+	boolean allow_movement;
+	real current_distance_sq;
 
 	if (actor->orders.move.move_face_exactly)
 	{
 		actor->control.face_exactly = TRUE;
 	}
 
-	if (facing_override >= 0 && facing_override <= 3)
+	if (override_facing >= 0 && override_facing <= 3)
 	{
-		facing_type = facing_override;
-		movement_vector = *moving_vector;
-		if (!flying)
+		real_vector3d movement_vector;
+
+		facing_direction = override_facing;
+		movement_vector = *desired_movement_vector;
+		if (!move_in_3d)
 		{
 			movement_vector.k = 0.0f;
 		}
@@ -1872,7 +1879,7 @@ static void actor_move_calculate_movement(
 			movement_vector = actor->input.facing_vector;
 		}
 
-		switch (facing_override)
+		switch (override_facing)
 		{
 		case 0:
 			facing_vector = movement_vector;
@@ -1891,80 +1898,81 @@ static void actor_move_calculate_movement(
 			break;
 		}
 
-		if (allow_free)
+		if (free_movement)
 		{
-			actor_move_calculate_free(flying, &movement_vector, &facing_vector, &free_throttle);
-			facing_type = 4;
+			actor_move_calculate_free(move_in_3d, &movement_vector, &facing_vector, &free_throttle);
+			facing_direction = 4;
 		}
 	}
 	else
 	{
-		real moving_distance_squared = magnitude_squared3d(moving_vector);
+		real moving_distance_squared = magnitude_squared3d(desired_movement_vector);
 
-		if (moving_distance_squared > 0.64f)
+		if (moving_distance_squared > 0.8f * 0.8f)
 		{
-			minimum_alignment = definition->moving.runtime_begin_movement_angle_cosine;
+			angle_tolerance = definition->moving.runtime_begin_movement_angle_cosine;
 		}
 
-		if (allow_free && moving_distance_squared < free_distance_squared)
+		if (free_movement && moving_distance_squared < free_movement_dist_sq)
 		{
-			real_vector3d movement_direction = *moving_vector;
-			boolean use_input_facing = FALSE;
+			real_vector3d movement_vector = *desired_movement_vector;
+			boolean use_current_facing_vector = FALSE;
 
 			if (actor->control.moving_forced_by_aiming)
 			{
 				facing_vector = actor->control.moving_forced_aim_direction;
 				if (actor->input.vehicle_driver_type > 0)
 				{
-					use_input_facing = TRUE;
+					use_current_facing_vector = TRUE;
 				}
 			}
 			else
 			{
 				facing_vector = actor->input.facing_vector;
 			}
-			if (!flying)
+			if (!move_in_3d)
 			{
-				movement_direction.k = 0.0f;
+				movement_vector.k = 0.0f;
 				facing_vector.k = 0.0f;
 			}
 			if (normalize3d(&facing_vector) == 0.0f)
 			{
 				facing_vector = actor->input.facing_vector;
 			}
-			if (normalize3d(&movement_direction) == 0.0f)
+			if (normalize3d(&movement_vector) == 0.0f)
 			{
-				movement_direction = facing_vector;
+				movement_vector = facing_vector;
 			}
 
-			if (use_input_facing)
+			if (use_current_facing_vector)
 			{
-				movement_vector = actor->input.facing_vector;
-				if (!flying)
+				real_vector3d current_facing_vector = actor->input.facing_vector;
+
+				if (!move_in_3d)
 				{
-					movement_vector.k = 0.0f;
+					current_facing_vector.k = 0.0f;
 				}
-				if (normalize3d(&movement_vector) == 0.0f)
+				if (normalize3d(&current_facing_vector) == 0.0f)
 				{
-					movement_vector = facing_vector;
+					current_facing_vector = facing_vector;
 				}
-				actor_move_calculate_free(flying, &movement_direction, &movement_vector, &free_throttle);
+				actor_move_calculate_free(move_in_3d, &movement_vector, &current_facing_vector, &free_throttle);
 			}
 			else
 			{
-				actor_move_calculate_free(flying, &movement_direction, &facing_vector, &free_throttle);
+				actor_move_calculate_free(move_in_3d, &movement_vector, &facing_vector, &free_throttle);
 			}
-			facing_type = 4;
+			facing_direction = 4;
 		}
 		else if (actor->control.moving_forced_by_aiming)
 		{
-			actor_move_calculate_controlled_by_aiming(moving_vector, &actor->input.facing_vector,
-				&actor->control.moving_forced_aim_direction, flying, &facing_vector, &facing_type);
+			actor_move_calculate_controlled_by_aiming(move_in_3d, desired_movement_vector, &actor->control.moving_forced_aim_direction,
+				&actor->input.facing_vector, &facing_vector, &facing_direction);
 		}
 		else
 		{
-			facing_vector = *moving_vector;
-			if (!flying)
+			facing_vector = *desired_movement_vector;
+			if (!move_in_3d)
 			{
 				facing_vector.k = 0.0f;
 			}
@@ -1972,15 +1980,14 @@ static void actor_move_calculate_movement(
 			{
 				facing_vector = actor->input.facing_vector;
 			}
-			facing_type = 0;
+			facing_direction = 0;
 		}
 	}
 
 	match_assert_valid_real_normal3d(THIS_FILE, 1532, &facing_vector);
 
-	alignment = dot_product3d(&facing_vector, &actor->input.facing_vector);
-	aligned = TRUE;
-	if (!ignore_alignment && actor->output.movement_type != 4)
+	facing_angle = dot_product3d(&facing_vector, &actor->input.facing_vector);
+	if (!allow_all_moving_turns && actor->output.movement_type != 4)
 	{
 		if (!actor->state.flying)
 		{
@@ -1990,26 +1997,22 @@ static void actor_move_calculate_movement(
 			surface_index = actor->input.pathfinding_surface_index;
 			if (surface_index != NONE)
 			{
-				real_vector3d direction;
+				real_vector3d current_movement_vector;
 				boolean valid = TRUE;
 
-				switch (facing_type)
+				switch (facing_direction)
 				{
 				case 0:
-					direction.i = actor->input.facing_vector.i;
-					direction.j = actor->input.facing_vector.j;
+					set_real_vector3d(&current_movement_vector, actor->input.facing_vector.i, actor->input.facing_vector.j, actor->input.facing_vector.k);
 					break;
 				case 1:
-					direction.i = -actor->input.facing_vector.i;
-					direction.j = -actor->input.facing_vector.j;
+					set_real_vector3d(&current_movement_vector, -actor->input.facing_vector.i, -actor->input.facing_vector.j, actor->input.facing_vector.k);
 					break;
 				case 2:
-					direction.i = actor->input.facing_vector.j;
-					direction.j = -actor->input.facing_vector.i;
+					set_real_vector3d(&current_movement_vector, actor->input.facing_vector.j, -actor->input.facing_vector.i, actor->input.facing_vector.k);
 					break;
 				case 3:
-					direction.i = -actor->input.facing_vector.j;
-					direction.j = actor->input.facing_vector.i;
+					set_real_vector3d(&current_movement_vector, -actor->input.facing_vector.j, actor->input.facing_vector.i, actor->input.facing_vector.k);
 					break;
 				default:
 					valid = FALSE;
@@ -2018,28 +2021,29 @@ static void actor_move_calculate_movement(
 
 				if (valid)
 				{
-					direction.k = actor->input.facing_vector.k;
-					if (normalize2d((real_vector2d *)&direction) > 0.0f)
-					{
-						real_point3d point;
-						struct path_collision_result collision;
 
-						direction.k = 0.0f;
-						point_from_line3d(&actor->input.position.body_position, &direction, 0.4f, &point);
+					if (normalize2d((real_vector2d *)&current_movement_vector) > 0.0f)
+					{
+						real_point3d movement_lookahead_point;
+						struct path_collision_result result;
+
+						current_movement_vector.k = 0.0f;
+						point_from_line3d(&actor->input.position.body_position, &current_movement_vector, 0.4f, &movement_lookahead_point);
 						if (structure_test_line2d(global_structure_bsp_get(), actor->emotions.ignorant_of_broken_surfaces,
-							(real_point2d const *)&actor->input.position.body_position, surface_index, (real_point2d const *)&point, NONE, &collision))
+							(real_point2d const *)&actor->input.position.body_position, surface_index, (real_point2d const *)&movement_lookahead_point, NONE, &result))
 						{
-							minimum_alignment = MAX(minimum_alignment, 0.95f);
+							angle_tolerance = MAX(angle_tolerance, 0.95f);
 						}
 					}
 				}
 			}
 		}
 
-		if (!(alignment > minimum_alignment))
-		{
-			aligned = FALSE;
-		}
+		allow_movement = facing_angle > angle_tolerance;
+	}
+	else
+	{
+		allow_movement = TRUE;
 	}
 
 	{
@@ -2047,19 +2051,19 @@ static void actor_move_calculate_movement(
 		real current_stopping_distance;
 		real maximum_stopping_distance;
 
-		distance_squared = magnitude_squared3d(moving_vector);
-		*complete_reference = distance_squared < tolerance * tolerance;
+		current_distance_sq = magnitude_squared3d(desired_movement_vector);
+		*movement_complete = current_distance_sq < tolerance * tolerance;
 
 		actor_get_stopping_distances(actor_index, &current_stopping_distance, &maximum_stopping_distance);
 
 		if (!actor->control.path.destination_orders.keep_moving &&
-			current_stopping_distance * current_stopping_distance > distance_squared)
+			current_stopping_distance * current_stopping_distance > current_distance_sq)
 		{
-			real distance = square_root(distance_squared);
+			real current_distance = square_root(current_distance_sq);
 
-			if (maximum_stopping_distance + 0.05f < distance && current_stopping_distance > maximum_stopping_distance)
+			if (maximum_stopping_distance + 0.05f < current_distance && current_stopping_distance > maximum_stopping_distance)
 			{
-				real fraction = (distance - maximum_stopping_distance) / (current_stopping_distance - maximum_stopping_distance);
+				real fraction = (current_distance - maximum_stopping_distance) / (current_stopping_distance - maximum_stopping_distance);
 
 				maximum_throttle = MIN(maximum_throttle, fraction);
 			}
@@ -2073,9 +2077,9 @@ static void actor_move_calculate_movement(
 	}
 
 	throttle = *global_zero_vector3d;
-	if (aligned)
+	if (allow_movement)
 	{
-		switch (facing_type)
+		switch (facing_direction)
 		{
 		case 0:
 			throttle.i = 1.0f;
@@ -2098,67 +2102,67 @@ static void actor_move_calculate_movement(
 		}
 
 		scale_vector3d(&throttle, maximum_throttle, &throttle);
-		*thwarted_reference = FALSE;
+		*movement_thwarted = FALSE;
 	}
 	else
 	{
 		actor->control.face_exactly = TRUE;
-		*thwarted_reference = TRUE;
+		*movement_thwarted = TRUE;
 	}
 
 #ifdef DEBUG
 	if (!game_connection() && ai_debug.oversteer_disable)
 	{
-		oversteer_upper_bound = 0.0f;
-		oversteer_lower_bound = 0.0f;
+		oversteer_maximum_angle = 0.0f;
+		oversteer_minimum_angle = 0.0f;
 	}
 #endif
 
-	if (steering_maximum_angle > 0.0f || oversteer_upper_bound > 0.0f)
+	if (steering_maximum_angle > 0.0f || oversteer_maximum_angle > 0.0f)
 	{
 		real angle;
 		real steering_angle;
 
-		if (!(alignment < 1.0f))
+		if (facing_angle >= 1.0f)
 		{
 			angle = 0.0f;
 		}
-		else if (alignment <= -1.0f)
+		else if (facing_angle <= -1.0f)
 		{
 			angle = _pi;
 		}
 		else
 		{
-			angle = arccosine(alignment);
+			angle = arccosine(facing_angle);
 		}
 
 		steering_angle = angle;
 		if (steering_maximum_angle > 0.0f)
 		{
-			real limit = steering_maximum_angle;
-			real desired;
+			real emergency_angle = steering_maximum_angle * rotation_emergency_amount;
+			real limit_angle = steering_maximum_angle;
 
-			if (emergency_amount > 1.0f)
+			if (rotation_emergency_amount > 1.0f)
 			{
-				limit = MIN(emergency_amount, 1.5f) * steering_maximum_angle;
+				limit_angle = MIN(rotation_emergency_amount, 1.5f) * steering_maximum_angle;
 			}
 
-			desired = MIN(angle * 3.0f, steering_maximum_angle * emergency_amount);
-			if (angle < desired)
+			emergency_angle = MIN(angle * 3.0f, emergency_angle);
+			if (angle < emergency_angle)
 			{
-				steering_angle = desired;
+				steering_angle = emergency_angle;
 			}
-			else if (angle > limit)
+			else if (angle > limit_angle)
 			{
-				steering_angle = limit;
+				steering_angle = limit_angle;
 			}
 		}
 
 		if (steering_angle > actor->control.face_exactly_oversteer_angle)
 		{
-			if (actor->control.face_exactly && steering_angle > oversteer_lower_bound)
+			if (actor->control.face_exactly && steering_angle > oversteer_minimum_angle)
 			{
-				actor->control.face_exactly_oversteer_angle = MIN(steering_angle, oversteer_upper_bound);
+				actor->control.face_exactly_oversteer_angle = MIN(steering_angle, oversteer_maximum_angle);
 #ifdef DEBUG
 				if (ai_debug.print_oversteer)
 				{
@@ -2173,12 +2177,12 @@ static void actor_move_calculate_movement(
 		}
 		else if (actor->control.face_exactly_oversteer_angle > 0.0f)
 		{
-			if (steering_angle < oversteer_lower_bound)
+			if (steering_angle < oversteer_minimum_angle)
 			{
 #ifdef DEBUG
 				if (ai_debug.print_oversteer)
 				{
-					console_printf(FALSE, "steer %.4f < %.4f - clear oversteer %.4f", steering_angle, oversteer_lower_bound, actor->control.face_exactly_oversteer_angle);
+					console_printf(FALSE, "steer %.4f < %.4f - clear oversteer %.4f", steering_angle, oversteer_minimum_angle, actor->control.face_exactly_oversteer_angle);
 				}
 #endif
 				actor->control.face_exactly_oversteer_angle = 0.0f;
@@ -2196,20 +2200,20 @@ static void actor_move_calculate_movement(
 		}
 
 		{
-			real delta = steering_angle - angle;
+			real angle_delta = steering_angle - angle;
 
-			if (fabs(delta) > 0.0001f)
+			if (fabs(angle_delta) > 0.0001f)
 			{
-				real_vector3d axis;
+				real_vector3d rotation_axis;
 
-				cross_product3d(&actor->input.facing_vector, &facing_vector, &axis);
-				if (normalize3d(&axis) > 0.0f)
+				cross_product3d(&actor->input.facing_vector, &facing_vector, &rotation_axis);
+				if (normalize3d(&rotation_axis) > 0.0f)
 				{
-					rotate_vector_about_axis(&facing_vector, &axis, sine(delta), cosine(delta));
+					rotate_vector_about_axis(&facing_vector, &rotation_axis, sine(angle_delta), cosine(angle_delta));
 #ifdef DEBUG
 					if (ai_debug.print_oversteer)
 					{
-						console_printf(FALSE, "adjust angle %.4f -> %.4f (%.4f)", angle, steering_angle, delta);
+						console_printf(FALSE, "adjust angle %.4f -> %.4f (%.4f)", angle, steering_angle, angle_delta);
 					}
 #endif
 				}
@@ -2219,12 +2223,12 @@ static void actor_move_calculate_movement(
 
 	if (!actor->control.moving_forced_by_aiming && actor->orders.move.override_movement_facing == NONE)
 	{
-		match_assert(THIS_FILE, 1777, (facing_type == _actor_facing_forward) || (facing_type == _actor_facing_free));
+		match_assert(THIS_FILE, 1777, (facing_direction == _actor_facing_forward) || (facing_direction == _actor_facing_free));
 	}
 
+	*desired_facing_direction = facing_direction;
 	*desired_facing_vector = facing_vector;
-	*facing_direction_reference = facing_type;
-	*throttle_reference = throttle;
+	*desired_throttle = throttle;
 
 	return;
 }
@@ -2233,21 +2237,21 @@ void actor_move_update(
 	long actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
-	boolean allow_free = FALSE;
-	boolean flying = FALSE;
-	boolean ignore_alignment = FALSE;
-	boolean clear_discarded = FALSE;
-	boolean keep_facing = FALSE;
-	boolean jump = FALSE;
-	real free_distance_squared = 0.0f;
+	struct actor_definition *actor_definition = actor_definition_get(actor->meta.definition_index);
+	boolean free_movement = FALSE;
+	boolean move_in_3d = FALSE;
+	boolean allow_all_moving_turns = FALSE;
+	boolean moving_as_desired = FALSE;
+	boolean disable_stationary_turning = FALSE;
+	boolean vehicle_jump_control = FALSE;
+	real free_movement_dist_sq = 0.0f;
 	real steering_maximum_angle = 0.0f;
-	real oversteer_upper_bound = 0.0f;
-	real oversteer_lower_bound = 0.0f;
-	real emergency_amount = 0.0f;
+	real oversteer_maximum_angle = 0.0f;
+	real oversteer_minimum_angle = 0.0f;
+	real rotation_emergency_amount = 0.0f;
 	real maximum_throttle = 1.0f;
 	short movement_type;
-	short facing_override;
+	short override_movement_facing;
 	boolean crouch;
 
 	match_assert_valid_real_normal3d(THIS_FILE, 286, &actor->input.facing_vector);
@@ -2268,12 +2272,11 @@ void actor_move_update(
 	}
 	else if (actor->input.vehicle_driver_type == _actor_vehicle_driver_directional_flying)
 	{
-		real_vector3d ahead;
+		real_vector3d fake_movement_vector;
 		real_vector3d const *movement_direction;
-		real_vector3d rotation;
-		real emergency;
+		real_vector3d instantaneous_rotation_vector;
+		real instantaneous_rotation_emergency;
 		real weight;
-		real rotation_magnitude_squared;
 
 		if (actor->control.moving)
 		{
@@ -2281,16 +2284,16 @@ void actor_move_update(
 		}
 		else
 		{
-			scale_vector3d(&actor->input.facing_vector, 3.0f, &ahead);
-			movement_direction = &ahead;
+			scale_vector3d(&actor->input.facing_vector, 3.0f, &fake_movement_vector);
+			movement_direction = &fake_movement_vector;
 		}
 
-		actor_move_vector_avoidance(actor_index, movement_direction, &rotation, &emergency);
+		actor_move_vector_avoidance(actor_index, movement_direction, &instantaneous_rotation_vector, &instantaneous_rotation_emergency);
 
-		weight = magnitude_squared3d(&actor->control.vector_avoidance_rotation) < magnitude_squared3d(&rotation) ? 0.3f : 0.05f;
+		weight = magnitude_squared3d(&instantaneous_rotation_vector) > magnitude_squared3d(&actor->control.vector_avoidance_rotation) ? 0.3f : 0.05f;
 
 		scale_vector3d(&actor->control.vector_avoidance_rotation, 1.0f - weight, &actor->control.vector_avoidance_rotation);
-		point_from_line3d((real_point3d *)&actor->control.vector_avoidance_rotation, &rotation, weight,
+		point_from_line3d((real_point3d *)&actor->control.vector_avoidance_rotation, &instantaneous_rotation_vector, weight,
 			(real_point3d *)&actor->control.vector_avoidance_rotation);
 
 		if (magnitude_squared3d(&actor->control.vector_avoidance_rotation) < 0.0001f)
@@ -2298,8 +2301,8 @@ void actor_move_update(
 			actor->control.vector_avoidance_rotation = *global_zero_vector3d;
 		}
 
-		actor->control.vector_avoidance_rotation_emergency_instantaneous = emergency;
-		actor->control.vector_avoidance_rotation_emergency = (1.0f - weight) * actor->control.vector_avoidance_rotation_emergency + weight * emergency;
+		actor->control.vector_avoidance_rotation_emergency_instantaneous = instantaneous_rotation_emergency;
+		actor->control.vector_avoidance_rotation_emergency = (1.0f - weight) * actor->control.vector_avoidance_rotation_emergency + weight * instantaneous_rotation_emergency;
 		if (actor->control.vector_avoidance_rotation_emergency < 0.001f)
 		{
 			actor->control.vector_avoidance_rotation_emergency = 0.0f;
@@ -2307,62 +2310,60 @@ void actor_move_update(
 
 		if (actor->control.moving)
 		{
-			rotation = actor->control.vector_avoidance_rotation;
-			rotation_magnitude_squared = magnitude_squared3d(&rotation);
+			real_vector3d rotation_vector = actor->control.vector_avoidance_rotation;
+			real rotation_magnitude_squared = magnitude_squared3d(&rotation_vector);
+
 			if (rotation_magnitude_squared > 0.0001f)
 			{
 				real angle = square_root(rotation_magnitude_squared);
 
-				scale_vector3d(&rotation, 1.0f / angle, &rotation);
-				rotate_vector_about_axis(&actor->control.moving_towards_vector, &rotation, sine(angle), cosine(angle));
+				scale_vector3d(&rotation_vector, 1.0f / angle, &rotation_vector);
+				rotate_vector_about_axis(&actor->control.moving_towards_vector, &rotation_vector, sine(angle), cosine(angle));
 			}
-		}
 
-		emergency_amount = actor->control.vector_avoidance_rotation_emergency;
-	}
-
-	if (actor->orders.move.override_movement_type != NONE)
-	{
-		movement_type = actor->orders.move.override_movement_type;
-	}
-	else if (actor->orders.move.flaming)
-	{
-		movement_type = 4;
-	}
-	else if (actor->orders.move.panicked)
-	{
-		movement_type = 3;
-	}
-	else
-	{
-		switch (actor->state.mode)
-		{
-		case 1:
-			movement_type = 1;
-			break;
-		case 2:
-			movement_type = 0;
-			break;
-		default:
-			movement_type = 2;
-			break;
+			rotation_emergency_amount = actor->control.vector_avoidance_rotation_emergency;
 		}
 	}
 
-	facing_override = actor->orders.move.override_movement_facing;
-	actor->output.movement_type = movement_type;
-
+	movement_type = actor->orders.move.override_movement_type;
+	if (movement_type == NONE)
 	{
-		struct actor_datum *path_actor = actor_get(actor_index);
-
-		if (path_actor->control.path.path.valid && !(path_actor->control.path.destination_original_distance < definition->moving.stationary_moving_distance))
+		movement_type = 2;
+		if (actor->orders.move.flaming)
 		{
-			crouch = actor->orders.move.moving_crouch;
+			movement_type = 4;
+		}
+		else if (actor->orders.move.panicked)
+		{
+			movement_type = 3;
 		}
 		else
 		{
-			crouch = actor->orders.move.stationary_crouch;
+			switch (actor->state.mode)
+			{
+			case 1:
+				movement_type = 1;
+				break;
+			case 2:
+				movement_type = 0;
+				break;
+			case 3:
+				movement_type = 2;
+				break;
+			}
 		}
+	}
+
+	override_movement_facing = actor->orders.move.override_movement_facing;
+	actor->output.movement_type = movement_type;
+
+	if (actor_path_has_path(actor_index) && actor->control.path.destination_original_distance >= actor_definition->moving.stationary_moving_distance)
+	{
+		crouch = actor->orders.move.moving_crouch;
+	}
+	else
+	{
+		crouch = actor->orders.move.stationary_crouch;
 	}
 
 	if (actor->input.vehicle_driver_type > 0)
@@ -2375,66 +2376,60 @@ void actor_move_update(
 		{
 			maximum_throttle = vehicle_definition->vehicle.ai_steering_max_throttle;
 		}
-		oversteer_lower_bound = vehicle_definition->vehicle.ai_oversteer_angle_lower_bound;
-		oversteer_upper_bound = vehicle_definition->vehicle.ai_oversteer_angle_upper_bound;
+		oversteer_minimum_angle = vehicle_definition->vehicle.ai_oversteer_angle_lower_bound;
+		oversteer_maximum_angle = vehicle_definition->vehicle.ai_oversteer_angle_upper_bound;
 
 		switch (actor->input.vehicle_driver_type)
 		{
 		case 2:
 			if (vehicle->vehicle.airborne_ticks > 0)
 			{
-				crouch = FALSE;
-				jump = TRUE;
+				vehicle_jump_control = TRUE;
 				actor->control.moving = FALSE;
 				actor->control.free_facing_vector = TRUE;
 				break;
 			}
 			if (vehicle->vehicle.hover < 0.7f)
 			{
-				jump = TRUE;
+				vehicle_jump_control = TRUE;
 				if (vehicle->object.up.k < 0.8f)
 				{
-					real_vector3d direction = vehicle->object.up;
+					real_vector3d movement_vector = vehicle->object.up;
 
-					direction.k = 0.0f;
-					if (normalize3d(&direction) > 0.0f)
+					movement_vector.k = 0.0f;
+					if (normalize3d(&movement_vector) > 0.0f)
 					{
 						actor->control.moving = TRUE;
-						crouch = FALSE;
-						scale_vector3d(&direction, 3.0f, &actor->control.moving_towards_vector);
+						scale_vector3d(&movement_vector, 3.0f, &actor->control.moving_towards_vector);
 					}
 					else
 					{
 						actor->control.moving = FALSE;
-						crouch = FALSE;
 					}
 					break;
 				}
 			}
 			/* fall through */
 		case 3:
-			allow_free = TRUE;
-			free_distance_squared = vehicle_definition->vehicle.ai_sideslip_distance * vehicle_definition->vehicle.ai_sideslip_distance;
-			crouch = FALSE;
+			free_movement = TRUE;
+			free_movement_dist_sq = SQR(vehicle_definition->vehicle.ai_sideslip_distance);
 			break;
 		case _actor_vehicle_driver_directional_flying:
 			{
-				real_vector3d direction;
+				real_vector3d stuck_direction;
 
-				if (vehicle_stuck(actor->input.vehicle_index, &direction))
+				if (vehicle_stuck(actor->input.vehicle_index, &stuck_direction))
 				{
 					actor->control.moving = FALSE;
 					actor->control.free_facing_vector = FALSE;
 					actor->control.optional_facing_vector = FALSE;
-					negate_vector3d(&direction, &actor->control.desired_facing_vector);
-					crouch = FALSE;
+					negate_vector3d(&stuck_direction, &actor->control.desired_facing_vector);
 				}
 				else
 				{
-					crouch = FALSE;
-					facing_override = 0;
-					flying = TRUE;
-					ignore_alignment = TRUE;
+					override_movement_facing = 0;
+					move_in_3d = TRUE;
+					allow_all_moving_turns = TRUE;
 				}
 			}
 			break;
@@ -2442,9 +2437,10 @@ void actor_move_update(
 			actor->control.moving = FALSE;
 			actor->control.moving_facing_direction = 0;
 			actor->control.free_facing_vector = actor->meta.type == 15 || actor->input.vehicle_gunner;
-			crouch = FALSE;
 			break;
 		}
+
+		crouch = FALSE;
 	}
 	else if (actor->input.vehicle_passenger)
 	{
@@ -2456,70 +2452,84 @@ void actor_move_update(
 	}
 	else if (actor->orders.move.animation.impulse != NONE)
 	{
-		crouch = FALSE;
 		actor->control.moving = FALSE;
 		actor->control.free_facing_vector = FALSE;
 		actor->control.optional_facing_vector = FALSE;
+		crouch = FALSE;
 	}
 	else if (actor->output.movement_type == 1)
 	{
-		crouch = FALSE;
 		actor->control.moving = FALSE;
 		actor->control.free_facing_vector = FALSE;
 		actor->control.optional_facing_vector = FALSE;
-		keep_facing = TRUE;
+		disable_stationary_turning = TRUE;
+		crouch = FALSE;
 	}
 	else if (actor->input.in_midair && !actor->state.flying)
 	{
-		crouch = FALSE;
 		actor->control.moving = FALSE;
 		actor->control.free_facing_vector = TRUE;
+		crouch = FALSE;
 	}
 	else if (actor->control.grenade_trying_to_throw)
 	{
-		real_vector3d vector;
+		real_vector3d grenade_direction;
 
 		actor->control.moving = FALSE;
-		vector_from_points3d(&actor->input.position.body_position, &actor->control.grenade_current_target, &vector);
+		vector_from_points3d(&actor->input.position.body_position, &actor->control.grenade_current_target, &grenade_direction);
 		crouch = FALSE;
-		if (normalize3d(&vector) == 0.0f)
+		if (normalize3d(&grenade_direction) != 0.0f)
 		{
-			actor->control.free_facing_vector = TRUE;
-		}
-		else
-		{
-			actor->control.desired_facing_vector = vector;
+			actor->control.desired_facing_vector = grenade_direction;
 			actor->control.free_facing_vector = FALSE;
 			actor->control.optional_facing_vector = FALSE;
 			actor->control.face_exactly = TRUE;
+		}
+		else
+		{
+			actor->control.free_facing_vector = TRUE;
 		}
 	}
 	else if (actor->emotions.moving_into_fire_timer > 0)
 	{
 		actor->control.moving = FALSE;
 		actor->control.free_facing_vector = TRUE;
-		crouch = TEST_FLAG(definition->flags, 30);
+		crouch = TEST_FLAG(actor_definition->flags, 30);
 	}
 	else
 	{
-		clear_discarded = TRUE;
-		if (movement_type != 2 || (crouch ? TEST_FLAG(definition->flags, 15) : TEST_FLAG(definition->flags, 14)))
+		moving_as_desired = TRUE;
+		if (actor->output.movement_type != 2)
 		{
 			actor->control.moving_forced_by_aiming = FALSE;
 		}
-		if (movement_type == 4)
+		else if (crouch)
 		{
-			keep_facing = TRUE;
+			if (TEST_FLAG(actor_definition->flags, 15))
+			{
+				actor->control.moving_forced_by_aiming = FALSE;
+			}
+		}
+		else
+		{
+			if (TEST_FLAG(actor_definition->flags, 14))
+			{
+				actor->control.moving_forced_by_aiming = FALSE;
+			}
+		}
+		if (actor->output.movement_type == 4)
+		{
+			disable_stationary_turning = TRUE;
 		}
 
-		if (TEST_FLAG(definition->flags, _actor_definition_flying_bit))
+		if (TEST_FLAG(actor_definition->flags, _actor_definition_flying_bit))
 		{
-			free_distance_squared = definition->moving.free_flying_sidestep_distance * definition->moving.free_flying_sidestep_distance;
-			flying = TRUE;
-			allow_free = TRUE;
+			free_movement_dist_sq = actor_definition->moving.free_flying_sidestep_distance * actor_definition->moving.free_flying_sidestep_distance;
+			move_in_3d = TRUE;
+			free_movement = TRUE;
 			if (actor->control.moving_forced_by_aiming)
 			{
-				free_distance_squared *= 4.0f;
+				free_movement_dist_sq *= 4.0f;
 			}
 		}
 	}
@@ -2528,10 +2538,11 @@ void actor_move_update(
 	{
 		if (!actor->control.movement_complete)
 		{
-			actor_move_calculate_movement(actor_index, flying, free_distance_squared, ignore_alignment, steering_maximum_angle,
-				oversteer_lower_bound, oversteer_upper_bound, emergency_amount, maximum_throttle,
-				&actor->control.moving_towards_vector, &actor->control.desired_facing_vector, &actor->control.moving_facing_direction,
-				&actor->output.throttle, &actor->control.movement_thwarted, &actor->control.movement_complete, allow_free, facing_override);
+			actor_move_calculate_movement(actor_index, move_in_3d, override_movement_facing, free_movement, free_movement_dist_sq,
+				allow_all_moving_turns, steering_maximum_angle, oversteer_minimum_angle, oversteer_maximum_angle,
+				rotation_emergency_amount, maximum_throttle, &actor->control.moving_towards_vector,
+				&actor->control.desired_facing_vector, &actor->control.moving_facing_direction, &actor->output.throttle,
+				&actor->control.movement_thwarted, &actor->control.movement_complete);
 			if (actor->control.movement_complete)
 			{
 				actor->control.moving = FALSE;
@@ -2544,7 +2555,7 @@ void actor_move_update(
 		actor->control.optional_facing_vector = FALSE;
 		actor->control.free_facing_vector = FALSE;
 	}
-	else if (keep_facing)
+	else if (disable_stationary_turning)
 	{
 		actor->control.desired_facing_vector = actor->input.facing_vector;
 		actor->control.optional_facing_vector = FALSE;
@@ -2561,12 +2572,12 @@ void actor_move_update(
 
 	match_assert_valid_real_normal3d(THIS_FILE, 655, &actor->control.desired_facing_vector);
 
-	if (clear_discarded && !actor->control.moving)
+	if (moving_as_desired && !actor->control.moving)
 	{
 		actor_clear_discarded_firing_positions(actor_index, TRUE);
 	}
 
-	if (actor->control.moving && TEST_FLAG(definition->flags, 28))
+	if (actor->control.moving && TEST_FLAG(actor_definition->flags, 28))
 	{
 		crouch = FALSE;
 	}
@@ -2579,7 +2590,7 @@ void actor_move_update(
 #endif
 
 	actor->control.desire_stationary_facing = FALSE;
-	if (crouch && TEST_FLAG(definition->flags, 29))
+	if (crouch && TEST_FLAG(actor_definition->flags, 29))
 	{
 		actor->control.desire_stationary_facing = TRUE;
 	}
@@ -2612,7 +2623,7 @@ void actor_move_update(
 		actor->emotions.played_berserk_sound = TRUE;
 	}
 
-	if (jump)
+	if (vehicle_jump_control)
 	{
 		actor_unit_control_jump(actor_index);
 	}
@@ -2653,8 +2664,8 @@ void actor_move_update(
 
 			if (actor->orders.move.jump_targeted)
 			{
-				actor->control.jump_alignment_vector = actor->orders.move.jump_alignment_vector;
 				actor->control.jumping_targeted = TRUE;
+				actor->control.jump_alignment_vector = actor->orders.move.jump_alignment_vector;
 				actor->control.jump_target_horizontal_vel = actor->orders.move.jump_target_horizontal_vel;
 				actor->control.jump_target_vertical_vel = actor->orders.move.jump_target_vertical_vel;
 			}

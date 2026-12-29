@@ -45,9 +45,9 @@ void marine_decide_action(
 		actor_action_handle_panic_from_attached_projectiles(actor_index);
 		actor_action_handle_panic_from_attached_melee_attackers(actor_index);
 		actor_action_handle_panic_from_burning_to_death(actor_index);
-		actor_action_handle_panic_transition(actor_index, 1, FALSE, 14);
+		actor_action_handle_panic_transition(actor_index, 1, FALSE, 13);
 		actor_action_handle_berserking_from_damage(actor_index);
-		actor_action_handle_berserk_transition(actor_index, actor->situation.area_friends_by_type[_actor_type_marine] > 2 ? 5 : 3);
+		actor_action_handle_berserk_transition(actor_index, 4);
 		actor_action_handle_combat_transition(actor_index);
 		actor_action_handle_vehicle_entry(actor_index);
 		actor_action_handle_vehicle_exit(actor_index);

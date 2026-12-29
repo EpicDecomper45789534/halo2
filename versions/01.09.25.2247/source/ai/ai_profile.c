@@ -6,6 +6,7 @@ AI_PROFILE.C
 
 #include "cseries/cseries.h"
 #include "cseries/errors.h"
+#include <stdio.h>
 #include "main/console.h"
 #include "math/color_math.h"
 #include "math/real_math.h"

@@ -1143,7 +1143,7 @@ _temporary = 0x005ADFC0 <common> size:0x100
 _debug_obstacle_path_goal_point = 0x005AE110 <common> size:0xC
 _debug_obstacle_path_start_point = 0x005AE120 <common> size:0xC
 _profilestring = 0x005AE140 <common> size:0x400
-_ai_profile = 0x005AE960 <common> size:0xCCC
+_ai_profile = 0x005AE960 <common> size:0xEEC
 _global_ai_debug_drawstack_last_position = 0x005AF860 <common> size:0xC
 _global_ai_debug_drawstack_next_position = 0x005AF870 <common> size:0xC
 _global_communication_table_indices = 0x006353C0 <common> size:0x72
@@ -1156,6 +1156,7 @@ _HAT_globals = 0x0046D774 HaloAutoTest.obj size:0x8
 _global_action_functions = 0x00251FE0 actions.obj size:0x310
 _global_dive_animation_table = 0x002522F0 actions.obj size:0x38
 _global_actor_mode_names = 0x002C62D0 actions.obj size:0x10
+?last_overflow_error_time@?1??actor_perception_refresh@@9@9 = 0x002C62E0 actor_perception.obj size:0x4
 
 # actor_type_sentinel.obj
 _actor_type_sentinel = 0x002C6444 actor_type_sentinel.obj size:0x20
@@ -1542,10 +1543,6 @@ _overhead_map_globals = 0x0046DE10 overhead_map.obj size:0x2C
 ?profile_section_particles_update@?2??particles_update@@9@9 = 0x002ECFA0 particles.obj size:0x5F8
 _particle_effect_marker_names = 0x002ED598 particles.obj size:0x8
 
-# path.obj
-_path_find_without_destination_count = 0x005AF62C path.obj size:0x2
-_path_find_with_destination_count = 0x005AF6B4 path.obj size:0x4
-
 # path_obstacle_avoidance.obj
 _debug_path = 0x00333EC8 path_obstacle_avoidance.obj size:0x1538
 _debug_obstacles = 0x00335400 path_obstacle_avoidance.obj size:0xC08
@@ -1677,6 +1674,7 @@ _private_identity4x3 = 0x0028A8C8 real_math.obj size:0x34
 _private_negative_identity4x3 = 0x0028A8FC real_math.obj size:0x34
 _private_identity_quaternion = 0x0028A930 real_math.obj size:0x10
 _private_null_rectangle = 0x0028A940 real_math.obj size:0x18
+_global_projection3d_mappings = 0x0028A958 real_math.obj size:0x18
 _global_null_rectangle3d = 0x0031DA24 real_math.obj size:0x4
 
 # recorded_animation_definitions.obj
@@ -2218,11 +2216,6 @@ outside 0x004DA8EC leaf_map.obj _leaf_map_globals -0x4 in _leaf_map_build_leaf_f
 outside 0x004DA8EC leaf_map.obj _leaf_map_globals -0x4 in _node_stack_read
 outside 0x005ABB3E collision_usage.obj _global_current_collision_users -0x2 in _collision_log_get_current_user
 outside 0x005AD264 ui_widget_game_data_input_functions.obj _cached_variant_profile +0x144 in _variant_profile_update_cache_for_nwide_list
-outside 0x005AF62E ai_profile.obj _ai_profile +0xCCE in _ai_profile_show_paths
-outside 0x005AF6B6 ai_profile.obj _ai_profile +0xd56 in _ai_profile_show_paths
-outside 0x005AF73C actions.obj _ai_profile +0xDDC in _actor_action_change
-outside 0x005AF73E ai_profile.obj _ai_profile +0xDDE in _ai_profile_show_paths
-outside 0x005AF7C6 ai_profile.obj _ai_profile +0xE66 in _ai_profile_show_line_of_sight
 
 # rasterizer_xbox_environment_fog.obj
 _local_fog_screen_windows = 0x0047FC30 rasterizer_xbox_environment_fog.obj size:0x130
@@ -2478,3 +2471,23 @@ _message_server_graceful_game_exit_postgame_packet_fields = 0x003210FC network_m
 _message_client_remove_player_request_postgame_packet_fields = 0x00321124 network_messages.obj size:0x28
 _message_client_switch_to_pregame_packet_fields = 0x00321160 network_messages.obj size:0x14
 _message_client_graceful_game_exit_postgame_packet_fields = 0x00321188 network_messages.obj size:0x14
+
+# props.obj
+?last_error_time@?1??prop_add@@9@9 = 0x002C7578 props.obj size:0x4
+
+# actor_moving.obj
+_sense_ray_offsets = 0x002537C4 actor_moving.obj size:0x24
+_sense_ray_divergences = 0x002537E8 actor_moving.obj size:0x24
+_sense_ray_angles = 0x0025380C actor_moving.obj size:0x24
+_avoidance_ray_angles = 0x00253834 actor_moving.obj size:0x20
+_avoidance_ray_offsets = 0x00253854 actor_moving.obj size:0x8
+_avoidance_ray_divergence = 0x0025385C actor_moving.obj size:0x8
+_sense_ray_avoidance_weights = 0x00253868 actor_moving.obj size:0x120
+_avoid_ray_avoidance_weights = 0x00253988 actor_moving.obj size:0x8
+_avoid_ray_adjacent_fractions = 0x00253994 actor_moving.obj size:0x8
+outside 0x00253808 actor_moving.obj _sense_ray_angles -0x4 in _actor_move_initialize at 0x40
+outside 0x002537E4 actor_moving.obj _sense_ray_divergences -0x4 in _actor_move_initialize at 0x4E
+outside 0x002537C0 actor_moving.obj _sense_ray_offsets -0x4 in _actor_move_initialize at 0x61
+
+# ai_debug.obj
+?last_time@?1??ai_debug_highlight_cluster@@9@9 = 0x002C6C50 ai_debug.obj size:0x4

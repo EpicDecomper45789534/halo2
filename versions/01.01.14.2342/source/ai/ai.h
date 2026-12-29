@@ -159,7 +159,7 @@ void ai_initialize_for_new_map(void);
 void ai_update(void);
 boolean ai_consider_major_upgrade(long squad_index, short upgrade_chance, real squad_offset);
 boolean ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d const *origin, real_vector3d const *vector, long *prop_index_reference);
-short ai_test_line_of_sight(real_point3d const *p0, short p0_cluster_index, real_point3d const *p1, short p1_cluster_index, short mode, boolean ignore_vehicles, long ignore_object_index, boolean ignore_glass);
+short ai_test_line_of_sight(real_point3d const *p0, short p0_cluster_index, real_point3d const *p1, short p1_cluster_index, short mode, boolean test_line_of_fire, long ignore_object_index, boolean ignore_vehicles);
 boolean ai_test_ballistic_line_of_fire(long actor_index, real_point3d const *origin, real arc_time, real_vector3d const *arc_initial_velocity, real arc_acceleration, long ignore_object_index, boolean ignore_vehicles);
 boolean ai_enemies_can_see_player(void);
 boolean ai_enemies_attacking_player(void);

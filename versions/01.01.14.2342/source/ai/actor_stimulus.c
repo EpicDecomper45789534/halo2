@@ -65,9 +65,6 @@ static void actor_stimulus_combat(
 	if (actor->state.mode < 3 && combat_transition >= actor->stimuli.combat_transition)
 	{
 		actor->stimuli.combat_transition = combat_transition;
-
-		actor->stimuli.combat_transition_guard_point_surface_index = guard_point_surface_index;
-
 		if (!guard_point)
 		{
 			actor->stimuli.combat_transition_guard_at_point = FALSE;
@@ -76,10 +73,9 @@ static void actor_stimulus_combat(
 		{
 			actor->stimuli.combat_transition_guard_at_point = TRUE;
 			actor->stimuli.combat_transition_guard_point = *guard_point;
+			actor->stimuli.combat_transition_guard_point_surface_index = guard_point_surface_index;
+			actor->stimuli.combat_transition_guard_point_distance = guard_point_distance;
 		}
-
-		actor->stimuli.combat_transition_guard_point_distance = guard_point_distance;
-
 		if (!vector)
 		{
 			actor->stimuli.combat_transition_has_vector = FALSE;
@@ -89,7 +85,6 @@ static void actor_stimulus_combat(
 			actor->stimuli.combat_transition_has_vector = TRUE;
 			actor->stimuli.combat_transition_vector = *vector;
 		}
-
 		actor->stimuli.combat_transition_prop_index = prop_index;
 		actor->stimuli.combat_transition_prop_look_timer = prop_look_timer;
 		actor->stimuli.combat_transition_prop_look_while_moving = prop_look_while_moving;
@@ -190,9 +185,11 @@ void actor_stimulus_prop_acknowledged(
 
 			if (combat_status == 0)
 			{
+				short mode = actor->state.mode;
+
 				expected = FALSE;
 
-				if (actor->state.mode < 3)
+				if (mode < 3)
 				{
 					if (prop->shooting)
 					{
@@ -287,6 +284,10 @@ void actor_stimulus_damage(
 	{
 		prop = prop_get(prop_index);
 		match_assert(THIS_FILE, 340, prop_acknowledged(prop));
+	}
+
+	if (prop)
+	{
 		surprise_vector = &prop->actor_to_prop;
 	}
 	else if (damage_vector)
@@ -348,33 +349,31 @@ void actor_stimulus_weapon_impact(
 	}
 	else
 	{
+		real_vector3d vector;
+		real distance;
+
+		vector_from_points3d(&actor->input.position.head_position, position, &vector);
+		distance = normalize3d(&vector);
+
+		if (fabs(distance) < _real_epsilon)
 		{
-			real_vector3d vector;
-			real distance;
-
-			vector_from_points3d(&actor->input.position.head_position, position, &vector);
-			distance = normalize3d(&vector);
-
-			if (fabs(distance) < _real_epsilon)
-			{
-				vector = actor->input.facing_vector;
-			}
-
-			if (actor->state.mode < 3 && distance < actor_definition->panic.surprise_distance)
-			{
-				actor_stimulus_surprise(actor_index, 2, NONE, &vector);
-			}
-
-			actor_stimulus_combat(actor_index, 3, NULL, NONE, 0.0f, &vector, 90, NONE, 0, FALSE);
+			vector = actor->input.facing_vector;
 		}
 
+		if (actor->state.mode < 3 && distance < actor_definition->panic.surprise_distance)
 		{
-			struct direction_specification direction;
-
-			direction.type = _direction_specification_point;
-			direction.point = *position;
-			actor_look_secondary(actor_index, 3, 1, &direction);
+			actor_stimulus_surprise(actor_index, 2, NONE, &vector);
 		}
+
+		actor_stimulus_combat(actor_index, 3, NULL, NONE, 0.0f, &vector, 90, NONE, 0, FALSE);
+	}
+
+	{
+		struct direction_specification direction;
+
+		direction.type = _direction_specification_point;
+		direction.point = *position;
+		actor_look_secondary(actor_index, 3, 1, &direction);
 	}
 
 	return;
@@ -451,26 +450,29 @@ void actor_stimulus_prop_just_killed(
 		{
 			struct prop_datum *killer_prop = prop_get(killer_prop_index);
 
-			if (killer_prop->enemy && killer_prop->visibility > 0 && killer_prop->quantized_facing <= 2)
+			if (killer_prop->enemy)
 			{
-				real flee_chance = actor_definition->panic.panic_chance_friend_killed;
-
-				if ((TEST_FLAG(actor_definition->flags2, 5) && game_time_get() > actor->emotions.flee_with_friends_disable_time &&
-					actor_emotion_flee_with_friends(actor_index, &flee_chance)) ||
-					real_seed_random(get_global_random_seed_address()) < flee_chance)
+				if (killer_prop->visibility > 0 && killer_prop->quantized_facing <= 2)
 				{
-					if (actor->stimuli.panic_type < 3)
+					real flee_chance = actor_definition->panic.panic_chance_friend_killed;
+
+					if ((TEST_FLAG(actor_definition->flags2, 5) && game_time_get() > actor->emotions.flee_with_friends_disable_time &&
+						actor_emotion_flee_with_friends(actor_index, &flee_chance)) ||
+						real_seed_random(get_global_random_seed_address()) < flee_chance)
 					{
-						actor->stimuli.panic_type = 3;
-						actor->stimuli.panic_prop_index = killer_prop_index;
+						if (actor->stimuli.panic_type < 3)
+						{
+							actor->stimuli.panic_type = 3;
+							actor->stimuli.panic_prop_index = killer_prop_index;
+						}
 					}
 				}
-			}
 
-			if (killer_prop->unopposable_enemy)
-			{
-				killer_prop->unopposable_casualties_inflicted++;
-				killer_prop->unopposable_casualty_decay_timer = 750;
+				if (killer_prop->unopposable_enemy)
+				{
+					killer_prop->unopposable_casualties_inflicted++;
+					killer_prop->unopposable_casualty_decay_timer = 750;
+				}
 			}
 		}
 	}
@@ -503,13 +505,15 @@ void actor_stimulus_prop_fleeing(
 
 					if (friend_actor->state.action == _actor_action_flee && friend_actor->state.action_data.flee.flee_prop_index != NONE)
 					{
-						panic_prop_index = prop_get_active_by_unit_index(actor_index,
-							prop_get(friend_actor->state.action_data.flee.flee_prop_index)->unit_index);
+						struct prop_datum *flee_prop = prop_get(friend_actor->state.action_data.flee.flee_prop_index);
+
+						panic_prop_index = prop_get_active_by_unit_index(actor_index, flee_prop->unit_index);
 					}
+
+					actor->stimuli.panic_type = 2;
+					actor->stimuli.panic_prop_index = panic_prop_index;
 				}
 
-				actor->stimuli.panic_type = 2;
-				actor->stimuli.panic_prop_index = panic_prop_index;
 			}
 		}
 	}
@@ -553,11 +557,10 @@ void actor_stimulus_enter_combat_friend_in_combat(
 	if (prop->actor_index != NONE)
 	{
 		struct actor_datum *friend_actor = actor_get(prop->actor_index);
-		short suspicion_combat_status = friend_actor->state.suspicion_combat_status;
 
-		if (suspicion_combat_status > 0)
+		if (friend_actor->state.suspicion_combat_status > 0)
 		{
-			actor_stimulus_suspicion(actor_index, suspicion_combat_status, 450);
+			actor_stimulus_suspicion(actor_index, friend_actor->state.suspicion_combat_status, 450);
 		}
 	}
 
@@ -621,8 +624,9 @@ void actor_stimulus_heard_shooting(
 			if (player->aim_assist_unit_index != NONE && player->aim_assist_timestamp + 90 >= game_time_get())
 			{
 				struct actor_datum *actor = actor_get(actor_index);
+				struct unit_datum *aim_assist_unit = unit_get(player->aim_assist_unit_index);
 
-				if (game_team_is_enemy(actor->meta.team_index, unit_get(player->aim_assist_unit_index)->object.owner_team_index))
+				if (game_team_is_enemy(actor->meta.team_index, aim_assist_unit->object.owner_team_index))
 				{
 					actor_perception_create_orphan_from_friend(actor_index, player->aim_assist_unit_index, NONE, NONE);
 				}

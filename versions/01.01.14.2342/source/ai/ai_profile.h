@@ -20,6 +20,8 @@ enum
 	_ai_meter_collision_vector = 21,
 	_ai_meter_line_of_sight = 22,
 	_ai_meter_line_of_fire = 23,
+	_ai_meter_path_flood = 24,
+	_ai_meter_path_find = 25,
 	_ai_meter_action_change = 26,
 	_ai_meter_firing_position_selection = 27,
 	MAXIMUM_NUMBER_OF_AI_METERS = 28

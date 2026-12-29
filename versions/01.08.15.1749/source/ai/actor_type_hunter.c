@@ -41,10 +41,8 @@ void hunter_decide_action(
 	if (!actor_action_deny_transition(actor_index))
 	{
 		actor_action_handle_berserking_from_damage(actor_index);
-		actor_action_handle_berserking_from_attached_projectiles(actor_index);
 		actor_action_handle_berserk_transition(actor_index, 3);
 		actor_action_handle_combat_transition(actor_index);
-		actor_action_handle_danger_avoidance(actor_index);
 	}
 
 	switch (actor->state.action)
@@ -76,13 +74,6 @@ void hunter_decide_action(
 		actor_action_handle_combat_status(actor_index,
 			actor_action_can_stop_conversing(actor_index),
 			actor->state.action_data.converse.failed || actor->external_orders.conversation_index == NONE);
-		break;
-
-	case _actor_action_avoid:
-		if (actor->danger_zone.danger_type == 0)
-		{
-			actor_action_handle_combat_status(actor_index, TRUE, TRUE);
-		}
 		break;
 	}
 

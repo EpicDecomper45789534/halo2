@@ -1,6 +1,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "ai/ai_debug.h"
+#include "ai/ai_profile.h"
 #include "ai/path.h"
 #include "ai/path_obstacle_avoidance.h"
 #include "ai/path_smoothing.h"
@@ -55,13 +57,6 @@ static boolean path_state_begin(struct path_state *state);
 static real closest_available_point_on_surface(struct structure_bsp const *structure, long surface_index, real_point3d const *point, real_point3d *result);
 static short build_path_edges_for_surface(struct structure_bsp const *structure, long surface_index, struct path_edge *edges);
 static boolean path_state_traverse(struct path_state *state);
-
-/* ---------- globals */
-
-static short path_find_with_destination_count;
-static short path_find_without_destination_count;
-static boolean debug_disable_path_smoothing;
-static boolean debug_disable_path_obstacle_avoidance;
 
 /* ---------- code */
 
@@ -183,7 +178,6 @@ static void path_heap_bubble_up(
 {
 	short node_index;
 	short node_cost;
-	struct path_node *node;
 
 	match_assert(THIS_FILE, 1258, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
 
@@ -193,7 +187,6 @@ static void path_heap_bubble_up(
 	match_assert(THIS_FILE, 1263, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
 	match_assert(THIS_FILE, 1264, state->node_list[node_index].quantized_cost_estimate == node_cost);
 
-	node = &state->node_list[node_index];
 
 	while (heap_location > 1)
 	{
@@ -218,7 +211,7 @@ static void path_heap_bubble_up(
 
 	state->heap[heap_location].node_index = node_index;
 	state->heap[heap_location].quantized_cost_estimate = node_cost;
-	node->heap_location = heap_location;
+	state->node_list[node_index].heap_location = heap_location;
 }
 
 static void path_heap_bubble_down(
@@ -227,7 +220,6 @@ static void path_heap_bubble_down(
 {
 	short node_index;
 	short node_cost;
-	struct path_node *node;
 
 	match_assert(THIS_FILE, 1316, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
 
@@ -237,17 +229,16 @@ static void path_heap_bubble_down(
 	match_assert(THIS_FILE, 1321, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
 	match_assert(THIS_FILE, 1322, state->node_list[node_index].quantized_cost_estimate == node_cost);
 
-	node = &state->node_list[node_index];
 
 	while (TRUE)
 	{
 		short best_location = heap_location;
 		short best_node_index = node_index;
 		short best_cost = node_cost;
-		short child_location = 2 * heap_location;
+		short child_location;
 		short child;
 
-		for (child = 0; child < 2; child++, child_location++)
+		for (child = 0, child_location = 2 * heap_location; child < 2; child++, child_location++)
 		{
 			short child_node_index;
 			short child_cost;
@@ -281,15 +272,15 @@ static void path_heap_bubble_down(
 			break;
 		}
 
-		state->heap[heap_location].quantized_cost_estimate = best_cost;
 		state->heap[heap_location].node_index = best_node_index;
+		state->heap[heap_location].quantized_cost_estimate = best_cost;
 		state->node_list[best_node_index].heap_location = heap_location;
 		heap_location = best_location;
 	}
 
 	state->heap[heap_location].node_index = node_index;
 	state->heap[heap_location].quantized_cost_estimate = node_cost;
-	node->heap_location = heap_location;
+	state->node_list[node_index].heap_location = heap_location;
 }
 
 static short path_heap_pop_cheapest_node(
@@ -401,17 +392,18 @@ boolean path_3d_available(
 	boolean *finishing_path_reference,
 	real_point3d *path_endpoint)
 {
-	real_point3d endpoint = *end_point;
+	real_point3d endpoint;
 	real_vector3d vector;
 	boolean available = FALSE;
 	boolean finishing = FALSE;
 	struct collision_bsp_test_vector_result collision;
 
+	endpoint = *end_point;
 	vector_from_points3d(start_point, end_point, &vector);
 
 	if (!collision_bsp_test_vector(FLAG(0), TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, struct collision_bsp), 0, NULL, start_point, &vector, REAL_MAX, &collision) ||
 		collision.t >= 1.0f ||
-		(1.0f - collision.t) * (1.0f - collision.t) * magnitude_squared3d(&vector) < 0.1f)
+		magnitude_squared3d(&vector) * ((1.0f - collision.t) * (1.0f - collision.t)) < 0.1f)
 	{
 		available = TRUE;
 		finishing = available;
@@ -587,34 +579,38 @@ boolean path_state_build_path(
 			match_assert(THIS_FILE, 507, child_node_index != NONE);
 			match_assert(THIS_FILE, 508, child_node->depth == 0);
 
-			if (game_connection() == _game_connection_local && debug_disable_path_smoothing)
+#ifdef DEBUG
+			if (game_connection() == _game_connection_local && ai_debug.path_disable_smoothing)
 			{
 				smoothed_step_count = MIN(raw_step_count, MAXIMUM_SMOOTHED_PATH_STEPS);
 				csmemcpy(smoothed_steps, raw_steps, smoothed_step_count * sizeof(struct path_step));
 			}
 			else
+#endif
 			{
 				path_smooth(state, raw_step_count, raw_steps, &smoothed_step_count, smoothed_steps, &steps_finish_path);
 			}
 
-			if (game_connection() == _game_connection_local && debug_disable_path_obstacle_avoidance)
+#ifdef DEBUG
+			if (game_connection() == _game_connection_local && ai_debug.path_disable_obstacle_avoidance)
 			{
 				avoided_step_count = MIN(smoothed_step_count, MAXIMUM_SMOOTHED_PATH_STEPS);
 				csmemcpy(avoided_steps, smoothed_steps, avoided_step_count * sizeof(struct path_step));
 				success = TRUE;
 			}
 			else
+#endif
 			{
 				success = path_avoid_obstacles(state, smoothed_step_count, smoothed_steps, &avoided_step_count, avoided_steps, &steps_finish_path);
-			}
 
 #ifdef DEBUG
-			if (state->debug && !success)
-			{
-				state->debug->path_build_result = _path_build_result_obstacle_avoidance_failed;
-			}
-			else
+				if (state->debug && !success)
+				{
+					state->debug->path_build_result = _path_build_result_obstacle_avoidance_failed;
+				}
 #endif
+			}
+
 			if (success)
 			{
 				path->step_count = (char)avoided_step_count;
@@ -700,17 +696,6 @@ static boolean path_state_begin(
 		{
 			distance = distance3d(&state->input.start_point, &state->destination.point);
 			quantized_cost_estimate = (long)(distance * 10.0f);
-
-			if (quantized_cost_estimate >= SHORT_MAX)
-			{
-#ifdef DEBUG
-				error(2, "pathfinding: attempted to build path from (%.1f %.1f %.1f) to (%.1f %.1f %.1f) ... distance %.1f > maximum allowed %.1f",
-					state->input.start_point.x, state->input.start_point.y, state->input.start_point.z,
-					state->destination.point.x, state->destination.point.y, state->destination.point.z,
-					distance, SHORT_MAX / 10.0f);
-#endif
-				goto done;
-			}
 		}
 		else
 		{
@@ -718,41 +703,54 @@ static boolean path_state_begin(
 			quantized_cost_estimate = 0;
 		}
 
-		match_assert(THIS_FILE, 716, state->node_count == 0);
-
-		node_index = state->node_count++;
-		initial_node = &state->node_list[node_index];
-		initial_node->parent_node_index = NONE;
-		initial_node->parent_node_surface_index = NONE;
-		initial_node->surface_index = state->input.start_surface_index;
-		initial_node->entry_point = state->input.start_point;
-		initial_node->linear_distance_to_entry_point = 0.0f;
-		initial_node->path_distance_from_origin = 0.0f;
-		initial_node->cumulative_cost = 0.0f;
-		initial_node->depth = 0;
-		initial_node->closest_approach_to_attractor = REAL_MAX;
-		initial_node->total_cost_estimate = distance;
-		initial_node->quantized_cost_estimate = (short)quantized_cost_estimate;
-		initial_node->debug_render_traverse_index = NONE;
-
-		bsp = TAG_BLOCK_GET_ELEMENT(&state->structure->collision_bsp, 0, struct collision_bsp);
-
-		match_assert(THIS_FILE, 739, (initial_node->surface_index >= 0) && (initial_node->surface_index < bsp->surfaces.count));
-
-		if (state->destination_valid)
+		if (quantized_cost_estimate >= SHORT_MAX)
 		{
-			state->closest_distance = distance;
-			state->closest_node_index = node_index;
-			state->closest_point = state->input.start_point;
-			state->closest_cost_estimate = distance;
+#ifdef DEBUG
+			error(2, "pathfinding: attempted to build path from (%.1f %.1f %.1f) to (%.1f %.1f %.1f) ... distance %.1f > maximum allowed %.1f",
+				state->input.start_point.x, state->input.start_point.y, state->input.start_point.z,
+				state->destination.point.x, state->destination.point.y, state->destination.point.z,
+				distance, SHORT_MAX / 10.0f);
+#endif
 		}
+		else
+		{
+			match_assert(THIS_FILE, 716, state->node_count == 0);
 
-		state->hash_table[path_hash(initial_node->surface_index)] = node_index;
-		path_heap_insert(state, node_index, (short)quantized_cost_estimate);
-		success = TRUE;
+			node_index = state->node_count++;
+			initial_node = &state->node_list[node_index];
+			initial_node->parent_node_index = NONE;
+			initial_node->parent_node_surface_index = NONE;
+			initial_node->surface_index = state->input.start_surface_index;
+			initial_node->entry_point = state->input.start_point;
+			initial_node->linear_distance_to_entry_point = 0.0f;
+			initial_node->path_distance_from_origin = 0.0f;
+			initial_node->closest_approach_to_attractor = REAL_MAX;
+			initial_node->cumulative_cost = 0.0f;
+			initial_node->total_cost_estimate = distance;
+			initial_node->quantized_cost_estimate = (short)quantized_cost_estimate;
+			initial_node->depth = 0;
+#ifdef DEBUG
+			initial_node->debug_render_traverse_index = NONE;
+#endif
+
+			bsp = TAG_BLOCK_GET_ELEMENT(&state->structure->collision_bsp, 0, struct collision_bsp);
+
+			match_assert(THIS_FILE, 739, (initial_node->surface_index >= 0) && (initial_node->surface_index < bsp->surfaces.count));
+
+			if (state->destination_valid)
+			{
+				state->closest_distance = distance;
+				state->closest_node_index = node_index;
+				state->closest_point = state->input.start_point;
+				state->closest_cost_estimate = distance;
+			}
+
+			state->hash_table[path_hash(initial_node->surface_index)] = node_index;
+			path_heap_insert(state, node_index, (short)quantized_cost_estimate);
+			success = TRUE;
+		}
 	}
 
-done:
 	return success;
 }
 
@@ -963,18 +961,35 @@ boolean path_state_estimated_distance(
 static boolean path_state_traverse(
 	struct path_state *state)
 {
-	real radius = MAX(0.2f, state->input.pathfinding_radius);
+	real character_width = MAX(0.2f, state->input.pathfinding_radius);
 	boolean success = TRUE;
+#ifdef DEBUG
 	boolean exceeded_maximum_cost = FALSE;
-	short cheapest_node_index;
+#endif
 
-	for (cheapest_node_index = path_heap_pop_cheapest_node(state); cheapest_node_index != NONE; cheapest_node_index = path_heap_pop_cheapest_node(state))
+	while (TRUE)
 	{
-		struct path_node *cheapest_node = path_get_node(state, cheapest_node_index);
-		struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&state->structure->collision_bsp, 0, struct collision_bsp);
+		short cheapest_node_index = path_heap_pop_cheapest_node(state);
+		struct path_node *cheapest_node;
+		struct collision_bsp const *bsp;
 		struct path_edge edges[MAXIMUM_PATH_EDGES_PER_SURFACE];
 		short edge_count;
 		short edge_index;
+
+		if (cheapest_node_index == NONE)
+		{
+#ifdef DEBUG
+			if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
+			{
+				state->debug->path_traverse_result = _path_traverse_result_exhausted_search;
+			}
+#endif
+
+			break;
+		}
+
+		cheapest_node = path_get_node(state, cheapest_node_index);
+		bsp = TAG_BLOCK_GET_ELEMENT(&state->structure->collision_bsp, 0, struct collision_bsp);
 
 		match_assert(THIS_FILE, 861, (cheapest_node->surface_index >= 0) && (cheapest_node->surface_index < bsp->surfaces.count));
 
@@ -982,10 +997,10 @@ static boolean path_state_traverse(
 		{
 			if (cheapest_node->surface_index == state->destination.surface_index)
 			{
-				state->closest_point = state->destination.point;
 				state->closest_node_index = cheapest_node_index;
 				state->closest_distance = 0.0f;
-				goto done;
+				state->closest_point = state->destination.point;
+				break;
 			}
 
 			if (cheapest_node->total_cost_estimate > MAX(5.0f, state->closest_distance) * 10.0f + state->closest_cost_estimate)
@@ -997,7 +1012,7 @@ static boolean path_state_traverse(
 				}
 #endif
 
-				goto done;
+				break;
 			}
 		}
 
@@ -1006,23 +1021,23 @@ static boolean path_state_traverse(
 		for (edge_index = 0; edge_index < edge_count; edge_index++)
 		{
 			struct path_edge *edge = &edges[edge_index];
-			long surface_index = edge->adjacent_surface_index;
 			boolean traversable = TRUE;
-			real_point3d point;
-			real step_distance;
-			real path_distance;
-			real closest_approach;
+			real_point3d edge_target_point;
+			real linear_distance_to_entry_point;
+			real path_distance_from_origin;
+			real closest_approach_to_attractor;
 			real cost;
 			real cumulative_cost;
 			real total_cost_estimate;
-			real remaining_distance;
+			real heuristic;
 			long quantized_cost_estimate;
 			short hash_index;
-			short node_index;
+			short node_index = NONE;
+			short hash_node_index;
 			struct path_node *node;
 			struct path_node *new_node;
 
-			if (surface_index == cheapest_node->parent_node_surface_index)
+			if (edge->adjacent_surface_index == cheapest_node->parent_node_surface_index)
 			{
 				traversable = FALSE;
 			}
@@ -1034,7 +1049,7 @@ static boolean path_state_traverse(
 
 			if (!state->input.ignore_broken_surfaces &&
 				TEST_FLAG(edge->adjacent_pathfinding_surface, _pathfinding_surface_breakable_bit) &&
-				surface_is_broken(state->structure, surface_index))
+				surface_is_broken(state->structure, edge->adjacent_surface_index))
 			{
 				continue;
 			}
@@ -1044,39 +1059,37 @@ static boolean path_state_traverse(
 				continue;
 			}
 
-			point_from_line3d(&edge->base_point, &edge->edge_vector, 0.5f, &point);
+			point_from_line3d(&edge->base_point, &edge->edge_vector, 0.5f, &edge_target_point);
 
 			if (state->destination_valid)
 			{
-				real length_squared = magnitude_squared3d(&edge->edge_vector);
+				real edge_length_sq = magnitude_squared3d(&edge->edge_vector);
 
-				if (length_squared > 16.0f && length_squared > (2.0f * radius) * (2.0f * radius))
+				if (edge_length_sq > 16.0f && edge_length_sq > (2.0f * character_width) * (2.0f * character_width))
 				{
-					real length = square_root(length_squared);
+					real edge_length = square_root(edge_length_sq);
 					real_vector3d offset;
 					real t;
-					real margin;
 
 					vector_from_points3d(&edge->base_point, &state->destination.point, &offset);
-					t = dot_product3d(&offset, &edge->edge_vector) / length_squared;
-					margin = radius / length;
-					t = PIN(t, margin, 1.0f - margin);
-					point_from_line3d(&edge->base_point, &edge->edge_vector, t, &point);
+					t = dot_product3d(&offset, &edge->edge_vector) / magnitude_squared3d(&edge->edge_vector);
+					t = PIN(t, character_width / edge_length, 1.0f - character_width / edge_length);
+					point_from_line3d(&edge->base_point, &edge->edge_vector, t, &edge_target_point);
 				}
 			}
 
-			step_distance = distance3d(&cheapest_node->entry_point, &point);
-			path_distance = step_distance + cheapest_node->path_distance_from_origin;
+			linear_distance_to_entry_point = distance3d(&cheapest_node->entry_point, &edge_target_point);
+			path_distance_from_origin = linear_distance_to_entry_point + cheapest_node->path_distance_from_origin;
 
 			if (state->input.attractor_valid)
 			{
-				cost = (path_attractor_weight(state, &cheapest_node->entry_point, &point, &closest_approach) + 1.0f) * step_distance;
-				closest_approach = MIN(cheapest_node->closest_approach_to_attractor, closest_approach);
+				cost = (path_attractor_weight(state, &cheapest_node->entry_point, &edge_target_point, &closest_approach_to_attractor) + 1.0f) * linear_distance_to_entry_point;
+				closest_approach_to_attractor = MIN(cheapest_node->closest_approach_to_attractor, closest_approach_to_attractor);
 			}
 			else
 			{
-				cost = step_distance;
-				closest_approach = 0.0f;
+				cost = linear_distance_to_entry_point;
+				closest_approach_to_attractor = 0.0f;
 			}
 
 			cumulative_cost = cost + cheapest_node->cumulative_cost;
@@ -1084,8 +1097,8 @@ static boolean path_state_traverse(
 
 			if (state->destination_valid)
 			{
-				remaining_distance = distance3d(&point, &state->destination.point);
-				total_cost_estimate = remaining_distance + cumulative_cost;
+				heuristic = distance3d(&edge_target_point, &state->destination.point);
+				total_cost_estimate = heuristic + cumulative_cost;
 			}
 
 			match_assert(THIS_FILE, 1005, total_cost_estimate - cheapest_node->total_cost_estimate >= -PATH_COST_ESTIMATE_GRANULARITY);
@@ -1094,65 +1107,70 @@ static boolean path_state_traverse(
 
 			if (quantized_cost_estimate >= SHORT_MAX)
 			{
+#ifdef DEBUG
 				if (!exceeded_maximum_cost)
 				{
 					error(3, "path_state_traverse: cost %.1f exceeded maximum allowed %.1f, discarding node", total_cost_estimate, SHORT_MAX / 10.0f);
 					exceeded_maximum_cost = TRUE;
 				}
+#endif
 
 				continue;
 			}
 
-			if (state->input.search_bounded && path_distance > state->input.search_maximum_distance)
+			if (state->input.search_bounded && path_distance_from_origin > state->input.search_maximum_distance)
 			{
 				continue;
 			}
 
-			for (hash_index = path_hash(edge->adjacent_surface_index); (node_index = state->hash_table[hash_index]) != NONE; hash_index = (hash_index + 1) & (PATH_HASH_TABLE_SIZE - 1))
+			for (hash_index = path_hash(edge->adjacent_surface_index); ; hash_index = (hash_index + 1) & (PATH_HASH_TABLE_SIZE - 1))
 			{
-				node = path_get_node(state, node_index);
+				hash_node_index = state->hash_table[hash_index];
 
-				if (node->surface_index == surface_index)
+				if (hash_node_index != NONE)
 				{
+					node = path_get_node(state, hash_node_index);
+
+					if (node->surface_index == edge->adjacent_surface_index)
+					{
+						if (quantized_cost_estimate < node->quantized_cost_estimate)
+						{
+							short heap_location = node->heap_location;
+
+							if (heap_location == NONE)
+							{
+								error(2, "path_state_traverse: found a 'better' path to a closed node");
+							}
+							else
+							{
+								node_index = hash_node_index;
+
+								match_assert(THIS_FILE, 1059, (heap_location >= 1) && (heap_location < state->heap_count));
+								match_assert(THIS_FILE, 1060, state->heap[heap_location].node_index == node_index);
+								match_assert(THIS_FILE, 1061, state->heap[heap_location].quantized_cost_estimate == node->quantized_cost_estimate);
+							}
+						}
+
+						break;
+					}
+				}
+				else
+				{
+					if (state->node_count < PATH_NODE_LIST_SIZE)
+					{
+						node_index = state->node_count++;
+						state->hash_table[hash_index] = node_index;
+						state->node_list[node_index].heap_location = NONE;
+					}
+#ifdef DEBUG
+					else if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
+					{
+						state->debug->path_traverse_result = _path_traverse_result_overflowed_nodes;
+					}
+#endif
+
 					break;
 				}
-			}
-
-			if (node_index == NONE)
-			{
-				if (state->node_count < PATH_NODE_LIST_SIZE)
-				{
-					node_index = state->node_count++;
-					state->hash_table[hash_index] = node_index;
-					state->node_list[node_index].heap_location = NONE;
-				}
-#ifdef DEBUG
-				else if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
-				{
-					state->debug->path_traverse_result = _path_traverse_result_overflowed_nodes;
-				}
-#endif
-			}
-			else
-			{
-				short heap_location;
-
-				if (quantized_cost_estimate >= node->quantized_cost_estimate)
-				{
-					continue;
-				}
-
-				heap_location = node->heap_location;
-
-				if (heap_location == NONE)
-				{
-					error(2, "path_state_traverse: found a 'better' path to a closed node");
-					continue;
-				}
-
-				match_assert(THIS_FILE, 1059, (heap_location >= 1) && (heap_location < state->heap_count));
-				match_assert(THIS_FILE, 1060, state->heap[heap_location].node_index == node_index);
-				match_assert(THIS_FILE, 1061, state->heap[heap_location].quantized_cost_estimate == node->quantized_cost_estimate);
 			}
 
 			if (node_index == NONE)
@@ -1164,16 +1182,16 @@ static boolean path_state_traverse(
 			new_node->parent_node_index = cheapest_node_index;
 			new_node->parent_node_surface_index = cheapest_node->surface_index;
 			new_node->surface_index = edge->adjacent_surface_index;
-			new_node->entry_point = point;
-			new_node->linear_distance_to_entry_point = step_distance;
-			new_node->closest_approach_to_attractor = closest_approach;
-			new_node->path_distance_from_origin = path_distance;
+			new_node->entry_point = edge_target_point;
+			new_node->linear_distance_to_entry_point = linear_distance_to_entry_point;
+			new_node->closest_approach_to_attractor = closest_approach_to_attractor;
+			new_node->path_distance_from_origin = path_distance_from_origin;
 			new_node->cumulative_cost = cumulative_cost;
 			new_node->total_cost_estimate = total_cost_estimate;
 			new_node->quantized_cost_estimate = (short)quantized_cost_estimate;
 			new_node->depth = cheapest_node->depth + 1;
-			new_node->debug_render_traverse_index = NONE;
 #ifdef DEBUG
+			new_node->debug_render_traverse_index = NONE;
 			new_node->closest_distance = REAL_MAX;
 #endif
 
@@ -1196,12 +1214,12 @@ static boolean path_state_traverse(
 
 			if (state->destination_valid)
 			{
-				real distance = remaining_distance;
-				real_point3d closest_point = point;
+				real distance = heuristic;
+				real_point3d closest_point = new_node->entry_point;
 
-				if (remaining_distance < 4.0f)
+				if (heuristic < 4.0f)
 				{
-					distance = closest_available_point_on_surface(state->structure, new_node->surface_index, &state->destination.point, &closest_point);
+					distance = closest_available_point_on_surface(state->structure, edge->adjacent_surface_index, &state->destination.point, &closest_point);
 				}
 
 #ifdef DEBUG
@@ -1220,14 +1238,6 @@ static boolean path_state_traverse(
 		}
 	}
 
-#ifdef DEBUG
-	if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
-	{
-		state->debug->path_traverse_result = _path_traverse_result_exhausted_search;
-	}
-#endif
-
-done:
 	if (state->destination_valid)
 	{
 		success = state->closest_distance <= state->destination.target_radius;
@@ -1251,11 +1261,11 @@ boolean path_state_find(
 #ifdef DEBUG
 	if (state->destination_valid)
 	{
-		path_find_with_destination_count++;
+		ai_profile.meters[_ai_meter_path_find].current_count++;
 	}
 	else
 	{
-		path_find_without_destination_count++;
+		ai_profile.meters[_ai_meter_path_flood].current_count++;
 	}
 #endif
 

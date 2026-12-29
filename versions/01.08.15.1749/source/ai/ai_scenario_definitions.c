@@ -97,16 +97,15 @@ short choose_random_array_element(
 	void *array,
 	short element_size,
 	short element_count,
-	short weight_offset,
+	short weight_field_offset,
 	dword *used_bit_vector)
 {
 	real total_weight = 0.0f;
-	byte *weights = (byte *)array + weight_offset;
 	byte *weight;
 	short result = NONE;
 	short i;
 
-	for (i = 0, weight = weights; i < element_count; i++, weight += element_size)
+	for (i = 0, weight = (byte *)array + weight_field_offset; i < element_count; i++, weight += element_size)
 	{
 		if (!BIT_VECTOR_TEST_FLAG(used_bit_vector, i))
 		{
@@ -119,7 +118,7 @@ short choose_random_array_element(
 		real random_weight = real_seed_random_range(get_global_random_seed_address(), 0.0f, total_weight);
 		real accumulated_weight = 0.0f;
 
-		for (i = 0, weight = weights; i < element_count; i++, weight += element_size)
+		for (i = 0, weight = (byte *)array + weight_field_offset; i < element_count; i++, weight += element_size)
 		{
 			if (!BIT_VECTOR_TEST_FLAG(used_bit_vector, i))
 			{

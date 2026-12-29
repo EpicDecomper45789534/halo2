@@ -31,8 +31,9 @@ enum
 
 enum
 {
-	_secondary_look_communicating_prop = 8,
-	_secondary_look_communicated_direction
+	_secondary_look_communicating_prop = 7,
+	_secondary_look_communicated_direction,
+	_secondary_look_scripted = 12
 };
 
 /* ---------- types */

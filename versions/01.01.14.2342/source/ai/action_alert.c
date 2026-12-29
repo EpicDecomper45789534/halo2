@@ -43,7 +43,12 @@ boolean action_alert_setup(
 
 	csmemset(state_data, 0, sizeof(*state_data));
 
-	state_data->move_position_order = actor->meta.swarm ? (short)0 : move_position_order;
+	if (actor->meta.swarm)
+	{
+		move_position_order = 0;
+	}
+
+	state_data->move_position_order = move_position_order;
 	state_data->target_move_position_index = NONE;
 	state_data->pending_move_position_index = move_position_index;
 	state_data->move_position_increasing = TRUE;
@@ -138,150 +143,157 @@ void action_alert_update(
 static short action_alert_next_position(
 	long actor_index,
 	short move_position_order,
-	short move_position_index,
-	boolean *increasing)
+	short current_position_index,
+	boolean *direction_increasing)
 {
 	struct actor_datum *actor = actor_get(actor_index);
+	short new_position_index = NONE;
 
-	if (!actor->input.vehicle_passenger && move_position_order != 0 && actor->meta.encounter_index != NONE)
+	if (!actor->input.vehicle_passenger && move_position_order != 0)
 	{
-		struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index), struct encounter_definition);
-		struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, actor->meta.squad_index, struct squad_definition);
-
-		match_assert(THIS_FILE, 275, !actor->meta.swarm);
-
-		if (move_position_order == 1 && move_position_index != NONE)
+		if (actor->meta.encounter_index != NONE)
 		{
-			return move_position_index;
-		}
-		else
-		{
-			dword excluded_positions[1];
-			boolean any_valid = FALSE;
-			short position_index;
+			struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index), struct encounter_definition);
+			struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, actor->meta.squad_index, struct squad_definition);
 
-			csmemset(excluded_positions, 0, sizeof(excluded_positions));
+			match_assert(THIS_FILE, 275, !actor->meta.swarm);
 
-			for (position_index = 0; position_index < squad_definition->move_positions.count; position_index++)
+			if (move_position_order == 1 && current_position_index != NONE)
 			{
-				struct move_position_definition *position = TAG_BLOCK_GET_ELEMENT(&squad_definition->move_positions, position_index, struct move_position_definition);
-				boolean valid = TRUE;
-				struct prop_iterator iterator;
-				struct prop_datum *prop;
+				new_position_index = current_position_index;
+			}
+			else
+			{
+				unsigned long invalid_move_positions[1];
+				boolean at_least_one_valid_move_position = FALSE;
+				short move_position_index;
 
-				if (position_index == move_position_index)
-				{
-					valid = FALSE;
-				}
+				csmemset(invalid_move_positions, 0, sizeof(invalid_move_positions));
 
-				if (move_position_index != NONE && distance_squared3d(&actor->input.position.body_position, &position->position) < 0.25f)
+				for (move_position_index = 0; move_position_index < squad_definition->move_positions.count; move_position_index++)
 				{
-					valid = FALSE;
-				}
+					struct move_position_definition *position = TAG_BLOCK_GET_ELEMENT(&squad_definition->move_positions, move_position_index, struct move_position_definition);
+					boolean valid = TRUE;
+					struct prop_iterator iterator;
+					struct prop_datum *prop;
 
-				if (position->sequence_id && position->sequence_id != actor->state.noncombat_sequence_id)
-				{
-					valid = FALSE;
-				}
-
-				prop_iterator_new(&iterator, actor_index);
-				while (prop = prop_iterator_next(&iterator))
-				{
-					if (prop->state >= 2 && prop->state <= 3 && distance_squared3d(&prop->body_position, &position->position) < 0.25f)
+					if (move_position_index == current_position_index)
 					{
 						valid = FALSE;
-						break;
-					}
-				}
-
-				if (valid)
-				{
-					any_valid = TRUE;
-				}
-				else
-				{
-					BIT_VECTOR_SET_FLAG(excluded_positions, position_index, TRUE);
-				}
-			}
-
-			if (!any_valid)
-			{
-				return NONE;
-			}
-
-			if (move_position_order == 5)
-			{
-				return choose_random_array_element(squad_definition->move_positions.address, sizeof(struct move_position_definition), (short)squad_definition->move_positions.count, offsetof(struct move_position_definition, weight), excluded_positions);
-			}
-
-			{
-				short next_position_index = move_position_index;
-
-				if (next_position_index < 0 || next_position_index >= squad_definition->move_positions.count)
-				{
-					next_position_index = 0;
-				}
-
-				do
-				{
-					boolean forward = TRUE;
-
-					switch (move_position_order)
-					{
-					case 2:
-						forward = TRUE;
-						break;
-
-					case 3:
-						if (next_position_index == 0)
-						{
-							forward = TRUE;
-						}
-						else if (next_position_index == squad_definition->move_positions.count - 1)
-						{
-							forward = FALSE;
-						}
-						else
-						{
-							forward = increasing ? *increasing : TRUE;
-						}
-						break;
-
-					case 4:
-						forward = (boolean)(game_time_get() & 1);
-						break;
 					}
 
-					if (increasing)
+					if (current_position_index != NONE && distance_squared3d(&actor->input.position.body_position, &position->position) < 0.25f)
 					{
-						*increasing = forward;
+						valid = FALSE;
 					}
 
-					if (forward)
+					if (position->sequence_id && position->sequence_id != actor->state.noncombat_sequence_id)
 					{
-						next_position_index++;
-						if (next_position_index >= squad_definition->move_positions.count)
+						valid = FALSE;
+					}
+
+					prop_iterator_new(&iterator, actor_index);
+					while (prop = prop_iterator_next(&iterator))
+					{
+						if (prop->state >= 2 && prop->state <= 3 && distance_squared3d(&prop->body_position, &position->position) < 0.25f)
 						{
-							next_position_index = 0;
+							valid = FALSE;
+							break;
 						}
+					}
+
+					if (valid)
+					{
+						at_least_one_valid_move_position = TRUE;
 					}
 					else
 					{
-						next_position_index--;
-						if (next_position_index < 0)
-						{
-							next_position_index = (short)squad_definition->move_positions.count - 1;
-						}
+						BIT_VECTOR_SET_FLAG(invalid_move_positions, move_position_index, TRUE);
 					}
 				}
-				while (BIT_VECTOR_TEST_FLAG(excluded_positions, next_position_index));
 
-				return next_position_index;
+				if (!at_least_one_valid_move_position)
+				{
+					new_position_index = NONE;
+				}
+				else if (move_position_order == 5)
+				{
+					new_position_index = choose_random_array_element(squad_definition->move_positions.address, sizeof(struct move_position_definition), (short)squad_definition->move_positions.count, offsetof(struct move_position_definition, weight), invalid_move_positions);
+				}
+				else
+				{
+					short next_position_index = current_position_index;
+
+					if (next_position_index < 0 || next_position_index >= squad_definition->move_positions.count)
+					{
+						next_position_index = 0;
+					}
+
+					do
+					{
+						boolean forward = TRUE;
+
+						switch (move_position_order)
+						{
+						case 2:
+							forward = TRUE;
+							break;
+
+						case 3:
+							if (next_position_index == 0)
+							{
+								forward = TRUE;
+							}
+							else if (next_position_index == squad_definition->move_positions.count - 1)
+							{
+								forward = FALSE;
+							}
+							else
+							{
+								forward = direction_increasing ? *direction_increasing : TRUE;
+							}
+							break;
+
+						case 4:
+							forward = (boolean)(game_time_get() & 1);
+							break;
+						}
+
+						if (direction_increasing)
+						{
+							*direction_increasing = forward;
+						}
+
+						if (forward)
+						{
+							next_position_index++;
+							if (next_position_index >= squad_definition->move_positions.count)
+							{
+								next_position_index = 0;
+							}
+						}
+						else
+						{
+							next_position_index--;
+							if (next_position_index < 0)
+							{
+								next_position_index = (short)squad_definition->move_positions.count - 1;
+							}
+						}
+					}
+					while (BIT_VECTOR_TEST_FLAG(invalid_move_positions, next_position_index));
+
+					new_position_index = next_position_index;
+				}
 			}
 		}
 	}
+	else
+	{
+		new_position_index = NONE;
+	}
 
-	return NONE;
+	return new_position_index;
 }
 
 boolean action_alert_perform(

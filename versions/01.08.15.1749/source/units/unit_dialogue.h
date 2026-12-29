@@ -14,7 +14,6 @@ enum
 	_unit_speech_idle,
 	_unit_speech_pain,
 	_unit_speech_talk,
-	_unit_speech_communicate,
 	_unit_speech_shout,
 	_unit_speech_scripted,
 	_unit_speech_involuntary,

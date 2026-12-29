@@ -23,7 +23,7 @@ PATH_SMOOTHING.C
 
 /* ---------- prototypes */
 
-static __inline boolean surface_is_walkable(struct collision_bsp const *bsp, byte const *pathfinding_surfaces, boolean ignore_broken_surfaces, unsigned long const *breakable_surface_flags, long surface_index);
+static __forceinline boolean surface_is_walkable(struct collision_bsp const *bsp, byte const *pathfinding_surfaces, boolean ignore_broken_surfaces, unsigned long const *breakable_surface_flags, long surface_index);
 static void find_tangent_point(real_point2d const *point, real_point2d const *center, real radius, boolean clockwise, real_point2d *tangent_point);
 static void find_avoidance_point(real_point2d const *tangent_points, real_point2d const *center, real_point2d const *start_point, real radius, real_point2d *avoidance_point);
 static boolean choose_turning_point(real_point2d const *start_point, real_point2d const *clockwise_turning_point, real_point2d const *counterclockwise_turning_point, real_point2d const *unobstructed_path_point, real_point2d const *obstructed_path_point, real_point2d *result);
@@ -153,7 +153,7 @@ void path_smooth(
 
 /* ---------- private code */
 
-static __inline boolean surface_is_walkable(
+static __forceinline boolean surface_is_walkable(
 	struct collision_bsp const *bsp,
 	byte const *pathfinding_surfaces,
 	boolean ignore_broken_surfaces,
@@ -390,9 +390,9 @@ static boolean find_turning_point(
 
 		for (;;)
 		{
-			boolean vertex_side = collision_edge->vertex_indices[1] == next_vertex_index;
+			boolean vertex_side = next_vertex_index == collision_edge->vertex_indices[1];
 
-			if (surface_is_walkable(bsp, pathfinding_surfaces, ignore_broken_surfaces, breakable_surface_flags, collision_edge->surface_indices[!vertex_side]) != clockwise)
+			if (surface_is_walkable(bsp, pathfinding_surfaces, ignore_broken_surfaces, breakable_surface_flags, collision_edge->surface_indices[!vertex_side]) == clockwise)
 			{
 				break;
 			}

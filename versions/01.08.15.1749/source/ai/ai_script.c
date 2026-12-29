@@ -96,11 +96,6 @@ enum
 
 enum
 {
-	_secondary_look_scripted = 13
-};
-
-enum
-{
 	MAXIMUM_ENTERABLE_VEHICLES = 32,
 	MAXIMUM_AI_INDICES_PER_ENTERABLE_VEHICLE = 6
 };
@@ -175,10 +170,11 @@ boolean ai_index_from_string(struct scenario *scenario, char const *ai_string, l
 				ai_index = encounter_index & 0xFFFF;
 			}
 		}
-		else if (separator - ai_string <= 31)
+		else
 		{
-			char encounter_name[32];
+			char encounter_name[TAG_STRING_LENGTH + 1];
 
+			match_assert(THIS_FILE, 102, separator - ai_string < TAG_STRING_LENGTH);
 			csstrncpy(encounter_name, ai_string, separator - ai_string);
 			encounter_name[separator - ai_string] = '\0';
 
@@ -186,16 +182,16 @@ boolean ai_index_from_string(struct scenario *scenario, char const *ai_string, l
 			if (encounter_index != NONE)
 			{
 				struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_encounters, encounter_index, struct encounter_definition);
+				char const *name = separator + 1;
 
-				separator++;
-				squad_index = encounter_definition_get_squad_by_name(encounter_definition, separator);
+				squad_index = encounter_definition_get_squad_by_name(encounter_definition, name);
 				if (squad_index != NONE)
 				{
 					ai_index = AI_INDEX_NEW(_ai_index_squad, squad_index, encounter_index);
 				}
 				else
 				{
-					platoon_index = encounter_definition_get_platoon_by_name(encounter_definition, separator);
+					platoon_index = encounter_definition_get_platoon_by_name(encounter_definition, name);
 					if (platoon_index != NONE)
 					{
 						ai_index = AI_INDEX_NEW(_ai_index_platoon, platoon_index, encounter_index);
@@ -507,11 +503,12 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 			}
 			else if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_platoon)
 			{
+				long platoon_index = AI_INDEX_GET_SUBINDEX_BYTE(ai_index);
 				long i;
 
 				for (i = 0; i < encounter_definition->squads.count; i++)
 				{
-					if (TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, i, struct squad_definition)->platoon_index == AI_INDEX_GET_SUBINDEX_BYTE(ai_index))
+					if (TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, i, struct squad_definition)->platoon_index == platoon_index)
 					{
 						squad_index = i;
 						break;
@@ -536,7 +533,7 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 							struct actor_definition *actor_definition = (struct actor_definition *)tag_get('actr', actor_variant_definition->actor_reference.index);
 
 							actor_create_for_unit(TEST_FLAG(actor_definition->flags, _actor_swarm_bit), unit_index, palette_entry->reference.index,
-								encounter_index, (short)squad_index, FALSE, NONE, TEST_FLAG(encounter_definition->flags, _encounter_initially_braindead_bit),
+								encounter_index, (short)squad_index, FALSE, TEST_FLAG(encounter_definition->flags, _encounter_initially_braindead_bit),
 								squad_definition->initial_state, squad_definition->default_state, NONE, 0);
 							encounters_update_dirty_status();
 							return;
@@ -545,13 +542,13 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 				}
 
 #ifdef DEBUG
-				console_printf(FALSE, "ai_attach: no actor variant specified for %s/%s, cannot create actor to attach to biped", encounter_definition->name, squad_definition->name);
+				error(_error_silent, "ai_attach: no actor variant specified for %s/%s, cannot create actor to attach to biped", encounter_definition->name, squad_definition->name);
 #endif
 			}
 #ifdef DEBUG
 			else
 			{
-				console_printf(FALSE, "ai_attach: could not find a squad in encounter %s to attach actor", encounter_definition->name);
+				error(_error_silent, "ai_attach: could not find a squad in encounter %s to attach actor", encounter_definition->name);
 			}
 #endif
 		}
@@ -969,7 +966,7 @@ long ai_scripting_living_count(long ai_index)
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 1074);
+			match_halt(THIS_FILE, 1074);
 			break;
 		}
 	}
@@ -980,6 +977,8 @@ long ai_scripting_living_count(long ai_index)
 real ai_scripting_living_fraction(long ai_index)
 {
 	real fraction = 0.0f;
+	long original_count = 0;
+	long count = 0;
 
 	if (ai_index != NONE)
 	{
@@ -995,13 +994,8 @@ real ai_scripting_living_fraction(long ai_index)
 				{
 					struct encounter_datum *encounter = encounter_get(encounter_index);
 
-					long count = encounter->current_count;
-					long original_count = encounter->original_count;
-					
-					if (original_count > 0)
-					{
-						fraction = (real)count / original_count;
-					}
+					count = encounter->current_count;
+					original_count = encounter->original_count;
 				}
 			}
 			break;
@@ -1019,13 +1013,8 @@ real ai_scripting_living_fraction(long ai_index)
 					{
 						struct platoon_datum *platoon = encounter_get_platoon(encounter, platoon_index);
 
-						long count = platoon->current_count;
-						long original_count = platoon->original_count;
-						
-						if (original_count > 0)
-						{
-							fraction = (real)count / original_count;
-						}
+						count = platoon->current_count;
+						original_count = platoon->original_count;
 					}
 				}
 			}
@@ -1044,21 +1033,21 @@ real ai_scripting_living_fraction(long ai_index)
 					{
 						struct squad_datum *squad = encounter_get_squad(encounter, squad_index);
 
-						long count = squad->current_count;
-						long original_count = squad->original_count;
-						
-						if (original_count > 0)
-						{
-							fraction = (real)count / original_count;
-						}
+						count = squad->current_count;
+						original_count = squad->original_count;
 					}
 				}
 			}
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 1148);
+			match_halt(THIS_FILE, 1148);
 			break;
+		}
+
+		if (original_count > 0)
+		{
+			fraction = (real)count / original_count;
 		}
 	}
 
@@ -1127,7 +1116,7 @@ real ai_scripting_strength(long ai_index)
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 1222);
+			match_halt(THIS_FILE, 1222);
 			break;
 		}
 	}
@@ -1504,37 +1493,6 @@ static void ai_scripting_migrate_internal(long source_ai_index, long target_ai_i
 				}
 			}
 
-
-			{
-				struct encounter_actor_iterator iterator;
-				struct actor_datum *actor;
-
-				encounter_actor_iterator_new(&iterator, NONE);
-				while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
-				{
-					if (AI_INDEX_GET_ENCOUNTER(actor->meta.disconnected_encounter_index) == source_absolute_index)
-					{
-						short current_squad_index = actor->meta.disconnected_squad_index;
-
-						match_assert(THIS_FILE, 1700, (current_squad_index >= 0) && (current_squad_index < MAXIMUM_SQUADS_PER_ENCOUNTER));
-
-						if (target_squad_indices[current_squad_index] != NONE &&
-							(!same_encounter || target_squad_indices[current_squad_index] != current_squad_index))
-						{
-							match_assert(THIS_FILE, 1712, (target_squad_indices[current_squad_index] >= 0) && (target_squad_indices[current_squad_index] < target_encounter_definition->squads.count));
-							actor->meta.disconnected_encounter_index = target_encounter_index;
-							actor->meta.disconnected_squad_index = target_squad_indices[current_squad_index];
-
-							if (!same_encounter && target_encounter_definition->runtime_structure_bsp_reference_index == global_structure_bsp_index_get())
-							{
-								encounterless_detach_actor(iterator.index);
-								encounter_attach_actor(iterator.index, actor->meta.disconnected_encounter_index, actor->meta.disconnected_squad_index, TRUE);
-							}
-						}
-					}
-				}
-			}
-
 			if (source_encounter->team_index != target_encounter->team_index)
 			{
 				ai_update_team_status();
@@ -1668,7 +1626,7 @@ void ai_scripting_migrate_and_speak(long source_ai_index, long target_ai_index, 
 	{
 		if (_stricmp(speech_type, "retreat") != 0)
 		{
-			console_printf(FALSE, "ai_migrate_and_speak: unknown speech type '%s' (must be 'advance' or 'retreat')", speech_type);
+			error(_error_silent, "ai_migrate_and_speak: unknown speech type '%s' (must be 'advance' or 'retreat')", speech_type);
 		}
 		advancing = FALSE;
 	}
@@ -1687,11 +1645,11 @@ void ai_scripting_allegiance(short team1_index, short team2_index)
 
 	if (team1_index != NONE && team2_index != NONE)
 	{
-		boolean suspicious = FALSE;
 		short other_team_index = NONE;
 		short incident_threshold = NONE;
 		short incident_decay_time = NONE;
 		boolean requires_communication = FALSE;
+		boolean suspicious = FALSE;
 
 		if (team1_index == _game_team_player)
 		{
@@ -1707,7 +1665,7 @@ void ai_scripting_allegiance(short team1_index, short team2_index)
 		case _game_team_human:
 		case _game_team_sentinel:
 			{
-				short incident_decay_times[4] = { 300, 450, 1200, 2700 };
+				short incident_decay_times[] = { 600, 1350, 3600 };
 
 				suspicious = TRUE;
 				incident_threshold = 5;
@@ -2134,7 +2092,7 @@ void ai_scripting_command_list_by_unit(long unit_index, short command_list_index
 	{
 		struct unit_datum *unit = unit_try_and_get(unit_index);
 
-		if (unit && unit->unit.actor_index != NONE)
+		if (unit->unit.actor_index != NONE)
 		{
 			struct actor_datum *actor = actor_get(unit->unit.actor_index);
 			union action_state_data action_data;
@@ -2339,12 +2297,17 @@ void ai_scripting_free_units(long object_list_index)
 	{
 		struct unit_datum *unit = unit_try_and_get(object_index);
 
-		if (unit && unit->unit.actor_index != NONE && actor_get(unit->unit.actor_index)->meta.encounter_index != NONE)
+		if (unit && unit->unit.actor_index != NONE )
 		{
-			actor_flush_position_indices(unit->unit.actor_index);
-			encounter_detach_actor(unit->unit.actor_index, FALSE);
-			encounterless_attach_actor(unit->unit.actor_index);
-			count++;
+			struct actor_datum *actor = actor_get(unit->unit.actor_index);
+
+			if (actor->meta.encounter_index != NONE)
+			{
+				actor_flush_position_indices(unit->unit.actor_index);
+				encounter_detach_actor(unit->unit.actor_index, FALSE);
+				encounterless_attach_actor(unit->unit.actor_index);
+				count++;
+			}
 		}
 
 		object_index = object_list_get_next(object_list_index, &reference_index);
@@ -2376,12 +2339,12 @@ void ai_scripting_attach_free(long unit_index, long actor_variant_definition_ind
 
 			if (TEST_FLAG(actor_definition->flags, _actor_swarm_bit))
 			{
-				console_printf(FALSE, "%s: ai_attach_free %s cannot be used for swarm actors", hs_runtime_get_executing_thread_name(),
+				error(_error_silent, "%s: ai_attach_free %s cannot be used for swarm actors", hs_runtime_get_executing_thread_name(),
 					tag_name_strip_path(tag_get_name(actor_variant_definition_index)));
 			}
 			else
 			{
-				actor_create_for_unit(FALSE, unit_index, actor_variant_definition_index, NONE, NONE, FALSE, NONE, FALSE, _actor_default_state_alert, 0, NONE, 0);
+				actor_create_for_unit(FALSE, unit_index, actor_variant_definition_index, NONE, NONE, FALSE, FALSE, _actor_default_state_alert, 0, NONE, 0);
 			}
 		}
 	}
@@ -2437,7 +2400,7 @@ void ai_scripting_force_active_by_unit(long unit_index, boolean active)
 			{
 				struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, AI_INDEX_GET_ENCOUNTER(actor->meta.encounter_index), struct encounter_definition);
 
-				console_printf(FALSE, "ai_force_active_by_unit: unit is a member of encounter %s/%s, you must use ai_force_active instead",
+				error(_error_silent, "ai_force_active_by_unit: unit is a member of encounter %s/%s, you must use ai_force_active instead",
 					encounter_definition->name,
 					TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, actor->meta.squad_index, struct squad_definition)->name);
 			}
@@ -2608,6 +2571,7 @@ void ai_scripting_vehicle_encounter(long unit_index, long ai_index)
 			{
 				struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, AI_INDEX_GET_ENCOUNTER(absolute_index), struct encounter_definition);
 				short found_squad_index = 0;
+				short found_platoon_index;
 
 				switch (AI_INDEX_GET_TYPE(ai_index))
 				{
@@ -2615,9 +2579,12 @@ void ai_scripting_vehicle_encounter(long unit_index, long ai_index)
 					break;
 
 				case _ai_index_platoon:
+					found_platoon_index = AI_INDEX_GET_SUBINDEX(ai_index);
 					for (found_squad_index = 0; found_squad_index < encounter_definition->squads.count; found_squad_index++)
 					{
-						if (TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, found_squad_index, struct squad_definition)->platoon_index == AI_INDEX_GET_SUBINDEX_BYTE(ai_index))
+						struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&encounter_definition->squads, found_squad_index, struct squad_definition);
+
+						if (squad_definition->platoon_index == found_platoon_index)
 						{
 							break;
 						}
@@ -2645,21 +2612,6 @@ void ai_scripting_vehicle_encounter(long unit_index, long ai_index)
 			}
 		}
 
-		if (encounter_index != NONE && squad_index != NONE && unit->unit.fake_encounter_index != NONE)
-		{
-			struct encounter_actor_iterator iterator;
-			struct actor_datum *actor;
-
-			encounter_actor_iterator_new(&iterator, unit->unit.fake_encounter_index);
-			while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
-			{
-				if (actor->input.vehicle_index == unit_index)
-				{
-					actor_change_encounter(iterator.index, encounter_index, squad_index);
-				}
-			}
-		}
-
 		unit->unit.fake_encounter_index = encounter_index;
 		unit->unit.fake_squad_index = squad_index;
 	}
@@ -2683,7 +2635,7 @@ struct ai_vehicle_enterable *ai_scripting_find_vehicle_enterable(long vehicle_in
 
 		if (i >= MAXIMUM_ENTERABLE_VEHICLES)
 		{
-			console_printf(FALSE, "ai_vehicle_enterable: too many enterable vehicles (max is %d)", MAXIMUM_ENTERABLE_VEHICLES);
+			error(_error_silent, "ai_vehicle_enterable: too many enterable vehicles (max is %d)", MAXIMUM_ENTERABLE_VEHICLES);
 		}
 		else
 		{
@@ -2692,7 +2644,7 @@ struct ai_vehicle_enterable *ai_scripting_find_vehicle_enterable(long vehicle_in
 			{
 				csmemset(result, 0, sizeof(*result));
 				result->vehicle_index = vehicle_index;
-				result->radius = 8.0f;
+				result->radius = 5.0f;
 				ai_globals->enterable_vehicle_count++;
 			}
 		}
@@ -2785,7 +2737,7 @@ void ai_scripting_vehicle_enterable_actors(long unit_index, long ai_index)
 			}
 			else
 			{
-				console_printf(FALSE, "ai_vehicle_enterable_actors: too many groups of actors (max is %d)", MAXIMUM_AI_INDICES_PER_ENTERABLE_VEHICLE);
+				error(_error_silent, "ai_vehicle_enterable_actors: too many groups of actors (max is %d)", MAXIMUM_AI_INDICES_PER_ENTERABLE_VEHICLE);
 			}
 		}
 	}
@@ -3088,7 +3040,7 @@ void ai_scripting_link_activation(long ai_index, long link_ai_index)
 	{
 		if (!encounter_link_activation(AI_INDEX_GET_ENCOUNTER(ai_index), (short)link_ai_index))
 		{
-			console_printf(FALSE, "ai_link_activation: cannot link to another encounter, MAXIMUM_ACTIVATION_LINK_INDICES_PER_ENCOUNTER is %d",
+			error(_error_silent, "ai_link_activation: cannot link to another encounter, MAXIMUM_ACTIVATION_LINK_INDICES_PER_ENCOUNTER is %d",
 				MAXIMUM_ACTIVATION_LINK_INDICES_PER_ENCOUNTER);
 		}
 	}
@@ -3324,8 +3276,7 @@ void ai_scripting_renew(long ai_index)
 
 			if (actor_variant_definition->grenade_combat.grenade_type != NONE)
 			{
-				short desired_count = seed_random_range(get_global_random_seed_address(),
-					actor_variant_definition->items.grenades_lower_bound, actor_variant_definition->items.grenades_upper_bound + 1);
+				short desired_count = random_range(actor_variant_definition->items.grenades_lower_bound, actor_variant_definition->items.grenades_upper_bound + 1);
 				short count = unit_get_grenade_count(actor->meta.unit_index, unit_get_current_grenade_type(actor->meta.unit_index));
 
 				if (count < desired_count)

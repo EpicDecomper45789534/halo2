@@ -73,16 +73,6 @@ void flood_decide_action(
 		break;
 
 	case _actor_action_flee:
-		if (actor->state.action_data.flee.unable_to_flee)
-		{
-			actor_action_handle_combat_status(actor_index, TRUE, TRUE);
-		}
-		else
-		{
-			actor_action_handle_done_fleeing(actor_index);
-		}
-		break;
-
 	case _actor_action_guard:
 		actor_action_handle_combat_status(actor_index, actor_action_can_stop_guarding(actor_index, 3, 6), FALSE);
 		break;

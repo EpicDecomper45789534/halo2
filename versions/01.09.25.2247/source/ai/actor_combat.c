@@ -761,11 +761,12 @@ void actor_combat_update(long actor_index)
 			if (shoot_primary)
 			{
 				rate_of_fire = firing_variant_definition->ranged_combat.rate_of_fire;
-			}
 
-			if (shoot_primary && !actor->control.overcharging_weapon)
-			{
-				if (rate_of_fire == 0.0f)
+				if (actor->control.overcharging_weapon)
+				{
+					actor->control.overcharging_weapon = FALSE;
+				}
+				else if (rate_of_fire == 0.0f)
 				{
 					primary_trigger = TRUE;
 					analog_trigger = 1.0f;
@@ -1408,8 +1409,9 @@ boolean actor_combat_plan_grenade_trajectory(long actor_index, short trajectory_
 			&aim_speed,
 			&arc_time,
 			&arc_initial_velocity,
-			&arc_acceleration) &&
-		ai_test_ballistic_line_of_fire(
+			&arc_acceleration))
+	{
+		if (ai_test_ballistic_line_of_fire(
 			actor_index,
 			&grenade_origin,
 			arc_time,
@@ -1417,14 +1419,15 @@ boolean actor_combat_plan_grenade_trajectory(long actor_index, short trajectory_
 			arc_acceleration,
 			grenade_ignore_object_index,
 			actor->input.vehicle_index != NONE))
-	{
-		actor->control.grenade_current_target = *grenade_target;
-		actor->control.grenade_current_prop_index = grenade_target_prop_index;
-		actor->control.grenade_current_ignore_object_index = grenade_ignore_object_index;
-		actor->control.grenade_current_aim_vector = aim_vector;
-		actor->control.grenade_current_aim_speed = aim_speed;
-		actor->control.grenade_current_lob = FALSE;
-		success = TRUE;
+		{
+			actor->control.grenade_current_target = *grenade_target;
+			actor->control.grenade_current_prop_index = grenade_target_prop_index;
+			actor->control.grenade_current_ignore_object_index = grenade_ignore_object_index;
+			actor->control.grenade_current_aim_vector = aim_vector;
+			actor->control.grenade_current_aim_speed = aim_speed;
+			actor->control.grenade_current_lob = FALSE;
+			success = TRUE;
+		}
 	}
 
 	return success;

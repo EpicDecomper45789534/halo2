@@ -26,7 +26,6 @@ enum
 	_actor_vehicle_driver_none = 0,
 	_actor_vehicle_driver_unknown,
 	_actor_vehicle_driver_nondirectional_flying,
-	_actor_vehicle_driver_nondirectional_ground,
 	_actor_vehicle_driver_directional_flying,
 	_actor_vehicle_driver_directional_ground
 };
@@ -109,8 +108,6 @@ struct actor_state_data
 	long in_combat_timer;
 	long certain_combat_timer;
 	long uncertain_combat_timer;
-	boolean had_visible_enemy;
-	boolean been_in_combat;
 	boolean command_list_immediate;
 	short command_list_index;
 	short command_list_delay_timer;
@@ -346,7 +343,6 @@ struct actor_control_data
 	boolean moving;
 	boolean moving_forced_by_aiming;
 	boolean movement_complete;
-	boolean movement_thwarted;
 	boolean crouching;
 	short moving_facing_direction;
 	real_point3d moving_towards_point;
@@ -578,7 +574,7 @@ boolean actor_swarm_attach_unit(long actor_index, long unit_index);
 void actor_erase(long actor_index);
 void actors_handle_unit_effect(long owner_unit_index, short effect_type, short volume);
 void actor_attach_unit(long actor_index, long unit_index);
-long actor_create_for_unit(boolean swarm, long unit_index, long actor_variant_definition_index, long encounter_index, short squad_index, boolean allow_addition_to_other_squads, long disallow_actor_index, boolean initially_braindead, short initial_state, short default_state, short initial_command_list_index, short noncombat_sequence_id);
+long actor_create_for_unit(boolean swarm, long unit_index, long actor_variant_definition_index, long encounter_index, short squad_index, boolean allow_addition_to_other_squads, boolean initially_braindead, short initial_state, short default_state, short initial_command_list_index, short noncombat_sequence_id);
 long actor_place(long actor_variant_definition_index, long encounter_index, long squad_index, struct actor_starting_location_definition *starting_location, boolean use_major_upgrade, short team_index);
 short actors_spawn_from_unit(long unit_index, long character_definition_index, short count, real velocity);
 void actors_update(void);

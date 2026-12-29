@@ -101,10 +101,11 @@ static void action_flee_find_flee_position(
 		{
 			evaluation_context.allow_rejected_positions = TRUE;
 			evaluation_context.allow_outside_range = TRUE;
-			evaluation_context.attractor_enable = TRUE;
-			evaluation_context.attractor_weight = 10.0f;
-			evaluation_context.attractor_radius = 6.0f;
 		}
+
+		evaluation_context.attractor_enable = TRUE;
+		evaluation_context.attractor_weight = 10.0f;
+		evaluation_context.attractor_radius = 6.0f;
 	}
 	else
 	{
@@ -147,7 +148,7 @@ static void action_flee_find_flee_position(
 			ignore_object_index = prop->unit_index;
 		}
 
-		path_input_new(&input, actor_definition->moving.pathfinding_radius, FALSE, ignore_object_index);
+		path_input_new(&input, actor_definition->moving.pathfinding_radius, actor->emotions.ignorant_of_broken_surfaces, ignore_object_index);
 		path_input_set_start(&input, &prop->pathfinding_point, prop->pathfinding_surface_index);
 		path_input_set_target_object(&input, actor->meta.unit_index);
 		path_state_new(&input, &path_state, NULL);
@@ -230,6 +231,7 @@ boolean action_flee_setup(
 	struct flee_state_data *state_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
+	boolean result = FALSE;
 
 	if (!actor->input.vehicle_passenger)
 	{
@@ -237,11 +239,11 @@ boolean action_flee_setup(
 
 		csmemset(state_data, 0, sizeof(*state_data));
 
-		state_data->forced_flee_ticks = forced_flee ? 180 : 0;
-		state_data->allow_occluded_points = allow_occluded_points;
-		state_data->flee_firing_position_index = NONE;
 		state_data->panic_type = panic_type;
+		state_data->flee_firing_position_index = NONE;
+		state_data->forced_flee_ticks = forced_flee ? 180 : 0;
 		state_data->flee_from_last_visible_location = flee_from_last_visible_location;
+		state_data->allow_occluded_points = allow_occluded_points;
 		state_data->flee_prop_index = prop_index;
 
 		if (prop_index != NONE)
@@ -253,16 +255,18 @@ boolean action_flee_setup(
 		{
 			action_flee_find_flee_position(actor_index, FALSE, state_data);
 
-			if (state_data->flee_firing_position_index != NONE)
+			if (state_data->flee_firing_position_index == NONE)
 			{
-				return TRUE;
+				state_data->unable_to_flee = FALSE;
 			}
-
-			state_data->unable_to_flee = FALSE;
+			else
+			{
+				result = TRUE;
+			}
 		}
 	}
 
-	return FALSE;
+	return result;
 }
 
 void action_flee_begin(
@@ -366,6 +370,7 @@ static boolean action_flee_at_flee_position(
 	long actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
+	boolean result = FALSE;
 
 	match_assert(THIS_FILE, 427, !actor->meta.swarm);
 
@@ -378,7 +383,7 @@ static boolean action_flee_at_flee_position(
 			actor->control.path.destination_orders.destination_type == 3 &&
 			actor->control.path.destination_orders.firing_position_index == actor->firing_positions.current_position_index)
 		{
-			return TRUE;
+			result = TRUE;
 		}
 		else
 		{
@@ -392,18 +397,15 @@ static boolean action_flee_at_flee_position(
 				{
 					struct prop_datum *prop = prop_get(actor->state.action_data.flee.flee_prop_index);
 
-					if (prop->line_of_sight == 0 || prop->line_of_sight == 1)
-					{
-						exposed = TRUE;
-					}
+					exposed = prop->line_of_sight == 0 || prop->line_of_sight == 1;
 				}
 
-				return !exposed;
+				result = !exposed;
 			}
 		}
 	}
 
-	return FALSE;
+	return result;
 }
 
 boolean action_flee_perform(
@@ -533,13 +535,16 @@ boolean action_flee_perform(
 		else
 		{
 			long prop_unit_index = NONE;
+			short communication_type = state_data->panic_type == 7 ? 32 : 31;
 
 			if (state_data->flee_prop_index != NONE)
 			{
-				prop_unit_index = prop_get(state_data->flee_prop_index)->unit_index;
+				struct prop_datum *prop = prop_get(state_data->flee_prop_index);
+
+				prop_unit_index = prop->unit_index;
 			}
 
-			ai_communication_event(state_data->panic_type == 7 ? 32 : 31, actor->meta.unit_index, prop_unit_index, NONE, NONE, NONE, NULL);
+			ai_communication_event(communication_type, actor->meta.unit_index, prop_unit_index, NONE, NONE, NONE, NULL);
 		}
 
 		state_data->communicated_flee = TRUE;

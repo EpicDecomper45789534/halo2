@@ -45,8 +45,8 @@ struct actor_debug_avoidance_object
 {
 	long unknown_0;
 	real_point3d base;
-	real width;
 	real height;
+	real width;
 };
 
 struct actor_debug_avoidance_data

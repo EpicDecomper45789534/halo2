@@ -367,6 +367,7 @@ boolean unit_adjust_first_person_camera(long unit_index, real_vector3d *aiming_v
 short unit_inventory_next_grenade(long unit_index, short current_index, short delta);
 short unit_inventory_next_weapon(long unit_index, short current_index, short delta);
 boolean unit_is_busy(long unit_index);
+boolean unit_melee_attack_begin(long unit_index, boolean continuous, real_vector2d const *alignment_vector);
 boolean unit_unsuspecting(long unit_index, real_point3d const *attacker_position);
 long units_debug_get_next_unit(long unit_index);
 long units_debug_get_closest_unit(long unit_index);

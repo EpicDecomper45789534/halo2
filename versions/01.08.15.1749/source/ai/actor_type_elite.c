@@ -44,19 +44,12 @@ void elite_decide_action(
 
 	if (!actor_action_deny_transition(actor_index))
 	{
+		actor_action_handle_panic_from_attached_melee_attackers(actor_index);
+		actor_action_handle_panic_transition(actor_index, 10, FALSE, 10);
 		actor_action_handle_berserking_from_attacking_mode(actor_index);
 		actor_action_handle_berserking_from_damage(actor_index);
 		actor_action_handle_berserking_from_proximity(actor_index);
-		actor_action_handle_berserking_from_attached_projectiles(actor_index);
 		actor_action_handle_berserk_transition(actor_index, 1);
-
-		if (!actor->emotions.berserk)
-		{
-			actor_action_handle_panic_from_attached_projectiles(actor_index);
-			actor_action_handle_panic_from_attached_melee_attackers(actor_index);
-			actor_action_handle_panic_transition(actor_index, 9, FALSE, 11);
-		}
-
 		actor_action_handle_combat_transition(actor_index);
 		actor_action_handle_active_cover_seeking(actor_index, FALSE, FALSE);
 		actor_action_handle_vehicle_entry(actor_index);

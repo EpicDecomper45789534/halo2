@@ -135,7 +135,6 @@ enum
 	NUMBER_OF_AI_COMMUNICATION_TYPES = 57,
 	MAXIMUM_CONVERSATIONS_PER_MAP = 128,
 	MAXIMUM_CONVERSATIONS_IN_GAME = 8,
-	MAXIMUM_PARTICIPANTS_PER_CONVERSATION = 8,
 	MAXIMUM_DIALOGUE_VARIANTS_PER_CONVERSATION_PARTICIPANT = 6
 };
 
@@ -287,39 +286,9 @@ struct communication_possibility
 	short dialogue_index;
 };
 
-struct conversation_datum
-{
-	short identifier;
-	short conversation_definition_index;
-	boolean scripted;
-	boolean any_line_spoken;
-	boolean begun;
-	boolean finished;
-	boolean waiting_to_advance;
-	boolean told_to_advance;
-	long creation_time;
-	long triggering_player_unit_index;
-	unsigned long participant_bitmask;
-	short dialogue_indices[MAXIMUM_PARTICIPANTS_PER_CONVERSATION];
-	long actor_indices[MAXIMUM_PARTICIPANTS_PER_CONVERSATION];
-	short line_index;
-	short line_participant_index;
-	short line_delay_timer;
-	word line_flags;
-	long line_actor_index;
-	long line_unit_index;
-	long line_address_unit_index;
-	long line_sound_index;
-	boolean line_unspatialized;
-	boolean line_spoken;
-	boolean line_finished;
-	boolean line_advance;
-};
-
 /* ---------- macros */
 
 #define ai_conversation_definition_get(index) TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_conversations, index, struct ai_conversation)
-#define conversation_get(index) (DATUM_GET(conversation_data, index, struct conversation_datum))
 
 /* ---------- prototypes */
 
@@ -5098,7 +5067,7 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 		if (num_possibilities > 1)
 		{
 			real cum_weight = 0.0f;
-			real random_weight = real_seed_random(get_global_random_seed_address()) * total_possibility_weight;
+			real random_weight = real_random() * total_possibility_weight;
 			short possibility_index;
 
 			for (possibility_index = 0; possibility_index < num_possibilities - 1; possibility_index++)

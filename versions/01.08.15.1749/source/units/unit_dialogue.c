@@ -44,7 +44,6 @@ short const global_speech_override_priorities[NUMBER_OF_UNIT_SPEECH_PRIORITIES] 
 	_unit_speech_none,
 	_unit_speech_none,
 	_unit_speech_idle,
-	_unit_speech_idle,
 	_unit_speech_pain,
 	_unit_speech_pain,
 	_unit_speech_shout,
@@ -54,28 +53,12 @@ short const global_speech_override_priorities[NUMBER_OF_UNIT_SPEECH_PRIORITIES] 
 	_unit_speech_death
 };
 
-real const global_speech_queue_times[NUMBER_OF_UNIT_SPEECH_PRIORITIES] =
-{
-	0.0f,
-	0.0f,
-	0.0f,
-	1.5f,
-	3.0f,
-	4.0f,
-	REAL_MAX,
-	3.0f,
-	3.0f,
-	3.0f,
-	3.0f
-};
-
 char const *global_speech_priority_names[NUMBER_OF_UNIT_SPEECH_PRIORITIES] =
 {
 	"none",
 	"idle",
 	"pain",
 	"talk",
-	"communicate",
 	"shout",
 	"script",
 	"involuntary",
@@ -154,50 +137,28 @@ short unit_test_speech(long unit_index, short priority, boolean allow_recursive_
 			{
 				result = _unit_play_speech_immediate;
 			}
-			else if (allow_queue)
+			else if (allow_queue &&
+				(unit->unit.speech.sound_timer + unit->unit.speech.post_delay_timer < (3 * TICKS_PER_SECOND) / 2 || priority == _unit_speech_scripted))
 			{
-				real queue_time = global_speech_queue_times[priority];
-				boolean queue;
+				boolean queue = FALSE;
 
-				if (queue_time == 0.0f)
-				{
-					queue = FALSE;
-				}
-				else if (queue_time == REAL_MAX)
+				if (priority > overall_priority)
 				{
 					queue = TRUE;
 				}
-				else
+				else if (priority > unit->unit.speech.queued.priority)
 				{
-					short queue_ticks = (short)(queue_time * TICKS_PER_SECOND);
+					switch (current_priority)
+					{
+					case _unit_speech_pain:
+					case _unit_speech_involuntary:
+						queue = TRUE;
+						break;
+					}
 
-					queue = unit->unit.speech.sound_timer + unit->unit.speech.post_delay_timer < queue_ticks;
-				}
-
-				if (queue)
-				{
-					if (priority > overall_priority)
+					if (priority == _unit_speech_scripted)
 					{
 						queue = TRUE;
-					}
-					else if (priority > unit->unit.speech.queued.priority)
-					{
-						switch (current_priority)
-						{
-						case _unit_speech_pain:
-						case _unit_speech_involuntary:
-							queue = TRUE;
-							break;
-						}
-
-						if (priority == _unit_speech_scripted)
-						{
-							queue = TRUE;
-						}
-					}
-					else
-					{
-						queue = FALSE;
 					}
 				}
 
@@ -550,7 +511,6 @@ boolean unit_make_damage_sound(long unit_index, struct damage_data *damage_data,
 				speech.vocalization_type = vocalization_type;
 				speech.sound_definition_index = sound_definition_index;
 				speech.pause_time = 7;
-				ai_communication_packet_new(&speech.ai);
 				unit_speak(unit_index, play_type, &speech);
 				spoke = TRUE;
 
@@ -628,8 +588,11 @@ boolean unit_scream(long unit_index, short scream_type)
 				speech.priority = _unit_speech_scream;
 				speech.vocalization_type = vocalization_type;
 				speech.sound_definition_index = sound_definition_index;
+				speech.delay_time = 0;
+				speech.ai_notification_delay = 0;
 				speech.pause_time = 7;
-				ai_communication_packet_new(&speech.ai);
+				speech.ai.dialogue_type_index = NONE;
+				speech.ai.information_type = _ai_information_none;
 				unit_speak(unit_index, play_type, &speech);
 				result = TRUE;
 			}

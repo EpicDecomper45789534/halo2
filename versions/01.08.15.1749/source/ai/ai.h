@@ -134,7 +134,6 @@ void ai_get_major_upgrade_chance(short upgrade_type, boolean *force_major, boole
 boolean ai_adjust_damage(long owner_actor_index, struct damage_data *damage_data, real *damage);
 void ai_erase(long squad_index, long param1, long param2);
 boolean ai_try_vehicle_eviction(long actor_index, long requesting_unit_index, boolean actually_evict);
-long ai_get_responsible_unit(long object_index, boolean responsible_for_weapon_fire);
 void ai_handle_death(long unit_index, long owner_object_index, short damage_category);
 boolean ai_handle_killing_spree(long unit_index, short killing_spree_count);
 void ai_handle_allegiance_status_changed(short team1_index, short team2_index, boolean broken, boolean permanently_broken);
@@ -153,7 +152,7 @@ void ai_initialize_for_new_map(void);
 void ai_update(void);
 boolean ai_consider_major_upgrade(long squad_index, short upgrade_chance, real squad_offset);
 boolean ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d const *origin, real_vector3d const *vector, long *prop_index_reference);
-short ai_test_line_of_sight(real_point3d const *p0, short p0_cluster_index, real_point3d const *p1, short p1_cluster_index, short mode, long ignore_object_index, boolean ignore_glass);
+short ai_test_line_of_sight(real_point3d const *p0, short p0_cluster_index, real_point3d const *p1, short p1_cluster_index, short mode, long ignore_object_index, boolean ignore_vehicles);
 boolean ai_test_ballistic_line_of_fire(long actor_index, real_point3d const *origin, real arc_time, real_vector3d const *arc_initial_velocity, real arc_acceleration, long ignore_object_index, boolean ignore_vehicles);
 boolean ai_enemies_can_see_player(void);
 void ai_handle_editing(long encounter_index);

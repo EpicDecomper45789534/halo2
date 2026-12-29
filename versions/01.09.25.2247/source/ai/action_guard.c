@@ -297,7 +297,7 @@ void action_guard_update(
 		if (state_data->cower_from_retreat)
 		{
 			state_data->cower_from_retreat = actor->emotions.unopposable_retreat_timer > 0;
-			cower_expired = state_data->cower_from_retreat;
+			cower_expired = !state_data->cower_from_retreat;
 		}
 		else if (state_data->cower_ticks > 0)
 		{
@@ -512,17 +512,11 @@ boolean action_guard_setup_from_fleeing(
 
 			if (state_data->cower_panicked)
 			{
-				real upper_bound = actor_definition->panic.cower_time_upper_bound;
-				real lower_bound = actor_definition->panic.cower_time_lower_bound;
-
-				time = real_seed_random_range(get_global_random_seed_address(), lower_bound, upper_bound);
+				time = real_random_range(actor_definition->panic.cower_time_lower_bound, actor_definition->panic.cower_time_upper_bound);
 			}
 			else
 			{
-				real upper_bound = actor_definition->defensive.hide_time_upper_bound;
-				real lower_bound = actor_definition->defensive.hide_time_lower_bound;
-
-				time = real_seed_random_range(get_global_random_seed_address(), lower_bound, upper_bound);
+				time = real_random_range(actor_definition->defensive.hide_time_lower_bound, actor_definition->defensive.hide_time_upper_bound);
 			}
 
 			state_data->cower_ticks = (short)(time * TICKS_PER_SECOND);
@@ -626,7 +620,7 @@ boolean action_guard_perform(
 
 		upper_bound = actor_definition->firing_position.guard_position_time_upper_bound;
 		lower_bound = actor_definition->firing_position.guard_position_time_lower_bound;
-		state_data->wait_ticks = (short)(real_seed_random_range(get_global_random_seed_address(), lower_bound, upper_bound) * TICKS_PER_SECOND);
+		state_data->wait_ticks = (short)(real_random_range(lower_bound, upper_bound) * TICKS_PER_SECOND);
 	}
 
 	return FALSE;
@@ -704,7 +698,7 @@ void action_guard_control(
 				actor->firing_positions.current_position_index = state_data->guard_firing_position_index;
 				actor->firing_positions.current_position_found_outside_range = FALSE;
 
-				if (!actor_move_to_firing_position(actor_index, state_data->guard_firing_position_index, NULL))
+				if (!actor_move_to_firing_position(actor_index, actor->firing_positions.current_position_index, NULL))
 				{
 					actor_discard_firing_position(actor_index, state_data->guard_firing_position_index, FALSE);
 					actor->firing_positions.current_position_index = NONE;

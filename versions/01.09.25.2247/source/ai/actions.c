@@ -53,15 +53,7 @@ ACTIONS.C
 #define AI_INDEX_GET_TYPE(ai_index) ((unsigned long)(ai_index) >> 30)
 #define AI_INDEX_GET_SUBINDEX(ai_index) (((ai_index) >> 16) & 0xFF)
 
-#define conversation_header_get(index) (DATUM_GET(conversation_data, index, struct conversation_header))
-
 /* ---------- types */
-
-struct conversation_header
-{
-	short identifier;
-	short conversation_definition_index;
-};
 
 struct action_specification
 {
@@ -176,11 +168,6 @@ void action_wait_begin(long actor_index);
 boolean action_wait_perform(long actor_index);
 void action_wait_update(long actor_index);
 void action_wait_control(long actor_index);
-
-__inline real square(real x)
-{
-	return x * x;
-}
 
 static boolean actor_action_allowed_to_enter_vehicle(long actor_index, long vehicle_index);
 static void actor_action_determine_pursuit_options(long actor_index, short when_to_search_at_target, short when_to_pursue, short when_to_search_pursuit, boolean controlled_by_group, boolean wait_after_pursuit, boolean pursuit_forbidden, boolean forced_to_charge, boolean *allow_target_uncover, boolean *allow_uncover_search, boolean *allow_target_search, boolean *allow_pursuit, boolean *allow_pursuit_search, boolean *allow_wait);
@@ -793,19 +780,18 @@ boolean actor_action_can_stop_conversing(
 
 	if (actor->external_orders.conversation_index != NONE)
 	{
-		struct conversation_header *conversation = conversation_header_get(actor->external_orders.conversation_index);
+		struct conversation_datum *conversation = conversation_get(actor->external_orders.conversation_index);
 		struct ai_conversation *definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_conversations, conversation->conversation_definition_index, struct ai_conversation);
-		word flags = definition->flags;
 
-		if (((flags & FLAG(1)) && actor->situation.specific_threats[8]))
+		if (((definition->flags & FLAG(1)) && actor->situation.specific_threats[8]))
 		{
 			result = TRUE;
 		}
-		else if (((flags & FLAG(2)) && actor->target.target_type >= 9))
+		else if (((definition->flags & FLAG(2)) && actor->target.target_type >= 9))
 		{
 			result = TRUE;
 		}
-		else if (((flags & FLAG(3)) && actor->target.target_type >= 6))
+		else if (((definition->flags & FLAG(3)) && actor->target.target_type >= 6))
 		{
 			result = TRUE;
 		}
@@ -994,36 +980,40 @@ boolean actor_action_try_to_enter_vehicle(
 	short *precomputed_seat_indices)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	short seat_indices[16];
+	short *seat_indices;
+	short seat_indices_new[16];
 	short seat_count;
 	short i;
+	boolean handled = FALSE;
 	union action_state_data action_data;
 
 	if (!precomputed_seat_indices)
 	{
-		precomputed_seat_indices = seat_indices;
-		seat_count = vehicle_scripting_find_available_seats(vehicle_index, seat_substring_name, seat_desire_type, precomputed_seat_indices, 16);
+		seat_indices = seat_indices_new;
+		seat_count = vehicle_scripting_find_available_seats(vehicle_index, seat_substring_name, seat_desire_type, seat_indices, 16);
 	}
 	else
 	{
 		seat_count = precomputed_seat_count;
+		seat_indices = precomputed_seat_indices;
 	}
 
 	for (i = 0; i < seat_count; i++)
 	{
-		short seat_index = precomputed_seat_indices[i];
+		short seat_index = seat_indices[i];
 
 		if (seat_index != NONE &&
 			unit_has_animation_to_enter_seat(actor->meta.unit_index, vehicle_index, seat_index) &&
 			action_vehicle_setup_specific(actor_index, vehicle_index, seat_index, &action_data.vehicle))
 		{
 			actor_action_change(actor_index, _actor_action_vehicle, &action_data);
-			precomputed_seat_indices[i] = NONE;
-			return TRUE;
+			seat_indices[i] = NONE;
+			handled = TRUE;
+			break;
 		}
 	}
 
-	return FALSE;
+	return handled;
 }
 
 struct pursuit_location *actor_get_pursuit_location(
@@ -1434,7 +1424,7 @@ boolean actor_action_handle_berserking_from_attached_projectiles(
 		match_assert(THIS_FILE, 712, actor->target.target_prop_index != NONE);
 
 		if (prop->distance < firing_variant_definition->ranged_combat.berserk_firing_range_upper_bound &&
-			real_seed_random(get_global_random_seed_address()) < actor_definition->berserk.grenade_attached_chance)
+			real_random() < actor_definition->berserk.grenade_attached_chance)
 		{
 			actor->stimuli.berserk_type = MAX(actor->stimuli.berserk_type, _actor_berserk_attached_projectiles);
 			result = TRUE;
@@ -1490,7 +1480,7 @@ boolean actor_action_handle_vehicle_entry(
 						distance_squared = distance_squared3d(&actor->input.position.body_position, &origin);
 						if (distance_squared < 100.0f && distance_squared < best_distance_squared)
 						{
-							best_distance_squared = prop->distance * prop->distance;
+							best_distance_squared = SQR(prop->distance);
 							best_vehicle_index = prop->vehicle_index;
 							best_attempt_distance = 8.0f;
 							best_continue_distance = 10.0f;
@@ -1600,10 +1590,10 @@ static boolean actor_action_find_escape_from_danger(
 	struct actor_datum *actor = actor_get(actor_index);
 	struct unit_datum *unit = unit_get(actor->meta.unit_index);
 	struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-	real escape_distance = unit_definition->unit.dive_distance;
-	boolean escape_is_ledge = FALSE;
-	boolean escape_found = FALSE;
 	short escape_direction = NONE;
+	boolean escape_found = FALSE;
+	boolean escape_is_ledge = FALSE;
+	real escape_distance = unit_definition->unit.dive_distance;
 	real_vector2d alignment_vector;
 
 	match_assert(THIS_FILE, 1393, actor->danger_zone.danger_type > _actor_danger_zone_none);
@@ -1670,8 +1660,8 @@ static boolean actor_action_find_escape_from_danger(
 				if (left_is_ledge > right_is_ledge || left_safe > right_safe || difference > 0.3f)
 				{
 					escape_direction = _actor_evade_left;
-					escape_found = TRUE;
 					escape_is_ledge = left_is_ledge;
+					escape_found = TRUE;
 				}
 				else if (right_is_ledge > left_is_ledge || right_safe > left_safe || difference < -0.3f)
 				{
@@ -1682,6 +1672,7 @@ static boolean actor_action_find_escape_from_danger(
 				else
 				{
 					escape_direction = _actor_evade_random_side;
+					escape_is_ledge = left_is_ledge;
 					escape_found = left_safe;
 				}
 			}
@@ -1694,9 +1685,9 @@ static boolean actor_action_find_escape_from_danger(
 		}
 		else if (right_possible)
 		{
-			escape_found = right_safe;
 			escape_direction = _actor_evade_right;
 			escape_is_ledge = right_is_ledge;
+			escape_found = right_safe;
 		}
 	}
 
@@ -1840,9 +1831,9 @@ boolean actor_action_handle_combat_selection(
 			melee_range = berserk ? variant_definition->ranged_combat.berserk_melee_range : variant_definition->ranged_combat.melee_range;
 
 			if ((actor->emotions.last_melee_check_time == NONE || actor->emotions.last_melee_check_time + 10 < time) &&
-				target_distance <= melee_range &&
+				!(target_distance > melee_range) &&
 				(!actor->external_orders.disable_charging ||
-				target_distance <= MAX(0.0f, actor_definition->berserk.melee_attack_range) + 0.8f) &&
+				!(target_distance > MAX(0.0f, actor_definition->berserk.melee_attack_range) + 0.8f)) &&
 				(actor->emotions.last_melee_attack_time == NONE ||
 				!(delay * 30.0f + actor->emotions.last_melee_attack_time >= time)))
 			{
@@ -1859,8 +1850,8 @@ boolean actor_action_handle_combat_selection(
 		if (actor->state.action != _actor_action_charge && !actor->external_orders.disable_charging && !result &&
 			actor->input.vehicle_driver_type > 0)
 		{
-			struct vehicle_datum *vehicle = (struct vehicle_datum *)object_get_and_verify_type(actor->input.vehicle_index, _object_mask_vehicle);
-			struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, *(long *)vehicle);
+			struct vehicle_datum *vehicle = vehicle_get(actor->input.vehicle_index);
+			struct vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
 			long last_time = actor->emotions.last_vehicle_charge_time;
 
 			if (last_time == NONE || vehicle_definition->vehicle.ai_charge_repeat_time * 30.0f + last_time < game_time_get())
@@ -1918,8 +1909,8 @@ boolean actor_action_handle_combat_selection(
 					charge = TRUE;
 					if (goal == 4)
 					{
-						struct vehicle_datum *vehicle = (struct vehicle_datum *)object_get_and_verify_type(actor->input.vehicle_index, _object_mask_vehicle);
-						struct vehicle_definition *vehicle_definition = (struct vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, *(long *)vehicle);
+						struct vehicle_datum *vehicle = vehicle_get(actor->input.vehicle_index);
+						struct vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
 
 						if (actor->control.path.at_destination &&
 							actor->control.path.destination_orders.destination_type == 5 &&
@@ -2378,21 +2369,22 @@ boolean actor_action_handle_combat_failure(
 	{
 		short goal = actor->state.action_data.charge.goal;
 
+		boolean failed = FALSE;
+
 		if (goal == 2 || goal == 3)
 		{
-			if (actor->state.action_data.charge.finished_melee_attack ||
+			failed = actor->state.action_data.charge.finished_melee_attack ||
 				actor->state.action_data.charge.aborted_melee_attack ||
-				actor->state.action_data.charge.unable_to_advance)
-			{
-				result = actor_action_handle_combat_selection(actor_index);
-			}
+				actor->state.action_data.charge.unable_to_advance;
 		}
 		else if (goal == 4 || goal == 5)
 		{
-			if (actor->state.action_data.charge.unable_to_advance)
-			{
-				result = actor_action_handle_combat_selection(actor_index);
-			}
+			failed = actor->state.action_data.charge.unable_to_advance;
+		}
+
+		if (failed)
+		{
+			result = actor_action_handle_combat_selection(actor_index);
 		}
 	}
 
@@ -2513,7 +2505,7 @@ boolean actor_action_consider_grenade(
 			chance *= game_difficulty_get_team_value(_game_difficulty_grenade_chance_scale, actor->meta.team_index);
 			actor->control.grenade_last_check_time = time;
 
-			if (real_seed_random(get_global_random_seed_address()) < chance && actor_action_test_grenade(actor_index))
+			if (real_random() < chance && actor_action_test_grenade(actor_index))
 			{
 				actor->control.grenade_trying_to_throw = TRUE;
 				actor_action_try_to_throw_grenade(actor_index, TRUE);
@@ -2596,15 +2588,19 @@ boolean actor_action_try_to_dive(
 #ifdef DEBUG
 	struct actor_debug_info *debug_info = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 #endif
+	boolean result = FALSE;
 	boolean is_ledge = FALSE;
 	struct path_collision_result collision_result;
-	boolean result = FALSE;
 
 	AI_DEBUG_ONLY(debug_info->dive_decision_time = game_time_get());
 
-	if (actor->input.vehicle_index == NONE &&
-		actor_move_try_evasion_direction(actor_index, alignment_vector, dive_distance, &escape_direction,
+	if (actor->input.vehicle_index != NONE ||
+		!actor_move_try_evasion_direction(actor_index, alignment_vector, dive_distance, &escape_direction,
 		maximum_ledge_height, &is_ledge, &collision_result))
+	{
+		AI_DEBUG_ONLY(debug_info->dive_decision = 1);
+	}
+	else
 	{
 		real_vector2d direction;
 		real_vector2d facing;
@@ -2657,7 +2653,7 @@ boolean actor_action_try_to_dive(
 			{
 				animation_impulse = possibility->animation_impulse;
 				animation_direction = possibility->animation_direction;
-				best_score = scores[animation_direction] + possibility->bias;
+				best_score = scores[possibility->animation_direction] + possibility->bias;
 			}
 		}
 
@@ -2704,10 +2700,6 @@ boolean actor_action_try_to_dive(
 			}
 		}
 	}
-	else
-	{
-		AI_DEBUG_ONLY(debug_info->dive_decision = 1);
-	}
 
 	return result;
 }
@@ -2729,9 +2721,9 @@ boolean actors_searching_same_position(
 			struct prop_datum *prop = (struct prop_datum *)datum_try_and_get(prop_data, actor->target.target_prop_index);
 			struct prop_datum *friend_prop = (struct prop_datum *)datum_try_and_get(prop_data, friend_actor->target.target_prop_index);
 
-			if (prop && friend_prop && distance_squared3d(&prop->body_position, &friend_prop->body_position) < 0.7f * 0.7f)
+			if (prop && friend_prop)
 			{
-				result = TRUE;
+				result = distance_squared3d(&prop->body_position, &friend_prop->body_position) < 0.7f * 0.7f;
 			}
 		}
 		else if (location->type == 1 && friend_location->type == 1)
@@ -2756,21 +2748,24 @@ long actor_pursuit_find_nearby_actors(
 	long count = 0;
 	long best_prop_index = NONE;
 	real best_distance = REAL_MAX;
-	struct prop_iterator iterator;
-	struct prop_datum *prop;
 
-	prop_iterator_new(&iterator, actor_index);
-	while ((prop = prop_iterator_next(&iterator)) != NULL)
 	{
-		if (!prop->enemy && !prop->dead && prop->actor_index != NONE &&
-			(!pursuit_coordinator || (prop->state >= 2 && prop->state <= 3)) &&
-			actor_pursuit_consider_nearby_actor(actor_index, pursuit_coordinator, prop->actor_index))
+		struct prop_iterator iterator;
+		struct prop_datum *prop;
+
+		prop_iterator_new(&iterator, actor_index);
+		while ((prop = prop_iterator_next(&iterator)) != NULL)
 		{
-			count++;
-			if (prop->distance < best_distance)
+			if (!prop->enemy && !prop->dead && prop->actor_index != NONE &&
+				(!pursuit_coordinator || (prop->state >= 2 && prop->state <= 3)) &&
+				actor_pursuit_consider_nearby_actor(actor_index, pursuit_coordinator, prop->actor_index))
 			{
-				best_prop_index = iterator.index;
-				best_distance = prop->distance;
+				count++;
+				if (prop->distance < best_distance)
+				{
+					best_prop_index = iterator.index;
+					best_distance = prop->distance;
+				}
 			}
 		}
 	}
@@ -2961,7 +2956,7 @@ boolean actor_action_handle_evasion(
 
 			if (!actor->control.moving)
 			{
-				real_seed_random(get_global_random_seed_address());
+				real_random();
 			}
 
 			if (variant_definition->grenade_combat.stimulus_type == 2 && actor_action_consider_grenade(actor_index))
@@ -2999,7 +2994,7 @@ boolean actor_action_handle_evasion(
 			{
 				actor->emotions.last_defensive_cover_seeking_time = time;
 				if (actor_action_allow_cover_seeking(actor_index, FALSE) &&
-					real_seed_random(get_global_random_seed_address()) < actor_definition->defensive.evasion_seek_cover_chance &&
+					real_random() < actor_definition->defensive.evasion_seek_cover_chance &&
 					actor_action_try_to_seek_cover(actor_index, FALSE, TRUE))
 				{
 					ai_communication_event(24, actor->meta.unit_index, actor_target_unit_index(actor_index), NONE, NONE, NONE, NULL);
@@ -3075,43 +3070,27 @@ boolean actor_action_handle_danger_avoidance(
 
 			vector_from_points3d(&actor->danger_zone.position, &actor->danger_zone.predict_danger_position, &danger_vector);
 			distance_squared = point_to_line_distance_squared3d(&actor->input.position.body_position, &actor->danger_zone.position, &danger_vector);
-			in_danger = distance_squared < square(actor->danger_zone.danger_radius);
-			near_danger = distance_squared < square(actor->danger_zone.danger_radius + 3.5f);
+			in_danger = distance_squared < SQR(actor->danger_zone.danger_radius);
+			near_danger = distance_squared < SQR(actor->danger_zone.danger_radius + 3.5f);
 
 			if (actor_path_has_path(actor_index))
 			{
-				distance_squared = point_to_line_distance_squared3d((real_point3d *)&actor->control.path.path.endpoint,
+				real destination_distance_squared = point_to_line_distance_squared3d((real_point3d *)&actor->control.path.path.endpoint,
 					&actor->danger_zone.position, &danger_vector);
-				if (distance_squared < square(actor->danger_zone.danger_radius))
-				{
-					destination_in_danger = TRUE;
-				}
-				else
-				{
-					destination_in_danger = FALSE;
-				}
+
+				destination_in_danger = destination_distance_squared < SQR(actor->danger_zone.danger_radius);
 
 				if (actor->control.moving && !in_danger && !destination_in_danger)
 				{
 					real_vector3d movement;
+					real movement_distance_squared;
 
 					movement.i = actor->control.moving_towards_vector.i * 3.0f;
 					movement.j = actor->control.moving_towards_vector.j * 3.0f;
 					movement.k = actor->control.moving_towards_vector.k * 3.0f;
-					distance_squared = vector_to_line_distance_squared3d(&actor->input.position.body_position, &movement,
+					movement_distance_squared = vector_to_line_distance_squared3d(&actor->input.position.body_position, &movement,
 						&actor->danger_zone.position, &danger_vector);
-					if (distance_squared < square(actor->danger_zone.danger_radius))
-					{
-						running_into_danger = TRUE;
-					}
-					else
-					{
-						running_into_danger = FALSE;
-					}
-				}
-				else
-				{
-					running_into_danger = FALSE;
+					running_into_danger = movement_distance_squared < SQR(actor->danger_zone.danger_radius);
 				}
 			}
 			else
@@ -3129,13 +3108,7 @@ boolean actor_action_handle_danger_avoidance(
 				}
 			}
 
-			if (!in_danger)
-			{
-				AI_DEBUG_ONLY(debug_info->danger_decision = 5);
-				AI_DEBUG_ONLY(debug_info->danger_zone_distance = square_root(distance_squared));
-				AI_DEBUG_ONLY(debug_info->danger_zone_radius = actor->danger_zone.danger_radius);
-			}
-			else
+			if (in_danger)
 			{
 				real time;
 				boolean imminent = FALSE;
@@ -3259,21 +3232,6 @@ boolean actor_action_handle_danger_avoidance(
 
 						result = actor_action_try_to_dive(actor_index, escape_direction, escape_distance,
 							&alignment_vector, maximum_ledge_height);
-
-						if (!result && near_danger &&
-							(actor_path_at_destination(actor_index) || !actor->control.moving || running_into_danger) &&
-							!actor->emotions.forced_to_charge &&
-							(actor_action_class(actor_index) == _action_class_passive ||
-							actor_action_class(actor_index) == _action_class_pursuit))
-						{
-							union action_state_data action_data;
-
-							if (action_avoid_setup(actor_index, &action_data.avoid))
-							{
-								actor_action_change(actor_index, _actor_action_avoid, &action_data);
-								result = TRUE;
-							}
-						}
 					}
 					else
 					{
@@ -3284,6 +3242,30 @@ boolean actor_action_handle_danger_avoidance(
 				else
 				{
 					AI_DEBUG_ONLY(debug_info->danger_decision = 6);
+				}
+			}
+			else
+			{
+				AI_DEBUG_ONLY(debug_info->danger_decision = 5);
+				AI_DEBUG_ONLY(debug_info->danger_zone_distance = square_root(distance_squared));
+				AI_DEBUG_ONLY(debug_info->danger_zone_radius = actor->danger_zone.danger_radius);
+			}
+
+			if (!result && near_danger &&
+				(actor_path_at_destination(actor_index) || !actor->control.moving || running_into_danger) &&
+				!actor->emotions.forced_to_charge)
+			{
+				short action_class = actor_action_class(actor_index);
+
+				if (action_class == _action_class_passive || action_class == _action_class_pursuit)
+				{
+					union action_state_data action_data;
+
+					if (action_avoid_setup(actor_index, &action_data.avoid))
+					{
+						actor_action_change(actor_index, _actor_action_avoid, &action_data);
+						result = TRUE;
+					}
 				}
 			}
 		}

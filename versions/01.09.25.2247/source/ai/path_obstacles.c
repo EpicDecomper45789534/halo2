@@ -130,13 +130,13 @@ void obstacles_get_discs_in_sphere(
 
 		if (point_in_sphere(center, &object->object.bounding_sphere_center, total_radius))
 		{
+			real_matrix4x3 world_matrix;
 			struct object_definition *object_definition = object_definition_get(object->definition_index);
 			struct collision_model *collision_model = (struct collision_model *)tag_get(COLLISION_MODEL_DEFINITION_TAG, object_definition->object.collision_model.index);
 
 			if (!TEST_FLAG(object_definition->object.flags, _object_not_pathfinding_obstacle_bit) &&
 				collision_model->pathfinding_spheres.count > 0)
 			{
-				real_matrix4x3 world_matrix;
 				short sphere_index;
 
 				object_get_world_matrix(object_index, &world_matrix);

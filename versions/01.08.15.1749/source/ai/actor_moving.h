@@ -112,9 +112,7 @@ void actor_path_clear(long actor_index);
 boolean actor_path_has_path(long actor_index);
 boolean actor_path_at_destination(long actor_index);
 short actor_path_get_destination_firing_position_index(long actor_index);
-void actor_path_input_new(long actor_index, struct path_input *input);
 boolean actor_test_destination(long actor_index);
-void actor_get_stopping_distances(long actor_index, real *current_stopping_distance_reference, real *maximum_stopping_distance_reference);
 boolean actor_move_animation_impulse(long animation_impulse, short animation_alignment, real_vector2d const *param2);
 boolean actor_move_force_stop(long actor_index);
 boolean actor_move_try_evasion_vector(long actor_index, real_vector2d *evasion_vector, real evade_distance, real maximum_ledge_height, boolean *evasion_is_ledge_reference, struct path_collision_result *result);
@@ -122,7 +120,6 @@ boolean actor_move_try_evasion_direction(long actor_index, real_vector2d *alignm
 boolean actor_aim_jump(long actor_index, long unit_index, boolean leap, real jump_magnitude, real_vector3d *jump_velocity);
 void actor_move_get_avoidance_vector(struct vector_avoidance_data *data, real direction, real_vector3d *out_vector);
 void actor_move_initialize(void);
-boolean actor_path_3d_available(long actor_index, real_point3d const *destination_point, real *avoidance_distance_reference);
 boolean actor_path_refresh(long actor_index, boolean new_destination, struct path_state *cached_path_state);
 void actor_destination_update(long actor_index);
 boolean actor_move_to_point(long actor_index, real_point3d *surface_index, long success, long ignore_target_object_index);

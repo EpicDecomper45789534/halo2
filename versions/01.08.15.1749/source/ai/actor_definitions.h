@@ -70,13 +70,11 @@ struct actor_perception_properties
 	real notice_projectile_chance;
 	real notice_vehicle_chance;
 	dword unused2[2];
-	real combat_awareness_time;
-	real guard_awareness_time;
 	real non_combat_awareness_time;
-	real runtime_awareness_delta_combat;
-	real runtime_awareness_delta_guard;
+	real combat_awareness_time;
 	real runtime_awareness_delta_non_combat;
-	dword unused3[2];
+	real runtime_awareness_delta_combat;
+	dword unused3[4];
 };
 
 struct actor_moving_properties

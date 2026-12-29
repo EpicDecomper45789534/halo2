@@ -24,6 +24,11 @@ enum
 	_prop_lighting_bright = 2
 };
 
+enum
+{
+	MAXIMUM_OPTIONAL_PROPS = 128
+};
+
 /* ---------- types */
 
 struct actor_optional_prop
@@ -37,7 +42,7 @@ struct actor_prop_environment
 {
 	short existing_count;
 	short optional_count;
-	struct actor_optional_prop optional_props[128];
+	struct actor_optional_prop optional_props[MAXIMUM_OPTIONAL_PROPS];
 };
 
 struct actor_unopposable_enemy
@@ -56,7 +61,6 @@ struct location;
 /* ---------- prototypes */
 
 void actor_perception_acknowledge(long actor_index, long prop_index, boolean orphan, boolean expected);
-short actor_get_perception_knowledge(long actor_index, long prop_index);
 void actor_get_vision_distances(long actor_index, real maximum_vision_distance, real perception_factor, real horizontal_angle, real *full_distance_reference, real *partial_distance_reference);
 void actor_perception_find_prop_pathfinding_location(long actor_index, long prop_index);
 long actor_perception_find_killer_prop_index(long actor_index, long killed_prop_index, boolean skip_friendlies);

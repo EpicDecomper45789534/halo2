@@ -218,7 +218,6 @@ static boolean action_vehicle_evaluate_seat(
 						}
 					}
 			}
-
 			}
 
 			if (result)
@@ -272,7 +271,6 @@ static boolean action_vehicle_evaluate_seat(
 			{
 				*fake_entry_out= fake_entry;
 			}
-
 			}
 		}
 	}
@@ -497,82 +495,72 @@ boolean action_vehicle_perform(
 	}
 	else if (!state_data->started_entry)
 	{
-		if (!vehicle)
+		real_point3d entrance_point;
+		real_vector3d entrance_facing;
+		real_point3d hint_point;
+		boolean within_range;
+		boolean facing_correct;
+		boolean fake_entry;
+
+		if (!vehicle ||
+			!action_vehicle_desirable(actor_index, state_data->vehicle_index, !state_data->impromptu,
+				state_data->attempt_distance, state_data->continue_distance, FALSE, TRUE) ||
+			!action_vehicle_evaluate_seat(actor_index, state_data->vehicle_index, state_data->seat_index, !state_data->impromptu,
+				&entrance_point, &entrance_facing, &hint_point, NULL, &within_range, &facing_correct, &fake_entry))
 		{
-		abandon:
 			state_data->vehicle_index= NONE;
 			state_data->vehicle_entry_failed= TRUE;
 		}
-		else if (action_vehicle_desirable(actor_index, state_data->vehicle_index, !state_data->impromptu,
-				state_data->attempt_distance, state_data->continue_distance, FALSE, TRUE))
+		else
 		{
-			real_point3d entrance_point;
-			real_vector3d entrance_facing;
-			real_point3d hint_point;
-			boolean within_range;
-			boolean facing_correct;
-			boolean fake_entry;
-
-			if (action_vehicle_evaluate_seat(actor_index, state_data->vehicle_index, state_data->seat_index, !state_data->impromptu,
-					&entrance_point, &entrance_facing, &hint_point, NULL, &within_range, &facing_correct, &fake_entry))
+			if (fake_entry)
 			{
-				if (fake_entry)
+				if (++state_data->fake_entry_potential_timer >= 45)
 				{
-					if (++state_data->fake_entry_potential_timer >= 45)
-					{
-						facing_correct= TRUE;
-						within_range= TRUE;
-					}
+					facing_correct= TRUE;
+					within_range= TRUE;
 				}
-				else
-				{
-					state_data->fake_entry_potential_timer= 0;
-				}
-
-				if (within_range)
-				{
-					if (facing_correct)
-					{
-						unit_enter_seat(actor->meta.unit_index, state_data->vehicle_index, state_data->seat_index);
-						state_data->started_entry= TRUE;
-					}
-					else
-					{
-						actor_move_halt(actor_index);
-					}
-				}
-				else if (actor->meta.timeslice)
-				{
-					if (action_vehicle_find_destination(actor_index, state_data->vehicle_index, &entrance_point, &entrance_facing, &hint_point,
-							&state_data->ignore_hint, &state_data->destination_point, &state_data->destination_surface_index) &&
-						actor_move_to_point(actor_index, &state_data->destination_point, state_data->destination_surface_index, state_data->vehicle_index))
-					{
-						state_data->pathfinding_failures= 0;
-					}
-					else
-					{
-						short maximum_failures= state_data->impromptu ? 5 : 50;
-
-						if (++state_data->pathfinding_failures > maximum_failures)
-						{
-							state_data->vehicle_entry_failed= TRUE;
-						}
-					}
-				}
-
-				state_data->lock_facing= distance_squared3d(&actor->input.position.body_position, &entrance_point) < 1.f;
-				state_data->destination_facing= entrance_facing;
-				state_data->currently_correct_facing= facing_correct;
-				state_data->currently_within_range= within_range;
 			}
 			else
 			{
-				goto abandon;
+				state_data->fake_entry_potential_timer= 0;
 			}
-		}
-		else
-		{
-			goto abandon;
+
+			if (within_range)
+			{
+				if (facing_correct)
+				{
+					unit_enter_seat(actor->meta.unit_index, state_data->vehicle_index, state_data->seat_index);
+					state_data->started_entry= TRUE;
+				}
+				else
+				{
+					actor_move_halt(actor_index);
+				}
+			}
+			else if (actor->meta.timeslice)
+			{
+				if (action_vehicle_find_destination(actor_index, state_data->vehicle_index, &entrance_point, &entrance_facing, &hint_point,
+						&state_data->ignore_hint, &state_data->destination_point, &state_data->destination_surface_index) &&
+					actor_move_to_point(actor_index, &state_data->destination_point, state_data->destination_surface_index, state_data->vehicle_index))
+				{
+					state_data->pathfinding_failures= 0;
+				}
+				else
+				{
+					short maximum_failures= state_data->impromptu ? 5 : 50;
+
+					if (++state_data->pathfinding_failures > maximum_failures)
+					{
+						state_data->vehicle_entry_failed= TRUE;
+					}
+				}
+			}
+
+			state_data->lock_facing= distance_squared3d(&actor->input.position.body_position, &entrance_point) < 1.f;
+			state_data->destination_facing= entrance_facing;
+			state_data->currently_correct_facing= facing_correct;
+			state_data->currently_within_range= within_range;
 		}
 	}
 

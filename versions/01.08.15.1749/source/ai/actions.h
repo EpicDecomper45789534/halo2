@@ -375,7 +375,6 @@ boolean actor_action_set_default_state(long param0, short param1);
 boolean actor_action_handle_pending_command_list(long actor_index);
 boolean actor_action_handle_surprise(long actor_index, short minimum_surprise_level);
 boolean actor_action_handle_panic_transition(long minimum_panic_level, short enforced_calm, boolean force_panic_level, short param3);
-boolean actor_action_handle_berserking_from_attached_projectiles(long param0);
 boolean actor_action_handle_vehicle_entry(long actor_index);
 boolean actor_action_handle_active_cover_seeking(long allow_panicking, boolean force_panicking, boolean param2);
 boolean actor_action_handle_combat_selection(long actor_index);
