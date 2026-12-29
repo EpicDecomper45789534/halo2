@@ -1,0 +1,53 @@
+#ifndef __INTERFACE_H__
+#define __INTERFACE_H__
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "bitmaps/bitmaps.h"
+#include "math/color_math.h"
+#include "math/integer_math.h"
+#include "math/real_math.h"
+#include "tag_files/tag_groups.h"
+
+/* ---------- constants */
+
+enum
+{
+	_interface_font_system = 0,
+	_interface_font_terminal,
+	_interface_color_table_screen,
+	_interface_color_table_hud,
+	_interface_color_table_editor,
+	_interface_color_table_dialog,
+	_interface_hud_globals,
+	_interface_bitmap_motion_sweep,
+	_interface_bitmap_motion_sweep_mask,
+	_interface_bitmap_multiplayer_hud,
+	_interface_string_list_localization,
+	_interface_hud_digits,
+	_interface_bitmap_motion_blip,
+	_interface_bitmap_iface_map1,
+	_interface_bitmap_iface_map2,
+	_interface_bitmap_iface_map3,
+	NUMBER_OF_INTERFACE_TAGS
+};
+
+/* ---------- prototypes */
+
+void interface_initialize(void);
+void interface_dispose(void);
+void interface_initialize_for_new_map(void);
+void interface_dispose_from_old_map(void);
+long interface_get_tag_index(short index);
+void interface_set_bitmap_text_draw_mode(short interface_font_index, short style, short justification, unsigned long flags, short color_table_index, short color_index);
+real_argb_color *interface_get_real_argb_color(short color_table_index, short color_index, real_argb_color *color);
+argb_color *interface_get_rgb_color(short color_table_index, short color_index, argb_color *color);
+void interface_draw_screen(void);
+void interface_draw_fullscreen_overlays(void);
+void interface_draw_bitmap(struct bitmap_data const *bitmap, point2d const *point, real_rectangle2d const *clip, real scale, real theta, real fade);
+void interface_draw_bitmap_modulated(struct bitmap_data const *bitmap, point2d const *point, real_rectangle2d const *clip, real scale, real theta, real_argb_color const *modulated_color, short shader_type);
+void interface_draw_bitmap_modulated_p32(struct bitmap_data const *bitmap, point2d const *point, real_rectangle2d const *clip, real scale, real theta, unsigned long modulated_color, short shader_type);
+void profile_graph_toggle(char const *name);
+
+#endif

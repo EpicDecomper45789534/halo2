@@ -1,0 +1,111 @@
+#ifndef __BINK_SDK_H__
+#define __BINK_SDK_H__
+
+/* The part of RAD Game Tools' Bink library that bink_playback.c uses. */
+
+/* ---------- constants */
+
+#define RADLINK __stdcall
+#define RADEXPLINK __stdcall
+
+#define BINKIOSIZE 0x01000000L
+
+#define BINKSURFACE32 3
+#define BINKCOPYALL 0x80000000L
+
+/* ---------- macros */
+
+#define BinkSoundUseDirectSound(lpDS) BinkSetSoundSystem(BinkOpenDirectSound, (U32)(lpDS))
+
+/* ---------- types */
+
+typedef unsigned long U32;
+typedef long S32;
+
+/* The library allocates these. Only the start is declared here. */
+typedef struct BINK
+{
+	U32 Width;
+	U32 Height;
+	U32 Frames;
+	U32 FrameNum;
+	U32 LastFrameNum;
+	U32 FrameRate;
+	U32 FrameRateDiv;
+} BINK, *HBINK;
+
+typedef struct BINKREALTIME
+{
+	U32 FrameNum;
+	U32 FrameRate;
+	U32 FrameRateDiv;
+	U32 Frames;
+	U32 FramesTime;
+	U32 FramesVideoDecompTime;
+	U32 FramesAudioDecompTime;
+	U32 FramesReadTime;
+	U32 FramesIdleReadTime;
+	U32 FramesThreadReadTime;
+	U32 FramesBlitTime;
+	U32 ReadBufferSize;
+	U32 ReadBufferUsed;
+	U32 FramesDataRate;
+} BINKREALTIME;
+
+typedef struct BINKSUMMARY
+{
+	U32 Width;
+	U32 Height;
+	U32 TotalTime;
+	U32 FileFrameRate;
+	U32 FileFrameRateDiv;
+	U32 FrameRate;
+	U32 FrameRateDiv;
+	U32 TotalOpenTime;
+	U32 TotalFrames;
+	U32 TotalPlayedFrames;
+	U32 SkippedFrames;
+	U32 SkippedBlits;
+	U32 SoundSkips;
+	U32 TotalBlitTime;
+	U32 TotalReadTime;
+	U32 TotalVideoDecompTime;
+	U32 TotalAudioDecompTime;
+	U32 TotalIdleReadTime;
+	U32 TotalBackReadTime;
+	U32 TotalReadSpeed;
+	U32 SlowestFrameTime;
+	U32 Slowest2FrameTime;
+	U32 SlowestFrameNum;
+	U32 Slowest2FrameNum;
+	U32 AverageDataRate;
+	U32 AverageFrameSize;
+	U32 HighestMemAmount;
+	U32 TotalIOMemory;
+	U32 HighestIOUsed;
+	U32 Highest1SecRate;
+	U32 Highest1SecFrame;
+} BINKSUMMARY;
+
+typedef void *BINKSNDOPEN;
+typedef BINKSNDOPEN (RADLINK *BINKSNDSYSOPEN)(U32 param);
+
+typedef void *(RADLINK *BINKMEMALLOC)(U32 bytes);
+typedef void (RADLINK *BINKMEMFREE)(void *ptr);
+
+/* ---------- prototypes */
+
+void RADEXPLINK RADSetMemory(BINKMEMALLOC a, BINKMEMFREE f);
+HBINK RADEXPLINK BinkOpen(char const *name, U32 flags);
+void RADEXPLINK BinkClose(HBINK bnk);
+S32 RADEXPLINK BinkDoFrame(HBINK bnk);
+void RADEXPLINK BinkNextFrame(HBINK bnk);
+S32 RADEXPLINK BinkWait(HBINK bnk);
+S32 RADEXPLINK BinkCopyToBuffer(HBINK bnk, void *dest, S32 destpitch, U32 destheight, U32 destx, U32 desty, U32 flags);
+void RADEXPLINK BinkGetSummary(HBINK bnk, BINKSUMMARY *sum);
+void RADEXPLINK BinkGetRealtime(HBINK bnk, BINKREALTIME *run, U32 frames);
+void RADEXPLINK BinkSetIOSize(U32 iosize);
+S32 RADEXPLINK BinkSetSoundSystem(BINKSNDSYSOPEN open, U32 param);
+BINKSNDOPEN RADEXPLINK BinkOpenDirectSound(U32 param);
+
+#endif
