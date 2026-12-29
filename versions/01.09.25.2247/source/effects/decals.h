@@ -73,7 +73,7 @@ void render_debug_decals(void);
 void decals_update(void);
 void decals_reconnect_to_structure_bsp(void);
 void decals_disconnect_from_structure_bsp(void);
-void decal_new_from_media_collision(void);
+void decal_new_from_media_collision(long definition_index, struct collision_result *collision, real_vector3d const *velocity, real radius_modifier, boolean permanent, short forced_sequence_index, struct decal_editor_geometry *editor_geometry);
 struct collision_result;
 void decal_new_from_collision(long definition_index, struct collision_result *collision, real_vector3d const *velocity, real radius_modifier, boolean permanent, short forced_sequence_index, struct decal_editor_geometry *editor_geometry);
 

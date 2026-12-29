@@ -118,9 +118,9 @@ void rasterizer_windows_begin(void)
 	_rasterizer_windows_begin();
 }
 
-boolean rasterizer_window_begin(struct rasterizer_window_begin_parameters const *parameters)
+void rasterizer_window_begin(struct rasterizer_window_begin_parameters const *parameters)
 {
-	return _rasterizer_window_begin(parameters);
+	_rasterizer_window_begin(parameters);
 }
 
 void rasterizer_window_get_fog(struct render_fog *fog)

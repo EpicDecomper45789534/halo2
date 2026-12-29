@@ -2,13 +2,18 @@
 
 #include "cseries/cseries.h"
 #include "cseries/errors.h"
+#include "bitmaps/bitmaps_inlines.h"
+#include "math/color_math.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer.h"
+#include "rasterizer/rasterizer_dynamic_screen_geometry.h"
 #include "rasterizer/rasterizer_frame_statistics.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer/xbox/rasterizer_xbox_profile.h"
+#include "rasterizer/xbox/rasterizer_xbox_vertex_shaders.h"
 #include "shaders/shader_definitions.h"
 
 /* ---------- constants */
@@ -19,8 +24,32 @@ enum
 {
 	VSDE_VERTEX = 0,
 	VSDE_TEXCOORD = 4,
-	VSDE_COLOR = 9
+	VSDE_COLOR = 9,
+
+	NUMBER_OF_SCREEN_MAPS = 3,
+
+	_vsh_screen = 4,
+
+	VSH_CONSTANTS__SCREENPROJ_OFFSET = -68,
+	VSH_CONSTANTS__SCREENPROJ_COUNT = 5,
+	VSH_CONSTANTS__SCREENMAPS_OFFSET = -63,
+	VSH_CONSTANTS__SCREENMAPS_COUNT = 6
 };
+
+/* rasterizer_dynamic_screen_geometry_parameters.map0_to_1_blend_function, map1_to_2_blend_function */
+enum
+{
+	_screen_blend_function_blend = 0,
+	_screen_blend_function_add,
+	_screen_blend_function_subtract,
+	_screen_blend_function_multiply,
+	_screen_blend_function_multiply2x,
+	_screen_blend_function_dot
+};
+
+/* ---------- prototypes */
+
+static void submit_screen_vertex(struct dynamic_screen_vertex const *vertex);
 
 /* ---------- globals */
 
@@ -79,8 +108,7 @@ void _rasterizer_dynamic_unlit_geometry_draw(struct shader const *shader, struct
 			group->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &camera_to_centroid);
 			group->centroid = *centroid;
 			group->plane = plane;
-			group->model_base_map_scale.i = 1.0f;
-			group->model_base_map_scale.j = 1.0f;
+			group->model_base_map_scale.i = group->model_base_map_scale.j = 1.0f;
 			group->prev_group_presorted_index = NONE;
 			group->next_group_presorted_index = NONE;
 			group->active_camouflage_transparent_source_object_index = 0;
@@ -127,6 +155,296 @@ void _rasterizer_dynamic_lit_geometry_draw(struct shader const *shader, struct b
 void _rasterizer_dynamic_screen_geometry_draw(struct rasterizer_dynamic_screen_geometry_parameters const *parameters, long dynamic_triangle_buffer_index, long dynamic_vertex_buffer_index, long triangle_count)
 {
 	match_vassert(THIS_FILE, 255, FALSE, "_rasterizer_dynamic_screen_geometry_draw not supported no mo'");
+}
+
+static void submit_screen_vertex(
+	struct dynamic_screen_vertex const *vertex)
+{
+	IDirect3DDevice8_SetVertexDataColor(global_d3d_device, VSDE_COLOR, vertex->color);
+	IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_TEXCOORD, vertex->texcoord.x, vertex->texcoord.y);
+	IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex->position.x, vertex->position.y);
+}
+
+void _rasterizer_psuedo_dynamic_screen_quad_draw(
+	struct rasterizer_dynamic_screen_geometry_parameters *parameters,
+	struct dynamic_screen_vertex *vertices)
+{
+	match_assert(THIS_FILE, 756, global_d3d_device);
+
+	if (rasterizer_debug_options.draw_dynamic_screen_geometry && !global_window_parameters.rasterizer_target)
+	{
+		match_assert(THIS_FILE, 761, parameters);
+		match_assert(THIS_FILE, 763, parameters->map[0]);
+		match_assert(THIS_FILE, 765, !parameters->map[2] || parameters->map[1]);
+		match_assert(THIS_FILE, 767, !parameters->map[1] || !parameters->meter_parameters);
+
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_NONE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
+		rasterizer_set_framebuffer_blend_function(parameters->framebuffer_blend_function);
+
+		{
+			short width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
+			short height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
+			real offset_x = parameters->offset ? parameters->offset->i * 2.0f / width : 0.0f;
+			real offset_y = parameters->offset ? parameters->offset->j * -2.0f / height : 0.0f;
+			real inverse_width = 1.0f / width;
+			real inverse_height = 1.0f / height;
+			real vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT][4] =
+			{
+				{ inverse_width + inverse_width, 0.0f, 0.0f, offset_x - (inverse_width + 1.0f) },
+				{ 0.0f, -2.0f * inverse_height, 0.0f, inverse_height + offset_y + 1.0f },
+				{ 0.0f, 0.0f, 0.0f, 0.5f },
+				{ 0.0f, 0.0f, 0.0f, 1.0f },
+				{ parameters->map_texture_scale[0].i, parameters->map_texture_scale[0].j, 0.0f, 1.0f }
+			};
+			real vsh_constants__screenmaps[VSH_CONSTANTS__SCREENMAPS_COUNT][4] =
+			{
+				{ parameters->map_texture_scale[1].i, parameters->map_texture_scale[1].j, parameters->map_texture_scale[2].i, parameters->map_texture_scale[2].j },
+				{ parameters->map_anchor_screen[0] ? 1.0f : 0.0f, parameters->map_anchor_screen[0] ? 0.0f : 1.0f,
+					parameters->map_anchor_screen[1] ? 1.0f : 0.0f, parameters->map_anchor_screen[1] ? 0.0f : 1.0f },
+				{ parameters->map_anchor_screen[2] ? 1.0f : 0.0f, parameters->map_anchor_screen[2] ? 0.0f : 1.0f,
+					parameters->map_offset[0] ? parameters->map_offset[0]->x : 0.0f, parameters->map_offset[0] ? parameters->map_offset[0]->y : 0.0f },
+				{ parameters->map_offset[1] ? parameters->map_offset[1]->x : 0.0f, parameters->map_offset[1] ? parameters->map_offset[1]->y : 0.0f,
+					parameters->map_offset[2] ? parameters->map_offset[2]->x : 0.0f, parameters->map_offset[2] ? parameters->map_offset[2]->y : 0.0f },
+				{ parameters->map_scale[0].i, parameters->map_scale[0].j, parameters->map_scale[1].i, parameters->map_scale[1].j },
+				{ parameters->map_scale[2].i, parameters->map_scale[2].j, 0.0f, 0.0f }
+			};
+
+			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENPROJ_OFFSET, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT);
+			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENMAPS_OFFSET, vsh_constants__screenmaps, VSH_CONSTANTS__SCREENMAPS_COUNT);
+		}
+
+		{
+			short map_index;
+
+			for (map_index = 0; map_index < NUMBER_OF_SCREEN_MAPS; map_index++)
+			{
+				if (parameters->map[map_index])
+				{
+					rasterizer_set_texture_bitmap_data(map_index, parameters->map[map_index]);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, map_index, D3DTSS_ADDRESSU, parameters->map_wrapped[map_index] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, map_index, D3DTSS_ADDRESSV, parameters->map_wrapped[map_index] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, map_index, D3DTSS_MAGFILTER, parameters->point_sampled ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, map_index, D3DTSS_MINFILTER, parameters->point_sampled ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, map_index, D3DTSS_MIPFILTER, parameters->point_sampled ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+				}
+			}
+		}
+
+		rasterizer_set_vertex_shader_permutation(_vsh_screen, 8, 1);
+
+		if (parameters->meter_parameters)
+		{
+			struct rasterizer_meter_parameters *meter = parameters->meter_parameters;
+
+			match_assert(THIS_FILE, 886, meter->tint_mode_2);
+			match_assert(THIS_FILE, 887, meter->gradient==1.0f);
+
+			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE);
+			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_CONSTANTCOLOR);
+			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_SRCALPHA);
+			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDCOLOR, meter->tint_color);
+			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD);
+			IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ALPHAKILL, D3DTALPHAKILL_ENABLE);
+
+			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
+			pixel_shader.definition.PSTextureModes = 1;
+			pixel_shader.definition.PSCombinerCount = 0x11104;
+			pixel_shader.definition.PSConstant0[0] = meter->gradient_min_color;
+			pixel_shader.definition.PSConstant1[0] = real_alpha_to_pixel32(1.0f / MAX(meter->gradient * 8.0f, 1.0f)) |
+				(meter->gradient_max_color & 0xFFFFFF);
+			pixel_shader.definition.PSAlphaInputs[0] = 0x12081208;
+			pixel_shader.definition.PSRGBInputs[0] = 0x1120E820;
+			pixel_shader.definition.PSAlphaOutputs[0] = 0x20C00;
+			pixel_shader.definition.PSRGBOutputs[0] = 0x20C00;
+			pixel_shader.definition.PSConstant0[1] = meter->gradient_min_color;
+			pixel_shader.definition.PSConstant1[1] = meter->gradient_max_color;
+			pixel_shader.definition.PSAlphaInputs[1] = 0x6C200000;
+			pixel_shader.definition.PSAlphaOutputs[1] = 0xC0;
+			pixel_shader.definition.PSRGBInputs[1] = 0x3C011C02;
+			pixel_shader.definition.PSRGBOutputs[1] = 0xC00;
+			pixel_shader.definition.PSConstant0[2] = meter->gradient_min_color;
+			pixel_shader.definition.PSConstant1[2] = meter->flash_color;
+			pixel_shader.definition.PSAlphaInputs[2] = 0x0820B220;
+			pixel_shader.definition.PSAlphaOutputs[2] = 0xC00;
+			pixel_shader.definition.PSRGBInputs[2] = meter->flash_color_is_negative ? 0x0C201CE2 : 0x0C201C02;
+			pixel_shader.definition.PSRGBOutputs[2] = 0xC00;
+			pixel_shader.definition.PSConstant0[3] = meter->background_color;
+			pixel_shader.definition.PSConstant1[3] = meter->tint_color;
+			pixel_shader.definition.PSAlphaInputs[3] = 0x12201120;
+			pixel_shader.definition.PSAlphaOutputs[3] = 0x4C00;
+			pixel_shader.definition.PSRGBInputs[3] = 0x0C200120;
+			pixel_shader.definition.PSRGBOutputs[3] = 0x4C00;
+			pixel_shader.definition.PSFinalCombinerInputsABCD = 0x0C180000;
+
+			rasterizer_set_pixel_shader(&pixel_shader);
+		}
+		else if (parameters->map[0])
+		{
+			real_argb_color color0;
+			real_argb_color color1;
+			real_argb_color color2;
+			short stage_count = 2;
+
+			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
+			pixel_shader.definition.PSTextureModes = ((parameters->map[2] != 0) << 10) | ((parameters->map[1] != 0) << 5) | (parameters->map[0] != 0);
+
+			color0.rgb = *(parameters->map_tint[0] ? parameters->map_tint[0] : global_real_rgb_white);
+			color1.rgb = *(parameters->map_tint[1] ? parameters->map_tint[1] : global_real_rgb_white);
+			color2.rgb = *(parameters->map_tint[2] ? parameters->map_tint[2] : global_real_rgb_white);
+			color0.alpha = parameters->map_fade[0] ? *parameters->map_fade[0] : 1.0f;
+			color1.alpha = parameters->map_fade[1] ? *parameters->map_fade[1] : 1.0f;
+			color2.alpha = parameters->map_fade[2] ? *parameters->map_fade[2] : 1.0f;
+
+			pixel_shader.definition.PSConstant0[0] = real_argb_color_to_pixel32(&color0);
+			pixel_shader.definition.PSConstant1[0] = real_argb_color_to_pixel32(&color1);
+			pixel_shader.definition.PSConstant0[1] = real_argb_color_to_pixel32(&color2);
+			pixel_shader.definition.PSConstant0[4] = real_argb_color_to_pixel32(&parameters->plasma_fade);
+			pixel_shader.definition.PSConstant0[5] = real_argb_color_to_pixel32(&parameters->plasma_fade);
+			pixel_shader.definition.PSConstant0[6] = real_argb_color_to_pixel32(&parameters->plasma_fade);
+			pixel_shader.definition.PSConstant0[7] = real_argb_color_to_pixel32(&parameters->plasma_fade);
+
+			pixel_shader.definition.PSRGBOutputs[0] = 0x89;
+			pixel_shader.definition.PSAlphaOutputs[0] = 0x89;
+			pixel_shader.definition.PSRGBInputs[0] = 0x08010902;
+			pixel_shader.definition.PSAlphaInputs[0] = 0x18111912;
+			pixel_shader.definition.PSRGBInputs[1] = 0x0A010804;
+			pixel_shader.definition.PSRGBOutputs[1] = 0xAC;
+			pixel_shader.definition.PSAlphaInputs[1] = 0x1A111814;
+			pixel_shader.definition.PSAlphaOutputs[1] = 0xAC;
+
+			if (parameters->map[1])
+			{
+				switch (parameters->map0_to_1_blend_function)
+				{
+				case _screen_blend_function_blend:
+					pixel_shader.definition.PSRGBInputs[2] = 0x0C200920;
+					pixel_shader.definition.PSAlphaInputs[2] = 0x1C201920;
+					pixel_shader.definition.PSAlphaOutputs[2] = 0xC00;
+					pixel_shader.definition.PSRGBOutputs[2] = 0xC00;
+					break;
+				case _screen_blend_function_add:
+					pixel_shader.definition.PSRGBOutputs[2] = 0xC0;
+					pixel_shader.definition.PSRGBInputs[2] = 0x0C090000;
+					pixel_shader.definition.PSAlphaInputs[2] = 0x1C190000;
+					pixel_shader.definition.PSAlphaOutputs[2] = 0xC0;
+					break;
+				case _screen_blend_function_subtract:
+					pixel_shader.definition.PSRGBInputs[2] = 0x0C20E920;
+					pixel_shader.definition.PSAlphaInputs[2] = 0x1C20F920;
+					pixel_shader.definition.PSAlphaOutputs[2] = 0xC00;
+					pixel_shader.definition.PSRGBOutputs[2] = 0xC00;
+					break;
+				case _screen_blend_function_multiply:
+					pixel_shader.definition.PSRGBInputs[2] = 0x0C090000;
+					pixel_shader.definition.PSRGBOutputs[2] = 0x100C0;
+					pixel_shader.definition.PSAlphaInputs[2] = 0x1C190000;
+					pixel_shader.definition.PSAlphaOutputs[2] = 0x100C0;
+					break;
+				case _screen_blend_function_multiply2x:
+					pixel_shader.definition.PSRGBOutputs[2] = 0x20C0;
+					pixel_shader.definition.PSRGBInputs[2] = 0x0C090000;
+					pixel_shader.definition.PSAlphaInputs[2] = 0x1C190000;
+					pixel_shader.definition.PSAlphaOutputs[2] = 0xC0;
+					break;
+				case _screen_blend_function_dot:
+					pixel_shader.definition.PSAlphaInputs[2] = 0x0820A920;
+					pixel_shader.definition.PSRGBInputs[2] = 0x1920B820;
+					pixel_shader.definition.PSAlphaInputs[3] = 0x1C1C0C0C;
+					pixel_shader.definition.PSAlphaOutputs[3] = 0;
+					pixel_shader.definition.PSRGBInputs[3] = 0;
+					pixel_shader.definition.PSRGBOutputs[3] = 0;
+					pixel_shader.definition.PSAlphaInputs[4] = 0x5C5C;
+					pixel_shader.definition.PSAlphaOutputs[4] = 0x4D00;
+					pixel_shader.definition.PSRGBInputs[4] = 0;
+					pixel_shader.definition.PSRGBOutputs[4] = 0;
+					pixel_shader.definition.PSAlphaInputs[5] = 0;
+					pixel_shader.definition.PSAlphaOutputs[5] = 0xC00;
+					pixel_shader.definition.PSRGBInputs[5] = 0x1CA01DA0;
+					pixel_shader.definition.PSRGBOutputs[5] = 0xC00;
+					pixel_shader.definition.PSAlphaOutputs[2] = 0xC00;
+					pixel_shader.definition.PSRGBOutputs[2] = 0xC00;
+					stage_count += 3;
+					break;
+				}
+
+				stage_count++;
+			}
+
+			if (parameters->map[2])
+			{
+				switch (parameters->map1_to_2_blend_function)
+				{
+				case _screen_blend_function_blend:
+					if (parameters->map0_to_1_blend_function == _screen_blend_function_dot)
+					{
+						pixel_shader.definition.PSRGBInputs[stage_count] = parameters->doing_plasma_effect ? 0x0C010A04 : 0x0C010A20;
+					}
+					else
+					{
+						pixel_shader.definition.PSRGBInputs[stage_count] = 0x0C200A20;
+					}
+
+					pixel_shader.definition.PSRGBOutputs[stage_count] = 0xC00;
+					pixel_shader.definition.PSAlphaInputs[stage_count] = 0x1C201A20;
+					pixel_shader.definition.PSAlphaOutputs[stage_count] = 0xC00;
+					break;
+				case _screen_blend_function_add:
+					pixel_shader.definition.PSRGBInputs[stage_count] = 0x0C0A0000;
+					pixel_shader.definition.PSRGBOutputs[stage_count] = 0xC0;
+					pixel_shader.definition.PSAlphaInputs[stage_count] = 0x1C1A0000;
+					pixel_shader.definition.PSAlphaOutputs[stage_count] = 0xC0;
+					break;
+				case _screen_blend_function_subtract:
+					pixel_shader.definition.PSRGBInputs[stage_count] = 0x0C20EA20;
+					pixel_shader.definition.PSRGBOutputs[stage_count] = 0xC00;
+					pixel_shader.definition.PSAlphaInputs[stage_count] = 0x1C20FA20;
+					pixel_shader.definition.PSAlphaOutputs[stage_count] = 0xC00;
+					break;
+				case _screen_blend_function_multiply:
+					pixel_shader.definition.PSRGBInputs[stage_count] = 0x0C0A0000;
+					pixel_shader.definition.PSRGBOutputs[stage_count] = 0x100C0;
+					pixel_shader.definition.PSAlphaInputs[stage_count] = 0x1C1A0000;
+					pixel_shader.definition.PSAlphaOutputs[stage_count] = 0x100C0;
+					break;
+				case _screen_blend_function_multiply2x:
+					pixel_shader.definition.PSRGBInputs[stage_count] = 0x0C0A0000;
+					pixel_shader.definition.PSRGBOutputs[stage_count] = 0x20C0;
+					pixel_shader.definition.PSAlphaInputs[stage_count] = 0x1C1A0000;
+					pixel_shader.definition.PSAlphaOutputs[stage_count] = 0xC0;
+					break;
+				}
+
+				stage_count++;
+			}
+
+			pixel_shader.definition.PSCombinerCount = stage_count | 0x11100;
+			pixel_shader.definition.PSFinalCombinerInputsABCD = 0xC;
+			pixel_shader.definition.PSFinalCombinerInputsEFG = 0x1C00;
+
+			rasterizer_set_pixel_shader(&pixel_shader);
+		}
+
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
+		rasterizer_set_vertex_shader_permutation(_vsh_screen, 8, 1);
+
+		IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
+		{
+			short vertex_index;
+
+			for (vertex_index = 0; vertex_index < 4; vertex_index++)
+			{
+				submit_screen_vertex(&vertices[vertex_index]);
+			}
+		}
+		IDirect3DDevice8_End(global_d3d_device);
+
+		IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
+	}
 }
 
 void _rasterizer_dynamic_screen_geometry_add_multitexture_params_to_base(struct rasterizer_dynamic_screen_geometry_parameters *base, struct rasterizer_dynamic_screen_geometry_parameters const *multitex_params)

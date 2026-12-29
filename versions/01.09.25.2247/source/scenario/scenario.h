@@ -306,6 +306,7 @@ void scenario_location_award_bonus(struct location *location);
 struct material_definition *default_material_definition_get(void);
 struct material_definition *scenario_material_definition_get(short material_type);
 boolean scenario_location_deafening(struct location const *location);
+real scenario_fog_at_point(struct location const *viewer_location, real_point3d const *viewer_point, real_point3d const *point);
 boolean scenario_ensure_point_within_world(real_point3d *point);
 long scenario_leaf_index_from_point(real_point3d const *point);
 long scenario_get_sky_definition_index(short sky_index);

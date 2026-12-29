@@ -6,6 +6,35 @@
 #include "cseries/cseries.h"
 #include "math/real_math_types.h"
 
+/* ---------- constants */
+
+/* firing_position_evaluation_context.evaluation_mode */
+enum
+{
+	_firing_position_evaluation_fight = 0,
+	_firing_position_evaluation_panic,
+	_firing_position_evaluation_cover,
+	_firing_position_evaluation_uncover,
+	_firing_position_evaluation_guard,
+	_firing_position_evaluation_pursuit,
+	_firing_position_evaluation_avoid
+};
+
+/* firing_position_attack_vector.type */
+enum
+{
+	_firing_position_attack_vector_friend = 0,
+	_firing_position_attack_vector_player,
+	_firing_position_attack_vector_enemy
+};
+
+enum
+{
+	MAXIMUM_FIRING_POSITION_AVOID_POINTS = 32,
+	MAXIMUM_FIRING_POSITION_ATTACK_VECTORS = 32,
+	NUMBER_OF_FIRING_POSITION_GROUPS = 7
+};
+
 /* ---------- forward declarations */
 
 struct path_state;
@@ -92,11 +121,11 @@ struct firing_position_evaluation_context
 	dword preferred_groups;
 	real preferred_weight;
 	long avoid_point_count;
-	struct firing_position_avoid_point avoid_point[32];
+	struct firing_position_avoid_point avoid_point[MAXIMUM_FIRING_POSITION_AVOID_POINTS];
 	short attack_vector_count;
 	short friend_attack_vector_count;
 	short dangerous_enemy_attack_vector_count;
-	struct firing_position_attack_vector attack_vectors[32];
+	struct firing_position_attack_vector attack_vectors[MAXIMUM_FIRING_POSITION_ATTACK_VECTORS];
 	boolean has_gun_offset_stand;
 	real_vector3d gun_offset_stand;
 	boolean has_gun_offset_crouch;
@@ -117,18 +146,23 @@ struct firing_position_evaluation_context
 	real target_danger_radius;
 	boolean post_evaluation_bounded;
 	real post_evaluation_bound;
-	byte unknown_664[0xC];
+	short encounter_position_count;
+	short considered_position_count;
+	short valid_position_count;
+	short nonrejected_position_count;
+	short post_evaluated_position_count;
+	short skipped_position_count;
 };
 
 /* ---------- prototypes */
 
-dword actor_get_firing_position_group(long group_selection_mode, short param1, short param2);
+dword actor_get_firing_position_group(long actor_index, short evaluation_mode, short group_selection);
 void actor_clear_discarded_firing_positions(long actor_index, boolean clear_temporary_only);
 void actor_discard_firing_position(long actor_index, short firing_position_index, boolean temporary);
 boolean actor_firing_position_discarded(long actor_index, short firing_position_index);
-boolean actor_nearby_firing_positions(long param0, real_point3d *param1, long param2, short param3);
+boolean actor_nearby_firing_positions(long actor_index, real_point3d *point, long surface_index, short group_selection);
 short actor_select_firing_position(long actor_index, struct firing_position_evaluation_context *evaluation_context, struct firing_position *best_firing_position, long *current_owner, struct path_state *area_path_state, boolean *area_path_state_valid);
 short actor_active_select_firing_position(long actor_index, struct firing_position_evaluation_context *evaluation_context, struct firing_position *best_firing_position, long *current_owner, struct path_state *area_path_state, boolean *area_path_state_valid);
-short actor_change_firing_position(long actor_index, short previous_owner, struct firing_position *cached_path_state, long param3, struct path_state *param4, boolean param5);
+short actor_change_firing_position(long actor_index, short firing_position_index, struct firing_position *firing_position, long previous_owner, struct path_state *path_state, boolean path_state_valid);
 
 #endif // __ACTOR_FIRING_POSITION_H__

@@ -49,7 +49,7 @@ enum
 	MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER = 512,
 	MAXIMUM_CLUSTER_BITS = 512,
 	MAXIMUM_FOLLOW_TARGETS = 8,
-	NUMBER_OF_FIRING_POSITION_GROUPS = 26
+	MAXIMUM_FIRING_POSITION_GROUPS = 26
 };
 
 enum
@@ -2538,7 +2538,7 @@ static void encounter_update_follow(
 
 			if (target_object_index != NONE)
 			{
-				real group_best_distance_squared[NUMBER_OF_FIRING_POSITION_GROUPS];
+				real group_best_distance_squared[MAXIMUM_FIRING_POSITION_GROUPS];
 				short firing_position_index;
 				short best_squad_index = NONE;
 				real best_squad_distance_squared = REAL_MAX;
@@ -2547,7 +2547,7 @@ static void encounter_update_follow(
 				short group_index;
 				boolean migrate = TRUE;
 
-				for (group_index = 0; group_index < NUMBER_OF_FIRING_POSITION_GROUPS; group_index++)
+				for (group_index = 0; group_index < MAXIMUM_FIRING_POSITION_GROUPS; group_index++)
 				{
 					group_best_distance_squared[group_index] = REAL_MAX;
 				}
@@ -2571,7 +2571,7 @@ static void encounter_update_follow(
 					{
 						real distance_squared = REAL_MAX;
 
-						for (group_index = 0; group_index < NUMBER_OF_FIRING_POSITION_GROUPS; group_index++)
+						for (group_index = 0; group_index < MAXIMUM_FIRING_POSITION_GROUPS; group_index++)
 						{
 							if (squad_firing_position_masks[squad_index] & FLAG(group_index))
 							{

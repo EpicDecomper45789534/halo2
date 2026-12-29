@@ -59,7 +59,7 @@ void actor_perception_acknowledge(long actor_index, long prop_index, boolean orp
 short actor_get_perception_knowledge(long actor_index, long prop_index);
 void actor_get_vision_distances(long actor_index, real maximum_vision_distance, real perception_factor, real horizontal_angle, real *full_distance_reference, real *partial_distance_reference);
 void actor_perception_find_prop_pathfinding_location(long actor_index, long prop_index);
-long actor_perception_find_killer_prop_index(long actor_index, long killed_unit_index, boolean skip_friendlies);
+long actor_perception_find_killer_prop_index(long actor_index, long killed_prop_index, boolean skip_friendlies);
 long actor_perception_find_recent_damaging_prop_index(long actor_index, boolean skip_friendlies);
 void actor_perception_forget_recent_damage(long actor_index);
 void actor_perception_retreat_successful(long actor_index);
@@ -87,6 +87,6 @@ boolean actor_perception_become_acknowledged(long actor_index, long expected_ref
 void prop_status_refresh(long actor_index, long prop_index, struct actor_position_data *sense_position);
 boolean actor_perception_create_orphan_from_friend(long actor_index, long unit_index, long friend_actor_index, long friend_prop_index);
 void actor_perception_update(long actor_index);
-boolean actor_perception_desire_prop(long actor_index, long prop_index, long unit_index, long prop_actor_index, boolean in_use, boolean player, boolean enemy, boolean dead, short dead_ticks, real suicide_radius, real distance_squared, short required_ticks, boolean *tracked_reference);
+boolean actor_perception_desire_prop(long actor_index, short state, long unit_index, long prop_actor_index, boolean in_use, boolean player, boolean enemy, boolean dead, short dead_ticks, real suicide_radius, real distance_squared, short required_ticks, boolean *tracked_reference);
 
 #endif // __ACTOR_PERCEPTION_H__

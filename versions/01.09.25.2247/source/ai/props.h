@@ -149,6 +149,7 @@ void props_dispose_from_old_map(void);
 /* ---------- macros */
 
 #define prop_acknowledged(prop) ((prop)->state >= _prop_state_acknowledged && (prop)->state <= _prop_state_acknowledged_becoming_orphan)
+#define prop_unacknowledged(prop) ((prop)->state >= 0 && (prop)->state <= 1)
 #define prop_orphaned(prop) ((prop)->state >= 4 && (prop)->state <= 5)
 #define prop_get(index) (DATUM_GET(prop_data, index, struct prop_datum))
 

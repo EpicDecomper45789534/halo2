@@ -12,6 +12,13 @@ enum
 	MAXIMUM_RASTERIZER_LIGHTS= 128
 };
 
+/* rasterizer_lens_flare_submit_parameters.compressed_window_index */
+enum
+{
+	_lens_flare_first_person_bit= 0x80,
+	_lens_flare_window_index_mask= ~_lens_flare_first_person_bit
+};
+
 /* ---------- types */
 
 struct rasterizer_light_submit_parameters
@@ -62,5 +69,6 @@ long rasterizer_light_submit(struct rasterizer_light_submit_parameters const *li
 void rasterizer_lights_end(void);
 void rasterizer_lens_flare_submit(struct rasterizer_lens_flare_submit_parameters const *lens_flare);
 void rasterizer_lens_flare_submit_for_cluster(short cluster_index);
+boolean screenshot_in_progress(void);
 
 #endif

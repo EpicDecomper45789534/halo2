@@ -27,11 +27,6 @@
 
 enum
 {
-	_rasterizer_target_water = 7
-};
-
-enum
-{
 	VSDE_VERTEX = 0
 };
 

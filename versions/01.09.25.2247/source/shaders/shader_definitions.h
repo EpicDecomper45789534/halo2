@@ -28,6 +28,11 @@ enum
 
 enum
 {
+	NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS = 8
+};
+
+enum
+{
 	_shader_radiosity_properties_transparent_lit_bit = 2
 };
 
@@ -83,7 +88,21 @@ enum
 	_shader_transparent_two_sided_bit,
 	_shader_transparent_first_map_in_screen_space_bit,
 	_shader_transparent_water_decal_bit,
-	_shader_transparent_ignore_effect_bit
+	_shader_transparent_ignore_effect_bit,
+	_shader_transparent_scale_first_map_with_distance_bit,
+	_shader_transparent_numeric_bit
+};
+
+enum
+{
+	_shader_radiosity_FILTHY_transparent_lit_bit = 2
+};
+
+enum
+{
+	NUMBER_OF_SHADER_TRANSPARENT_GENERIC_TYPES = 4,
+	NUMBER_OF_SHADER_TRANSPARENT_CHICAGO_TYPES = 4,
+	NUMBER_OF_SHADER_TRANSPARENT_GLASS_REFLECTION_TYPES = 3
 };
 
 enum
@@ -383,8 +402,9 @@ struct _shader_effect
 	struct tag_reference secondary_map;
 	short secondary_map_anchor;
 	word secondary_map_flags;
-	byte unknown_38[0x38];
+	struct shader_texture_animation animation;
 	real secondary_map_radius;
+	real secondary_map_radius_scale;
 };
 
 struct shader_effect
@@ -399,9 +419,9 @@ struct _shader_transparent_generic
 	byte flags;
 	short type;
 	short framebuffer_blend_function;
-	byte lightmap_flags;
-	byte framebuffer_fade_mode;
-	real lightmap_emissive_power;
+	short framebuffer_fade_mode;
+	short framebuffer_fade_source;
+	short framebuffer_fade_unused;
 	real lens_flare_spacing;
 	struct tag_reference lens_flare;
 	struct tag_block extra_layers;
@@ -425,7 +445,7 @@ struct shader_transparent_generic_map
 	real rotation;
 	real mipmap_bias;
 	struct tag_reference map;
-	long unused[14];
+	struct shader_texture_animation animation;
 };
 
 struct shader_transparent_generic_stage

@@ -536,7 +536,11 @@ void actors_initialize_for_new_map(void);
 void actors_dispose_from_old_map(void);
 void actor_set_team(long actor_index, short team_index);
 real_argb_color const *actor_activation_debug_color(long actor_index);
+#ifdef DEBUG
 void actor_verify_activation(long actor_index);
+#else
+__inline void actor_verify_activation(long actor_index) {}
+#endif
 void actor_detach_from_unit(long actor_index);
 void actor_swarm_detach_from_unit(long actor_index, long unit_index);
 void actor_swarm_cache_delete(long actor_index);
@@ -586,7 +590,7 @@ boolean actor_swarm_attach_unit(long actor_index, long unit_index);
 void actor_erase(long actor_index);
 void actors_handle_unit_effect(long owner_unit_index, short effect_type, short volume);
 void actor_attach_unit(long actor_index, long unit_index);
-long actor_create_for_unit(boolean swarm, long unit_index, long actor_variant_definition_index, long encounter_index, short squad_index, boolean allow_addition_to_other_squads, long disallow_actor_index, boolean initially_braindead, short initial_state, short default_state, short initial_command_list_index, char noncombat_sequence_id);
+long actor_create_for_unit(boolean swarm, long unit_index, long actor_variant_definition_index, long encounter_index, short squad_index, boolean allow_addition_to_other_squads, long disallow_actor_index, boolean initially_braindead, short initial_state, short default_state, short initial_command_list_index, short noncombat_sequence_id);
 long actor_place(long actor_variant_definition_index, long encounter_index, long squad_index, struct actor_starting_location_definition *starting_location, boolean use_major_upgrade, short team_index);
 short actors_spawn_from_unit(long unit_index, long character_definition_index, short count, real velocity);
 void actors_update(void);

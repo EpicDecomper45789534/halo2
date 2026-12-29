@@ -16,7 +16,8 @@ enum
 {
 	NUMBER_OF_MODEL_DETAIL_LEVELS = 5,
 	MAXIMUM_NODES_PER_MODEL = 64,
-	MAXIMUM_REGIONS_PER_MODEL = 8
+	MAXIMUM_REGIONS_PER_MODEL = 8,
+	NUMBER_OF_DETAIL_LEVELS_PER_MODEL = NUMBER_OF_MODEL_DETAIL_LEVELS
 };
 
 /* ---------- types */
@@ -129,11 +130,19 @@ struct model_vertex_compressed
 struct model_geometry_part
 {
 	unsigned long flags;
-	byte unknown_4[0x28];
+	short shader_index;
+	char prev_filthy_part_index;
+	char next_filthy_part_index;
+	short centroid_primary_node_index;
+	short centroid_secondary_node_index;
+	real centroid_primary_weight;
+	real centroid_secondary_weight;
+	real_point3d centroid;
+	byte unknown_20[0xC];
 	struct tag_block compressed_vertices;
 	struct tag_block triangles;
 	struct triangle_buffer triangle_buffer;
-	byte unknown_54[0x14];
+	struct vertex_buffer vertex_buffer;
 };
 
 #endif

@@ -238,7 +238,7 @@ static void update_weapon_inventory(long weapon_index);
 static void game_engine_update_weapons(void);
 static long item_collection_get_total(struct item_collection_definition *item_collection);
 static boolean game_engine_player_is_odd_man_out(long player_index);
-static void game_engine_press_start_to_begin(void);
+void game_engine_press_start_to_begin(void);
 static boolean nearby_vehicle(long player_index, struct scenario_player *starting_location);
 static boolean goal_matches_player(struct player_datum *player, long player_index, long goal_index);
 static boolean game_engine_infinite_grenades_internal(void);
@@ -1014,7 +1014,7 @@ real get_blink_alpha(void)
 	return alpha;
 }
 
-static void game_engine_press_start_to_begin(void)
+void game_engine_press_start_to_begin(void)
 {
 }
 

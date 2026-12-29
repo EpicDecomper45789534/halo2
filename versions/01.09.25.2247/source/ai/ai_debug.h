@@ -171,7 +171,7 @@ struct actor_debug_info
 	real vision_last_maximum_distance;
 	real vision_last_perception_factor;
 	short unknown_6578;
-	byte unknown_657a[2];
+	short unknown_657a;
 };
 
 struct ai_debug_globals
@@ -382,11 +382,27 @@ struct ai_debug_globals
 
 /* ---------- prototypes */
 
+#ifdef DEBUG
 void ai_debug_initialize(void);
+#else
+__inline void ai_debug_initialize(void) {}
+#endif
+#ifdef DEBUG
 void ai_debug_dispose(void);
+#else
+__inline void ai_debug_dispose(void) {}
+#endif
+#ifdef DEBUG
 void ai_debug_dispose_from_old_map(void);
+#else
+__inline void ai_debug_dispose_from_old_map(void) {}
+#endif
 void ai_debug_clear_storage(void);
+#ifdef DEBUG
 void ai_debug_actor_deleted(long actor_index);
+#else
+__inline void ai_debug_actor_deleted(long actor_index) {}
+#endif
 struct path_debug_storage *ai_debug_get_last_path(long actor_index);
 struct path_debug_storage *ai_debug_get_path_storage(long actor_index);
 void ai_debug_select_encounter(long encounter_index);
@@ -402,7 +418,11 @@ void ai_debug_speak(char const *vocalization_type_name);
 void ai_debug_speak_list(char const *name);
 void ai_debug_idle_look_clear(long actor_index);
 void ai_debug_idle_look_addprop(long prop_index, real distance);
+#ifdef DEBUG
 void ai_debug_update(void);
+#else
+__inline void ai_debug_update(void) {}
+#endif
 void ai_debug_change_selected_encounter(boolean search_forwards);
 void ai_debug_teleport_to(long encounter_index);
 void ai_debug_select_actor(long encounter_index, long actor_index);
@@ -413,13 +433,22 @@ void ai_debug_communication_suppress(long name_count, char const **names);
 void ai_debug_communication_ignore(long name_count, char const **names);
 void ai_debug_communication_focus(long name_count, char const **names);
 
+/* ---------- macros */
+
+#ifndef DEBUG
+#define ai_debug_get_path_storage(actor_index) NULL
+#endif
+
 /* ---------- globals */
 
 extern struct ai_debug_globals ai_debug;
 extern struct actor_debug_info *actor_debug_array;
 
+#ifdef DEBUG
 void ai_debug_initialize_for_new_map(void);
-void ai_debug_initialize_for_new_map(void);
+#else
+__inline void ai_debug_initialize_for_new_map(void) {}
+#endif
 
 char *ai_debug_describe_actor(long actor_index, long object_index, boolean verbose, char *buffer, long buffer_size);
 #endif // __AI_DEBUG_H__

@@ -34,7 +34,15 @@
         "libtiff": "libtiff",
         "zlib": "zlib"
     },
-    "extracted_data": {},
+    "extracted_data": {
+        // libtiff's state tables for CCITT decoding
+        "g3states_2dmode.inl": {"symbol": "_TIFFFax2DMode", "size": "0x1400"},
+        "g3states_2dnextstate.inl": {"symbol": "_TIFFFax2DNextState", "size": "0x1400"},
+        "g3states_uncompaction.inl": {"symbol": "_TIFFFaxUncompAction", "size": "0x1400"},
+        "g3states_uncompnextstate.inl": {"symbol": "_TIFFFaxUncompNextState", "size": "0x1400"},
+        "g3states_1daction.inl": {"symbol": "_TIFFFax1DAction", "size": "0xE600"},
+        "g3states_1dnextstate.inl": {"symbol": "_TIFFFax1DNextState", "size": "0xE600"}
+    },
     "source_cflags": {},
     "cflags": {
         "common": {

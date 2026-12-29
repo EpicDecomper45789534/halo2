@@ -91,6 +91,8 @@ struct render_sort_filth
 	short *prev_group_presorted_index;
 	short *next_group_presorted_index;
 	short group_presorted_index;
+	short next_filthy_part_index;
+	short part_index;
 };
 
 struct rasterizer_model_begin_parameters
@@ -133,7 +135,14 @@ struct rasterizer_frame_begin_parameters
 enum
 {
 	_rasterizer_target_render_primary = 0,
-	_rasterizer_target_render_secondary
+	_rasterizer_target_render_secondary,
+	_rasterizer_target_shadow_primary,
+	_rasterizer_target_shadow_secondary,
+	_rasterizer_target_sun_glow_primary,
+	_rasterizer_target_sun_glow_secondary,
+	_rasterizer_target_water,
+	_rasterizer_target_render_primary_z,
+	NUMBER_OF_RASTERIZER_TARGETS
 };
 
 struct rasterizer_window_begin_parameters
@@ -179,9 +188,9 @@ struct rasterizer_globals
 	real z_far;
 	real z_near_first_person;
 	real z_far_first_person;
-	void *default_white_hardware_format;
 	void *default_2d_hardware_format;
 	void *default_3d_hardware_format;
+	void *default_cm_hardware_format;
 	short lightmap_mode;
 	short maximum_nodes_per_model;
 	byte unknown_64[4];
@@ -274,7 +283,7 @@ boolean rasterizer_initialize(void);
 void rasterizer_reset_state(void);
 void rasterizer_frame_begin(struct rasterizer_frame_begin_parameters const *parameters);
 void rasterizer_windows_begin(void);
-boolean rasterizer_window_begin(struct rasterizer_window_begin_parameters const *parameters);
+void rasterizer_window_begin(struct rasterizer_window_begin_parameters const *parameters);
 void rasterizer_window_get_fog(struct render_fog *fog);
 void rasterizer_window_set_fog(struct render_fog const *fog);
 void rasterizer_window_end(void);
@@ -305,6 +314,13 @@ void rasterizer_debug_immediate_begin_screenspace(void);
 void rasterizer_debug_immediate_line_screenspace(point2d const *p0, point2d const *p1, real_rgb_color const *color0, real_rgb_color const *color1);
 void rasterizer_debug_immediate_linestrip_screenspace(point2d const *points, short point_count, real_rgb_color const *color);
 void rasterizer_debug_immediate_end_screenspace(void);
+
+boolean rasterizer_detail_objects_initialize(void);
+void rasterizer_detail_objects_dispose(void);
+boolean rasterizer_environment_fog_screen_initialize(void);
+void rasterizer_environment_fog_screen_window_begin(void);
+void rasterizer_environment_fog_screen_window_end(void);
+void rasterizer_environment_fog_screen_dispose(void);
 
 void rasterizer_decals_initialize(void);
 void rasterizer_decals_update_function_pointers(void);

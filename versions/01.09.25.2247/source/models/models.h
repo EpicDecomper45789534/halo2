@@ -8,6 +8,15 @@
 #include "math/color_math.h"
 #include "models/model_definitions.h"
 
+/* ---------- constants */
+
+/* render_model flags */
+enum
+{
+	_render_model_first_person_bit = 0,
+	_render_model_shadow_bit
+};
+
 /* ---------- forward declarations */
 
 struct object_marker;

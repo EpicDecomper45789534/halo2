@@ -26,10 +26,6 @@ enum
 {
 	VSDE_VERTEX = 0,
 
-	NUMBER_OF_RASTERIZER_TARGETS = 8,
-	_rasterizer_target_sun_glow_primary = 4,
-	_rasterizer_target_sun_glow_secondary = 5,
-
 	NUMBER_OF_SUN_GLOW_CONVOLUTION_PASSES = 4,
 	NUMBER_OF_SUN_GLOW_DRAW_PASSES = 16,
 
@@ -129,20 +125,20 @@ void rasterizer_sun_glow_draw(
 					pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_C0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO);
 					rasterizer_set_pixel_shader(&pixel_shader);
 
-					D3DDevice_Begin(D3DPT_TRIANGLEFAN);
+					IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
 					D3DDevice_SetVertexData2f(VSDE_VERTEX, bounds.x0, bounds.y0);
 					D3DDevice_SetVertexData2f(VSDE_VERTEX, bounds.x1, bounds.y0);
 					D3DDevice_SetVertexData2f(VSDE_VERTEX, bounds.x1, bounds.y1);
 					D3DDevice_SetVertexData2f(VSDE_VERTEX, bounds.x0, bounds.y1);
-					D3DDevice_End();
+					IDirect3DDevice8_End(global_d3d_device);
 
 					rasterizer_set_vertex_shader_permutation(0x38, 6, 0);
 					rasterizer_set_texture_direct(0, global_rasterizer_data->glow.index, 0);
-					D3DDevice_SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-					D3DDevice_SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-					D3DDevice_SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-					D3DDevice_SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-					D3DDevice_SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
 					SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CCW);
 					SetRenderStateSmart(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
 					SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, FALSE);
@@ -159,16 +155,16 @@ void rasterizer_sun_glow_draw(
 					pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO);
 					rasterizer_set_pixel_shader(&pixel_shader);
 
-					D3DDevice_Begin(D3DPT_TRIANGLEFAN);
-					D3DDevice_SetVertexData2s(4, 0, 0);
+					IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
+					IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 0);
 					D3DDevice_SetVertexData4f(VSDE_VERTEX, bounds.x0, bounds.y0, center.z, 1.0f);
-					D3DDevice_SetVertexData2s(4, 1, 0);
+					IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 0);
 					D3DDevice_SetVertexData4f(VSDE_VERTEX, bounds.x1, bounds.y0, center.z, 1.0f);
-					D3DDevice_SetVertexData2s(4, 1, 1);
+					IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 1);
 					D3DDevice_SetVertexData4f(VSDE_VERTEX, bounds.x1, bounds.y1, center.z, 1.0f);
-					D3DDevice_SetVertexData2s(4, 0, 1);
+					IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 1);
 					D3DDevice_SetVertexData4f(VSDE_VERTEX, bounds.x0, bounds.y1, center.z, 1.0f);
-					D3DDevice_End();
+					IDirect3DDevice8_End(global_d3d_device);
 
 					success= TRUE;
 
@@ -178,11 +174,11 @@ void rasterizer_sun_glow_draw(
 
 					rasterizer_set_vertex_shader_permutation(0x38, 6, 0);
 					rasterizer_set_target_as_texture(0, target, 0);
-					D3DDevice_SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-					D3DDevice_SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-					D3DDevice_SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-					D3DDevice_SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-					D3DDevice_SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+					IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
 					SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CCW);
 					SetRenderStateSmart(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
 					SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, TRUE);
@@ -285,23 +281,23 @@ static void rasterizer_sun_glow_copy_source(
 	match_assert(THIS_FILE, 324, global_d3d_device);
 
 	rasterizer_set_target_as_texture(0, 0, 0);
-	D3DDevice_SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	D3DDevice_SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	D3DDevice_SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	D3DDevice_SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	D3DDevice_SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
 	rasterizer_set_texture_direct(1, global_rasterizer_data->glow.index, 0);
-	D3DDevice_SetTextureStageState(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	D3DDevice_SetTextureStageState(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	D3DDevice_SetTextureStageState(1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	D3DDevice_SetTextureStageState(1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	D3DDevice_SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-	D3DDevice_SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-	D3DDevice_SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-	D3DDevice_SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-	D3DDevice_SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-	D3DDevice_SetRenderState(D3DRS_ZENABLE, FALSE);
-	D3DDevice_SetRenderState(D3DRS_ZBIAS, 0);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+	IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
+	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, FALSE);
+	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
+	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
+	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
 	rasterizer_set_vertex_shader_permutation(0x26, 8, 0);
 
 	{
@@ -335,16 +331,16 @@ static void rasterizer_sun_glow_copy_source(
 		real const scale= 1.0f/64.0f;
 		real const mysterious_horizontal_offset= -1.0f/32.0f;
 
-		D3DDevice_Begin(D3DPT_TRIANGLEFAN);
-		D3DDevice_SetVertexData2s(4, 0, 0);
+		IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
+		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 0);
 		D3DDevice_SetVertexData2f(VSDE_VERTEX, scale - 1.0f + mysterious_horizontal_offset, scale + 1.0f);
-		D3DDevice_SetVertexData2s(4, 1, 0);
+		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 0);
 		D3DDevice_SetVertexData2f(VSDE_VERTEX, scale + 1.0f + mysterious_horizontal_offset, scale + 1.0f);
-		D3DDevice_SetVertexData2s(4, 1, 1);
+		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 1);
 		D3DDevice_SetVertexData2f(VSDE_VERTEX, scale + 1.0f + mysterious_horizontal_offset, scale - 1.0f);
-		D3DDevice_SetVertexData2s(4, 0, 1);
+		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 1);
 		D3DDevice_SetVertexData2f(VSDE_VERTEX, scale - 1.0f + mysterious_horizontal_offset, scale - 1.0f);
-		D3DDevice_End();
+		IDirect3DDevice8_End(global_d3d_device);
 	}
 
 	rasterizer_set_target(global_window_parameters.rasterizer_target, 0, 0, 0, TRUE);
@@ -364,15 +360,15 @@ static short rasterizer_sun_glow_convolve(
 		boolean success;
 		short pass;
 
-		D3DDevice_SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);
-		D3DDevice_SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-		D3DDevice_SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-		D3DDevice_SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTALPHA);
-		D3DDevice_SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
-		D3DDevice_SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-		D3DDevice_SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-		D3DDevice_SetRenderState(D3DRS_ZENABLE, FALSE);
-		D3DDevice_SetRenderState(D3DRS_ZBIAS, 0);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_DESTALPHA);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_ZERO);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
 		rasterizer_set_vertex_shader_permutation(0x26, 8, 0);
 
 		{
@@ -418,11 +414,11 @@ static short rasterizer_sun_glow_convolve(
 			for (stage= 0; stage<4; stage++)
 			{
 				rasterizer_set_target_as_texture(stage, source, 0);
-				D3DDevice_SetTextureStageState(stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
-				D3DDevice_SetTextureStageState(stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
-				D3DDevice_SetTextureStageState(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-				D3DDevice_SetTextureStageState(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-				D3DDevice_SetTextureStageState(stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
 			}
 
 			rasterizer_set_target(destination, 0, 0, 0, FALSE);

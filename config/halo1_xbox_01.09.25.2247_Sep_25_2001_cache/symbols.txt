@@ -1558,7 +1558,7 @@ _face_mapping_table = 0x0020EA28 rasterizer_xbox_hardware_bitmaps.obj size:0xC
 _rasterizer_motion_sensor_begin_said_to_draw = 0x00293267 rasterizer_xbox_motion_sensor.obj size:0x1
 
 # rasterizer_xbox_shadows.obj
-_local_model_parameters = 0x00293710 rasterizer_xbox_shadows.obj size:0x4
+_local_parameters = 0x00293710 rasterizer_xbox_shadows.obj size:0x4
 _local_shadow_model_drawn = 0x00293715 rasterizer_xbox_shadows.obj size:0x1
 
 # rasterizer_xbox_water.obj
@@ -2169,3 +2169,117 @@ _current_stencil_mode = 0x00263C04 rasterizer_xbox.obj size:0x2
 
 constant 0x00200380 game_engine.obj
 constant 0x0020C3A0 bipeds.obj
+
+# gzio.obj
+_gz_magic = 0x00260B84 gzio.obj size:0x8
+
+# tif_fax3.obj
+_TIFFFaxWhiteCodes = 0x00227740 tif_fax3.obj size:0x290
+_TIFFFax1DNextState = 0x0023B260 tif_fax3.obj size:0xE600
+_bitMask = 0x00249860 tif_fax3.obj size:0x8
+?masks@?1??fillspan@@9@9 = 0x00249868 tif_fax3.obj size:0xC
+?module@?1??Fax3Decode1DRow@@9@9 = 0x00249874 tif_fax3.obj size:0x10
+?module@?1??Fax3Decode2DRow@@9@9 = 0x00249884 tif_fax3.obj size:0x10
+?msbmask@?1??putbits@@9@9 = 0x00249894 tif_fax3.obj size:0x24
+_zeroruns = 0x002498B8 tif_fax3.obj size:0x100
+_oneruns = 0x002499B8 tif_fax3.obj size:0x100
+_horizcode = 0x00249AB8 tif_fax3.obj size:0x8
+_passcode = 0x00249AC0 tif_fax3.obj size:0x8
+_vcodes = 0x00249AC8 tif_fax3.obj size:0x2A
+
+# tif_thunder.obj
+_twobitdeltas = 0x0024A33C tif_thunder.obj size:0x10
+_threebitdeltas = 0x0024A34C tif_thunder.obj size:0x20
+
+# tif_print.obj
+_photoNames = 0x00249F34 tif_print.obj size:0x24
+_orientNames = 0x00249F58 tif_print.obj size:0x24
+
+# <common>
+_rasterizer_lights = 0x003B0E40 <common> size:0x1C08
+
+# rasterizer_lights.obj
+_local_structure_occlusion_results = 0x00293F90 rasterizer_lights.obj size:0x40020
+_local_light_occlusion_data = 0x002D3FB0 rasterizer_lights.obj size:0x7700
+_local_lens_flares = 0x002DB6B0 rasterizer_lights.obj size:0xA000
+_local_lens_flare_count = 0x002E56B0 rasterizer_lights.obj size:0x4
+_local_lens_flare_overflow_reported = 0x002E56B4 rasterizer_lights.obj size:0x1
+
+# <common>
+_texture_table = 0x003B2BE0 <common> size:0x10
+_texturestagestate_table = 0x003B2C00 <common> size:0x200
+_renderstate_table = 0x003B2E00 <common> size:0x240
+_global_d3d_caps = 0x003B3040 <common> size:0xD4
+
+# rasterizer_xbox.obj
+?source_blend@?1??rasterizer_set_framebuffer_blend_function@@9@9 = 0x0020E014 rasterizer_xbox.obj size:0x24
+?destination_blend@?1??rasterizer_set_framebuffer_blend_function@@9@9 = 0x0020E038 rasterizer_xbox.obj size:0x24
+?blend_operation@?1??rasterizer_set_framebuffer_blend_function@@9@9 = 0x0020E05C rasterizer_xbox.obj size:0x24
+_d3d = 0x0028BCB0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_primary = 0x0028BCBC rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_primary_z = 0x0028BCC0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_secondary = 0x0028BCCC rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_secondary_z = 0x0028BCD0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_shadow_primary = 0x0028BCD8 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_shadow_secondary = 0x0028BCE0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_sun_glow_primary = 0x0028BCE8 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_sun_glow_secondary = 0x0028BCF0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_water = 0x0028BCF8 rasterizer_xbox.obj size:0x10
+_global_d3d_surface_render_primary_z_as_target = 0x0028BD0C rasterizer_xbox.obj size:0x4
+?texture_size@?1??rasterizer_set_texture_non_blocking@@9@9 = 0x0028BCA8 rasterizer_xbox.obj size:0x4
+?texture_size@?1??rasterizer_set_texture@@9@9 = 0x0028BCAC rasterizer_xbox.obj size:0x4
+_global_d3d_texture_render_primary = 0x0028BCB4 rasterizer_xbox.obj size:0x8
+_global_d3d_texture_render_secondary = 0x0028BCC4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_render_secondary_z = 0x0028BCC8 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_shadow_primary = 0x0028BCD4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_shadow_secondary = 0x0028BCDC rasterizer_xbox.obj size:0x4
+_global_d3d_texture_sun_glow_primary = 0x0028BCE4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_sun_glow_secondary = 0x0028BCEC rasterizer_xbox.obj size:0x4
+_global_d3d_texture_water = 0x0028BCF4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_render_primary_z = 0x0028BD08 rasterizer_xbox.obj size:0x4
+_d3d_palette = 0x0028BD14 rasterizer_xbox.obj size:0x4
+_local_window_is_continuation = 0x0028BD18 rasterizer_xbox.obj size:0x1
+?local_window_index@?1??_rasterizer_window_begin@@9@9 = 0x0028BD1C rasterizer_xbox.obj size:0x2
+_global_d3d_device = 0x0028BD10 rasterizer_xbox.obj size:0x4
+
+# <common>
+_rasterizer_frame_statistics = 0x003B2A60 <common> size:0x170
+
+# rasterizer_frame_statistics.obj
+_profile_log_path = 0x002641D8 rasterizer_frame_statistics.obj size:0x4
+_rasterizer_frame_statistics_temp_buffer = 0x00293E70 rasterizer_frame_statistics.obj size:0x4
+_fps_accumulation_start_time = 0x00293E78 rasterizer_frame_statistics.obj size:0x8
+_fps_accumulation_start_frame = 0x00293E80 rasterizer_frame_statistics.obj size:0x8
+_profile_log_times = 0x00293730 rasterizer_frame_statistics.obj size:0x740
+_profile_log_file = 0x00293E88 rasterizer_frame_statistics.obj size:0x4
+_frame_times = 0x00293E90 rasterizer_frame_statistics.obj size:0xF0
+_number_of_frame_times = 0x00293F80 rasterizer_frame_statistics.obj size:0x2
+_profile_log_frame_index = 0x00293F84 rasterizer_frame_statistics.obj size:0x2
+_profile_log_total_time = 0x00293F88 rasterizer_frame_statistics.obj size:0x4
+_profile_log_total_pushbuffer = 0x00293F8C rasterizer_frame_statistics.obj size:0x4
+
+# rasterizer_xbox_shadows.obj
+_local_shadow_target_cleared = 0x00263C94 rasterizer_xbox_shadows.obj size:0x1
+_local_shadow_color = 0x002936CC rasterizer_xbox_shadows.obj size:0xC
+_local_shadow_bounding_radius = 0x002936D8 rasterizer_xbox_shadows.obj size:0x4
+_local_shadow_matrix = 0x002936DC rasterizer_xbox_shadows.obj size:0x34
+_local_shadow_drawing = 0x00293714 rasterizer_xbox_shadows.obj size:0x1
+
+# actor_firing_position.obj
+_global_pre_evaluator_table = 0x001E9E90 actor_firing_position.obj size:0x38
+_global_post_evaluator_table = 0x001E9EC8 actor_firing_position.obj size:0x30
+
+# decals.obj
+_decal_wrap_parameters = 0x001F1EA8 decals.obj size:0x40
+
+# ai.obj
+_ai_sound_volume_enum_strings = 0x00226C60 ai.obj size:0x14
+
+# bitmap_group.obj
+_bitmap_data_type_enum_strings = 0x0024B028 bitmap_group.obj size:0xC
+_bitmap_data_format_enum_strings = 0x0024B040 bitmap_group.obj size:0x48
+_bitmap_data_flags_strings = 0x0024B094 bitmap_group.obj size:0x18
+_bitmap_group_sprite_block_fields = 0x0024B1A8 bitmap_group.obj size:0x6C
+
+# leaf_map.obj
+_map_leaf_face_vertex_block_fields = 0x00264684 leaf_map.obj size:0x18

@@ -63,7 +63,7 @@ boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, short 
 			{
 				csmemcpy(data, vertices, buffer_size);
 				IDirect3DVertexBuffer8_Unlock(d3d_vertex_buffer);
-				IDirect3DVertexBuffer8_MoveResourceMemory(d3d_vertex_buffer, D3DMEM_VIDEO);
+				D3DVertexBuffer_MoveResourceMemory(d3d_vertex_buffer, D3DMEM_VIDEO);
 			}
 			else
 			{

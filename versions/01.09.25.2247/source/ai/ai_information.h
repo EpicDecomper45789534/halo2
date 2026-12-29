@@ -31,9 +31,17 @@ union ai_information_look_data
 	struct ai_object_information_look_data object;
 };
 
+struct ai_allegiance_information_data
+{
+	short team_index;
+	short other_team_index;
+	boolean enemy;
+};
+
 union ai_information_data
 {
 	long values[2];
+	struct ai_allegiance_information_data allegiance;
 };
 
 struct ai_information_packet

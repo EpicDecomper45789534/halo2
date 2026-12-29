@@ -11,7 +11,7 @@ boolean _rasterizer_initialize(void);
 void _rasterizer_reset_state(void);
 void _rasterizer_frame_begin(struct rasterizer_frame_begin_parameters const *parameters);
 void _rasterizer_windows_begin(void);
-boolean _rasterizer_window_begin(struct rasterizer_window_begin_parameters const *parameters);
+void _rasterizer_window_begin(struct rasterizer_window_begin_parameters const *parameters);
 void _rasterizer_window_get_fog(struct render_fog *fog);
 void _rasterizer_window_set_fog(struct render_fog const *fog);
 void _rasterizer_window_end(void);

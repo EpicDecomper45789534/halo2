@@ -78,4 +78,3 @@ May 3 2003), and every function that is here matches in all four builds. What is
 ## What is open
 
 - `symbols.txt` names the static variables of the files that have source. The others are still called `data_XXXXXXXX`.
-- Of the libraries, `gzio.c` and `tif_fax3`, `tif_next`, `tif_print`, `tif_thunder` and `tif_version` have no source yet.

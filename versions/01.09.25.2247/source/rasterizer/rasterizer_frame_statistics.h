@@ -9,7 +9,12 @@
 
 struct rasterizer_frame_statistics
 {
-	byte unknown_0[0x14];
+	real frames_per_second;
+	short frame_count;
+	word pad6;
+	real average_frames_per_second;
+	real minimum_frames_per_second;
+	real maximum_frames_per_second;
 	long unknown_14[4];
 	long unknown_24;
 	long unknown_28;
@@ -59,7 +64,10 @@ struct rasterizer_frame_statistics
 	long unknown_D8;
 	long unknown_DC;
 	long unknown_E0;
-	byte unknown_E4[0x10];
+	long unknown_E4;
+	long unknown_E8;
+	long unknown_EC;
+	long unknown_F0;
 	long unknown_F4;
 	long unknown_F8;
 	long unknown_FC;
@@ -74,7 +82,11 @@ struct rasterizer_frame_statistics
 	long dynamic_triangle_count;
 	long dynamic_triangle_buffer_count;
 	long debug_primitive_count;
-	byte unknown_144[0x14];
+	byte unknown_144[0x4];
+	long light_count;
+	long lens_flare_count;
+	long unknown_150;
+	long unknown_154;
 	long unknown_158;
 	long unknown_15C;
 	long unknown_160;
@@ -89,6 +101,12 @@ extern struct rasterizer_frame_statistics rasterizer_frame_statistics;
 
 /* ---------- prototypes */
 
+boolean rasterizer_frame_statistics_initialize(void);
+void rasterizer_frame_statistics_dispose(void);
+void rasterizer_frame_statistics_begin(void);
+void rasterizer_frame_statistics_end(void);
+void rasterizer_frame_statistics_get_fps(struct rasterizer_frame_statistics *statistics);
+void rasterizer_frame_statistics_draw(void);
 long rasterizer_frame_statistics_count_dynamic_vertices(long dynamic_triangle_buffer_index, long first_triangle_index, long triangle_count);
 long rasterizer_frame_statistics_count_static_vertices(struct triangle_buffer const *triangle_buffer, struct vertex_buffer const *vertex_buffer);
 

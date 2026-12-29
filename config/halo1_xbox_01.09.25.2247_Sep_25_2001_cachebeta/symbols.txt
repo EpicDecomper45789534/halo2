@@ -1662,7 +1662,7 @@ _local_node_matrices_copied = 0x0047FD98 rasterizer_xbox_environment_fog.obj siz
 _rasterizer_motion_sensor_begin_said_to_draw = 0x0047FE67 rasterizer_xbox_motion_sensor.obj size:0x1
 
 # rasterizer_xbox_shadows.obj
-_local_model_parameters = 0x00480310 rasterizer_xbox_shadows.obj size:0x4
+_local_parameters = 0x00480310 rasterizer_xbox_shadows.obj size:0x4
 _local_shadow_model_drawn = 0x00480315 rasterizer_xbox_shadows.obj size:0x1
 
 # rasterizer_xbox_water.obj
@@ -2297,3 +2297,184 @@ _global_point_physics_reference = 0x00322F10 point_physics.obj size:0xC
 # rasterizer_xbox.obj
 _current_vertex_shader_index = 0x00322F1C rasterizer_xbox.obj size:0x4
 _current_stencil_mode = 0x00322F20 rasterizer_xbox.obj size:0x2
+
+# gzio.obj
+_gz_magic = 0x0031DA2C gzio.obj size:0x8
+
+# tif_fax3.obj
+_TIFFFaxWhiteCodes = 0x002C8010 tif_fax3.obj size:0x290
+_TIFFFax1DNextState = 0x002DBB30 tif_fax3.obj size:0xE600
+_bitMask = 0x002EA130 tif_fax3.obj size:0x8
+?masks@?1??fillspan@@9@9 = 0x002EA138 tif_fax3.obj size:0xC
+?module@?1??Fax3Decode1DRow@@9@9 = 0x002EA144 tif_fax3.obj size:0x10
+?module@?1??Fax3Decode2DRow@@9@9 = 0x002EA154 tif_fax3.obj size:0x10
+?msbmask@?1??putbits@@9@9 = 0x002EA164 tif_fax3.obj size:0x24
+_zeroruns = 0x002EA188 tif_fax3.obj size:0x100
+_oneruns = 0x002EA288 tif_fax3.obj size:0x100
+_horizcode = 0x002EA388 tif_fax3.obj size:0x8
+_passcode = 0x002EA390 tif_fax3.obj size:0x8
+_vcodes = 0x002EA398 tif_fax3.obj size:0x2A
+
+# actor_firing_position.obj
+_global_pre_evaluator_table = 0x00252C34 actor_firing_position.obj size:0x38
+_global_post_evaluator_table = 0x00252C6C actor_firing_position.obj size:0x30
+
+# tif_thunder.obj
+_twobitdeltas = 0x002EABFC tif_thunder.obj size:0x10
+_threebitdeltas = 0x002EAC0C tif_thunder.obj size:0x20
+
+# tif_print.obj
+_photoNames = 0x002EA7F4 tif_print.obj size:0x24
+_orientNames = 0x002EA818 tif_print.obj size:0x24
+
+# <common>
+_vertex_shader_table = 0x00322FB8 rasterizer_xbox_vertex_shaders.obj size:0x430
+_rasterizer_globals = 0x00323408 rasterizer.obj size:0x68
+_rasterizer_lights = 0x005A66A0 <common> size:0x2008
+_rasterizer_frame_statistics = 0x005A82C0 <common> size:0x170
+_pixel_shader = 0x005A8980 <common> size:0xF0
+_global_window_parameters = 0x005A8A80 <common> size:0x258
+_global_frame_parameters = 0x005A8CD8 <common> size:0x8
+_texture_table = 0x005A8440 <common> size:0x10
+_texturestagestate_table = 0x005A8460 <common> size:0x200
+_renderstate_table = 0x005A8660 <common> size:0x240
+_global_d3d_caps = 0x005A88A0 <common> size:0xD4
+
+# rasterizer_xbox.obj
+?source_blend@?1??rasterizer_set_framebuffer_blend_function@@9@9 = 0x0029B884 rasterizer_xbox.obj size:0x24
+?destination_blend@?1??rasterizer_set_framebuffer_blend_function@@9@9 = 0x0029B8A8 rasterizer_xbox.obj size:0x24
+?blend_operation@?1??rasterizer_set_framebuffer_blend_function@@9@9 = 0x0029B8CC rasterizer_xbox.obj size:0x24
+?texture_size@?1??rasterizer_set_texture_non_blocking@@9@9 = 0x004788A8 rasterizer_xbox.obj size:0x4
+?texture_size@?1??rasterizer_set_texture@@9@9 = 0x004788AC rasterizer_xbox.obj size:0x4
+_d3d = 0x004788B0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_primary = 0x004788BC rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_primary_z = 0x004788C0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_secondary = 0x004788CC rasterizer_xbox.obj size:0x4
+_global_d3d_surface_render_secondary_z = 0x004788D0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_shadow_primary = 0x004788D8 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_shadow_secondary = 0x004788E0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_sun_glow_primary = 0x004788E8 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_sun_glow_secondary = 0x004788F0 rasterizer_xbox.obj size:0x4
+_global_d3d_surface_water = 0x004788F8 rasterizer_xbox.obj size:0x10
+_global_d3d_surface_render_primary_z_as_target = 0x0047890C rasterizer_xbox.obj size:0x4
+_global_d3d_texture_render_primary = 0x004788B4 rasterizer_xbox.obj size:0x8
+_global_d3d_texture_render_secondary = 0x004788C4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_render_secondary_z = 0x004788C8 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_shadow_primary = 0x004788D4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_shadow_secondary = 0x004788DC rasterizer_xbox.obj size:0x4
+_global_d3d_texture_sun_glow_primary = 0x004788E4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_sun_glow_secondary = 0x004788EC rasterizer_xbox.obj size:0x4
+_global_d3d_texture_water = 0x004788F4 rasterizer_xbox.obj size:0x4
+_global_d3d_texture_render_primary_z = 0x00478908 rasterizer_xbox.obj size:0x4
+_d3d_palette = 0x00478914 rasterizer_xbox.obj size:0x4
+_local_window_is_continuation = 0x00478918 rasterizer_xbox.obj size:0x1
+?local_window_index@?1??_rasterizer_window_begin@@9@9 = 0x0047891C rasterizer_xbox.obj size:0x2
+?vsh_constants__nodes@?1??rasterizer_set_model_skinning@@9@9 = 0x00478068 rasterizer_xbox.obj size:0x840
+
+# rasterizer_xbox.obj
+_global_d3d_device = 0x00478910 rasterizer_xbox.obj size:0x4
+
+# rasterizer_lights.obj
+_local_structure_occlusion_results = 0x00480BC0 rasterizer_lights.obj size:0x40020
+_local_light_occlusion_data = 0x004C0BE0 rasterizer_lights.obj size:0x7700
+_local_lens_flares = 0x004C82E0 rasterizer_lights.obj size:0xA000
+_local_lens_flare_count = 0x004D22E0 rasterizer_lights.obj size:0x4
+_local_lens_flare_overflow_reported = 0x004D22E4 rasterizer_lights.obj size:0x4
+
+# rasterizer_frame_statistics.obj
+_profile_log_path = 0x003234FC rasterizer_frame_statistics.obj size:0x4
+_rasterizer_frame_statistics_temp_buffer = 0x00480AA0 rasterizer_frame_statistics.obj size:0x4
+_fps_accumulation_start_time = 0x00480AA8 rasterizer_frame_statistics.obj size:0x8
+_fps_accumulation_start_frame = 0x00480AB0 rasterizer_frame_statistics.obj size:0x8
+_profile_log_times = 0x00480360 rasterizer_frame_statistics.obj size:0x740
+_profile_log_file = 0x00480AB8 rasterizer_frame_statistics.obj size:0x4
+_frame_times = 0x00480AC0 rasterizer_frame_statistics.obj size:0xF0
+_number_of_frame_times = 0x00480BB0 rasterizer_frame_statistics.obj size:0x2
+_profile_log_frame_index = 0x00480BB4 rasterizer_frame_statistics.obj size:0x2
+_profile_log_total_time = 0x00480BB8 rasterizer_frame_statistics.obj size:0x4
+_profile_log_total_pushbuffer = 0x00480BBC rasterizer_frame_statistics.obj size:0x4
+
+# decals.obj
+_decal_wrap_parameters = 0x00267D10 decals.obj size:0x40
+
+# rasterizer_xbox_shadows.obj
+_local_shadow_target_cleared = 0x00322FB4 rasterizer_xbox_shadows.obj size:0x1
+_local_shadow_color = 0x004802CC rasterizer_xbox_shadows.obj size:0xC
+_local_shadow_bounding_radius = 0x004802D8 rasterizer_xbox_shadows.obj size:0x4
+_local_shadow_matrix = 0x004802DC rasterizer_xbox_shadows.obj size:0x34
+_local_shadow_drawing = 0x00480314 rasterizer_xbox_shadows.obj size:0x1
+
+# ai.obj
+_ai_sound_volume_enum_strings = 0x002C6AE8 ai.obj size:0x14
+
+# game_state.obj
+_game_state_before_save_procs = 0x0032C858 game_state.obj size:0x4
+_game_state_before_load_procs = 0x0032C85C game_state.obj size:0x4
+_game_state_after_load_procs = 0x0032C860 game_state.obj size:0x34
+_game_state_allocation_file = 0x004EC7F0 game_state.obj size:0x4
+_game_state_globals = 0x004EC7F4 game_state.obj size:0x1C
+
+# playlist_profile.obj
+_default_playlist_profile_build_procs = 0x0032C8E0 playlist_profile.obj size:0x68
+?first_enumeration@?1??playlist_profiles_enumerate_available_to_local_player_index@@9@9 = 0x0032C948 playlist_profile.obj size:0x1
+_playlist_profile_globals = 0x004EC898 playlist_profile.obj size:0x74
+
+# game_state_xbox.obj
+_xbox_game_state_globals = 0x004EC810 game_state_xbox.obj size:0x14
+
+# <common>
+_player_profile_globals = 0x004EC828 <common> size:0x6C
+
+# player_profile.obj
+_player_profile_colors = 0x0032C898 player_profile.obj size:0x48
+
+# <common>
+_saved_game_files_globals = 0x004ECA10 <common> size:0x11C
+
+# saved_game_files.obj
+_memory_unit_drives = 0x0032C94C saved_game_files.obj size:0x4
+_memory_unit_mapfiles = 0x0032C950 saved_game_files.obj size:0x4
+
+# bitmap_group.obj
+_bitmap_data_type_enum = 0x002EB8F4 bitmap_group.obj size:0xC
+_bitmap_data_format_enum = 0x002EB948 bitmap_group.obj size:0xC
+_bitmap_data_flags = 0x002EB96C bitmap_group.obj size:0xC
+_bitmap_group_sprite_block = 0x002EBAD4 bitmap_group.obj size:0x2C
+
+# leaf_map.obj
+_map_leaf_face_vertex_block = 0x003251B4 leaf_map.obj size:0x2C
+
+# network_messages.obj
+_message_client_broadcast_game_search_packet_fields = 0x00320A98 network_messages.obj size:0x20
+_message_client_ping_packet_fields = 0x00320ACC network_messages.obj size:0x28
+_message_server_game_advertise_packet_fields = 0x00320B08 network_messages.obj size:0x14
+_message_server_pong_packet_fields = 0x00320B30 network_messages.obj size:0x14
+_message_server_machine_accepted_packet_fields = 0x00320B58 network_messages.obj size:0x28
+_message_server_machine_rejected_packet_fields = 0x00320B94 network_messages.obj size:0x14
+_message_server_game_settings_update_packet_fields = 0x00320BBC network_messages.obj size:0x14
+_message_server_pregame_countdown_packet_fields = 0x00320BE4 network_messages.obj size:0x14
+_message_server_pregame_keep_alive_packet_fields = 0x00320C0C network_messages.obj size:0x14
+_message_server_postgame_keep_alive_packet_fields = 0x00320C34 network_messages.obj size:0x14
+_message_server_begin_game_packet_fields = 0x00320C5C network_messages.obj size:0x14
+_message_server_graceful_game_exit_pregame_packet_fields = 0x00320C84 network_messages.obj size:0x14
+_message_client_join_game_request_packet_fields = 0x00320CAC network_messages.obj size:0x20
+_message_client_add_player_request_pregame_packet_fields = 0x00320CE0 network_messages.obj size:0x28
+_message_client_remove_player_request_pregame_packet_fields = 0x00320D1C network_messages.obj size:0x28
+_message_client_settings_request_packet_fields = 0x00320D58 network_messages.obj size:0x28
+_message_client_player_settings_request_packet_fields = 0x00320D94 network_messages.obj size:0x28
+_message_client_game_start_request_packet_fields = 0x00320DD0 network_messages.obj size:0x14
+_message_client_graceful_game_exit_pregame_packet_fields = 0x00320DF8 network_messages.obj size:0x14
+_message_client_map_is_precached_pregame_packet_fields = 0x00320E20 network_messages.obj size:0x14
+_message_server_add_player_ingame_packet_fields = 0x00320EAC network_messages.obj size:0x28
+_message_server_remove_player_ingame_packet_fields = 0x00320EE8 network_messages.obj size:0x34
+_message_server_game_over_packet_fields = 0x00320F30 network_messages.obj size:0x14
+_message_client_loaded_packet_fields = 0x00320F58 network_messages.obj size:0x14
+_message_client_add_player_request_ingame_packet_fields = 0x00320FE4 network_messages.obj size:0x28
+_message_client_remove_player_request_ingame_packet_fields = 0x00321020 network_messages.obj size:0x28
+_message_client_host_crashed_cry_for_help_packet_fields = 0x0032105C network_messages.obj size:0x28
+_message_client_join_new_host_packet_fields = 0x00321098 network_messages.obj size:0x28
+_message_server_switch_to_pregame_packet_fields = 0x003210D4 network_messages.obj size:0x14
+_message_server_graceful_game_exit_postgame_packet_fields = 0x003210FC network_messages.obj size:0x14
+_message_client_remove_player_request_postgame_packet_fields = 0x00321124 network_messages.obj size:0x28
+_message_client_switch_to_pregame_packet_fields = 0x00321160 network_messages.obj size:0x14
+_message_client_graceful_game_exit_postgame_packet_fields = 0x00321188 network_messages.obj size:0x14

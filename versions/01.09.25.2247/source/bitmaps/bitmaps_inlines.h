@@ -126,6 +126,47 @@ __inline unsigned long __cdecl real_rgb_color_to_pixel32(real_rgb_color const *c
 	return result;
 }
 
+__inline unsigned long __cdecl real_a_rgb_color_to_pixel32(real alpha, real_rgb_color const *color)
+{
+	real scale = 255.0f;
+	unsigned long result;
+
+	match_assert(BITMAPS_INLINES_H, 243, alpha>=0.0f && alpha<=1.0f);
+	match_vassert(BITMAPS_INLINES_H, 244, valid_real_rgb_color((color)), csprintf(temporary,
+		"%s: assert_valid_real_rgb_color(%f, %f, %f)", "color", color->red, color->green, color->blue));
+
+	__asm
+	{
+		fld alpha
+		mov edx, color
+		fld dword ptr [edx]
+		fld dword ptr [edx + 4]
+		fld dword ptr [edx + 8]
+		fld scale
+		fmul st(4), st
+		fmul st(3), st
+		fmul st(2), st
+		fmulp st(1), st
+		fistp result
+		and result, 0xFF
+		mov edx, result
+		fistp result
+		and result, 0xFF
+		shl result, 8
+		or edx, result
+		fistp result
+		and result, 0xFF
+		shl result, 16
+		or edx, result
+		fistp result
+		shl result, 24
+		or edx, result
+		mov result, edx
+	}
+
+	return result;
+}
+
 __inline unsigned long real_alpha_to_pixel32(real alpha)
 {
 	real scale = 255.0f;

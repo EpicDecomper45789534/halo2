@@ -13,9 +13,15 @@
 #include "math/geometry.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
+#include "models/model_definitions.h"
 #include "memory/data.h"
 #include "objects/objects.h"
+#include "rasterizer/rasterizer.h"
+#include "rasterizer/rasterizer_geometry.h"
+#include "render/render.h"
 #include "scenario/scenario.h"
+#include "shaders/shader_definitions.h"
+#include "shaders/shaders.h"
 #include "tag_files/tag_groups.h"
 #include "text/unicode.h"
 #include "units/units.h"
@@ -94,12 +100,14 @@ static boolean king_engine_display_score(long player_index, long message, long m
 static void king_engine_prespawn_player_update(long player_index);
 static long king_get_score(long player_index, enum get_score_type type);
 void render_dynamic_quad_initialize(void);
+static void render_dynamic_quad(struct model_vertex_uncompressed *vertices, long shader_index, struct render_lighting const *lighting, struct render_animation const *animation, real u_scale, real v_scale);
 static unsigned short *king_get_score_string(long player_index, unsigned short *buffer);
 static unsigned short *king_get_score_header_string(unsigned short *buffer);
 static unsigned short *king_get_team_score_string(long team_index, unsigned short *buffer);
 static boolean king_engine_goal_matches_player(long player_index, long goal_index);
 static long find_next_hill(long hill_id);
 static boolean king_engine_initialize_for_new_map(void);
+static void king_engine_post_rasterize(void);
 static void king_engine_update(void);
 
 /* ---------- globals */
@@ -121,7 +129,7 @@ struct game_engine king_engine =
 	king_engine_handle_client_message,
 	king_engine_handle_server_message,
 	king_engine_pregame_post_rasterize,
-	NULL,
+	king_engine_post_rasterize,
 	king_engine_player_update,
 	NULL,
 	NULL,
@@ -579,6 +587,97 @@ void render_dynamic_quad_initialize(void)
 	}
 }
 
+static void render_dynamic_quad(struct model_vertex_uncompressed *vertices, long shader_index, struct render_lighting const *lighting, struct render_animation const *animation, real u_scale, real v_scale)
+{
+	long triangle_buffer_index;
+	long vertex_buffer_index;
+
+	rasterizer_globals.current_lock_operation = 9;
+	triangle_buffer_index = rasterizer_dynamic_triangles_new(2);
+	vertex_buffer_index = rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_model_compressed, 4);
+
+	if (triangle_buffer_index != NONE && vertex_buffer_index != NONE)
+	{
+		void *compressed_vertices = rasterizer_dynamic_vertices_lock(vertex_buffer_index);
+		struct rasterizer_triangle *triangles = rasterizer_dynamic_triangles_lock(triangle_buffer_index);
+		struct shader *shader;
+		struct rasterizer_model_begin_parameters parameters;
+		real_point3d centroid;
+
+		rasterizer_geometry_compress_vertices(_rasterizer_vertex_type_model_uncompressed, 4, compressed_vertices, 4 * 32, vertices, 4 * sizeof(struct model_vertex_uncompressed));
+
+		triangles[0].vertex_indices[0] = 0;
+		triangles[0].vertex_indices[1] = 1;
+		triangles[0].vertex_indices[2] = 2;
+		triangles[1].vertex_indices[0] = 2;
+		triangles[1].vertex_indices[1] = 3;
+		triangles[1].vertex_indices[2] = 0;
+
+		rasterizer_dynamic_triangles_unlock(triangle_buffer_index);
+		rasterizer_dynamic_vertices_unlock(vertex_buffer_index);
+
+		shader = (struct shader *)tag_get(SHADER_TAG, shader_index);
+
+		centroid.x = (vertices[3].position.x + vertices[2].position.x + vertices[1].position.x + vertices[0].position.x) * 0.25f;
+		centroid.y = (vertices[3].position.y + vertices[2].position.y + vertices[1].position.y + vertices[0].position.y) * 0.25f;
+		centroid.z = (vertices[3].position.z + vertices[2].position.z + vertices[1].position.z + vertices[0].position.z) * 0.25f;
+
+		csmemset(&parameters, 0, sizeof(parameters));
+		parameters.unique_id = 1;
+		parameters.skinning.node_matrix_count = 1;
+		parameters.skinning.node_matrices = (real_matrix4x3 *)global_identity4x3;
+
+		if (lighting)
+		{
+			parameters.lighting = *lighting;
+		}
+		else
+		{
+			parameters.lighting.ambient_color = *global_real_rgb_white;
+			parameters.lighting.distant_light_count = 0;
+			parameters.lighting.point_light_count = 0;
+			parameters.lighting.reflection_tint_color = *global_real_argb_white;
+			set_real_vector3d(&parameters.lighting.shadow_vector, 0.0f, 1.0f, 0.0f);
+			parameters.lighting.shadow_color = *global_real_rgb_black;
+		}
+
+		if (animation)
+		{
+			parameters.animation = *animation;
+		}
+		else
+		{
+			parameters.animation.colors = global_default_animation_colors;
+			parameters.animation.values = global_default_animation_values;
+		}
+
+		parameters.centroid = centroid;
+		parameters.base_map_scale.i = u_scale;
+		parameters.base_map_scale.j = v_scale;
+
+		rasterizer_profile_enable(FALSE);
+		rasterizer_models_begin(FALSE);
+		rasterizer_model_begin(&parameters, TRUE);
+
+		if (shader_type_is_transparent(shader->base.type))
+		{
+			rasterizer_model_transparent_geometry_submit(shader, 0, NULL, triangle_buffer_index, 2, NULL, vertex_buffer_index, &centroid, NULL);
+		}
+		else
+		{
+			rasterizer_model_draw(shader, 0, NULL, triangle_buffer_index, 2, NULL, vertex_buffer_index);
+		}
+
+		rasterizer_model_end();
+		rasterizer_models_end();
+		rasterizer_profile_enable(TRUE);
+		rasterizer_dynamic_triangles_delete(triangle_buffer_index);
+		rasterizer_dynamic_vertices_delete(vertex_buffer_index);
+	}
+
+	rasterizer_globals.current_lock_operation = 0;
+}
+
 static unsigned short *king_get_score_string(long player_index, unsigned short *buffer)
 {
 	struct player_datum *player = player_get(player_index);
@@ -678,6 +777,76 @@ static boolean king_engine_initialize_for_new_map(void)
 	render_dynamic_quad_initialize();
 
 	return TRUE;
+}
+
+static void king_engine_post_rasterize(void)
+{
+	struct game_globals *game_globals = scenario_get_game_globals();
+	struct game_globals_multiplayer_information *multiplayer_information = TAG_BLOCK_GET_ELEMENT(&game_globals->multiplayer_information, 0, struct game_globals_multiplayer_information);
+	real perimeter = 0.0f;
+	long shader_index = multiplayer_information->hill_shader.index;
+	real inverse_repeat_count;
+	real length_scale;
+	real repeat_count;
+	real distance = 0.0f;
+	real previous_u = 0.0f;
+	long point_count = king_globals.hill_point_count;
+	long point_index;
+
+	for (point_index = 0; point_index < point_count; point_index++)
+	{
+		long next_point_index = point_index + 1 != point_count ? point_index + 1 : 0;
+
+		perimeter += distance3d(&king_globals.hill_points[next_point_index], &king_globals.hill_points[point_index]);
+	}
+
+	inverse_repeat_count = (real)(1.0 / floor(perimeter + 0.5f));
+	length_scale = 1.0f / (inverse_repeat_count * perimeter);
+	repeat_count = 1.0f / inverse_repeat_count;
+
+	for (point_index = 0; point_index < point_count; point_index++)
+	{
+		long next_point_index = point_index + 1 != point_count ? point_index + 1 : 0;
+		struct model_vertex_uncompressed vertices[4];
+		real_vector3d up;
+		real_vector3d along;
+		real_vector3d normal;
+		real current_u;
+		long vertex_index;
+
+		distance += distance3d(&king_globals.hill_points[next_point_index], &king_globals.hill_points[point_index]);
+		current_u = distance * length_scale;
+
+		csmemset(vertices, 0, sizeof(vertices));
+		vertices[0].position = king_globals.hill_points[point_index];
+		vertices[1].position = king_globals.hill_points[point_index];
+		vertices[1].position.z += 0.8f;
+		vertices[3].position = king_globals.hill_points[next_point_index];
+		vertices[2].position = king_globals.hill_points[next_point_index];
+		vertices[2].position.z += 0.8f;
+
+		vector_from_points3d(&vertices[0].position, &vertices[1].position, &up);
+		vector_from_points3d(&vertices[1].position, &vertices[2].position, &along);
+		cross_product3d(&up, &along, &normal);
+		normalize3d(&normal);
+
+		for (vertex_index = 0; vertex_index < 4; vertex_index++)
+		{
+			vertices[vertex_index].normal = normal;
+		}
+
+		vertices[0].texcoord.x = previous_u * inverse_repeat_count;
+		vertices[1].texcoord.x = previous_u * inverse_repeat_count;
+		vertices[2].texcoord.x = current_u * inverse_repeat_count;
+		vertices[3].texcoord.x = current_u * inverse_repeat_count;
+		vertices[0].texcoord.y = 1.0f;
+		vertices[1].texcoord.y = 0.2f;
+		vertices[2].texcoord.y = 0.2f;
+		vertices[3].texcoord.y = 1.0f;
+		previous_u = current_u;
+
+		render_dynamic_quad(vertices, shader_index, NULL, NULL, repeat_count, 1.0f);
+	}
 }
 
 static void king_engine_update(void)

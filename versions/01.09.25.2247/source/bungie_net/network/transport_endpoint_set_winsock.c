@@ -40,7 +40,7 @@ struct server_transport_globals
 
 /* ---------- prototypes */
 
-static void net_startup_debug(void);
+void net_startup_debug(void);
 static long get_next_available_set_array_index(struct transport_endpoint_set *set);
 static int __cdecl poll_ep_array_compare_proc(void const *a, void const *b);
 
@@ -57,7 +57,7 @@ static XNADDR global_address;
 
 /* ---------- private code */
 
-static void net_startup_debug(
+void net_startup_debug(
 	void)
 {
 }

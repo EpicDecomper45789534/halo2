@@ -7,6 +7,7 @@ AI.C
 #include "cseries/cseries.h"
 #include "cseries/errors.h"
 #include "cseries/profile.h"
+#include "main/main.h"
 #include "main/console.h"
 #include "math/real_math.h"
 #include "math/random_math.h"
@@ -14,10 +15,15 @@ AI.C
 #include "saved_games/game_state.h"
 #include "tag_files/tag_groups.h"
 #include "objects/objects.h"
+#include "physics/collisions.h"
+#include "physics/collision_usage.h"
 #include "objects/damage.h"
 #include "units/units.h"
+#include "units/bipeds.h"
 #include "units/unit_definitions.h"
 #include "game/game.h"
+#include "game/players.h"
+#include "game/game_time.h"
 #include "game/game_globals.h"
 #include "game/game_allegiance.h"
 #include "scenario/scenario.h"
@@ -38,17 +44,52 @@ AI.C
 
 #define THIS_FILE "c:\\halo\\SOURCE\\ai\\ai.c"
 
+/* ---------- constants */
+
+enum
+{
+	MAXIMUM_LINE_OF_FIRE_PILLS = 32,
+	MAXIMUM_BALLISTIC_DEBUG_PILLS = 16,
+	MAXIMUM_BALLISTIC_DEBUG_POINTS = 64
+};
+
+/* ---------- types */
+
+struct line_of_fire_pill
+{
+#ifdef DEBUG
+	boolean hit;
+#endif
+	boolean sphere;
+	real_point3d base;
+	real_vector3d height;
+	long prop_index;
+	long unit_index;
+	real width;
+};
+
 /* ---------- prototypes */
 
 static void ai_place_pending_mounted_weapons(void);
 static void ai_flush_spatial_effects(void);
 static boolean ai_enemies_endanger_player(boolean attacking);
+static void ai_generate_line_of_fire_pill(long prop_index, struct line_of_fire_pill *pill, long unit_index);
+static short ai_find_line_of_fire_friend_pills(long actor_index, short maximum_count, struct line_of_fire_pill *pills);
 
 /* ---------- globals */
 
 extern char const *global_game_team_names[];
 
 struct ai_globals *ai_globals;
+
+TAG_ENUM(ai_sound_volume_enum, NUMBER_OF_AI_SOUND_VOLUMES)
+{
+	"silent",
+	"medium",
+	"loud",
+	"shout",
+	"quiet"
+};
 
 /* ---------- code */
 
@@ -280,20 +321,24 @@ long ai_get_responsible_unit(
 		{
 			if (responsible_for_weapon_fire && unit->unit.gunner_object_index != NONE)
 			{
-				object_index = unit->unit.gunner_object_index;
+				result = unit->unit.gunner_object_index;
 			}
 			else if (unit->unit.driver_object_index != NONE)
 			{
-				object_index = unit->unit.driver_object_index;
+				result = unit->unit.driver_object_index;
 			}
-
-#ifdef DEBUG
-			if (!(object_index != NONE && game_connection() == 0 && ai_debug.ignore_player &&
-				unit_get(object_index)->unit.player_index != NONE))
-#endif
+			else
 			{
 				result = object_index;
 			}
+
+#ifdef DEBUG
+			if (result != NONE && game_connection() == 0 && ai_debug.ignore_player &&
+				unit_get(result)->unit.player_index != NONE)
+			{
+				result = NONE;
+			}
+#endif
 		}
 	}
 
@@ -530,48 +575,33 @@ void ai_handle_bump(
 	long object_index,
 	real_vector3d const *old_velocity)
 {
+	object_index = ai_get_responsible_unit(object_index, FALSE);
+
 	if (object_index != NONE)
 	{
-		struct unit_datum *unit = unit_try_and_get(object_index);
+		struct unit_datum *other_unit = unit_get(object_index);
 
-		if (unit)
+		if (other_unit->object.type == 0)
 		{
-			if (unit->unit.driver_object_index != NONE)
+			struct unit_datum *biped = unit_get(biped_index);
+
+			if (biped->unit.actor_index != NONE)
 			{
-				object_index = unit->unit.driver_object_index;
+				long prop_index = prop_get_base_by_unit_index(biped->unit.actor_index, object_index, TRUE, FALSE);
+
+				if (prop_index != NONE)
+				{
+					actor_handle_unit_effect(biped->unit.actor_index, prop_index, 0);
+				}
 			}
 
-			if (object_index != NONE
-#ifdef DEBUG
-				&& !(game_connection() == 0 && ai_debug.ignore_player && unit_get(object_index)->unit.player_index != NONE)
-#endif
-				)
+			if (other_unit->unit.actor_index != NONE)
 			{
-				struct unit_datum *other_unit = unit_get(object_index);
+				long prop_index = prop_get_base_by_unit_index(other_unit->unit.actor_index, biped_index, TRUE, FALSE);
 
-				if (other_unit->object.type == 0)
+				if (prop_index != NONE)
 				{
-					struct unit_datum *biped = unit_get(biped_index);
-
-					if (biped->unit.actor_index != NONE)
-					{
-						long prop_index = prop_get_base_by_unit_index(biped->unit.actor_index, object_index, TRUE, FALSE);
-
-						if (prop_index != NONE)
-						{
-							actor_handle_unit_effect(biped->unit.actor_index, prop_index, 0);
-						}
-					}
-
-					if (other_unit->unit.actor_index != NONE)
-					{
-						long prop_index = prop_get_base_by_unit_index(other_unit->unit.actor_index, biped_index, TRUE, FALSE);
-
-						if (prop_index != NONE)
-						{
-							actor_handle_unit_effect(other_unit->unit.actor_index, prop_index, 0);
-						}
-					}
+					actor_handle_unit_effect(other_unit->unit.actor_index, prop_index, 0);
 				}
 			}
 		}
@@ -678,11 +708,13 @@ void ai_create_mounted_weapons_for_unit(
 			ai_globals->mounted_weapon_unit_indices[ai_globals->mounted_weapon_unit_count] = unit_index;
 			ai_globals->mounted_weapon_unit_count++;
 		}
+#ifdef DEBUG
 		else
 		{
 			error(_error_silent, "WARNING: cannot create mounted weapons for %s, exceeded MAXIMUM_NUMBER_OF_MOUNTED_WEAPON_UNITS",
 				tag_name_strip_path(tag_get_name(unit_get(unit_index)->definition_index)));
 		}
+#endif
 	}
 
 	return;
@@ -842,6 +874,200 @@ static void ai_flush_spatial_effects(
 	return;
 }
 
+void ai_disconnect_from_structure_bsp(
+	void)
+{
+	struct scenario *scenario = global_scenario_get();
+	short encounter_index;
+	long actor_index;
+
+	for (encounter_index = 0; encounter_index < scenario->ai_encounters.count; encounter_index++)
+	{
+		struct encounter_datum *encounter = encounter_get(encounter_index);
+
+		if (encounter->active && encounter->current_count > 0)
+		{
+			struct encounter_actor_iterator iterator;
+			struct actor_datum *actor;
+
+			encounter_actor_iterator_new(&iterator, encounter_index);
+			while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
+			{
+				boolean transition = FALSE;
+#ifdef DEBUG
+				char description[256];
+
+				ai_debug_describe_actor(iterator.index, NONE, TRUE, description, sizeof(description));
+#endif
+
+				if (actor->target.target_prop_index != NONE && actor->target.target_type >= 5)
+				{
+					struct prop_datum *target_prop = prop_get(actor->target.target_prop_index);
+
+					if (target_prop->state >= 4 && target_prop->state <= 5)
+					{
+						match_assert(THIS_FILE, 2050, target_prop->parent_prop_index != NONE);
+						target_prop = prop_get(target_prop->parent_prop_index);
+					}
+
+					if (target_prop->player &&
+						actor->state.uncertain_combat_timer != NONE &&
+						actor->state.uncertain_combat_timer < 90 &&
+						target_prop->distance < 10.0f)
+					{
+						transition = TRUE;
+					}
+				}
+				else if (!game_team_is_enemy(actor->meta.team_index, 1))
+				{
+					struct prop_iterator prop_iterator;
+					struct prop_datum *prop;
+
+					prop_iterator_new(&prop_iterator, iterator.index);
+					while ((prop = prop_iterator_next(&prop_iterator)) != NULL)
+					{
+						if (prop->player && (prop->visibility >= 2 || prop->distance < 3.0f))
+						{
+							transition = TRUE;
+						}
+					}
+				}
+
+				if (!transition)
+				{
+					continue;
+				}
+
+				if (actor->meta.swarm)
+				{
+					struct swarm_datum *swarm;
+					unsigned long *pvs;
+					long components_outside_pvs[MAXIMUM_NUMBER_OF_UNITS_PER_SWARM];
+					short components_outside_pvs_count;
+					short component_index;
+
+					if (actor->meta.swarm_cache_index == NONE)
+					{
+						continue;
+					}
+
+					swarm = swarm_get(actor->meta.swarm_cache_index);
+					pvs = players_get_combined_pvs();
+					components_outside_pvs_count = 0;
+
+					for (component_index = 0; component_index < swarm->unit_count; component_index++)
+					{
+						long unit_index = swarm->unit_indices[component_index];
+						long parent_object_index = object_get_ultimate_parent(unit_index);
+						struct object_datum *object = (struct object_datum *)object_get_and_verify_type(parent_object_index, NONE);
+						short cluster_index = object->object.location.cluster_index;
+
+						if (cluster_index == NONE || !BIT_VECTOR_TEST_FLAG(pvs, cluster_index))
+						{
+							match_assert(THIS_FILE, 2100, components_outside_pvs_count < MAXIMUM_NUMBER_OF_UNITS_PER_SWARM);
+							components_outside_pvs[components_outside_pvs_count++] = swarm->unit_indices[component_index];
+						}
+					}
+
+					if (components_outside_pvs_count == 0)
+					{
+#ifdef DEBUG
+						if (ai_debug.print_bsp_transition)
+						{
+							error(_error_silent, "%s: all swarm inside PVS, transition unchanged", description);
+						}
+#endif
+					}
+					else if (components_outside_pvs_count == swarm->unit_count)
+					{
+#ifdef DEBUG
+						if (ai_debug.print_bsp_transition)
+						{
+							error(_error_silent, "%s: no units inside PVS, do not transition", description);
+						}
+#endif
+						continue;
+					}
+					else
+					{
+						short unit_count = swarm->unit_count;
+						short reattached_count = 0;
+
+						for (component_index = 0; component_index < components_outside_pvs_count; component_index++)
+						{
+							long unit_index = components_outside_pvs[component_index];
+
+							actor_swarm_detach_from_unit(iterator.index, unit_index);
+							if (actor_create_for_unit(TRUE, unit_index, actor->meta.variant_definition_index, actor->meta.encounter_index,
+								actor->meta.squad_index, FALSE, iterator.index, FALSE, 2, 0, NONE, 0) == NONE)
+							{
+								object_delete(unit_index);
+							}
+							else
+							{
+								reattached_count++;
+							}
+						}
+
+#ifdef DEBUG
+						if (ai_debug.print_bsp_transition)
+						{
+							error(_error_silent, "%s: %d of %d units outside PVS, reattached %d%s",
+								description,
+								components_outside_pvs_count,
+								unit_count,
+								reattached_count,
+								reattached_count < components_outside_pvs_count ? " (deleted some)" : "");
+						}
+#endif
+					}
+				}
+
+				if (transition)
+				{
+#ifdef DEBUG
+					if (ai_debug.print_bsp_transition)
+					{
+						error(_error_silent, "%s: disconnect and transition to new bsp", description);
+					}
+#endif
+					actor->meta.disconnected_encounter_index = encounter_index;
+					actor->meta.disconnected_squad_index = actor->meta.squad_index;
+					actor_flush_position_indices(iterator.index);
+					encounter_detach_actor(iterator.index, FALSE);
+					encounterless_attach_actor(iterator.index);
+				}
+			}
+		}
+
+		encounter_force_deactivate(encounter_index);
+	}
+
+	actor_index = ai_globals->first_encounterless_actor_index;
+	while (actor_index != NONE)
+	{
+		struct actor_datum *actor = actor_get(actor_index);
+		long next_actor_index = actor->meta.next_actor_index;
+		struct prop_iterator prop_iterator;
+		struct prop_datum *prop;
+
+		match_assert(THIS_FILE, 2195, actor->meta.encounterless);
+		actor_flush_structure_indices(actor_index);
+
+		prop_iterator_new(&prop_iterator, actor_index);
+		while ((prop = prop_iterator_next(&prop_iterator)) != NULL)
+		{
+			prop->body_location.cluster_index = NONE;
+			prop->body_location.leaf_index = NONE;
+			prop->pathfinding_surface_index = NONE;
+		}
+
+		actor_index = next_actor_index;
+	}
+
+	return;
+}
+
 void ai_reconnect_to_structure_bsp(
 	void)
 {
@@ -933,8 +1159,13 @@ void ai_initialize_for_new_map(
 void ai_update(
 	void)
 {
+#ifdef DEBUG
 	boolean active = ai_globals->ai_initialized_for_map && !ai_profile.disable_ai;
 	boolean move_randomly = ai_profile.move_actors_randomly;
+#else
+	boolean active = ai_globals->ai_initialized_for_map;
+	boolean move_randomly = FALSE;
+#endif
 
 	profile_function_enter(ai_update)
 
@@ -1007,6 +1238,598 @@ boolean ai_consider_major_upgrade(
 #endif
 
 	return upgrade;
+}
+
+static void ai_generate_line_of_fire_pill(
+	long prop_index,
+	struct line_of_fire_pill *pill,
+	long unit_index)
+{
+	real height, width;
+
+	biped_get_physics_pill(unit_index, &pill->base, &height, &width);
+
+	pill->sphere = height == 0.0f;
+	set_real_vector3d(&pill->height, 0.0f, 0.0f, height);
+	pill->prop_index = prop_index;
+	pill->unit_index = unit_index;
+#ifdef DEBUG
+	pill->hit = FALSE;
+#endif
+	pill->width = width + 0.15f;
+
+	return;
+}
+
+static short ai_find_line_of_fire_friend_pills(
+	long actor_index,
+	short maximum_count,
+	struct line_of_fire_pill *pills)
+{
+	struct actor_datum *actor = actor_get(actor_index);
+	short count = 0;
+	struct prop_iterator prop_iterator;
+	struct prop_datum *prop;
+
+	if (actor->meta.encounter_index != NONE)
+	{
+		struct encounter_actor_iterator iterator;
+		struct actor_datum *friend_actor;
+
+		encounter_actor_iterator_new(&iterator, actor->meta.encounter_index);
+		while ((friend_actor = encounter_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (iterator.index != actor_index &&
+				count < maximum_count &&
+				friend_actor->meta.unit_index != NONE &&
+				friend_actor->input.vehicle_index == NONE)
+			{
+				ai_generate_line_of_fire_pill(prop_get_active_by_unit_index(actor_index, friend_actor->meta.unit_index),
+					&pills[count], friend_actor->meta.unit_index);
+				count++;
+			}
+		}
+	}
+
+	prop_iterator_new(&prop_iterator, actor_index);
+	while ((prop = prop_iterator_next(&prop_iterator)) != NULL)
+	{
+		if (!prop->enemy && !prop->dead && prop->state == 3 && prop->vehicle_index == NONE)
+		{
+			struct object_datum *object = (struct object_datum *)object_get_and_verify_type(prop->unit_index, NONE);
+
+			if (TEST_FLAG(_object_mask_biped, object->object.type))
+			{
+				if (actor->meta.encounter_index != NONE && prop->actor_index != NONE &&
+					actor_get(prop->actor_index)->meta.encounter_index == actor->meta.encounter_index)
+				{
+					continue;
+				}
+
+				if (count < maximum_count)
+				{
+					ai_generate_line_of_fire_pill(prop_iterator.index, &pills[count], prop->unit_index);
+					count++;
+				}
+			}
+		}
+	}
+
+	return count;
+}
+
+boolean ai_test_line_of_fire(
+	long actor_index,
+	long ignore_unit_index,
+	real_point3d const *origin,
+	real_vector3d const *vector,
+	long *prop_index_reference)
+{
+	struct actor_datum *actor = actor_get(actor_index);
+	struct line_of_fire_pill pills[MAXIMUM_LINE_OF_FIRE_PILLS];
+	boolean result;
+	long hit_prop_index;
+	short count;
+	short pill_index;
+
+#ifdef DEBUG
+	ai_profile.meters[_ai_meter_line_of_fire].current_count++;
+#endif
+
+	result = TRUE;
+	hit_prop_index = NONE;
+	count = ai_find_line_of_fire_friend_pills(actor_index, MAXIMUM_LINE_OF_FIRE_PILLS, pills);
+
+	for (pill_index = 0; pill_index < count; pill_index++)
+	{
+		if (pills[pill_index].unit_index != ignore_unit_index)
+		{
+			boolean hit;
+
+			if (pills[pill_index].sphere)
+			{
+				hit = fast_vector_intersects_sphere(origin, vector, &pills[pill_index].base, pills[pill_index].width);
+			}
+			else
+			{
+				hit = vector_intersects_pill3d(origin, vector, &pills[pill_index].base, &pills[pill_index].height, pills[pill_index].width);
+			}
+
+			if (hit)
+			{
+				result = FALSE;
+				hit_prop_index = pills[pill_index].prop_index;
+#ifdef DEBUG
+				pills[pill_index].hit = TRUE;
+#endif
+				break;
+			}
+		}
+	}
+
+#ifdef DEBUG
+	if (ai_debug.render_lineoffire)
+	{
+		ai_debug_lineoffire_new(origin, vector);
+		for (pill_index = 0; pill_index < count; pill_index++)
+		{
+			ai_debug_lineoffire_addpill(&pills[pill_index].base, &pills[pill_index].height, pills[pill_index].width, pills[pill_index].hit);
+		}
+		ai_debug_lineoffire_success(result);
+	}
+#endif
+
+	if (prop_index_reference)
+	{
+		*prop_index_reference = hit_prop_index;
+	}
+
+	return result;
+}
+
+short ai_test_line_of_sight(
+	real_point3d const *p0,
+	short p0_cluster_index,
+	real_point3d const *p1,
+	short p1_cluster_index,
+	short mode,
+	boolean ignore_vehicles,
+	long ignore_object_index,
+	boolean ignore_glass)
+{
+	short result;
+
+#ifdef DEBUG
+	if (ai_debug.render_lineofsight)
+	{
+		ai_debug_lineofsight(p0, p0_cluster_index, p1, p1_cluster_index);
+	}
+#endif
+
+	collision_log_begin_user(THIS_FILE, 658, _collision_user_ai_lineofsight);
+#ifdef DEBUG
+	ai_profile.meters[_ai_meter_line_of_sight].current_count++;
+#endif
+
+	if (p0_cluster_index != NONE && p1_cluster_index != NONE && !scenario_test_pvs(p0_cluster_index, p1_cluster_index))
+	{
+		result = 4;
+	}
+	else
+	{
+		unsigned long flags = 0xC2A3;
+		struct collision_result collision;
+		boolean clear;
+		real obstruction;
+		real fog;
+
+		if (!game_connection()
+#ifdef DEBUG
+			&& ai_debug.fast_los
+#endif
+			)
+		{
+			flags = 0x23;
+		}
+
+		if (ignore_vehicles)
+		{
+			flags |= 0x10;
+		}
+		else
+		{
+			flags |= 4;
+		}
+
+		if (ignore_glass)
+		{
+			flags &= ~0x200;
+		}
+
+#ifdef DEBUG
+		ai_profile.meters[_ai_meter_collision_vector].current_count++;
+#endif
+		if (!collision_test_line(flags, p0, p1, ignore_object_index, &collision))
+		{
+			clear = TRUE;
+		}
+		else
+		{
+			clear = FALSE;
+			obstruction = collision.t;
+		}
+
+		result = NONE;
+		fog = scenario_fog_at_point(&collision.start_location, p0, &collision.point);
+
+		if (fog <= 0.8f)
+		{
+			if (fog > 0.6f)
+			{
+				result = 1;
+			}
+			else if (mode != 0)
+			{
+				real_vector3d direction;
+				real_point3d point0;
+
+				set_real_vector3d(&direction, p0->y - p1->y, p1->x - p0->x, 0.0f);
+				if (normalize3d(&direction) == 0.0f)
+				{
+					direction = *global_forward3d;
+				}
+
+				if (mode == 1)
+				{
+					real_vector3d offset;
+
+					scale_vector3d(&direction, 0.25f, &offset);
+					point0.x = p0->x + offset.i;
+					point0.y = p0->y + offset.j;
+					point0.z = p0->z + offset.k;
+					direction.i = p0->x - offset.i;
+					direction.j = p0->y - offset.j;
+					direction.k = p0->z - offset.k;
+
+#ifdef DEBUG
+					ai_profile.meters[_ai_meter_collision_vector].current_count++;
+#endif
+					if (clear ? collision_test_line(flags, &point0, p1, ignore_object_index, &collision) :
+						!collision_test_line(flags, &point0, p1, ignore_object_index, &collision))
+					{
+						result = 1;
+					}
+					else
+					{
+#ifdef DEBUG
+						ai_profile.meters[_ai_meter_collision_vector].current_count++;
+#endif
+						if (clear ? collision_test_line(flags, (real_point3d *)&direction, p1, ignore_object_index, &collision) :
+							!collision_test_line(flags, (real_point3d *)&direction, p1, ignore_object_index, &collision))
+						{
+							result = 1;
+						}
+					}
+				}
+				else if (clear)
+				{
+					real_point3d point1;
+
+					point_from_line3d(p1, &direction, 0.1f, &point0);
+					point_from_line3d(p1, &direction, -0.1f, &point1);
+					point_from_line3d(p1, global_down3d, 0.1f, (real_point3d *)&direction);
+
+#ifdef DEBUG
+					ai_profile.meters[_ai_meter_collision_vector].current_count++;
+#endif
+					if (collision_test_line(flags, &point0, p0, ignore_object_index, &collision))
+					{
+						result = 1;
+					}
+					else
+					{
+#ifdef DEBUG
+						ai_profile.meters[_ai_meter_collision_vector].current_count++;
+#endif
+						if (collision_test_line(flags, &point1, p0, ignore_object_index, &collision))
+						{
+							result = 1;
+						}
+						else
+						{
+#ifdef DEBUG
+							ai_profile.meters[_ai_meter_collision_vector].current_count++;
+#endif
+							if (collision_test_line(flags, (real_point3d *)&direction, p0, ignore_object_index, &collision))
+							{
+								result = 1;
+							}
+						}
+					}
+				}
+			}
+
+			if (result == NONE && clear)
+			{
+				result = 0;
+			}
+		}
+
+		if (result == NONE)
+		{
+			real distance = distance3d(p0, p1);
+
+			if (distance < 1.0f)
+			{
+				result = 4;
+			}
+			else if (distance * obstruction < 1.0f)
+			{
+				result = 2;
+			}
+			else if ((1.0f - obstruction) * distance < 4.0f)
+			{
+				result = 3;
+			}
+			else
+			{
+				result = 4;
+			}
+		}
+	}
+
+	collision_log_end_user(THIS_FILE, 825);
+
+	return result;
+}
+
+boolean ai_test_ballistic_line_of_fire(
+	long actor_index,
+	real_point3d const *origin,
+	real arc_time,
+	real_vector3d const *arc_initial_velocity,
+	real arc_acceleration,
+	long ignore_object_index,
+	boolean ignore_vehicles)
+{
+	struct actor_datum *actor = actor_get(actor_index);
+	struct line_of_fire_pill pills[MAXIMUM_LINE_OF_FIRE_PILLS];
+	short count;
+	short pill_index;
+	unsigned long flags;
+	real_point3d point;
+	real_point3d next_point;
+	real_vector3d velocity;
+	real_vector3d vector;
+	real_vector3d pill_vector;
+	real time;
+	real next_time;
+	boolean result;
+
+	collision_log_begin_user(THIS_FILE, 849, _collision_user_ai_lineoffire);
+	count = ai_find_line_of_fire_friend_pills(actor_index, MAXIMUM_LINE_OF_FIRE_PILLS, pills);
+
+#ifdef DEBUG
+	if (!ai_debug.ballistic_lineoffire_freeze)
+	{
+		ai_debug.ballistic_valid = TRUE;
+		ai_debug.ballistic_origin = *origin;
+		ai_debug.ballistic_initial_velocity = *arc_initial_velocity;
+		ai_debug.ballistic_numpills = MIN(count, MAXIMUM_BALLISTIC_DEBUG_PILLS);
+		ai_debug.ballistic_numpoints = 0;
+
+		for (pill_index = 0; pill_index < ai_debug.ballistic_numpills; pill_index++)
+		{
+			ai_debug.ballistic_pillbase[pill_index] = pills[pill_index].base;
+			ai_debug.ballistic_pilldirectedheight[pill_index] = pills[pill_index].height;
+			ai_debug.ballistic_pillwidth[pill_index] = pills[pill_index].width;
+		}
+	}
+#endif
+
+	flags = 0xC2B3;
+	if (ignore_vehicles)
+	{
+		flags = 0xC0B3;
+	}
+	point = *origin;
+	velocity = *arc_initial_velocity;
+	time = 0.0f;
+	next_time = MIN(6.0f, arc_time);
+
+	do
+	{
+		struct collision_result collision;
+		real delta_time;
+
+#ifdef DEBUG
+		if (!ai_debug.ballistic_lineoffire_freeze && ai_debug.ballistic_numpoints < MAXIMUM_BALLISTIC_DEBUG_POINTS)
+		{
+			ai_debug.ballistic_points[ai_debug.ballistic_numpoints++] = point;
+		}
+#endif
+
+		delta_time = next_time - time;
+		point_from_line3d(&point, &velocity, delta_time, &next_point);
+		next_point.z += delta_time * delta_time * arc_acceleration * 0.5f;
+
+		vector_from_points3d(&point, &next_point, &vector);
+		result = !collision_test_vector(flags, &point, &vector, ignore_object_index, &collision);
+		if (!result)
+		{
+			break;
+		}
+
+		vector_from_points3d(&point, &next_point, &pill_vector);
+		for (pill_index = 0; pill_index < count; pill_index++)
+		{
+			if (vector_intersects_pill3d(&point, &pill_vector, &pills[pill_index].base, &pills[pill_index].height, pills[pill_index].width))
+			{
+				result = FALSE;
+				break;
+			}
+		}
+		if (!result)
+		{
+			break;
+		}
+
+		velocity.k += delta_time * arc_acceleration;
+		point = next_point;
+		time = next_time;
+		next_time += 6.0f;
+		if (next_time > arc_time)
+		{
+			next_time = arc_time;
+		}
+	}
+	while (time < arc_time);
+
+#ifdef DEBUG
+	if (!ai_debug.ballistic_lineoffire_freeze && ai_debug.ballistic_numpoints < MAXIMUM_BALLISTIC_DEBUG_POINTS)
+	{
+		ai_debug.ballistic_points[ai_debug.ballistic_numpoints++] = next_point;
+	}
+
+	if (!ai_debug.ballistic_lineoffire_freeze)
+	{
+		ai_debug.ballistic_success = result;
+	}
+#endif
+
+	collision_log_end_user(THIS_FILE, 961);
+
+	return result;
+}
+
+void ai_handle_editing(
+	long encounter_index)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		struct scenario *scenario = global_scenario_get();
+
+		if ((short)encounter_index >= 0 && (short)encounter_index < scenario->ai_encounters.count)
+		{
+			struct encounter_datum *encounter = encounter_get(encounter_index);
+			struct encounter_definition *definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters,
+				encounter_index & 0xFFFF, struct encounter_definition);
+			short squad_delta = (short)(definition->squads.count - encounter->squad_count);
+			short platoon_delta = (short)(definition->platoons.count - encounter->platoon_count);
+			struct encounter_actor_iterator iterator;
+			struct actor_datum *actor;
+
+			if (squad_delta != 0)
+			{
+				struct encounter_datum *last_encounter = encounter_get(scenario->ai_encounters.count - 1);
+				short total = last_encounter->squad_count + last_encounter->squad_base;
+
+				match_vassert(THIS_FILE, 1529, total + squad_delta <= MAXIMUM_SQUADS_PER_MAP,
+					csprintf(temporary, "editing caused an overflow of MAXIMUM_SQUADS_PER_MAP (%d)", MAXIMUM_SQUADS_PER_MAP));
+				csmemmove(&squad_array[encounter->squad_base + definition->squads.count],
+					&squad_array[encounter->squad_base + encounter->squad_count],
+					total - encounter->squad_base - encounter->squad_count);
+				if (squad_delta > 0)
+				{
+					csmemset(&squad_array[encounter->squad_base + encounter->squad_count], 0, squad_delta * sizeof(struct squad_datum));
+				}
+				encounter->squad_count += squad_delta;
+			}
+
+			if (platoon_delta != 0)
+			{
+				struct encounter_datum *last_encounter = encounter_get(scenario->ai_encounters.count - 1);
+				short total = last_encounter->platoon_count + last_encounter->platoon_base;
+
+				match_vassert(THIS_FILE, 1549, total + platoon_delta <= MAXIMUM_PLATOONS_PER_MAP,
+					csprintf(temporary, "editing caused an overflow of MAXIMUM_PLATOONS_PER_MAP (%d)", MAXIMUM_PLATOONS_PER_MAP));
+				csmemmove(&platoon_array[encounter->platoon_base + definition->platoons.count],
+					&platoon_array[encounter->platoon_base + encounter->platoon_count],
+					total - encounter->platoon_base - encounter->platoon_count);
+				if (platoon_delta > 0)
+				{
+					csmemset(&platoon_array[encounter->platoon_base + encounter->platoon_count], 0, platoon_delta * sizeof(struct platoon_datum));
+				}
+				encounter->platoon_count += platoon_delta;
+			}
+
+			if (squad_delta != 0 || platoon_delta != 0)
+			{
+				short adjust_index;
+
+				for (adjust_index = encounter_index + 1; adjust_index < scenario->ai_encounters.count; adjust_index++)
+				{
+					struct encounter_datum *adjust_encounter = encounter_get(adjust_index);
+
+					adjust_encounter->squad_base += squad_delta;
+					match_assert(THIS_FILE, 1573, adjust_encounter->squad_base >= encounter->squad_base + encounter->squad_count);
+					match_assert(THIS_FILE, 1574, adjust_encounter->squad_base + adjust_encounter->squad_count <= MAXIMUM_SQUADS_PER_MAP);
+					adjust_encounter->platoon_base += platoon_delta;
+					match_assert(THIS_FILE, 1577, adjust_encounter->platoon_base >= encounter->platoon_base + encounter->platoon_count);
+					match_assert(THIS_FILE, 1578, adjust_encounter->platoon_base + adjust_encounter->platoon_count <= MAXIMUM_PLATOONS_PER_MAP);
+				}
+			}
+
+			encounter_actor_iterator_new(&iterator, encounter_index);
+			while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
+			{
+				if (actor->meta.squad_index < 0 || actor->meta.squad_index >= definition->squads.count)
+				{
+					if (definition->squads.count != 0)
+					{
+						struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&definition->squads, 0, struct squad_definition);
+
+						actor->meta.squad_index = 0;
+						actor->meta.platoon_index = squad_definition->platoon_index;
+						if (squad_definition->platoon_index < 0 || squad_definition->platoon_index >= definition->platoons.count)
+						{
+							actor->meta.platoon_index = NONE;
+						}
+					}
+					else
+					{
+						actor_kill(iterator.index, FALSE, FALSE);
+						continue;
+					}
+				}
+
+				if (actor->meta.platoon_index < 0 || actor->meta.platoon_index >= definition->platoons.count)
+				{
+					actor->meta.platoon_index = NONE;
+				}
+
+				if (actor->state.command_list_index < 0 || actor->state.command_list_index >= scenario->ai_command_lists.count)
+				{
+					actor->state.command_list_index = NONE;
+				}
+
+				if (actor->state.action == 11)
+				{
+					action_obey_flush_command_indices(iterator.index);
+				}
+
+				actor_flush_position_indices(iterator.index);
+			}
+		}
+		else
+		{
+			struct actor_iterator iterator;
+
+#ifdef DEBUG
+			ai_debug.selected_encounter_index = NONE;
+#endif
+			actor_iterator_new(&iterator, FALSE);
+			while (actor_iterator_next(&iterator))
+			{
+				actor_kill(iterator.index, FALSE, FALSE);
+			}
+
+			ai_dispose_from_old_map();
+			ai_initialize_for_new_map();
+		}
+	}
+
+	return;
 }
 
 static boolean ai_enemies_endanger_player(
@@ -1088,3 +1911,116 @@ boolean ai_enemies_attacking_player(
 {
 	return ai_enemies_endanger_player(TRUE);
 }
+
+#pragma optimize("", off)
+void ai_handle_spatial_effect(
+	long object_index,
+	real_point3d const *position,
+	short effect_type,
+	short volume,
+	short count)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		long time = game_time_get();
+
+		match_assert(THIS_FILE, 1879, count>0);
+		match_assert(THIS_FILE, 1880, volume>=0 && volume<NUMBER_OF_AI_SOUND_VOLUMES);
+		match_assert(THIS_FILE, 1881, effect_type>=0 && effect_type<NUMBER_OF_AI_SPATIAL_EFFECTS);
+
+		if (volume > 0)
+		{
+			long recent_time = time - 30;
+			long refresh_time = time - 30;
+			long expiration_time = refresh_time - 90;
+			struct ai_spatial_effect *effect = NULL;
+			boolean submit = TRUE;
+			short free_index = NONE;
+			short index;
+
+			for (index = ai_globals->spatial_effects_first_index; index != ai_globals->spatial_effects_last_index; index = (index + 1) & 31)
+			{
+				boolean matches = FALSE;
+
+				if (effect_type == ai_globals->spatial_effects[index].type &&
+					distance_squared3d(position, &ai_globals->spatial_effects[index].position) < 1.0f)
+				{
+					matches = TRUE;
+				}
+
+				if (ai_globals->spatial_effects[index].last_tick <= expiration_time)
+				{
+					ai_globals->spatial_effects[index].type = NONE;
+					if (index == ai_globals->spatial_effects_first_index)
+					{
+						ai_globals->spatial_effects_first_index = (index + 1) & 31;
+					}
+					else
+					{
+						free_index = index;
+					}
+				}
+				else if (matches)
+				{
+					effect = &ai_globals->spatial_effects[index];
+					effect->count++;
+					submit = effect->last_tick < recent_time;
+
+					if (effect->last_tick < refresh_time)
+					{
+						effect->position = *position;
+						match_assert(THIS_FILE, 1936, submit);
+					}
+					else
+					{
+						real fraction = 1.0f / effect->count;
+						real remainder = 1.0f - fraction;
+
+						effect->position.x = remainder * effect->position.x + fraction * position->x;
+						effect->position.y = remainder * effect->position.y + fraction * position->y;
+						effect->position.z = remainder * effect->position.z + fraction * position->z;
+					}
+					break;
+				}
+			}
+
+			if (!effect)
+			{
+				short distance_to_effect;
+				short distance_to_end_of_queue;
+
+				if (free_index == NONE)
+				{
+					index = ai_globals->spatial_effects_last_index;
+					ai_globals->spatial_effects_last_index = (ai_globals->spatial_effects_last_index + 1) & 31;
+					if (ai_globals->spatial_effects_last_index == ai_globals->spatial_effects_first_index)
+					{
+						ai_globals->spatial_effects_first_index = (ai_globals->spatial_effects_first_index + 1) & 31;
+					}
+				}
+				else
+				{
+					index = free_index;
+				}
+
+				distance_to_effect = (index - ai_globals->spatial_effects_first_index + 32) & 31;
+				distance_to_end_of_queue = (ai_globals->spatial_effects_last_index - ai_globals->spatial_effects_first_index + 32) & 31;
+				match_assert(THIS_FILE, 1978, (distance_to_effect >= 0) && (distance_to_effect < distance_to_end_of_queue));
+
+				effect = &ai_globals->spatial_effects[index];
+				effect->position = *position;
+				effect->last_tick = time;
+				effect->type = effect_type;
+				effect->count = 1;
+			}
+
+			if (submit)
+			{
+				actors_handle_spatial_effect(object_index, effect->type, &effect->position, volume, effect->count);
+			}
+		}
+	}
+
+	return;
+}
+#pragma optimize("", on)
