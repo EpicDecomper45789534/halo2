@@ -642,7 +642,7 @@ void flag_render_proper(
 
 			if (shader_type_is_transparent(shader->base.type))
 			{
-				rasterizer_model_transparent_geometry_submit(shader, 0, NULL, dynamic_triangle_buffer_index, i, NULL, dynamic_vertex_buffer_index, &centroid, NULL);
+				rasterizer_model_transparent_geometry_submit(shader, 0, NULL, dynamic_triangle_buffer_index, i, NULL, dynamic_vertex_buffer_index, &centroid);
 			}
 			else
 			{

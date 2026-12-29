@@ -35,6 +35,8 @@ AI_DEBUG.C
 #include "game/player_control.h"
 #include "game/players.h"
 #include "main/console.h"
+#include "main/main.h"
+#include "interface/interface.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
@@ -68,7 +70,9 @@ enum
 	MAXIMUM_ACTOR_DEBUG_INFOS = 256,
 	MAXIMUM_NUMBER_OF_FIRING_POSITION_GROUPS = 8,
 	MAXIMUM_VOCALIZATION_TYPE_BITS = 2048,
-	NUMBER_OF_AI_COMMUNICATION_TYPES = 57
+	NUMBER_OF_AI_COMMUNICATION_TYPES = 57,
+	NUMBER_OF_AI_RENDER_SPRAY_MODES = 3,
+	AI_DEBUG_METER_HISTORY_TICKS = 60
 };
 
 /* ---------- types */
@@ -92,34 +96,54 @@ struct speak_list
 		render_debug_line(TRUE, &(p0), &(p1), color); \
 	}
 
+struct ai_meter_definition
+{
+	short meter_id;
+	short (*update)(void);
+};
+
 /* ---------- prototypes */
 
 static void ai_debug_render_path_line(real_point3d const *start_point, short step_count, struct path_step const *steps, real_argb_color const *color);
 static void ai_debug_render_surface(struct structure_bsp const *structure, long surface_index, real offset, real_argb_color const *color);
+static void point_from_axes(real_point3d const *origin, real_vector3d const *axis1, real a, real_vector3d const *axis2, real b, real_point3d *out);
+static void ai_debug_string(real_argb_color const *color, char const *string, short tab_count, short const *tab_stops);
 static void ai_debug_render_lineoffire(void);
 static void ai_debug_render_ballistic_lineoffire(void);
 static short ai_debug_lineofsight_findpoint(real_point3d const *point, short cluster_index);
 static long ai_debug_lineofsight_storeray(short p0_index, short p1_index);
 static void ai_debug_render_lineofsight(void);
+static void ai_debug_render_spray(void);
+static void ai_debug_update_metering(void);
+static short ai_debug_meter_encounter(void);
+static short ai_debug_meter_actor(void);
+static short ai_debug_meter_actor_swarm(void);
+static short ai_debug_meter_prop(void);
+static short ai_debug_meter_swarm(void);
+static short ai_debug_meter_swarm_component(void);
+static void ai_debug_show_sound_distance(void);
+static void ai_debug_show_stats(void);
+static void ai_debug_show_swarms(void);
+static void ai_debug_show_prop_types(void);
+static void ai_debug_show_line_of_sight(void);
+static void ai_debug_show_paths(void);
 static long ai_debug_get_this_actor(void);
 static void ai_debug_render_aiming_validity(void);
 static void ai_debug_speech_update(void);
 static void ai_debug_communication_toggle_bits(long name_count, char const **names, unsigned long *flags, unsigned long vector_size, short (*lookup)(char const *name));
 static void ai_debug_render_idle_look(void);
 static void ai_debug_render_spatial_effects(void);
-static void ai_debug_path_storage_update(void);
 static void ai_debug_drawstack_setup(real_point3d const *drawstack_base);
 static real_point3d *ai_debug_drawstack(void);
-static void ai_debug_render_path_node(struct structure_bsp const *structure, boolean bsp_access_allowed, struct path_state const *state, struct path_node const *node, struct path_node const *child_node, real_point3d const *child_point, real_argb_color const *path_color, real_argb_color const *polygon_color, real_argb_color const *cost_color, real_argb_color const *attractor_distance_color, real_argb_color const *attractor_weight_color, real_argb_color const *closest_color);
+static void ai_debug_render_path_node(struct structure_bsp const *structure, struct path_state const *state, struct path_node const *node, struct path_node const *child_node, real_point3d const *child_point, real_argb_color const *path_color, real_argb_color const *polygon_color, real_argb_color const *cost_color, real_argb_color const *attractor_distance_color, real_argb_color const *attractor_weight_color, real_argb_color const *closest_color);
 static void ai_debug_highlight_unit(long unit_index, boolean render_exclusive, real_argb_color const *color);
 static void ai_debug_select_this_actor(void);
 static void ai_debug_render_speech(void);
 static void ai_debug_render_vehicles_enterable(void);
-static void ai_debug_render_path_nodes(struct path_state *state, boolean bsp_access_allowed, boolean render_all_nodes, boolean render_polygons, boolean render_costs, boolean render_closest);
+static void ai_debug_render_path_nodes(struct path_state *state, boolean render_all_nodes, boolean render_polygons, boolean render_costs, boolean render_closest);
 static void ai_debug_render_path_storage(struct path_debug_storage *path);
 static void ai_debug_render_path(void);
 static void ai_debug_render_actor(long actor_index, boolean render_exclusive, long *pursuit_history_start_time);
-static void ai_debug_render_paths_failed(void);
 static void ai_debug_render_all_actors(boolean render_inactive);
 static void ai_debug_render_encounter(long encounter_index);
 
@@ -153,6 +177,40 @@ real_argb_color const global_ai_debug_firing_position_colors[] =
 	{ 1.0f, 0.0f, 0.5f, 0.5f },
 	{ 1.0f, 0.5f, 0.0f, 0.5f },
 	{ 3.402823466e+38f, 3.402823466e+38f, 3.402823466e+38f, 3.402823466e+38f }
+};
+struct ai_meter_definition global_ai_debug_meter_definitions[MAXIMUM_NUMBER_OF_AI_METERS] =
+{
+	{ 0, ai_debug_meter_encounter },
+	{ 1 },
+	{ 2, ai_debug_meter_actor },
+	{ 3, ai_debug_meter_actor_swarm },
+	{ 4 },
+	{ 5 },
+	{ 6, ai_debug_meter_prop },
+	{ 7 },
+	{ 8 },
+	{ 9 },
+	{ 10 },
+	{ 11 },
+	{ 12 },
+	{ 13 },
+	{ 14 },
+	{ 15 },
+	{ 16, ai_debug_meter_swarm },
+	{ 17, ai_debug_meter_swarm_component },
+	{ 18 },
+	{ 19 },
+	{ 20 },
+	{ 21 },
+	{ 22 },
+	{ 23 },
+	{ 24 }
+};
+static char const *ai_debug_render_spray_names[NUMBER_OF_AI_RENDER_SPRAY_MODES] =
+{
+	"none",
+	"actions",
+	"activation status"
 };
 
 /* ---------- public code */
@@ -259,7 +317,7 @@ struct path_debug_storage *ai_debug_get_path_storage(long actor_index)
 	{
 		struct path_debug_storage *path = &actor_path_debug_array[index];
 
-		if (path->actor_index == actor_index && !path->failure)
+		if (path->actor_index == actor_index)
 		{
 			best_index = index;
 			break;
@@ -317,6 +375,16 @@ void ai_debug_select_encounter(long encounter_index)
 
 void ai_debug_sound_point_set(void)
 {
+	if (game_connection() == _game_connection_local)
+	{
+		struct observer_result const *camera = observer_get_camera(0);
+
+		if (camera)
+		{
+			ai_debug.sound_point_valid = TRUE;
+			ai_debug.sound_point = camera->position;
+		}
+	}
 }
 
 static void ai_debug_render_path_line(
@@ -399,6 +467,37 @@ void ai_debug_lineoffire_addpill(
 void ai_debug_lineoffire_success(boolean success)
 {
 	ai_debug.lineoffire_success = success;
+}
+
+static void point_from_axes(real_point3d const *origin, real_vector3d const *axis1, real a, real_vector3d const *axis2, real b, real_point3d *out)
+{
+	out->x = a * axis1->i + b * axis2->i + origin->x;
+	out->y = a * axis1->j + b * axis2->j + origin->y;
+	out->z = a * axis1->k + b * axis2->k + origin->z;
+}
+
+static void ai_debug_string(real_argb_color const *color, char const *string, short tab_count, short const *tab_stops)
+{
+	rectangle2d bounds;
+	point2d cursor;
+
+	bounds.y0 = global_ai_debug_string_position;
+	bounds.x0 = 0;
+	bounds.x1 = SHRT_MAX;
+	bounds.y1 = SHRT_MAX;
+
+	if (!color)
+	{
+		color = global_real_argb_white;
+	}
+
+	interface_set_bitmap_text_draw_mode(1, NONE, 0, 0, 5, 0);
+	draw_string_set_color(color);
+	draw_string_set_tab_stops(tab_stops, tab_count);
+	rasterizer_draw_string(&bounds, NULL, &cursor, 0, string);
+	draw_string_set_tab_stops(NULL, 0);
+
+	global_ai_debug_string_position += bounds.y0 - cursor.y;
 }
 
 static void ai_debug_render_lineoffire(void)
@@ -496,6 +595,53 @@ boolean ai_debug_highlight_cluster(
 	}
 
 	return result;
+}
+
+short ai_debug_change_render_spray(void)
+{
+	ai_debug.render_spray = (ai_debug.render_spray + 1) % NUMBER_OF_AI_RENDER_SPRAY_MODES;
+	console_printf(FALSE, "AI line-spray: %s", ai_debug_render_spray_names[ai_debug.render_spray]);
+
+	return ai_debug.render_spray;
+}
+
+static void ai_debug_render_spray(void)
+{
+	struct observer_result const *camera = observer_get_camera(0);
+
+	if (ai_debug.render_spray > 0 && camera)
+	{
+		struct actor_iterator iterator;
+		struct actor_datum *actor;
+		real_point3d origin;
+		boolean active_only = TRUE;
+
+		switch (ai_debug.render_spray)
+		{
+		case 2:
+			active_only = FALSE;
+			break;
+		}
+
+		origin.x = camera->forward.i * 0.05f + camera->position.x;
+		origin.y = camera->forward.j * 0.05f + camera->position.y;
+		origin.z = camera->forward.k * 0.05f + camera->position.z;
+
+		actor_iterator_new(&iterator, active_only);
+		while (actor = actor_iterator_next(&iterator))
+		{
+			actor = actor_get(iterator.index);
+			switch (ai_debug.render_spray)
+			{
+			case 1:
+				render_debug_line(TRUE, &origin, &actor->input.position.head_position, actor_action_debug_color(iterator.index));
+				break;
+			case 2:
+				render_debug_line(TRUE, &origin, &actor->input.position.head_position, actor_activation_debug_color(iterator.index));
+				break;
+			}
+		}
+	}
 }
 
 void ai_debug_lineofsight_reset(void)
@@ -1159,41 +1305,208 @@ static void ai_debug_render_spatial_effects(void)
 	}
 }
 
-static void ai_debug_path_storage_update(void)
+static void ai_debug_update_metering(void)
 {
 	short index;
 
-	for (index = 0; index < MAXIMUM_PATH_DEBUG_STORAGE; index++)
+	for (index = 0; index < MAXIMUM_NUMBER_OF_AI_METERS; index++)
 	{
-		struct path_debug_storage *path = &actor_path_debug_array[index];
+		struct ai_meter_definition *definition = &global_ai_debug_meter_definitions[index];
+		struct ai_meter *meter = &ai_debug.meters[index];
 
-		if (path->valid && path->failure)
+		match_assert(THIS_FILE, 5086, definition->meter_id == index);
+
+		if (definition->update)
 		{
-			short other_index;
+			meter->current_count = definition->update();
+		}
 
-			for (other_index = index + 1; other_index < MAXIMUM_PATH_DEBUG_STORAGE; other_index++)
-			{
-				struct path_debug_storage *other = &actor_path_debug_array[other_index];
+		meter->last_count = meter->current_count;
+		meter->current_count = 0;
 
-				if (other->valid && other->failure &&
-					other->actor_index == path->actor_index &&
-					distance_squared3d(&other->path_state.input.start_point, &path->path_state.input.start_point) < 0.25f &&
-					path->path_state.destination_valid == other->path_state.destination_valid &&
-					(!path->path_state.destination_valid || distance_squared3d(&path->path_state.destination.point, &other->path_state.destination.point) < 0.25f))
-				{
-					if (path->path_time >= other->path_time)
-					{
-						other->valid = FALSE;
-					}
-					else
-					{
-						path->valid = FALSE;
-						break;
-					}
-				}
-			}
+		match_assert(THIS_FILE, 5097, (meter->history_next_index >= 0) && (meter->history_next_index < AI_DEBUG_METER_HISTORY_TICKS));
+
+		if (meter->history_next_index < meter->history_max_index)
+		{
+			meter->average_total -= meter->history_count[meter->history_next_index];
+		}
+
+		meter->history_count[meter->history_next_index] = meter->last_count;
+		meter->history_next_index++;
+		meter->history_max_index = MAX(meter->history_max_index, meter->history_next_index);
+		meter->history_next_index %= AI_DEBUG_METER_HISTORY_TICKS;
+		meter->average_count = meter->average_total / (real)meter->history_max_index;
+	}
+}
+
+static short ai_debug_meter_encounter(void)
+{
+	return encounter_data->actual_count;
+}
+
+static short ai_debug_meter_actor(void)
+{
+	return actor_data->actual_count;
+}
+
+static short ai_debug_meter_actor_swarm(void)
+{
+	struct actor_iterator iterator;
+	struct actor_datum *actor;
+	short count = 0;
+
+	actor_iterator_new(&iterator, FALSE);
+
+	while (actor = actor_iterator_next(&iterator))
+	{
+		if (actor->meta.swarm)
+		{
+			count++;
 		}
 	}
+
+	return count;
+}
+
+static short ai_debug_meter_prop(void)
+{
+	return prop_data->actual_count;
+}
+
+static short ai_debug_meter_swarm(void)
+{
+	return swarm_data->actual_count;
+}
+
+static short ai_debug_meter_swarm_component(void)
+{
+	return swarm_component_data->actual_count;
+}
+
+static void ai_debug_show_sound_distance(void)
+{
+	struct observer_result const *camera = observer_get_camera(0);
+
+	if (camera)
+	{
+		struct location sound_location;
+		struct location camera_location;
+		char buffer[512];
+		boolean obstructed = FALSE;
+		real distance;
+
+		if (!ai_debug.sound_point_valid)
+		{
+			ai_debug.sound_point = camera->position;
+			ai_debug.sound_point_valid = TRUE;
+		}
+
+		scenario_location_from_point(&sound_location, &ai_debug.sound_point);
+		scenario_location_from_point(&camera_location, &camera->position);
+		distance = distance3d(&camera->position, &ai_debug.sound_point);
+
+		if (sound_location.cluster_index != NONE && camera_location.cluster_index != NONE)
+		{
+			byte encoded_distance = structure_bsp_get_cluster_encoded_sound_distance(global_structure_bsp_get(), sound_location.cluster_index, camera_location.cluster_index);
+
+			distance = (encoded_distance & ~0x80) * 256.0f / 127.0f;
+			obstructed = (encoded_distance & 0x80) != 0;
+		}
+
+		sprintf(buffer, "sound dist: %.1f", distance);
+		if (distance != -1.0f && !obstructed)
+		{
+			csstrcat(buffer, csprintf(temporary, ", %.1f", -1.0f));
+		}
+		else
+		{
+			csstrcat(buffer, ", NONE");
+		}
+
+		if (sound_location.cluster_index == NONE)
+		{
+			csstrcat(buffer, " (NONE");
+		}
+		else
+		{
+			csstrcat(buffer, csprintf(temporary, " (%d", sound_location.cluster_index));
+		}
+		if (camera_location.cluster_index == NONE)
+		{
+			csstrcat(buffer, ", NONE)");
+		}
+		else
+		{
+			csstrcat(buffer, csprintf(temporary, ", %d)", camera_location.cluster_index));
+		}
+
+		ai_debug_string(global_real_argb_blue, buffer, 0, NULL);
+		render_debug_point(TRUE, &ai_debug.sound_point, 0.1f, global_real_argb_blue);
+		render_debug_line(TRUE, &ai_debug.sound_point, &camera->position, global_real_argb_blue);
+	}
+}
+
+static void ai_debug_show_stats(void)
+{
+	short tab_stops[2] = { 150, 300 };
+
+	ai_debug_string(global_real_argb_white, csprintf(temporary, "encounters %d/%d|tactors %d/%d/%d|tprops %d/%d",
+		ai_debug.meters[1].last_count,
+		ai_debug.meters[0].last_count,
+		ai_debug.meters[5].last_count,
+		ai_debug.meters[4].last_count,
+		ai_debug.meters[2].last_count,
+		ai_debug.meters[6].last_count,
+		MAXIMUM_NUMBER_OF_PROPS), 2, tab_stops);
+}
+
+static void ai_debug_show_swarms(void)
+{
+	short tab_stops[1] = { 150 };
+
+	ai_debug_string(global_real_argb_white, csprintf(temporary, "swarms %d/%d/%d|tcomponents %d/%d",
+		ai_debug.meters[16].last_count,
+		ai_debug.meters[3].last_count,
+		MAXIMUM_NUMBER_OF_ACTIVE_SWARMS,
+		ai_debug.meters[17].last_count,
+		MAXIMUM_NUMBER_OF_SWARM_COMPONENTS), 1, tab_stops);
+}
+
+static void ai_debug_show_prop_types(void)
+{
+	short tab_stops[3] = { 150, 300, 450 };
+
+	ai_debug_string(global_real_argb_white, csprintf(temporary, "props a/o/u:|tenemy %d/%d/%d|tfriend %d/%d/%d|tdead %d/%d/%d",
+		ai_debug.meters[10].last_count,
+		ai_debug.meters[11].last_count,
+		ai_debug.meters[12].last_count,
+		ai_debug.meters[13].last_count,
+		ai_debug.meters[14].last_count,
+		ai_debug.meters[15].last_count,
+		ai_debug.meters[7].last_count,
+		ai_debug.meters[8].last_count,
+		ai_debug.meters[9].last_count), 3, tab_stops);
+}
+
+static void ai_debug_show_line_of_sight(void)
+{
+	short tab_stops[3] = { 150, 300, 450 };
+
+	ai_debug_string(global_real_argb_white, csprintf(temporary, "collisions %d|tlineofsight %d|tlineoffire %d|tfiringpoint %d",
+		ai_debug.meters[18].last_count,
+		ai_debug.meters[19].last_count,
+		ai_debug.meters[20].last_count,
+		ai_debug.meters[24].last_count), 3, tab_stops);
+}
+
+static void ai_debug_show_paths(void)
+{
+	short tab_stops[3] = { 150, 300, 450 };
+
+	ai_debug_string(global_real_argb_white, csprintf(temporary, "path_flood %d|tpath_find %d|taction_change %d",
+		ai_debug.meters[21].last_count,
+		ai_debug.meters[22].last_count,
+		ai_debug.meters[23].last_count), 3, tab_stops);
 }
 
 void ai_debug_update(void)
@@ -1355,7 +1668,7 @@ void ai_debug_update(void)
 	}
 
 	ai_debug_speech_update();
-	ai_debug_path_storage_update();
+	ai_debug_update_metering();
 }
 
 void ai_debug_change_selected_encounter(boolean search_forwards)
@@ -1477,7 +1790,6 @@ static real_point3d *ai_debug_drawstack(void)
 
 static void ai_debug_render_path_node(
 	struct structure_bsp const *structure,
-	boolean bsp_access_allowed,
 	struct path_state const *state,
 	struct path_node const *node,
 	struct path_node const *child_node,
@@ -1517,7 +1829,7 @@ static void ai_debug_render_path_node(
 		}
 	}
 
-	if (polygon_color && bsp_access_allowed)
+	if (polygon_color)
 	{
 		ai_debug_render_surface(structure, node->surface_index, 0.0f, polygon_color);
 	}
@@ -1836,7 +2148,8 @@ void ai_debug_initialize_for_new_map(void)
 {
 	long encounter_index = encounter_get_by_name(ai_debug.selected_encounter_name);
 
-	ai_debug_clear_storage();
+	csmemset(actor_debug_array, 0, MAXIMUM_ACTOR_DEBUG_INFOS * sizeof(struct actor_debug_info));
+	csmemset(ai_debug.meters, 0, sizeof(ai_debug.meters));
 	ai_debug_select_actor(encounter_index, NONE);
 }
 
@@ -1891,7 +2204,6 @@ void ai_debug_change_selected_actor(boolean search_forwards)
 
 static void ai_debug_render_path_nodes(
 	struct path_state *state,
-	boolean bsp_access_allowed,
 	boolean render_all_nodes,
 	boolean render_polygons,
 	boolean render_costs,
@@ -1915,7 +2227,7 @@ static void ai_debug_render_path_nodes(
 		{
 			struct path_node *node = path_get_node(state, node_index);
 
-			ai_debug_render_path_node(state->structure, bsp_access_allowed, state, node, child_node,
+			ai_debug_render_path_node(state->structure, state, node, child_node,
 				!child_node ? &state->destination.point : &child_node->entry_point,
 				global_real_argb_red, polygon_color, cost_color, attractor_distance_color, attractor_weight_color, closest_color);
 			node->debug_render_traverse_index = render_traverse_index;
@@ -1951,41 +2263,34 @@ static void ai_debug_render_path_nodes(
 				point = *global_origin3d;
 				if (!child_node)
 				{
-					if (bsp_access_allowed)
+					struct collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, node->surface_index, struct collision_surface);
+					long edge_index = surface->first_edge_index;
+					long vertex_count = 0;
+
+					do
 					{
-						struct collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, node->surface_index, struct collision_surface);
-						long edge_index = surface->first_edge_index;
-						long vertex_count = 0;
+						struct collision_edge *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, struct collision_edge);
+						boolean side = edge->surface_indices[1] == node->surface_index;
+						struct collision_vertex *vertex = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[side], struct collision_vertex);
 
-						do
-						{
-							struct collision_edge *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, struct collision_edge);
-							boolean side = edge->surface_indices[1] == node->surface_index;
-							struct collision_vertex *vertex = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[side], struct collision_vertex);
-
-							point.x += vertex->point.x;
-							point.y += vertex->point.y;
-							point.z += vertex->point.z;
-							vertex_count++;
-							edge_index = edge->edge_indices[side];
-						}
-						while (edge_index != surface->first_edge_index);
-
-						{
-							real scale = 1.0f / vertex_count;
-
-							point.x *= scale;
-							point.y *= scale;
-							point.z *= scale;
-						}
+						point.x += vertex->point.x;
+						point.y += vertex->point.y;
+						point.z += vertex->point.z;
+						vertex_count++;
+						edge_index = edge->edge_indices[side];
 					}
-					else
+					while (edge_index != surface->first_edge_index);
+
 					{
-						point = node->closest_point;
+						real scale = 1.0f / vertex_count;
+
+						point.x *= scale;
+						point.y *= scale;
+						point.z *= scale;
 					}
 				}
 
-				ai_debug_render_path_node(state->structure, bsp_access_allowed, state, node, child_node,
+				ai_debug_render_path_node(state->structure, state, node, child_node,
 					child_node ? &node->entry_point : &point,
 					global_real_argb_blue, polygon_color, cost_color, attractor_distance_color, attractor_weight_color, closest_color);
 				node->debug_render_traverse_index = render_traverse_index;
@@ -1998,7 +2303,7 @@ static void ai_debug_render_path_nodes(
 
 static void ai_debug_render_path_storage(struct path_debug_storage *path)
 {
-	if (path && path->valid && path->last_render_id != ai_debug.current_render_id)
+	if (path && path->valid)
 	{
 		char const *traverse_result_names[] =
 		{
@@ -2018,9 +2323,7 @@ static void ai_debug_render_path_storage(struct path_debug_storage *path)
 			"obstacles blocked",
 			"success"
 		};
-		boolean bsp_access_allowed = path->structure_bsp_index == global_structure_bsp_index_get();
 		real_argb_color const *color;
-		real_argb_color const *line_color;
 		short segment_index;
 
 		match_assert(THIS_FILE, 3756, (path->path_traverse_result >= 0) && (path->path_traverse_result < NUMBER_OF_PATH_TRAVERSE_RESULTS));
@@ -2040,13 +2343,12 @@ static void ai_debug_render_path_storage(struct path_debug_storage *path)
 		{
 			if (path->path_state.destination_valid)
 			{
-				render_debug_line_offset(TRUE, &path->path_state.input.start_point, &path->path_state.destination.point, global_real_argb_pink, 0.1f);
 				render_debug_point(TRUE, &path->path_state.destination.point, 0.3f, global_real_argb_green);
 				if (path->path_state.destination.target_radius > 0.0f)
 				{
 					render_debug_sphere(TRUE, &path->path_state.destination.point, path->path_state.destination.target_radius, global_real_argb_green);
 				}
-				if (path->path_state.destination.surface_index != NONE && bsp_access_allowed)
+				if (path->path_state.destination.surface_index != NONE)
 				{
 					ai_debug_render_surface(path->path_state.structure, path->path_state.destination.surface_index, 0.05f, global_real_argb_green);
 				}
@@ -2059,18 +2361,15 @@ static void ai_debug_render_path_storage(struct path_debug_storage *path)
 
 		if (ai_debug.render_paths_raw)
 		{
-			line_color = global_real_argb_red;
-			ai_debug_render_path_line(&path->path_state.input.start_point, path->raw_step_count, path->raw_steps, line_color);
+			ai_debug_render_path_line(&path->path_state.input.start_point, path->raw_step_count, path->raw_steps, global_real_argb_red);
 		}
 		if (ai_debug.render_paths_smoothed)
 		{
-			line_color = global_real_argb_green;
-			ai_debug_render_path_line(&path->path_state.input.start_point, path->smoothed_step_count, path->smoothed_steps, line_color);
+			ai_debug_render_path_line(&path->path_state.input.start_point, path->smoothed_step_count, path->smoothed_steps, global_real_argb_green);
 		}
 		if (ai_debug.render_paths_avoided)
 		{
-			line_color = global_real_argb_blue;
-			ai_debug_render_path_line(&path->path_state.input.start_point, path->avoided_step_count, path->avoided_steps, line_color);
+			ai_debug_render_path_line(&path->path_state.input.start_point, path->avoided_step_count, path->avoided_steps, global_real_argb_blue);
 		}
 
 		segment_index = ai_debug.render_paths_avoidance_segment;
@@ -2080,7 +2379,7 @@ static void ai_debug_render_path_storage(struct path_debug_storage *path)
 			{
 				render_debug_obstacles(&path->path_obstacles[segment_index], path->path_obstacle_paths[segment_index].radius);
 			}
-			if (ai_debug.render_paths_avoidance_search && bsp_access_allowed)
+			if (ai_debug.render_paths_avoidance_search)
 			{
 				render_debug_path(&path->path_obstacle_paths[ai_debug.render_paths_avoidance_segment]);
 			}
@@ -2088,10 +2387,8 @@ static void ai_debug_render_path_storage(struct path_debug_storage *path)
 
 		if (ai_debug.render_paths_nodes)
 		{
-			ai_debug_render_path_nodes(&path->path_state, bsp_access_allowed, ai_debug.render_paths_nodes_all, ai_debug.render_paths_nodes_polygons, ai_debug.render_paths_nodes_costs, ai_debug.render_paths_nodes_closest);
+			ai_debug_render_path_nodes(&path->path_state, ai_debug.render_paths_nodes_all, ai_debug.render_paths_nodes_polygons, ai_debug.render_paths_nodes_costs, ai_debug.render_paths_nodes_closest);
 		}
-
-		path->last_render_id = ai_debug.current_render_id;
 	}
 }
 
@@ -2253,7 +2550,7 @@ static void ai_debug_render_actor(
 			{
 				short ray_index;
 
-				for (ray_index = 0; ray_index < 9; ray_index++)
+				for (ray_index = 0; ray_index < 5; ray_index++)
 				{
 					real_argb_color const *color = global_real_argb_white;
 
@@ -2274,7 +2571,7 @@ static void ai_debug_render_actor(
 
 						point_from_line3d(&actor_debug->sense_ray_origin[ray_index], &actor_debug->sense_ray_direction[ray_index], actor_debug->sense_ray_t[ray_index], &hit_point);
 						point_from_line3d(&actor_debug->sense_ray_origin[ray_index], &actor_debug->sense_ray_direction[ray_index], 1.0f, &end_point);
-						render_debug_line(TRUE, &actor_debug->sense_ray_origin[ray_index], &hit_point, global_real_argb_white);
+						render_debug_line(TRUE, &actor_debug->sense_ray_origin[ray_index], &hit_point, global_real_argb_blue);
 						render_debug_point(TRUE, &hit_point, 0.2f, color);
 						render_debug_line(TRUE, &hit_point, &end_point, color);
 
@@ -2286,7 +2583,7 @@ static void ai_debug_render_actor(
 					}
 					else
 					{
-						render_debug_vector(TRUE, &actor_debug->sense_ray_origin[ray_index], &actor_debug->sense_ray_direction[ray_index], 1.0f, global_real_argb_white);
+						render_debug_vector(TRUE, &actor_debug->sense_ray_origin[ray_index], &actor_debug->sense_ray_direction[ray_index], 1.0f, global_real_argb_blue);
 					}
 				}
 			}
@@ -2298,7 +2595,7 @@ static void ai_debug_render_actor(
 				{
 					short ray_index;
 
-					for (ray_index = 0; ray_index < 2; ray_index++)
+					for (ray_index = 0; ray_index < 3; ray_index++)
 					{
 						if (ai_debug.render_vector_avoidance_rays)
 						{
@@ -2346,7 +2643,7 @@ static void ai_debug_render_actor(
 							}
 						}
 
-						if (ai_debug.render_vector_avoidance_weights && ray_index == 1)
+						if (ai_debug.render_vector_avoidance_weights && ray_index == 2)
 						{
 							real_point3d string_point;
 
@@ -2360,28 +2657,20 @@ static void ai_debug_render_actor(
 
 			if (ai_debug.render_vector_avoidance_intermediate)
 			{
-				real_argb_color const *best_color = actor_debug->sharp_turn ? global_real_argb_magenta : global_real_argb_cyan;
 				real_vector3d avoidance_direction;
 
 				render_debug_vector(TRUE, &actor_debug->avoidance_data.origin, &actor_debug->forward, 5.0f, global_real_argb_yellow);
 				render_debug_vector(TRUE, &actor_debug->avoidance_data.origin, &actor_debug->movement_direction, 1.0f, global_real_argb_purple);
 
-				actor_move_get_avoidance_direction((struct vector_avoidance_data *)&actor_debug->avoidance_data, (real)actor_debug->best_avoidance_direction, &avoidance_direction);
-				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "best %.2f at %d", actor_debug->best_avoidance_weight, actor_debug->best_avoidance_direction), best_color);
-				render_debug_vector(TRUE, &actor_debug->avoidance_data.origin, &avoidance_direction, 2.0f, best_color);
+				actor_move_get_avoidance_vector((struct vector_avoidance_data *)&actor_debug->avoidance_data, (real)actor_debug->best_avoidance_direction, &avoidance_direction);
+				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "best %.2f at %d", actor_debug->best_avoidance_weight, actor_debug->best_avoidance_direction), global_real_argb_cyan);
+				render_debug_vector(TRUE, &actor_debug->avoidance_data.origin, &avoidance_direction, 2.0f, global_real_argb_cyan);
 
-				actor_move_get_avoidance_direction((struct vector_avoidance_data *)&actor_debug->avoidance_data, actor_debug->movement_direction_approximation, &avoidance_direction);
+				actor_move_get_avoidance_vector((struct vector_avoidance_data *)&actor_debug->avoidance_data, actor_debug->movement_direction_approximation, &avoidance_direction);
 				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "curr ~%.2f at %.2f", actor_debug->movement_avoidance_weight_approximation, actor_debug->movement_direction_approximation), global_real_argb_green);
 				render_debug_vector(TRUE, &actor_debug->avoidance_data.origin, &avoidance_direction, 2.0f, global_real_argb_green);
 
 				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "danger %.2f turncos %.2f", actor_debug->avoidance_weight_difference, actor_debug->forward_projection), global_real_argb_yellow);
-
-				if (actor_debug->turn_valid)
-				{
-					actor_move_transform_avoidance_vector((struct vector_avoidance_data *)&actor_debug->avoidance_data, &actor_debug->turn_direction, &avoidance_direction);
-					render_debug_vector(TRUE, &actor_debug->avoidance_data.origin, &avoidance_direction, 2.0f, global_real_argb_darkgreen);
-					render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "turn angvel %.2f danger %.2f bonus %.2f", actor_debug->turn_speed, actor_debug->turn_avoidance_weight_approximation, actor_debug->turn_weight), global_real_argb_darkgreen);
-				}
 			}
 
 			if (ai_debug.render_vector_avoidance_objects)
@@ -2411,7 +2700,7 @@ static void ai_debug_render_actor(
 					show_emergency = TRUE;
 					break;
 				case 2:
-					sprintf(temporary, "sign no-danger %f < %f", actor_debug->avoidance_weight_difference, 1.3f);
+					sprintf(temporary, "sign no-danger %f < %f", actor_debug->avoidance_weight_difference, 2.5f);
 					break;
 				case 3:
 					sprintf(temporary, "sign too-far cosangle %f < %f", actor_debug->direction_cosangle, 0.5);
@@ -2421,15 +2710,7 @@ static void ai_debug_render_actor(
 					show_emergency = TRUE;
 					break;
 				case 5:
-					sprintf(temporary, "sharp new-turn");
-					show_emergency = TRUE;
-					break;
-				case 6:
-					sprintf(temporary, "sharp change-dir");
-					show_emergency = TRUE;
-					break;
-				case 7:
-					sprintf(temporary, "sharp continue");
+					sprintf(temporary, "sharp snap move");
 					show_emergency = TRUE;
 					break;
 				default:
@@ -3940,16 +4221,8 @@ static void ai_debug_render_actor(
 			real_argb_color const *const *colors[2] = { &global_real_argb_red, &global_real_argb_blue };
 			real angle;
 
-			if (actor_debug->vision_last_time != NONE && actor_debug->vision_last_time + TICKS_PER_SECOND / 2 >= game_time_get())
-			{
-				maximum_distance = actor_debug->vision_last_maximum_distance;
-				perception_factor = actor_debug->vision_last_perception_factor;
-			}
-			else
-			{
-				maximum_distance = actor_definition->perception.maximum_vision_distance;
-				perception_factor = 1.0f;
-			}
+			maximum_distance = actor_definition->perception.maximum_vision_distance;
+			perception_factor = 1.0f;
 
 			render_debug_vector(TRUE, &actor->input.position.head_position, &actor->input.looking_vector, maximum_distance * perception_factor, global_real_argb_yellow);
 
@@ -4128,28 +4401,6 @@ static void ai_debug_render_actor(
 			}
 		}
 
-	}
-}
-
-static void ai_debug_render_paths_failed(void)
-{
-	short index;
-
-	for (index = 0; index < MAXIMUM_PATH_DEBUG_STORAGE; index++)
-	{
-		struct path_debug_storage *path = &actor_path_debug_array[index];
-
-		if (path->valid && path->failure)
-		{
-			real_point3d point;
-			char buffer[256];
-
-			point_from_line3d(&path->path_state.input.start_point, global_up3d, 1.0f, &point);
-			ai_debug_drawstack_setup(&point);
-			ai_debug_describe_actor(path->actor_index, NONE, TRUE, buffer, sizeof(buffer));
-			render_debug_string_at_point(TRUE, ai_debug_drawstack(), buffer, global_real_argb_red);
-			ai_debug_render_path_storage(path);
-		}
 	}
 }
 
@@ -4429,77 +4680,99 @@ static void ai_debug_render_encounter(long encounter_index)
 
 void ai_debug_render(void)
 {
-	if (ai_globals->ai_initialized_for_map)
-	{
-		global_ai_debug_string_position = rasterizer_globals.screen_bounds.y1 - 20;
-		ai_debug.current_render_id = (ai_debug.current_render_id + 1) % 1000;
+	global_ai_debug_string_position = rasterizer_globals.screen_bounds.y1 - 20;
+	ai_debug.current_render_id = (ai_debug.current_render_id + 1) % 1000;
 
+	if (ai_debug.selected_actor_index != NONE)
+	{
+		struct actor_datum *actor = actor_get(ai_debug.selected_actor_index);
+
+		ai_debug.selected_encounter_index = actor->meta.encounter_index;
+	}
+
+	if (ai_debug.select_this_actor)
+	{
+		ai_debug_select_this_actor();
+	}
+
+	if (ai_debug.render)
+	{
+		ai_debug_render_spray();
+		if (ai_debug.render_lineoffire)
+		{
+			ai_debug_render_lineoffire();
+		}
+		if (ai_debug.render_lineofsight)
+		{
+			ai_debug_render_lineofsight();
+		}
+		if (ai_debug.render_ballistic_lineoffire)
+		{
+			ai_debug_render_ballistic_lineoffire();
+		}
+		if (ai_debug.selected_encounter_index != NONE)
+		{
+			ai_debug_render_encounter(ai_debug.selected_encounter_index);
+		}
 		if (ai_debug.selected_actor_index != NONE)
 		{
-			struct actor_datum *actor = actor_get(ai_debug.selected_actor_index);
-
-			ai_debug.selected_encounter_index = actor->meta.encounter_index;
+			ai_debug_render_actor(ai_debug.selected_actor_index, TRUE, NULL);
 		}
-
-		if (ai_debug.select_this_actor)
+		if (ai_debug.path_enable)
 		{
-			ai_debug_select_this_actor();
+			ai_debug_render_path();
 		}
-
-		if (ai_debug.render)
+		if (ai_debug.render_aiming_validity)
 		{
-			if (ai_debug.render_lineoffire)
-			{
-				ai_debug_render_lineoffire();
-			}
-			if (ai_debug.render_lineofsight)
-			{
-				ai_debug_render_lineofsight();
-			}
-			if (ai_debug.render_ballistic_lineoffire)
-			{
-				ai_debug_render_ballistic_lineoffire();
-			}
-			if (ai_debug.selected_encounter_index != NONE)
-			{
-				ai_debug_render_encounter(ai_debug.selected_encounter_index);
-			}
-			if (ai_debug.selected_actor_index != NONE)
-			{
-				ai_debug_render_actor(ai_debug.selected_actor_index, TRUE, NULL);
-			}
-			if (ai_debug.path_enable)
-			{
-				ai_debug_render_path();
-			}
-			if (ai_debug.render_paths_failed)
-			{
-				ai_debug_render_paths_failed();
-			}
-			if (ai_debug.render_aiming_validity)
-			{
-				ai_debug_render_aiming_validity();
-			}
-			if (ai_debug.render_all_actors)
-			{
-				ai_debug_render_all_actors(ai_debug.render_inactive_actors);
-			}
-			if (ai_debug.render_speech || ai_debug.print_speech || ai_debug.render_dialogue_variants)
-			{
-				ai_debug_render_speech();
-			}
-			if (ai_debug.render_idle_look)
-			{
-				ai_debug_render_idle_look();
-			}
-			if (ai_debug.render_spatial_effects)
-			{
-				ai_debug_render_spatial_effects();
-			}
-			if (ai_debug.render_vehicles_enterable)
-			{
-				ai_debug_render_vehicles_enterable();
-			}
+			ai_debug_render_aiming_validity();
+		}
+		if (ai_debug.render_all_actors)
+		{
+			ai_debug_render_all_actors(ai_debug.render_inactive_actors);
+		}
+		if (ai_debug.render_speech || ai_debug.print_speech || ai_debug.render_dialogue_variants)
+		{
+			ai_debug_render_speech();
+		}
+		if (ai_debug.render_idle_look)
+		{
+			ai_debug_render_idle_look();
+		}
+		if (ai_debug.render_spatial_effects)
+		{
+			ai_debug_render_spatial_effects();
+		}
+		if (ai_debug.render_vehicles_enterable)
+		{
+			ai_debug_render_vehicles_enterable();
+		}
+	}
+
+	if (ai_debug.show)
+	{
+		if (ai_debug.show_sound_distance)
+		{
+			ai_debug_show_sound_distance();
+		}
+		if (ai_debug.show_prop_types)
+		{
+			ai_debug_show_prop_types();
+		}
+		if (ai_debug.show_line_of_sight)
+		{
+			ai_debug_show_line_of_sight();
+		}
+		if (ai_debug.show_paths)
+		{
+			ai_debug_show_paths();
+		}
+		if (ai_debug.show_swarms)
+		{
+			ai_debug_show_swarms();
+		}
+		if (ai_debug.show_stats)
+		{
+			ai_debug_show_stats();
 		}
 	}
 }

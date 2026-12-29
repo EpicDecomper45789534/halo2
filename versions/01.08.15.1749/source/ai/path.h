@@ -215,12 +215,9 @@ struct obstacle_path
 
 struct path_debug_storage
 {
+	boolean valid;
 	long actor_index;
 	long path_time;
-	long last_render_id;
-	boolean valid;
-	boolean failure;
-	short structure_bsp_index;
 	short path_traverse_result;
 	short path_build_result;
 	struct path_state path_state;

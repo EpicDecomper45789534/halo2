@@ -54,17 +54,12 @@ struct rasterizer_globals rasterizer_globals =
 
 struct rasterizer_debug_options rasterizer_debug_options;
 
-real_argb_color *global_rasterizer_model_ambient_reflection_tint;
-
 static long debug_model_object_index;
 
 /* ---------- public code */
 
 boolean rasterizer_initialize(void)
 {
-	global_rasterizer_model_ambient_reflection_tint = game_state_malloc("rasterizer model ambient reflection tint", NULL, sizeof(real_argb_color));
-	match_assert(THIS_FILE, 193, global_rasterizer_model_ambient_reflection_tint);
-
 	return _rasterizer_initialize();
 }
 

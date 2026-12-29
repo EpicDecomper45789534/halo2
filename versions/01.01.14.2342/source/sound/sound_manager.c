@@ -25,7 +25,7 @@ SOUND_MANAGER.C
 #include "sound/sound_definitions.h"
 #include "sound/sound_environment_definitions.h"
 #include "sound/sound_manager.h"
-#include "sound/sound_manager_internals.h"
+#include "sound/platform_sound.h"
 #include "sound/sound_preferences.h"
 #include <math.h>
 #include <stdio.h>

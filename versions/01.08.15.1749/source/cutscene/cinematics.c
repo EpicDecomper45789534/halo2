@@ -17,6 +17,7 @@
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
+#include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_cinematics.h"
 #include "rasterizer/rasterizer_dynamic_screen_geometry.h"
 #include "rasterizer/rasterizer_profile.h"
@@ -42,8 +43,6 @@ enum
 /* ---------- globals */
 
 struct cinematic_globals_definition *cinematic_globals = NULL;
-
-extern real_argb_color *global_rasterizer_model_ambient_reflection_tint;
 
 /* ---------- code */
 
@@ -165,15 +164,11 @@ void cinematic_stop(void)
 	player_input_enable(TRUE);
 	ai_globals_dialogue_triggers_enabled(TRUE);
 	cinematic_globals->cinematic_in_progress = FALSE;
-	rasterizer_screen_effects_initialize_for_new_map();
 
-	if (global_rasterizer_model_ambient_reflection_tint)
-	{
-		csmemset(global_rasterizer_model_ambient_reflection_tint, 0, sizeof(real_argb_color));
-	}
-
-	rasterizer_set_near_clip_distance(0.0f);
-	display_errors_deferred_until_cinematic_stop();
+	rasterizer_globals.z_near = rasterizer_global_defaults.z_near;
+	rasterizer_globals.z_far = rasterizer_global_defaults.z_far;
+	rasterizer_globals.z_near_first_person = rasterizer_global_defaults.z_near_first_person;
+	rasterizer_globals.z_far_first_person = rasterizer_global_defaults.z_far_first_person;
 }
 
 boolean cinematic_in_progress(void)

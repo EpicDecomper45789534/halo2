@@ -660,7 +660,7 @@ static void render_dynamic_quad(struct model_vertex_uncompressed *vertices, long
 
 		if (shader_type_is_transparent(shader->base.type))
 		{
-			rasterizer_model_transparent_geometry_submit(shader, 0, NULL, triangle_buffer_index, 2, NULL, vertex_buffer_index, &centroid, NULL);
+			rasterizer_model_transparent_geometry_submit(shader, 0, NULL, triangle_buffer_index, 2, NULL, vertex_buffer_index, &centroid);
 		}
 		else
 		{

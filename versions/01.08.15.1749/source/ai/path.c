@@ -667,11 +667,6 @@ boolean path_state_build_path(
 	{
 		state->debug->result = *path;
 
-		if (state->debug->path_build_result != _path_build_result_success)
-		{
-			state->debug->failure = TRUE;
-		}
-
 		match_assert(THIS_FILE, 605, state->debug->path_build_result != _path_build_result_none);
 	}
 #endif
@@ -1281,14 +1276,8 @@ boolean path_state_find(
 	if (state->debug)
 	{
 		state->debug->path_state = *state;
-		state->debug->structure_bsp_index = global_structure_bsp_index_get();
 
 		match_assert(THIS_FILE, 804, state->debug->path_traverse_result != _path_traverse_result_none);
-
-		if (state->debug->path_traverse_result != _path_traverse_result_success)
-		{
-			state->debug->failure = TRUE;
-		}
 	}
 #endif
 

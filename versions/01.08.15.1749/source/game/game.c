@@ -19,6 +19,7 @@
 #include "effects/particle_systems.h"
 #include "effects/particles.h"
 #include "effects/player_effects.h"
+#include "effects/spheroids.h"
 #include "effects/weather_particle_systems.h"
 #include "game/cheats.h"
 #include "game/game.h"
@@ -182,78 +183,41 @@ void game_dispose(void)
 	progress_bar_dispose();
 }
 
-void game_precache_new_map(char const *map_name, boolean precache)
+void game_wait_on_new_map(char const *map_name)
 {
+	game_globals->map_load_in_progress = TRUE;
+	game_globals->loading_progress = 0.0f;
+
 	if (!cache_files_precache_map_loaded(map_name))
 	{
 		if (cache_files_precache_in_progress() && !cache_files_precache_is_copying_map(map_name))
 		{
-			if (precache)
-			{
-				cache_files_precache_map_end();
-			}
-			else
-			{
-				cache_files_precache_map_queue_end();
-				main_queue_map_name(map_name);
-			}
+			main_pregame_render();
+			cache_files_precache_map_end();
 		}
 
 		if (!cache_files_precache_in_progress())
 		{
-			if (!cache_files_precache_map_begin(map_name, precache))
+			if (cache_files_precache_map_begin(map_name, TRUE))
 			{
-				error(_error_silent, "shouldn't be here... map '%s' doesn't exist", map_name);
-				match_vassert(THIS_FILE, 138, !precache, "read the last error message for which map failed to load");
+				error(_error_silent, "shouln't be here... map '%s' wasn't loaded, but now it is... or it doesn't exist", map_name);
+				match_vassert(THIS_FILE, 232, FALSE, "read the last error message for which map failed to load");
 			}
 		}
 
-		cache_files_precache_set_priority(precache);
+		match_assert(THIS_FILE, 236, cache_files_precache_in_progress() && cache_files_precache_is_copying_map(map_name));
 
-		if (precache)
+		while (cache_files_precache_map_status(&game_globals->loading_progress) == 0)
 		{
-			long status;
-
-			game_globals->map_load_in_progress = TRUE;
-			game_globals->loading_progress = 0.0f;
-			match_assert(THIS_FILE, 150, cache_files_precache_in_progress() && cache_files_precache_is_copying_map(map_name));
-			ui_widget_load_progress_widget();
-			progress_bar_begin(global_scenario_index != NONE);
-
-			do
-			{
-				status = cache_files_precache_map_status(&game_globals->loading_progress);
-				main_pregame_render();
-				main_present_frame();
-			}
-			while (status == 0);
-
-			progress_bar_end();
-			ui_widgets_close_all();
-
-			if (status == 2)
-			{
-				display_error_damaged_media();
-				cache_files_precache_map_end();
-			}
-
-			match_assert(THIS_FILE, 171, cache_files_precache_map_loaded(map_name));
-			game_globals->map_load_in_progress = FALSE;
-			game_globals->loading_progress = 1.0f;
+			main_pregame_render();
 		}
+
+		cache_files_precache_map_end();
+		match_assert(THIS_FILE, 245, cache_files_precache_map_loaded(map_name));
 	}
 
-	if (precache)
-	{
-		match_assert(THIS_FILE, 180, cache_files_precache_map_loaded(map_name));
-		main_save_current_solo_map(map_name);
-		main_queue_map_name(NULL);
-
-		if (cache_files_precache_in_progress())
-		{
-			cache_files_precache_map_end();
-		}
-	}
+	game_globals->map_load_in_progress = FALSE;
+	game_globals->loading_progress = 1.0f;
 }
 
 boolean game_map_loading_in_progress(real *progress)
@@ -273,6 +237,7 @@ boolean game_load(struct game_options const *options)
 	match_assert(THIS_FILE, 287, game_options_verify(options));
 
 	random_seed_debug_log(TRUE);
+	game_wait_on_new_map(options->map_name);
 	csmemcpy(&game_globals->options, options, sizeof(struct game_options));
 
 	if (scenario_load(options->map_name))
@@ -287,26 +252,14 @@ void game_unload(void)
 {
 	if (cache_files_precache_in_progress())
 	{
-		long status;
-
 		game_globals->map_load_in_progress = TRUE;
-		ui_widget_load_progress_widget();
 
-		do
+		while (cache_files_precache_map_status(&game_globals->loading_progress) == 0)
 		{
-			status = cache_files_precache_map_status(&game_globals->loading_progress);
 			main_pregame_render();
-			main_present_frame();
 		}
-		while (status == 0);
 
-		ui_widgets_close_all();
-
-		if (status == 2)
-		{
-			display_error_damaged_media();
-			cache_files_precache_map_end();
-		}
+		cache_files_precache_map_end();
 	}
 
 	if (game_globals->map_loaded)
@@ -344,8 +297,8 @@ void game_initialize_for_new_map(void)
 	particles_initialize_for_new_map();
 	effects_initialize_for_new_map();
 	particle_systems_initialize_for_new_map();
-	sound_classes_initialize_for_new_map();
 	game_sound_initialize_for_new_map();
+	spheroids_initialize_for_new_map();
 	weather_particle_systems_initialize_for_new_map();
 	point_physics_initialize_for_new_map();
 	game_engine_initialize_for_new_map();
@@ -369,8 +322,6 @@ void game_initialize_for_new_map(void)
 	{
 		ai_place();
 	}
-
-	ui_widgets_safe_to_load(TRUE);
 }
 
 void game_dispose_from_old_map(void)
@@ -401,15 +352,14 @@ void game_dispose_from_old_map(void)
 	particles_dispose_from_old_map();
 	effects_dispose_from_old_map();
 	game_sound_dispose_from_old_map();
-	sound_classes_dispose_from_old_map();
 	sound_dispose_from_old_map();
+	spheroids_dispose_from_old_map();
 	game_allegiance_dispose_from_old_map();
 	update_server_delete();
 	game_engine_dispose_from_old_map();
 	scenario_dispose_from_old_map();
 	game_time_dispose_from_old_map();
 	ui_widgets_close_all();
-	ui_widgets_safe_to_load(FALSE);
 	game_globals->active = FALSE;
 }
 
@@ -426,7 +376,6 @@ void game_frame(real dt)
 	game_sound_update(seconds_elapsed);
 	scenario_frame_update(seconds_elapsed);
 	rasterizer_frame_update(seconds_elapsed);
-	numeric_countdown_timer_update();
 }
 
 void remove_quitting_players_from_game(void)
@@ -438,33 +387,25 @@ void game_tick(void)
 	collision_log_reset();
 	real_math_reset_precision();
 
-	{
-		profile_function_enter(game_tick);
+	match_assert(THIS_FILE, 470, game_globals->active);
 
-		match_assert(THIS_FILE, 470, game_globals->active);
-
-		remove_quitting_players_from_game();
-		game_allegiance_update();
-		units_update();
-		ai_update();
-		players_update_before_game();
-		effects_update(game_globals->players_are_double_speed ? SECONDS_PER_TICK * 0.5f : SECONDS_PER_TICK);
-		lock_global_random_seed();
-		rumble_update();
-		first_person_weapons_update();
-		unlock_global_random_seed();
-		game_engine_update();
-		editor_update();
-		hs_update();
-		recorded_animations_update();
-		objects_update();
-		players_update_after_game();
-		hud_update();
-		player_effect_update();
-
-		profile_function_exit(game_tick);
-	}
-	profile_tick_end();
+	game_allegiance_update();
+	units_update();
+	ai_update();
+	players_update_before_game();
+	effects_update(game_globals->players_are_double_speed ? SECONDS_PER_TICK * 0.5f : SECONDS_PER_TICK);
+	lock_global_random_seed();
+	rumble_update();
+	first_person_weapons_update();
+	unlock_global_random_seed();
+	game_engine_update();
+	editor_update();
+	hs_update();
+	recorded_animations_update();
+	objects_update();
+	players_update_after_game();
+	hud_update();
+	player_effect_update();
 }
 
 void game_options_new(struct game_options *options)
@@ -610,14 +551,6 @@ boolean game_safe_to_save(void)
 		if (debug_game_save)
 		{
 			console_warning("not safe to save: any_player_is_dead");
-		}
-		safe = FALSE;
-	}
-	else if (vehicle_moving_near_any_player())
-	{
-		if (debug_game_save)
-		{
-			console_warning("not safe to save: vehicle_moving_near_any_player");
 		}
 		safe = FALSE;
 	}

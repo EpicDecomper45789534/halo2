@@ -1544,8 +1544,6 @@ long actor_new(
 					debug_info->danger_avoidance_time = NONE;
 					debug_info->charge_last_time = NONE;
 					debug_info->vector_avoidance_time = NONE;
-					debug_info->vision_last_time = NONE;
-					debug_info->unknown_6578 = NONE;
 				}
 #endif
 
@@ -2577,39 +2575,6 @@ void actor_input_update(long actor_index)
 				actor->meta.stored_prevehicle_encounter = FALSE;
 			}
 		}
-
-#ifdef DEBUG
-		if (actor->meta.encounter_index != NONE)
-		{
-			struct actor_debug_info *debug_info = &actor_debug_array[actor_index & 0xFFFF];
-			struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, actor->meta.encounter_index & 0xFFFF, struct encounter_definition);
-
-			if (actor->state.flying && !TEST_FLAG(encounter_definition->flags, 5) ||
-				!actor->state.flying && TEST_FLAG(encounter_definition->flags, 5))
-			{
-				if (debug_info->unknown_657a < 150)
-				{
-					debug_info->unknown_657a++;
-
-					if (debug_info->unknown_657a == 150)
-					{
-						if (actor->state.flying)
-						{
-							error(_error_silent, "actor %s is flying but was placed in a non-3d-firing-position encounter (%s)", tag_get_name(actor->meta.definition_index), encounter_definition);
-						}
-						else
-						{
-							error(_error_silent, "actor %s is not flying but was placed in a 3d-firing-position encounter (%s)", tag_get_name(actor->meta.definition_index), encounter_definition);
-						}
-					}
-				}
-			}
-			else
-			{
-				debug_info->unknown_657a = 0;
-			}
-		}
-#endif
 
 		actor->input.burning_to_death = unit->unit.flaming_death_delay > 0;
 		actor->input.melee_attacker_attached = FALSE;

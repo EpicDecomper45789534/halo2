@@ -345,7 +345,6 @@ boolean network_game_client_end_frame(
 	if (!global_network_game_client)
 	{
 		game_connection_set(0);
-		main_menu_ensure_player_queues_exist();
 	}
 	else if (network_game_client_get_state(global_network_game_client, NULL) == 3)
 	{

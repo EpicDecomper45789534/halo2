@@ -23,6 +23,7 @@
 #include "render/render_debug.h"
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
+#include "units/units.h"
 
 #include <stdio.h>
 
@@ -38,7 +39,6 @@ enum
 
 	MAXIMUM_COLLISION_DEBUG_MOVE_COLLISIONS = 14,
 
-	NUMBER_OF_COLLISION_DEBUG_CUBE_VERTICES = 8
 };
 
 /* ---------- globals */
@@ -80,9 +80,6 @@ real collision_debug_height = 0.0f;
 long collision_debug_ignore_object_index = NONE;
 unsigned long collision_debug_flags;
 
-boolean collision_debug_phantom_bsp = FALSE;
-boolean collision_debug_phantom_bsp_found = FALSE;
-real_point3d collision_debug_phantom_bsp_point;
 
 /* ---------- public code */
 
@@ -93,7 +90,7 @@ void collision_debug_render(void)
 	real_point3d point;
 	real_vector3d vector;
 
-	if (collision_debug || collision_debug_spray || collision_debug_features || collision_debug_phantom_bsp)
+	if (collision_debug || collision_debug_spray || collision_debug_features)
 	{
 		flags = 0;
 		SET_FLAG(flags, _collision_test_front_facing_surfaces_bit, collision_debug_flag_front_facing_surfaces);
@@ -126,77 +123,22 @@ void collision_debug_render(void)
 		{
 			collision_debug_ignore_object_index = local_player_get_player_index(render.local_player_index) == NONE ?
 				NONE : player_get(local_player_get_player_index(render.local_player_index))->unit_index;
-			collision_debug_point = render.camera.position;
-			collision_debug_vector = render.camera.forward;
+			if (collision_debug_ignore_object_index != NONE)
+			{
+				unit_get_camera_position(collision_debug_ignore_object_index, &collision_debug_point);
+				unit_get_aiming_vector(collision_debug_ignore_object_index, &collision_debug_vector);
+			}
+			else
+			{
+				collision_debug_point = render.camera.position;
+				collision_debug_vector = render.camera.forward;
+			}
 		}
 
 		point = collision_debug_point;
 		vector = collision_debug_vector;
 		scale_vector3d(&vector, fabs(collision_debug_length), &vector);
 		ignore_object_index = collision_debug_ignore_object_index;
-	}
-
-	if (collision_debug_phantom_bsp)
-	{
-		struct collision_bsp_test_vector_result result;
-
-		if (collision_bsp_test_vector(flags, global_collision_bsp_get(), MAXIMUM_BREAKABLE_SURFACES_PER_MAP, breakable_surface_flags_get(), &point, &vector, 1.0f, &result))
-		{
-			real_point3d collision_point;
-			struct collision_feature_list features;
-
-			point_from_line3d(&point, &vector, result.t, &collision_point);
-			if (!collision_get_features_in_sphere(flags, &collision_point, 0.01f, 0.0f, 0.01f, ignore_object_index, &features))
-			{
-				collision_debug_phantom_bsp_found = TRUE;
-				collision_debug_phantom_bsp_point = collision_point;
-			}
-		}
-
-		if (collision_debug_phantom_bsp_found)
-		{
-			real theta = fmod(game_time_get() * 1.0f * _pi / 30.0f, 2.0f * _pi);
-			real phi = fmod(game_time_get() * -0.7f * _pi / 30.0f, 2.0f * _pi);
-			real_point3d rotated_points[NUMBER_OF_COLLISION_DEBUG_CUBE_VERTICES];
-			real rho = fmod(game_time_get() * 1.4f * _pi / 30.0f, 2.0f * _pi);
-			real_matrix4x3 rotation_matrix;
-			static real_vector3d const cube_vectors[NUMBER_OF_COLLISION_DEBUG_CUBE_VERTICES] =
-			{
-				{ -1.0f, -1.0f, -1.0f },
-				{ -1.0f, -1.0f, 1.0f },
-				{ -1.0f, 1.0f, -1.0f },
-				{ -1.0f, 1.0f, 1.0f },
-				{ 1.0f, -1.0f, -1.0f },
-				{ 1.0f, -1.0f, 1.0f },
-				{ 1.0f, 1.0f, -1.0f },
-				{ 1.0f, 1.0f, 1.0f }
-			};
-			short index;
-
-			render_debug_string_at_point(TRUE, &collision_debug_phantom_bsp_point, "phantom bsp", global_real_argb_pink);
-			matrix4x3_rotation_from_angles(&rotation_matrix, theta, phi, rho);
-
-			for (index = 0; index < NUMBER_OF_COLLISION_DEBUG_CUBE_VERTICES; index++)
-			{
-				real_vector3d cube_vector;
-
-				matrix4x3_transform_vector(&rotation_matrix, &cube_vectors[index], &cube_vector);
-				point_from_line3d(&collision_debug_phantom_bsp_point, &cube_vector, 0.15f, &rotated_points[index]);
-			}
-
-			render_debug_line(TRUE, &rotated_points[0], &rotated_points[1], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[1], &rotated_points[3], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[3], &rotated_points[2], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[2], &rotated_points[0], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[4], &rotated_points[5], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[5], &rotated_points[7], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[7], &rotated_points[6], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[6], &rotated_points[4], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[0], &rotated_points[4], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[1], &rotated_points[5], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[2], &rotated_points[6], global_real_argb_pink);
-			render_debug_line(TRUE, &rotated_points[3], &rotated_points[7], global_real_argb_pink);
-		}
 	}
 
 	if (collision_debug)

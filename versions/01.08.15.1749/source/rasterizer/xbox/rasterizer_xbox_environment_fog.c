@@ -32,6 +32,9 @@
 
 /* ---------- constants */
 
+#define TEX_2D PS_TEXTUREMODES_PROJECT2D
+#define ps_TEXTUREMODES(t0, t1, t2, t3) PS_TEXTUREMODES(t0, t1, t2, t3)
+
 #define THIS_FILE "c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_environment_fog.c"
 
 enum
@@ -699,7 +702,7 @@ void _rasterizer_environment_fog_screen_begin(
 					{ 0.0f, 0.0f, 0.0f, 0.0f }
 				};
 
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXSCALE_OFFSET, vsh_constants__texscale_0, 1));
+				IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXSCALE_OFFSET, vsh_constants__texscale_0, 1);
 			}
 
 			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
@@ -751,27 +754,27 @@ void _rasterizer_environment_fog_screen_begin(
 								{ 0.0f, model->model.map_scale.j*group->model_base_map_scale.j, 0.0f, 0.0f }
 							};
 
-							IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_PSTEXTUREMODES, 0x21);
-							IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ALPHAKILL, D3DTALPHAKILL_ENABLE);
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_PSTEXTUREMODES, ps_TEXTUREMODES(TEX_2D, TEX_2D, 0, 0)));
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ALPHAKILL, D3DTALPHAKILL_ENABLE));
 							rasterizer_set_texture(1, 0, 1, model->model.base_map.index, group->shader_permutation_index);
-							IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-							IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-							IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-							IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-							IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP));
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP));
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR));
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR));
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MIPFILTER, D3DTEXF_LINEAR));
 
 							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXSCALE_OFFSET+1, vsh_constants__texscale_1, VSH_CONSTANTS__TEXSCALE_COUNT-1));
 						}
 						else
 						{
-							IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_PSTEXTUREMODES, 1);
-							IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_PSTEXTUREMODES, ps_TEXTUREMODES(TEX_2D, 0, 0, 0)));
+							RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE));
 						}
 					}
 					else if (group->shader->base.type==3 || group->shader->base.type==8)
 					{
 						IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_PSTEXTUREMODES, 1);
-						IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE);
+						RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ALPHAKILL, D3DTALPHAKILL_DISABLE));
 					}
 
 					rasterizer_set_vertex_shader_permutation(40, (short)(rasterizer_transparent_geometry_get_primary_vertex_type(group)), 0);
@@ -848,38 +851,39 @@ void _rasterizer_environment_fog_screen_draw(
 void _rasterizer_environment_fog_screen_end(
 	void)
 {
+	boolean success= TRUE;
 	match_assert(THIS_FILE, 997, global_d3d_device);
 
 	if (rasterizer_environment_fog_screen_is_active())
 	{
 		struct fog_screen const *screen= global_window_parameters.fog.screen;
 		struct fog_screen_window *window= &local_fog_screen_windows[global_window_parameters.window_index];
-		boolean has_geometry= local_fog_screen_environment_enabled || local_fog_screen_models_enabled;
-		short layer;
+		boolean multipass_flag= local_fog_screen_environment_enabled || local_fog_screen_models_enabled;
+		short layer_index;
 
 		match_assert(THIS_FILE, 1006, local_fog_pass==0 || local_fog_pass==1);
 		match_assert(THIS_FILE, 1008, global_window_parameters.fog.screen);
 		match_assert(THIS_FILE, 1009, global_window_parameters.window_index>=0 && global_window_parameters.window_index<MAXIMUM_WINDOWS);
 
-		for (layer= 0; layer<screen->layer_count; layer++)
+		for (layer_index= 0; layer_index<screen->layer_count; layer_index++)
 		{
-			rasterizer_set_texture_direct(layer, screen->map.index, local_fog_screen_animation_indices[(word)(window->layer_offset + layer)%screen->layer_count]);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+			rasterizer_set_texture_direct(layer_index, screen->map.index, local_fog_screen_animation_indices[(word)(window->layer_offset + layer_index)%screen->layer_count]);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer_index, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer_index, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer_index, D3DTSS_MAGFILTER, D3DTEXF_LINEAR));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer_index, D3DTSS_MINFILTER, D3DTEXF_LINEAR));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, layer_index, D3DTSS_MIPFILTER, D3DTEXF_LINEAR));
 		}
 
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, local_fog_pass==0 && has_geometry ? D3DCOLORWRITEENABLE_ALPHA : D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, has_geometry ? D3DBLEND_INVDESTALPHA : D3DBLEND_ONE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, has_geometry ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, (local_fog_pass || !multipass_flag) ? _color_channel : _alpha_channel));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, multipass_flag ? D3DBLEND_INVDESTALPHA : D3DBLEND_ONE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, multipass_flag ? D3DBLEND_ONE : D3DBLEND_SRCALPHA));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, D3DZB_FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0));
 		rasterizer_set_vertex_shader_permutation(0x00, 8, 0);
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
@@ -923,42 +927,47 @@ void _rasterizer_environment_fog_screen_end(
 		pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_C0, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO);
 		rasterizer_set_pixel_shader(&pixel_shader);
 
-		IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, 1);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, +1));
 		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, -1, 1);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 1);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, +1, +1));
 		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 1, 1);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, -1);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, +1, -1));
 		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 1, -1);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, -1);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, -1));
 		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, -1, -1);
-		IDirect3DDevice8_End(global_d3d_device);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 
-		if (local_fog_pass==0 && has_geometry)
+		if (local_fog_pass==0 && multipass_flag)
 		{
-			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_INVDESTALPHA);
-			IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_ONE);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, _color_channel));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_INVDESTALPHA));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_ONE));
 			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 			pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, 0);
 			rasterizer_set_pixel_shader(&pixel_shader);
 
-			IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, 1);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, +1));
 			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, -1, 1);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 1);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, +1, +1));
 			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 1, 1);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, -1);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, +1, -1));
 			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 1, -1);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, -1);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, -1, -1));
 			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, -1, -1);
-			IDirect3DDevice8_End(global_d3d_device);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 		}
 
 		if (local_fog_pass!=0)
 		{
 			rasterizer_profile_end(18);
 		}
+	}
+
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_environment_fog_screen failed");
 	}
 }
 

@@ -98,6 +98,30 @@ enum
 	_shader_radiosity_FILTHY_transparent_lit_bit = 2
 };
 
+/* _shader_effect.primary_map_flags and secondary_map_flags */
+enum
+{
+	_shader_effect_map_point_sampled_bit = 0,
+	_shader_effect_map_u_clamp_bit,
+	_shader_effect_map_v_clamp_bit
+};
+
+enum
+{
+	_shader_transparent_generic_alpha_tested_bit = 0,
+	_shader_transparent_generic_two_sided_bit = 2,
+	_shader_transparent_generic_map_point_sampled_bit = 0,
+
+	_shader_transparent_chicago_alpha_tested_bit = 0,
+	_shader_transparent_chicago_two_sided_bit = 2,
+	_shader_transparent_chicago_map_point_sampled_bit = 0,
+
+	_shader_transparent_glass_two_sided_bit = 2,
+
+	_shader_transparent_meter_two_sided_bit = 1,
+	_shader_transparent_meter_tint_mode_2_bit = 3
+};
+
 enum
 {
 	NUMBER_OF_SHADER_TRANSPARENT_GENERIC_TYPES = 4,
@@ -398,7 +422,8 @@ struct _shader_effect
 	word flags;
 	short framebuffer_blend_function;
 	short framebuffer_fade_mode;
-	byte unknown_6[0x1E];
+	word primary_map_flags;
+	byte unknown_8[0x1C];
 	struct tag_reference secondary_map;
 	short secondary_map_anchor;
 	word secondary_map_flags;

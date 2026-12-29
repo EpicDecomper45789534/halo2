@@ -75,7 +75,6 @@ struct cache_file_tag_instance
 struct scenario_structure_bsp_reference;
 
 boolean cache_file_header_verify(struct cache_file_header const *header, char const *name, boolean fatal);
-boolean cache_files_give_time_to_precache(char const *name);
 long scenario_tags_load(char const *scenario_name);
 void scenario_tags_unload(void);
 boolean scenario_structure_bsp_load(struct scenario_structure_bsp_reference *reference);

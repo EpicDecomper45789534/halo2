@@ -5033,28 +5033,13 @@ void game_engine_nonplayer_post_rasterize(void)
 		{
 		case _game_engine_mode_active:
 		case _game_engine_mode_postgame_delay:
+			game_engine_press_start_to_begin();
 			break;
 
 		case _game_engine_mode_postgame_rasterize_delay:
 		case _game_engine_mode_postgame_rasterize:
-		{
-			rectangle2d window;
-			long local_player_index;
-
 			game_engine_post_rasterize_post_game();
-			window.x0 = 0;
-			window.x1 = 640;
-			window.y0 = 0;
-			window.y1 = 480;
-
-			for (local_player_index = 0; local_player_index < 4; local_player_index++)
-			{
-				render_ui_widgets_postgame((short)local_player_index, &window);
-				rumble_player_clear((short)local_player_index);
-			}
-
 			break;
-		}
 
 		default:
 			match_unreachable(THIS_FILE, 2792);
@@ -5229,7 +5214,7 @@ void game_engine_post_rasterize_post_game(void)
 
 		if (bitmap_group_try_and_get_bitmap(hud_definition->carnage_report_bitmap.index, 0))
 		{
-			draw_bitmap_in_rect(bitmap_group_try_and_get_bitmap(hud_definition->carnage_report_bitmap.index, 0), &screen_bounds, &screen_bounds, NULL, NONE, NULL, TRUE);
+			draw_bitmap_in_rect(bitmap_group_try_and_get_bitmap(hud_definition->carnage_report_bitmap.index, 0), &screen_bounds, &screen_bounds, NULL, NONE, NULL);
 		}
 
 		if (global_variant.universal_variant.teams)

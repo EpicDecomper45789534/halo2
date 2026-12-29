@@ -27,7 +27,10 @@
 
 enum
 {
-	VSDE_VERTEX = 0
+	VSDE_VERTEX = 0,
+
+	RASTERIZER_TARGET_RENDER_PRIMARY_WIDTH= 640,
+	RASTERIZER_TARGET_RENDER_PRIMARY_HEIGHT= 480
 };
 
 enum
@@ -232,10 +235,16 @@ void _rasterizer_screen_effect(
 		parameters->filter_desaturation_intensity > 0.0f ||
 		parameters->video_on) &&
 		rasterizer_debug_options.screen_effects_enabled &&
-		global_window_parameters.rasterizer_target == _rasterizer_target_render_primary)
+		global_window_parameters.rasterizer_target == _rasterizer_target_render_primary &&
+		(short)main_get_window_count() == 1)
 	{
 		short pass;
 		short pass_count = 2 * (parameters->convolution_extra_passes + 1);
+
+		match_assert(THIS_FILE, 198, global_window_parameters.camera.viewport_bounds.x0==0);
+		match_assert(THIS_FILE, 199, global_window_parameters.camera.viewport_bounds.y0==0);
+		match_assert(THIS_FILE, 200, global_window_parameters.camera.viewport_bounds.x1==RASTERIZER_TARGET_RENDER_PRIMARY_WIDTH);
+		match_assert(THIS_FILE, 201, global_window_parameters.camera.viewport_bounds.y1==RASTERIZER_TARGET_RENDER_PRIMARY_HEIGHT);
 
 		if (parameters->video_on)
 		{
@@ -281,26 +290,26 @@ void _rasterizer_screen_effect(
 				match_assert(THIS_FILE, 243, pass==1);
 
 				rasterizer_set_target_as_texture(0, source_target, 0);
-				SetTextureStageStateSmart(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-				SetTextureStageStateSmart(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-				SetTextureStageStateSmart(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-				SetTextureStageStateSmart(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
-				SetTextureStageStateSmart(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MAGFILTER, D3DTEXF_POINT));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MINFILTER, D3DTEXF_POINT));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MIPFILTER, D3DTEXF_POINT));
 
 				rasterizer_set_texture_bitmap_data(1, parameters->video_scanline_map);
-				SetTextureStageStateSmart(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-				SetTextureStageStateSmart(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-				SetTextureStageStateSmart(1, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-				SetTextureStageStateSmart(1, D3DTSS_MINFILTER, D3DTEXF_POINT);
-				SetTextureStageStateSmart(1, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MAGFILTER, D3DTEXF_POINT));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MINFILTER, D3DTEXF_POINT));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MIPFILTER, D3DTEXF_POINT));
 
 				match_vassert(THIS_FILE, 260, !TEST_FLAG(parameters->video_noise_map->flags, _bitmap_linear_bit), "video effect noise map cannot be in linear format");
 				rasterizer_set_texture_bitmap_data(2, parameters->video_noise_map);
-				SetTextureStageStateSmart(2, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(2, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(2, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(2, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_MINFILTER, D3DTEXF_LINEAR));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_MIPFILTER, D3DTEXF_POINT));
 			}
 			else
 			{
@@ -418,20 +427,20 @@ void _rasterizer_screen_effect(
 						}
 					}
 
-					SetTextureStageStateSmart(stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-					SetTextureStageStateSmart(stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-					SetTextureStageStateSmart(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-					SetTextureStageStateSmart(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-					SetTextureStageStateSmart(stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MIPFILTER, D3DTEXF_POINT));
 				}
 			}
 
-			SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_NONE);
-			SetRenderStateSmart(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-			SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, FALSE);
-			SetRenderStateSmart(D3DRS_ALPHATESTENABLE, FALSE);
-			SetRenderStateSmart(D3DRS_ZENABLE, FALSE);
-			SetRenderStateSmart(D3DRS_ZBIAS, 0);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_NONE));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, _color_channel));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, FALSE));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, D3DZB_FALSE));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0));
 
 			rasterizer_screen_effect_set_texture_transforms(parameters, pass, pass_count);
 
@@ -471,10 +480,10 @@ void _rasterizer_screen_effect(
 					pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_R1, PS_REGISTER_T0, PS_REGISTER_ZERO);
 					pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_V0, PS_REGISTER_ZERO);
 
-					SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, TRUE);
-					SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_INVSRCALPHA);
-					SetRenderStateSmart(D3DRS_DESTBLEND, D3DBLEND_ZERO);
-					SetRenderStateSmart(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_INVSRCALPHA));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_ZERO));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD));
 				}
 				else
 				{
@@ -637,49 +646,30 @@ void _rasterizer_screen_effect(
 
 				if (pass_count == 1)
 				{
-					SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, TRUE);
-					SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_ZERO);
-					SetRenderStateSmart(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-					SetRenderStateSmart(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_INVSRCALPHA));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_ZERO));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD));
 				}
 				else if (pass == pass_count - 1)
 				{
-					SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, TRUE);
-					SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_INVSRCALPHA);
-					SetRenderStateSmart(D3DRS_DESTBLEND, D3DBLEND_ZERO);
-					SetRenderStateSmart(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_INVSRCALPHA);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_ZERO);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD);
 				}
 			}
 
-			{
-				real_rectangle2d vertex_bounds;
-				short viewport_width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
-				short viewport_height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
-
-				if (pass == 0 && (short)main_get_window_count() > 1 && pass_count != 1)
-				{
-					vertex_bounds.x0 = (real)(2 * global_window_parameters.camera.viewport_bounds.x0) / 640.0f - 1.0f;
-					vertex_bounds.x1 = (real)(2 * global_window_parameters.camera.viewport_bounds.x1) / 640.0f - 1.0f;
-					vertex_bounds.y0 = (real)(2 * -global_window_parameters.camera.viewport_bounds.y0) / 480.0f + 1.0f;
-					vertex_bounds.y1 = (real)(2 * -global_window_parameters.camera.viewport_bounds.y1) / 480.0f + 1.0f;
-				}
-				else
-				{
-					vertex_bounds.x0 = vertex_bounds.y1 = -1.0f;
-					vertex_bounds.x1 = vertex_bounds.y0 = 1.0f;
-				}
-
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, viewport_height));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x0, vertex_bounds.y1));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, viewport_width, viewport_height));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x1, vertex_bounds.y1));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, viewport_width, 0));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x1, vertex_bounds.y0));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 0));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x0, vertex_bounds.y0));
-				RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
-			}
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, RASTERIZER_TARGET_RENDER_PRIMARY_HEIGHT));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, VSDE_VERTEX, -1, -1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, RASTERIZER_TARGET_RENDER_PRIMARY_WIDTH, RASTERIZER_TARGET_RENDER_PRIMARY_HEIGHT));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, VSDE_VERTEX, 1, -1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, RASTERIZER_TARGET_RENDER_PRIMARY_WIDTH, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, VSDE_VERTEX, 1, 1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, VSDE_VERTEX, -1, 1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 		}
 
 		rasterizer_set_target(global_window_parameters.rasterizer_target, 0, 0, 0, TRUE);

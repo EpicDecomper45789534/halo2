@@ -12,6 +12,7 @@
 
 enum
 {
+	MAXIMUM_NUMBER_OF_PROPS = 0x300,
 	_prop_state_acknowledged = 2,
 	_prop_state_acknowledged_becoming_orphan
 };

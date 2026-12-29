@@ -407,7 +407,7 @@ static void player_control_action_test_check_reset_input_blob(struct input_blob 
 {
 	if (input->accept && cinematic_can_be_skipped())
 	{
-		main_skip_cinematic();
+		main_revert_map();
 	}
 
 	if (TEST_FLAG(input->unit_control_flags, 6))

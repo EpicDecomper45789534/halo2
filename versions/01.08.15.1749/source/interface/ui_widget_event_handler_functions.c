@@ -90,104 +90,97 @@ struct cached_game_variant
 
 /* ---------- prototypes */
 
-static boolean widget_event_function_null(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean solo_level_initialize_list_coop(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean solo_level_dispose_list(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean solo_level_set_next_map_name(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean difficulty_set(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean start_new_game(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean pause_game_restart_at_checkpoint(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean pause_game_restart_level(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean pause_game_quit_to_main_menu(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean clear_multiplayer_player_joins(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_wants_to_join_multiplayer_game(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_server_list_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_start_new_server(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_join_game_from_server_list(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_server_list_dispose(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_cancel(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean split_screen_game_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean coop_game_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean main_menu_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_type_menu_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_pick_quick_start_play_stage(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_level_list_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_level_list_dispose(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_level_select(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_profiles_list_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_profiles_list_dispose(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_profile_set_for_game(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean multiplayer_game_swap_teams(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean netgame_join_player(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profiles_list_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profiles_list_dispose(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_set_for_game_3wide(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_set_for_game_1wide(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_begin_editing(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_end_editing(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_set_game_engine(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_name(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_ctf_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_koth_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_slayer_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_oddball_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_racing_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_player_options(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_item_options(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_change_indicator_options(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_game_engine(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_name(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_ctf_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_koth_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_slayer_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_oddball_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_racing_rules(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_player_options(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_item_options(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_initialize_indicator_options(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean playlist_profile_save_changes(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_color_picker_menu_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_color_picker_menu_dispose(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_color_picker_select_color(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_begin_editing(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_end_editing(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_change_name(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_save_changes(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_initialize_controller_settings(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_initialize_advanced_controller_settings(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_change_controller_settings(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean player_profile_change_advanced_controller_settings(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_remove_local_player(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean switch_from_main_menu_to_single_player(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean delete_player_profile_request(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean delete_playlist_profile_request(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean delete_player_profile_final(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean delete_playlist_profile_final(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean cancel_profile_delete(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean create_and_begin_editing_new_gametype_profile(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean create_and_begin_editing_new_player_profile(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_start_faster(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_start_slower(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_server_accept_connections(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_server_defer_game_start(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean network_game_server_allow_game_start(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean disable_widget_if_no_xdemos(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean run_xdemos(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean single_player_reset_controller_choices(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean single_player_set_player1_controller_choice(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean single_player_set_player2_controller_choice(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean display_error_if_no_network_connection(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean start_network_game_if_no_advertised_servers(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean netgame_unjoin_player(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean close_calling_widget_if_not_editing_profile(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean exit_to_xbox_dashboard(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean new_campaign_chosen(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean new_campaign_decision(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean go_back_twice_next_time(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean difficulty_menu_initialize(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean begin_music_fade_out(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean new_campaign_if_no_custom_player_profiles_exist(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
-static boolean solo_level_initialize_list_single_player(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
+static boolean widget_event_function_null(struct widget_instance *widget, struct event_record *event);
+static boolean solo_level_initialize_list_coop(struct widget_instance *widget, struct event_record *event);
+static boolean solo_level_dispose_list(struct widget_instance *widget, struct event_record *event);
+static boolean solo_level_set_next_map_name(struct widget_instance *widget, struct event_record *event);
+static boolean difficulty_set(struct widget_instance *widget, struct event_record *event);
+static boolean start_new_game(struct widget_instance *widget, struct event_record *event);
+static boolean pause_game_restart_at_checkpoint(struct widget_instance *widget, struct event_record *event);
+static boolean pause_game_restart_level(struct widget_instance *widget, struct event_record *event);
+static boolean pause_game_quit_to_main_menu(struct widget_instance *widget, struct event_record *event);
+static boolean clear_multiplayer_player_joins(struct widget_instance *widget, struct event_record *event);
+static boolean player_wants_to_join_multiplayer_game(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_server_list_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_start_new_server(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_join_game_from_server_list(struct widget_instance *widget, struct event_record *event);
+static boolean network_server_list_dispose(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_cancel(struct widget_instance *widget, struct event_record *event);
+static boolean split_screen_game_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean coop_game_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean main_menu_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_type_menu_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_pick_quick_start_play_stage(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_level_list_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_level_list_dispose(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_level_select(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_profiles_list_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_profiles_list_dispose(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_profile_set_for_game(struct widget_instance *widget, struct event_record *event);
+static boolean multiplayer_game_swap_teams(struct widget_instance *widget, struct event_record *event);
+static boolean netgame_join_player(struct widget_instance *widget, struct event_record *event);
+static boolean player_profiles_list_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean player_profiles_list_dispose(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_set_for_game_3wide(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_set_for_game_1wide(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_begin_editing(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_end_editing(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_set_game_engine(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_name(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_ctf_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_koth_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_slayer_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_oddball_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_racing_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_player_options(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_item_options(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_change_indicator_options(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_game_engine(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_name(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_ctf_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_koth_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_slayer_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_oddball_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_racing_rules(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_player_options(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_item_options(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_initialize_indicator_options(struct widget_instance *widget, struct event_record *event);
+static boolean playlist_profile_save_changes(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_color_picker_menu_initialize(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_color_picker_menu_dispose(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_color_picker_select_color(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_begin_editing(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_end_editing(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_change_name(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_save_changes(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_initialize_controller_settings(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_initialize_advanced_controller_settings(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_change_controller_settings(struct widget_instance *widget, struct event_record *event);
+static boolean player_profile_change_advanced_controller_settings(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_remove_local_player(struct widget_instance *widget, struct event_record *event);
+static boolean switch_from_main_menu_to_single_player(struct widget_instance *widget, struct event_record *event);
+static boolean delete_player_profile_request(struct widget_instance *widget, struct event_record *event);
+static boolean delete_playlist_profile_request(struct widget_instance *widget, struct event_record *event);
+static boolean delete_player_profile_final(struct widget_instance *widget, struct event_record *event);
+static boolean delete_playlist_profile_final(struct widget_instance *widget, struct event_record *event);
+static boolean cancel_profile_delete(struct widget_instance *widget, struct event_record *event);
+static boolean create_and_begin_editing_new_gametype_profile(struct widget_instance *widget, struct event_record *event);
+static boolean create_and_begin_editing_new_player_profile(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_start_faster(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_start_slower(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_server_accept_connections(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_server_defer_game_start(struct widget_instance *widget, struct event_record *event);
+static boolean network_game_server_allow_game_start(struct widget_instance *widget, struct event_record *event);
+static boolean disable_widget_if_no_xdemos(struct widget_instance *widget, struct event_record *event);
+static boolean run_xdemos(struct widget_instance *widget, struct event_record *event);
+static boolean single_player_reset_controller_choices(struct widget_instance *widget, struct event_record *event);
+static boolean single_player_set_player1_controller_choice(struct widget_instance *widget, struct event_record *event);
+static boolean single_player_set_player2_controller_choice(struct widget_instance *widget, struct event_record *event);
+static boolean display_error_if_no_network_connection(struct widget_instance *widget, struct event_record *event);
+static boolean start_network_game_if_no_advertised_servers(struct widget_instance *widget, struct event_record *event);
+static boolean netgame_unjoin_player(struct widget_instance *widget, struct event_record *event);
+static boolean close_calling_widget_if_not_editing_profile(struct widget_instance *widget, struct event_record *event);
+static boolean solo_level_initialize_list_single_player(struct widget_instance *widget, struct event_record *event);
 
 /* ---------- globals */
 
@@ -290,14 +283,7 @@ static ui_widget_event_handler_function event_handler_function_table[NUMBER_OF_U
 	display_error_if_no_network_connection,
 	start_network_game_if_no_advertised_servers,
 	netgame_unjoin_player,
-	close_calling_widget_if_not_editing_profile,
-	exit_to_xbox_dashboard,
-	new_campaign_chosen,
-	new_campaign_decision,
-	go_back_twice_next_time,
-	difficulty_menu_initialize,
-	begin_music_fade_out,
-	new_campaign_if_no_custom_player_profiles_exist
+	close_calling_widget_if_not_editing_profile
 };
 
 static char *event_handler_function_names[NUMBER_OF_UI_WIDGET_EVENT_HANDLER_FUNCTIONS] =
@@ -396,14 +382,7 @@ static char *event_handler_function_names[NUMBER_OF_UI_WIDGET_EVENT_HANDLER_FUNC
 	"error if no network connection",
 	"start server if none advertised",
 	"net game unjoin player",
-	"close if not editing profile",
-	"exit to xbox dashboard",
-	"new campaign chosen",
-	"new campaign decision",
-	"pop history stack once",
-	"difficulty menu init",
-	"begin music fade out",
-	"new game if no plyr profiles"
+	"close if not editing profile"
 };
 
 struct enum_definition event_handler_functions = { NUMBER_OF_UI_WIDGET_EVENT_HANDLER_FUNCTIONS, event_handler_function_names };
@@ -455,20 +434,15 @@ struct persistant_game_data persistant_game_data_info = { 0 };
 boolean ui_widget_event_handler_function_invoke(
 	struct widget_instance *widget,
 	struct event_record *event,
-	short function,
-	boolean *widget_deleted)
+	short function)
 {
 	boolean result;
 
-	match_assert(THIS_FILE, 389, (widget != NULL) && (widget_deleted != NULL));
+	match_assert(THIS_FILE, 419, widget);
 
 	if (function >= 0 && (unsigned short)function < NUMBER_OF_UI_WIDGET_EVENT_HANDLER_FUNCTIONS)
 	{
-		result = event_handler_function_table[function](widget, event, widget_deleted);
-		if (!result)
-		{
-			console_warning("event handler '%s' failed", event_handler_function_names[function]);
-		}
+		result = event_handler_function_table[function](widget, event);
 	}
 	else
 	{
@@ -483,16 +457,14 @@ boolean ui_widget_event_handler_function_invoke(
 
 static boolean widget_event_function_null(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	return TRUE;
 }
 
 static boolean solo_level_initialize_list_coop(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition;
 	int i;
@@ -519,8 +491,7 @@ static boolean solo_level_initialize_list_coop(
 
 static boolean solo_level_dispose_list(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	csmemset(single_player_level_data, 0, sizeof(single_player_level_data));
 	list_widget_parameters(widget)->items = NULL;
@@ -531,8 +502,7 @@ static boolean solo_level_dispose_list(
 
 static boolean solo_level_set_next_map_name(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct player_profile profile;
@@ -564,8 +534,7 @@ static boolean solo_level_set_next_map_name(
 
 static boolean difficulty_set(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	match_vassert(THIS_FILE, 593,
 		list_widget_parameters(widget)->selected_item_index >= 0 && list_widget_parameters(widget)->selected_item_index < 4,
@@ -579,8 +548,7 @@ static boolean difficulty_set(
 
 static boolean start_new_game(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	main_set_difficulty(0);
 	main_set_map_name(solo_level_map_names[0]);
@@ -592,8 +560,7 @@ static boolean start_new_game(
 
 static boolean pause_game_restart_at_checkpoint(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	main_revert_map();
 
@@ -602,8 +569,7 @@ static boolean pause_game_restart_at_checkpoint(
 
 static boolean pause_game_restart_level(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	main_reset_map();
 
@@ -612,8 +578,7 @@ static boolean pause_game_restart_level(
 
 static boolean pause_game_quit_to_main_menu(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	game_state_save_to_persistent_storage();
 	main_goto_main_menu();
@@ -623,8 +588,7 @@ static boolean pause_game_quit_to_main_menu(
 
 static boolean clear_multiplayer_player_joins(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	dispose_global_network_game_client();
 	dispose_global_network_game_server();
@@ -636,8 +600,7 @@ static boolean clear_multiplayer_player_joins(
 
 static boolean player_wants_to_join_multiplayer_game(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	match_vassert(THIS_FILE, 669, widget->local_player_index != NONE, "need a specific local player index when joining a multiplayer game");
 
@@ -648,8 +611,7 @@ static boolean player_wants_to_join_multiplayer_game(
 
 static boolean network_game_server_list_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 
@@ -672,8 +634,7 @@ static boolean network_game_server_list_initialize(
 
 static boolean network_game_start_new_server(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 
@@ -712,8 +673,7 @@ static boolean network_game_start_new_server(
 
 static boolean network_game_join_game_from_server_list(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 
@@ -760,7 +720,6 @@ static boolean network_game_join_game_from_server_list(
 									game_connection_set(1);
 									result = TRUE;
 								}
-								*widget_deleted = TRUE;
 							}
 							else
 							{
@@ -800,8 +759,7 @@ static boolean network_game_join_game_from_server_list(
 
 static boolean network_server_list_dispose(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	list_widget_parameters(widget)->items = NULL;
 	list_widget_parameters(widget)->item_count = 0;
@@ -811,8 +769,7 @@ static boolean network_server_list_dispose(
 
 static boolean network_game_cancel(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	dispose_global_network_game_server();
 	dispose_global_network_game_client();
@@ -823,8 +780,7 @@ static boolean network_game_cancel(
 
 static boolean split_screen_game_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 
@@ -859,8 +815,7 @@ static boolean split_screen_game_initialize(
 
 static boolean coop_game_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	player_spawn_count = 2;
 
@@ -869,8 +824,7 @@ static boolean coop_game_initialize(
 
 static boolean main_menu_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	player_ui_clear_multiplayer_joins();
 	player_ui_clear_multiplayer_variant();
@@ -880,18 +834,12 @@ static boolean main_menu_initialize(
 	player_spawn_count = 1;
 	player_ui_end_editing_profile();
 
-	if (!ui_main_menu_music_active())
-	{
-		ui_start_main_menu_music();
-	}
-
 	return TRUE;
 }
 
 static boolean multiplayer_type_menu_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	player_spawn_count = 1;
 
@@ -900,8 +848,7 @@ static boolean multiplayer_type_menu_initialize(
 
 static boolean multiplayer_pick_quick_start_play_stage(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	game_engine_playlist_initialize();
 	game_engine_playlist_next(NULL, NULL, 4);
@@ -912,8 +859,7 @@ static boolean multiplayer_pick_quick_start_play_stage(
 
 static boolean multiplayer_level_list_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
 
@@ -928,8 +874,7 @@ static boolean multiplayer_level_list_initialize(
 
 static boolean multiplayer_level_list_dispose(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	list_widget_parameters(widget)->items = NULL;
 	list_widget_parameters(widget)->item_count = 0;
@@ -939,8 +884,7 @@ static boolean multiplayer_level_list_dispose(
 
 static boolean multiplayer_level_select(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
 	struct widget_instance *child;
@@ -979,8 +923,7 @@ static boolean multiplayer_level_select(
 
 static boolean multiplayer_profiles_list_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition;
 	long *items;
@@ -1007,8 +950,7 @@ static boolean multiplayer_profiles_list_initialize(
 
 static boolean multiplayer_profiles_list_dispose(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	if (list_widget_parameters(widget)->items)
 	{
@@ -1022,8 +964,7 @@ static boolean multiplayer_profiles_list_dispose(
 
 static boolean multiplayer_profile_set_for_game(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
@@ -1084,8 +1025,7 @@ static boolean multiplayer_profile_set_for_game(
 
 static boolean multiplayer_game_swap_teams(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct network_game_data *game;
 
@@ -1124,8 +1064,7 @@ static boolean multiplayer_game_swap_teams(
 
 static boolean netgame_join_player(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct network_game_client *client;
 
@@ -1169,8 +1108,7 @@ done:
 
 static boolean player_profiles_list_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition;
 
@@ -1198,8 +1136,7 @@ static boolean player_profiles_list_initialize(
 
 static boolean player_profiles_list_dispose(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	if (list_widget_parameters(widget)->items)
 	{
@@ -1213,8 +1150,7 @@ static boolean player_profiles_list_dispose(
 
 static boolean player_profile_set_for_game_3wide(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct ui_widget_definition *definition;
@@ -1245,7 +1181,6 @@ static boolean player_profile_set_for_game_3wide(
 		{
 			display_error_deferred(_error_warning_saved_game_file_damaged, NONE, TRUE, FALSE);
 			ui_play_audio_feedback_sound(4);
-			*widget_deleted = TRUE;
 			result = FALSE;
 		}
 		else
@@ -1280,8 +1215,7 @@ static boolean player_profile_set_for_game_3wide(
 
 static boolean player_profile_set_for_game_1wide(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct ui_widget_definition *definition;
@@ -1331,8 +1265,7 @@ static boolean player_profile_set_for_game_1wide(
 
 static boolean playlist_profile_begin_editing(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 	struct ui_widget_definition *definition;
@@ -1378,8 +1311,7 @@ static boolean playlist_profile_begin_editing(
 
 static boolean playlist_profile_end_editing(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	selected_saved_game_file_index = NONE;
 	player_ui_end_editing_profile();
@@ -1389,8 +1321,7 @@ static boolean playlist_profile_end_editing(
 
 static boolean playlist_profile_set_game_engine(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -1442,8 +1373,7 @@ static boolean playlist_profile_set_game_engine(
 
 static boolean playlist_profile_change_name(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -1466,8 +1396,7 @@ static boolean playlist_profile_change_name(
 
 static boolean playlist_profile_change_ctf_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -1605,8 +1534,7 @@ static boolean playlist_profile_change_ctf_rules(
 
 static boolean playlist_profile_change_koth_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -1695,8 +1623,7 @@ static boolean playlist_profile_change_koth_rules(
 
 static boolean playlist_profile_change_slayer_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -1823,8 +1750,7 @@ static boolean playlist_profile_change_slayer_rules(
 
 static boolean playlist_profile_change_oddball_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -2026,8 +1952,7 @@ static boolean playlist_profile_change_oddball_rules(
 
 static boolean playlist_profile_change_racing_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -2144,8 +2069,7 @@ static boolean playlist_profile_change_racing_rules(
 
 static boolean playlist_profile_change_player_options(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -2356,8 +2280,7 @@ static boolean playlist_profile_change_player_options(
 
 static boolean playlist_profile_change_item_options(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -2490,8 +2413,7 @@ static boolean playlist_profile_change_item_options(
 
 static boolean playlist_profile_change_indicator_options(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
@@ -2572,8 +2494,7 @@ static boolean playlist_profile_change_indicator_options(
 
 static boolean playlist_profile_initialize_game_engine(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -2616,8 +2537,7 @@ static boolean playlist_profile_initialize_game_engine(
 
 static boolean playlist_profile_initialize_name(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -2646,8 +2566,7 @@ static boolean playlist_profile_initialize_name(
 
 static boolean playlist_profile_initialize_ctf_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -2787,8 +2706,7 @@ static boolean playlist_profile_initialize_ctf_rules(
 
 static boolean playlist_profile_initialize_koth_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -2878,8 +2796,7 @@ static boolean playlist_profile_initialize_koth_rules(
 
 static boolean playlist_profile_initialize_slayer_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -3004,8 +2921,7 @@ static boolean playlist_profile_initialize_slayer_rules(
 
 static boolean playlist_profile_initialize_oddball_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -3204,8 +3120,7 @@ static boolean playlist_profile_initialize_oddball_rules(
 
 static boolean playlist_profile_initialize_racing_rules(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -3323,8 +3238,7 @@ static boolean playlist_profile_initialize_racing_rules(
 
 static boolean playlist_profile_initialize_player_options(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -3535,8 +3449,7 @@ static boolean playlist_profile_initialize_player_options(
 
 static boolean playlist_profile_initialize_item_options(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -3672,8 +3585,7 @@ static boolean playlist_profile_initialize_item_options(
 
 static boolean playlist_profile_initialize_indicator_options(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct game_variant *variant = player_ui_get_edit_playlist_profile();
 	boolean result = TRUE;
@@ -3757,8 +3669,7 @@ static boolean playlist_profile_initialize_indicator_options(
 
 static boolean playlist_profile_save_changes(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = player_ui_save_profile();
 
@@ -3772,8 +3683,7 @@ static boolean playlist_profile_save_changes(
 
 static boolean player_profile_color_picker_menu_initialize(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	unsigned short color_count = player_profile_number_of_available_primary_colors();
 	struct player_profile *profile = player_ui_get_edit_player_profile();
@@ -3811,8 +3721,7 @@ static boolean player_profile_color_picker_menu_initialize(
 
 static boolean player_profile_color_picker_menu_dispose(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	if (list_widget_parameters(widget)->items)
 	{
@@ -3825,8 +3734,7 @@ static boolean player_profile_color_picker_menu_dispose(
 
 static boolean player_profile_color_picker_select_color(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct widget_instance *list = widget->focused_child;
 	struct player_profile *profile = player_ui_get_edit_player_profile();
@@ -3857,8 +3765,7 @@ static boolean player_profile_color_picker_select_color(
 
 static boolean player_profile_begin_editing(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 	struct ui_widget_definition *definition;
@@ -3901,8 +3808,7 @@ static boolean player_profile_begin_editing(
 
 static boolean player_profile_end_editing(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	selected_saved_game_file_index = NONE;
 	player_ui_end_editing_profile();
@@ -3912,8 +3818,7 @@ static boolean player_profile_end_editing(
 
 static boolean player_profile_change_name(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct player_profile *profile = player_ui_get_edit_player_profile();
 	boolean result = TRUE;
@@ -3937,8 +3842,7 @@ static boolean player_profile_change_name(
 
 static boolean player_profile_save_changes(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = player_ui_save_profile();
 
@@ -3952,8 +3856,7 @@ static boolean player_profile_save_changes(
 
 static boolean player_profile_initialize_controller_settings(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct player_profile *profile = player_ui_get_edit_player_profile();
 	boolean result = TRUE;
@@ -4029,8 +3932,7 @@ static boolean player_profile_initialize_controller_settings(
 
 static boolean player_profile_initialize_advanced_controller_settings(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct player_profile *profile = player_ui_get_edit_player_profile();
 	boolean result = TRUE;
@@ -4144,8 +4046,7 @@ static boolean player_profile_initialize_advanced_controller_settings(
 
 static boolean player_profile_change_controller_settings(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct player_profile *profile = player_ui_get_edit_player_profile();
 	boolean result = TRUE;
@@ -4221,8 +4122,7 @@ static boolean player_profile_change_controller_settings(
 
 static boolean player_profile_change_advanced_controller_settings(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct player_profile *profile = player_ui_get_edit_player_profile();
 	boolean result = TRUE;
@@ -4340,8 +4240,7 @@ static boolean player_profile_change_advanced_controller_settings(
 
 static boolean network_game_remove_local_player(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	match_vassert(THIS_FILE, 3486,
 		event && event->controller_index >= 0 && event->controller_index < 4,
@@ -4354,8 +4253,7 @@ static boolean network_game_remove_local_player(
 
 static boolean switch_from_main_menu_to_single_player(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	game_connection_set(0);
 	main_menu_unload();
@@ -4366,8 +4264,7 @@ static boolean switch_from_main_menu_to_single_player(
 
 static boolean delete_player_profile_request(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
@@ -4400,8 +4297,7 @@ static boolean delete_player_profile_request(
 
 static boolean delete_playlist_profile_request(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, widget->ui_widget_tag_index);
@@ -4442,8 +4338,7 @@ static boolean delete_playlist_profile_request(
 
 static boolean delete_player_profile_final(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 
@@ -4470,8 +4365,7 @@ static boolean delete_player_profile_final(
 
 static boolean delete_playlist_profile_final(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 
@@ -4490,8 +4384,7 @@ static boolean delete_playlist_profile_final(
 
 static boolean cancel_profile_delete(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	selected_saved_game_file_index = NONE;
 
@@ -4500,8 +4393,7 @@ static boolean cancel_profile_delete(
 
 static boolean create_and_begin_editing_new_gametype_profile(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 	wchar_t name[128];
@@ -4551,8 +4443,7 @@ static boolean create_and_begin_editing_new_gametype_profile(
 
 static boolean create_and_begin_editing_new_player_profile(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 	short controller_index = event->controller_index;
@@ -4607,8 +4498,7 @@ static boolean create_and_begin_editing_new_player_profile(
 
 static boolean network_game_start_faster(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct network_game_client *client = global_network_game_client_get();
 
@@ -4638,8 +4528,7 @@ static boolean network_game_start_faster(
 
 static boolean network_game_start_slower(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct network_game_client *client = global_network_game_client_get();
 
@@ -4669,8 +4558,7 @@ static boolean network_game_start_slower(
 
 static boolean network_game_server_accept_connections(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct network_game_server *server = global_network_game_server_get();
 
@@ -4684,8 +4572,7 @@ static boolean network_game_server_accept_connections(
 
 static boolean network_game_server_defer_game_start(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct network_game_server *server = global_network_game_server_get();
 
@@ -4699,8 +4586,7 @@ static boolean network_game_server_defer_game_start(
 
 static boolean network_game_server_allow_game_start(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct network_game_server *server = global_network_game_server_get();
 
@@ -4714,8 +4600,7 @@ static boolean network_game_server_allow_game_start(
 
 static boolean disable_widget_if_no_xdemos(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	if (!xbox_demos_available())
 	{
@@ -4728,8 +4613,7 @@ static boolean disable_widget_if_no_xdemos(
 
 static boolean run_xdemos(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	main_run_demos();
 
@@ -4738,8 +4622,7 @@ static boolean run_xdemos(
 
 static boolean single_player_reset_controller_choices(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	player_ui_reset_single_player_local_player_controllers();
 
@@ -4748,8 +4631,7 @@ static boolean single_player_reset_controller_choices(
 
 static boolean single_player_set_player1_controller_choice(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	match_assert(THIS_FILE, 3885, event != NULL);
 
@@ -4760,8 +4642,7 @@ static boolean single_player_set_player1_controller_choice(
 
 static boolean single_player_set_player2_controller_choice(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result;
 	short controller_index;
@@ -4772,7 +4653,6 @@ static boolean single_player_set_player2_controller_choice(
 	if (controller_index == player_ui_get_single_player_local_player_controller(0))
 	{
 		display_error(_error_controller_coop_controller_conflict, NONE, TRUE, FALSE);
-		*widget_deleted = TRUE;
 		result = FALSE;
 	}
 	else
@@ -4786,8 +4666,7 @@ static boolean single_player_set_player2_controller_choice(
 
 static boolean display_error_if_no_network_connection(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean network_available = transport_network_available();
 
@@ -4803,8 +4682,7 @@ static boolean display_error_if_no_network_connection(
 
 static boolean start_network_game_if_no_advertised_servers(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = FALSE;
 
@@ -4817,7 +4695,7 @@ static boolean start_network_game_if_no_advertised_servers(
 
 		if (client && network_game_client_get_state(client, &flags) == 0)
 		{
-			result = network_game_start_new_server(widget, event, widget_deleted);
+			result = network_game_start_new_server(widget, event);
 		}
 	}
 	else
@@ -4830,8 +4708,7 @@ static boolean start_network_game_if_no_advertised_servers(
 
 static boolean netgame_unjoin_player(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result = TRUE;
 	struct network_game_client *client = global_network_game_client_get();
@@ -4909,8 +4786,7 @@ static boolean netgame_unjoin_player(
 
 static boolean close_calling_widget_if_not_editing_profile(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	boolean result;
 
@@ -4931,177 +4807,9 @@ static boolean close_calling_widget_if_not_editing_profile(
 	return result;
 }
 
-static boolean exit_to_xbox_dashboard(
-	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
-{
-	xbox_dashboard_launch();
-
-	return FALSE;
-}
-
-static boolean new_campaign_chosen(
-	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
-{
-	wchar_t name[128];
-
-	match_assert(THIS_FILE, 4071, event);
-
-	saved_game_file_get_useable_untitled_profile_name(name);
-	ustrncpy(new_campaign_profile_name, name, MAXIMUM_PLAYER_PROFILE_NAME_LENGTH);
-	new_campaign_profile_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH] = 0;
-	new_campaign_controller_index = event->controller_index;
-
-	if (!virtual_keyboard_launch(new_campaign_profile_name, 24, 8))
-	{
-		error(_error_silent, "failed to invoke the virtual keyboard for a new campaign profile name");
-	}
-
-	return TRUE;
-}
-
-static boolean new_campaign_decision(
-	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
-{
-	boolean result = FALSE;
-
-	if (new_campaign_controller_index != NONE)
-	{
-		if (virtual_keyboard_last_exit_saved_text())
-		{
-			if (new_campaign_profile_name[0])
-			{
-				long index;
-
-				player_ui_set_single_player_local_player_controller(0, new_campaign_controller_index);
-				index = player_profile_new(new_campaign_controller_index, new_campaign_profile_name);
-				if (index == NONE)
-				{
-					wchar_t name[128];
-
-					saved_game_file_get_useable_untitled_profile_name(name);
-					ustrncpy(new_campaign_profile_name, name, MAXIMUM_PLAYER_PROFILE_NAME_LENGTH);
-					new_campaign_profile_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH] = 0;
-					index = player_profile_new(new_campaign_controller_index, new_campaign_profile_name);
-				}
-
-				if (index != NONE)
-				{
-					struct player_profile profile;
-
-					if (player_profile_get(index, &profile))
-					{
-						player_ui_set_active_player_profile(0, index, &profile);
-					}
-					else
-					{
-						error(_error_silent, "failed to retrieve newly created player profile");
-					}
-				}
-				else
-				{
-					error(_error_silent, "failed to create new player profile");
-				}
-
-				main_set_map_name(solo_level_map_names[0]);
-				main_defer_map_map_change();
-				result = TRUE;
-			}
-			else
-			{
-				error(_error_silent, "can't create a new profile with an empty name");
-				ui_play_audio_feedback_sound(4);
-			}
-		}
-		new_campaign_controller_index = NONE;
-	}
-
-	return result;
-}
-
-static boolean go_back_twice_next_time(
-	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
-{
-	ui_widgets_pop_stack(widget->local_player_index);
-
-	return TRUE;
-}
-
-static boolean difficulty_menu_initialize(
-	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
-{
-	struct widget_instance *item;
-
-	match_vassert(THIS_FILE, 4179, widget->widget_type == _widget_type_column_list, "expected column list for difficulty menu widget");
-
-	if (persistant_game_data_info.valid == TRUE &&
-		!_stricmp(persistant_game_data_info.map_name, main_get_map_name()))
-	{
-		item = widget_instance_get_nth_child(widget, persistant_game_data_info.difficulty);
-		match_vassert(THIS_FILE, 4184, item, "failed to find 'difficulty' menu item");
-		list_widget_parameters(widget)->selected_item_index = persistant_game_data_info.difficulty;
-		widget->focused_child = item;
-	}
-	else
-	{
-		item = widget_instance_get_nth_child(widget, 1);
-		match_vassert(THIS_FILE, 4190, item, "failed to find 'difficulty' menu item");
-		widget->focused_child = item;
-		list_widget_parameters(widget)->selected_item_index = 1;
-	}
-
-	return TRUE;
-}
-
-static boolean begin_music_fade_out(
-	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
-{
-	if (ui_main_menu_music_active())
-	{
-		ui_stop_main_menu_music();
-	}
-
-	return TRUE;
-}
-
-static boolean new_campaign_if_no_custom_player_profiles_exist(
-	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
-{
-	boolean result;
-	long count = 1;
-	long index;
-
-	player_profiles_enumerate_available_to_local_player_index(NONE, (unsigned short *)&count, &index);
-	if ((short)count > 0)
-	{
-		result = TRUE;
-	}
-	else
-	{
-		result = FALSE;
-		new_campaign_chosen(widget, event, widget_deleted);
-	}
-
-	return result;
-}
-
 static boolean solo_level_initialize_list_single_player(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition;
 	int i;

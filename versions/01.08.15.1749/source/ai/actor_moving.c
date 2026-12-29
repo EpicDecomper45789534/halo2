@@ -41,10 +41,10 @@ ACTOR_MOVING.C
 
 enum
 {
-	NUMBER_OF_SENSE_RAYS = 9,
+	NUMBER_OF_SENSE_RAYS = 5,
 	NUMBER_OF_AVOIDANCE_DIRECTIONS = 8,
 	VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS = NUMBER_OF_AVOIDANCE_DIRECTIONS,
-	NUMBER_OF_AVOIDANCE_RAYS = 2,
+	NUMBER_OF_AVOIDANCE_RAYS = 3,
 	MAXIMUM_NUMBER_OF_AVOIDANCE_OBJECTS = 1024
 };
 
@@ -62,9 +62,7 @@ enum
 	_vector_avoidance_decision_sign_no_danger,
 	_vector_avoidance_decision_sign_too_far,
 	_vector_avoidance_decision_sign_rotated,
-	_vector_avoidance_decision_sharp_new_turn,
-	_vector_avoidance_decision_sharp_change_direction,
-	_vector_avoidance_decision_sharp_continue
+	_vector_avoidance_decision_sharp_snap_move
 };
 
 enum
@@ -112,7 +110,7 @@ struct vector_avoidance_data
 
 static void actor_move_avoidance_setup(struct vector_avoidance_data *avoidance_data);
 static short actor_move_test_avoidance_vector(struct vector_avoidance_data *avoidance_data, struct vector_avoidance_ray const *avoidance_ray, real_point3d *ray_origin, real_vector3d *ray_direction, real *collision_t, byte *collision_timer);
-static boolean actor_move_vector_avoidance_find_direction(short direction_count, real_vector3d const *avoidance_directions, real const *avoidance_weights, real_vector3d const *direction_vector, real *approximate_direction_reference, real *approximate_weight_reference);
+static void actor_move_vector_avoidance_find_direction(real const *avoidance_weights, real_vector3d const *direction_vector, real *approximate_direction_reference, real *approximate_weight_reference);
 static void actor_move_vector_avoidance(long actor_index, real_vector3d *movement_direction, real *emergency_amount);
 static void actor_move_calculate_controlled_by_aiming(real_vector3d const *movement_direction, real_vector3d const *facing_direction, real_vector3d const *aiming_direction, boolean flying, real_vector3d *desired_facing_vector, short *facing_direction_reference);
 static void actor_move_calculate_free(boolean flying, real_vector3d const *movement_direction, real_vector3d const *facing_direction, real_vector3d *throttle);
@@ -121,42 +119,35 @@ static void actor_move_calculate_movement(long actor_index, boolean flying, real
 /* ---------- globals */
 
 real sense_ray_length = 1.0f;
-real sense_ray_offset = 0.7f;
-real sense_ray_divergence = 0.0523598776f;
-real sense_ray_offsets[NUMBER_OF_SENSE_RAYS] = { 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f };
-real sense_ray_divergences[NUMBER_OF_SENSE_RAYS] = { 0.0f, 0.3f, 0.3f, 0.3f, 0.3f, 1.0f, 1.0f, 1.0f, 1.0f };
+real sense_ray_offset = 1.2f;
+real sense_ray_divergence = 0.0872664626f;
+real sense_ray_offsets[NUMBER_OF_SENSE_RAYS] = { 0.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 real sense_ray_angles[NUMBER_OF_SENSE_RAYS] =
 {
-	0.0f, 0.0f, 1.57079637f, 3.14159274f, 4.71238898f, 0.0f, 1.57079637f, 3.14159274f, 4.71238898f
+	0.0f, 0.0f, 1.57079637f, 3.14159274f, 4.71238898f
 };
-real avoidance_ray_length = 0.7f;
+real avoidance_ray_length = 1.35f;
 real avoidance_ray_angles[NUMBER_OF_AVOIDANCE_DIRECTIONS] =
 {
 	0.0f, 0.785398163f, 1.57079637f, 2.35619449f, 3.14159274f, 3.92699099f, 4.71238898f, 5.49778748f
 };
-real avoidance_ray_offsets[NUMBER_OF_AVOIDANCE_RAYS] = { 0.7f, 1.0f };
-real avoidance_ray_divergence[NUMBER_OF_AVOIDANCE_RAYS] = { 0.523598776f, 0.959931089f };
+real avoidance_ray_offsets[NUMBER_OF_AVOIDANCE_RAYS] = { 0.5f, 0.8f, 1.1f };
+real avoidance_ray_divergence[NUMBER_OF_AVOIDANCE_RAYS] = { 0.261799388f, 0.523598776f, 0.872664626f };
 
 real sense_ray_avoidance_weights[NUMBER_OF_SENSE_RAYS][NUMBER_OF_AVOIDANCE_DIRECTIONS] =
 {
-	{ 0.0f },
-	{ 0.0f },
-	{ 0.0f },
-	{ 0.0f },
 	{ 0.0f },
 	{ -0.5f, -0.5f, 0.0f, 0.7f, 1.0f, 0.7f, 0.0f, -0.5f },
 	{ 0.0f, -0.5f, -0.5f, -0.5f, 0.0f, 0.7f, 1.0f, 0.7f },
 	{ 1.0f, 0.7f, 0.0f, -0.5f, -0.5f, -0.5f, 0.0f, 0.7f },
 	{ 0.0f, 0.7f, 1.0f, 0.7f, 0.0f, -0.5f, -0.5f, -0.5f }
 };
-real avoid_ray_avoidance_weights[NUMBER_OF_AVOIDANCE_RAYS] = { 0.8f, 1.2f };
-real avoid_ray_clear_bias_time = 0.0f;
-real avoid_ray_adjacent_fractions[NUMBER_OF_AVOIDANCE_RAYS] = { 0.8f, 0.5f };
-real avoid_ray_fully_obstructed_t = 0.5f;
+real avoid_ray_avoidance_weights[NUMBER_OF_AVOIDANCE_RAYS] = { 0.8f, 1.2f, 1.2f };
+long avoid_ray_clear_bias_time = 75;
+real avoid_ray_adjacent_fraction = 0.3f;
 
 struct vector_avoidance_ray sense_rays[NUMBER_OF_SENSE_RAYS];
 struct vector_avoidance_ray avoidance_rays[NUMBER_OF_AVOIDANCE_DIRECTIONS][NUMBER_OF_AVOIDANCE_RAYS];
-real_vector3d avoidance_directions[NUMBER_OF_AVOIDANCE_DIRECTIONS];
 
 /* ---------- code */
 
@@ -683,89 +674,33 @@ static short actor_move_test_avoidance_vector(struct vector_avoidance_data *avoi
 	return result;
 }
 
-static boolean actor_move_vector_avoidance_find_direction(short direction_count, real_vector3d const *avoidance_directions, real const *avoidance_weights, real_vector3d const *direction_vector, real *approximate_direction_reference, real *approximate_weight_reference)
+static void actor_move_vector_avoidance_find_direction(real const *avoidance_weights, real_vector3d const *direction_vector, real *approximate_direction_reference, real *approximate_weight_reference)
 {
-	boolean found = FALSE;
-	short last_direction_index = direction_count - 1;
+	short last_direction_index = NUMBER_OF_AVOIDANCE_DIRECTIONS - 1;
 	real_vector3d temp_vector;
 	real last_cross_product;
 	real cross_product;
 	short direction_index;
 
-	cross_product3d(&avoidance_directions[last_direction_index], direction_vector, &temp_vector);
+	cross_product3d(&avoidance_rays[last_direction_index][0].offset, direction_vector, &temp_vector);
 	last_cross_product = temp_vector.i;
 
-	for (direction_index = 0; direction_index < direction_count; direction_index++)
+	for (direction_index = 0; direction_index < NUMBER_OF_AVOIDANCE_DIRECTIONS; direction_index++)
 	{
-		cross_product3d(&avoidance_directions[direction_index], direction_vector, &temp_vector);
+		cross_product3d(&avoidance_rays[direction_index][0].offset, direction_vector, &temp_vector);
 		cross_product = temp_vector.i;
 
-		if (cross_product * last_cross_product <= 0.0f && dot_product3d(&avoidance_directions[direction_index], direction_vector) > 0.0f)
+		if (cross_product * last_cross_product <= 0.0f && cross_product > 0.0f)
 		{
-			long next_direction = direction_index == 0 ? direction_count : direction_index;
+			long next_direction = direction_index == 0 ? NUMBER_OF_AVOIDANCE_DIRECTIONS : direction_index;
 
 			*approximate_direction_reference = ((real)last_direction_index * cross_product - (real)next_direction * last_cross_product) / (cross_product - last_cross_product);
 			*approximate_weight_reference = (cross_product * avoidance_weights[last_direction_index] - last_cross_product * avoidance_weights[direction_index]) / (cross_product - last_cross_product);
-			found = TRUE;
 			break;
 		}
 
 		last_cross_product = cross_product;
 		last_direction_index = direction_index;
-	}
-
-	return found;
-}
-
-void actor_move_transform_avoidance_vector(struct vector_avoidance_data *data, real_vector3d const *in_vector, real_vector3d *out_vector)
-{
-	*out_vector = *global_zero_vector3d;
-	point_from_line3d((real_point3d *)out_vector, &data->forward, in_vector->i, (real_point3d *)out_vector);
-	point_from_line3d((real_point3d *)out_vector, &data->left, in_vector->j, (real_point3d *)out_vector);
-	point_from_line3d((real_point3d *)out_vector, &data->up, in_vector->k, (real_point3d *)out_vector);
-}
-
-void actor_move_get_avoidance_direction(struct vector_avoidance_data *data, real direction, real_vector3d *out_vector)
-{
-	real angle = REAL_MAX;
-	short ray_index;
-
-	if (direction < 0.0f || direction >= (real)NUMBER_OF_AVOIDANCE_DIRECTIONS)
-	{
-		direction = 0.0f;
-	}
-
-	for (ray_index = 0; ray_index < NUMBER_OF_AVOIDANCE_DIRECTIONS; ray_index++)
-	{
-		if ((real)ray_index + 1.0f > direction)
-		{
-			real fraction = direction - (real)ray_index;
-
-			real lower_angle = avoidance_ray_angles[ray_index];
-			real upper_angle = ray_index == NUMBER_OF_AVOIDANCE_DIRECTIONS - 1 ? avoidance_ray_angles[0] : avoidance_ray_angles[ray_index + 1];
-
-			angle = (1.0f - fraction) * lower_angle + fraction * upper_angle;
-			break;
-		}
-	}
-
-	if (angle == REAL_MAX)
-	{
-#ifdef DEBUG
-		error(2, "warning: actor_move_get_avoidance_vector couldn't find out-of-bounds direction %.4f", direction);
-#endif
-		angle = 0.0f;
-	}
-	else
-	{
-		match_assert(THIS_FILE, 2743, (angle >= 0.0f) && (angle < _full_circle));
-	}
-
-	{
-		real_vector3d vector;
-
-		set_real_vector3d(&vector, 0.0f, cosine(angle), sine(angle));
-		actor_move_transform_avoidance_vector(data, &vector, out_vector);
 	}
 }
 
@@ -778,13 +713,12 @@ void actor_move_initialize(void)
 	{
 		real angle_sine = sine(sense_ray_angles[ray_index]);
 		real angle_cosine = cosine(sense_ray_angles[ray_index]);
-		real divergence = sense_ray_divergence * sense_ray_divergences[ray_index];
-		real divergence_sine = sine(divergence);
+		real divergence_sine = sine(sense_ray_divergence);
 		real offset = sense_ray_offset * sense_ray_offsets[ray_index];
 
 		sense_rays[ray_index].length = sense_ray_length;
 		set_real_vector3d(&sense_rays[ray_index].offset, 0.0f, offset * angle_cosine, offset * angle_sine);
-		set_real_vector3d(&sense_rays[ray_index].divergence, cosine(divergence), divergence_sine * angle_cosine, divergence_sine * angle_sine);
+		set_real_vector3d(&sense_rays[ray_index].divergence, cosine(sense_ray_divergence), divergence_sine * angle_cosine, divergence_sine * angle_sine);
 	}
 
 	for (ray_index = 0; ray_index < NUMBER_OF_AVOIDANCE_RAYS; ray_index++)
@@ -795,11 +729,12 @@ void actor_move_initialize(void)
 
 		for (direction_index = 0; direction_index < NUMBER_OF_AVOIDANCE_DIRECTIONS; direction_index++)
 		{
-			set_real_vector3d(&avoidance_directions[direction_index], 0.0f, cosine(avoidance_ray_angles[direction_index]), sine(avoidance_ray_angles[direction_index]));
+			real angle_sine = sine(avoidance_ray_angles[direction_index]);
+			real angle_cosine = cosine(avoidance_ray_angles[direction_index]);
+
 			avoidance_rays[direction_index][ray_index].length = avoidance_ray_length;
-			scale_vector3d(&avoidance_directions[direction_index], offset, &avoidance_rays[direction_index][ray_index].offset);
-			scale_vector3d(&avoidance_directions[direction_index], divergence_sine, &avoidance_rays[direction_index][ray_index].divergence);
-			avoidance_rays[direction_index][ray_index].divergence.i = divergence_cosine;
+			set_real_vector3d(&avoidance_rays[direction_index][ray_index].offset, 0.0f, offset * angle_cosine, offset * angle_sine);
+			set_real_vector3d(&avoidance_rays[direction_index][ray_index].divergence, divergence_cosine, divergence_sine * angle_cosine, divergence_sine * angle_sine);
 		}
 	}
 }
@@ -935,18 +870,13 @@ static void actor_move_calculate_free(
 static void actor_move_vector_avoidance(long actor_index, real_vector3d *movement_direction, real *emergency_amount)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	real_vector3d rotation_vector = *global_zero_vector3d;
-	real rotation_emergency = 0.0f;
 	long object_index = actor->input.vehicle_index != NONE ? actor->input.vehicle_index : actor->meta.unit_index;
-
-	match_assert(THIS_FILE, 2183, movement_direction && emergency_amount);
 
 	if (object_index != NONE)
 	{
 		struct object_datum *object = object_get(object_index);
 		real avoidance_weights[VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS];
 		real best_avoidance_weight;
-		boolean avoiding = FALSE;
 		struct vector_avoidance_data avoidance_data;
 		short best_avoidance_direction;
 		real sense_rays_obstruction;
@@ -965,8 +895,8 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d *movemen
 		avoidance_data.forward = object->object.forward;
 		avoidance_data.up = object->object.up;
 		cross_product3d(&object->object.up, &object->object.forward, &avoidance_data.left);
-		avoidance_data.avoid_distance = 12.0f;
-		avoidance_data.avoid_width = 1.0f;
+		avoidance_data.avoid_distance = 7.0f;
+		avoidance_data.avoid_width = 1.2f;
 		actor_move_avoidance_setup(&avoidance_data);
 
 		sense_rays_obstruction = 0.0f;
@@ -1040,16 +970,11 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d *movemen
 
 					if (!obstructed)
 					{
-						if (actor->control.vector_avoidance_clear_times[direction_index][ring_index] < 75)
+						if (actor->control.vector_avoidance_clear_times[direction_index][ring_index] >= 75)
 						{
-							clear_fraction = 0.0f;
+							clear_fraction = 2.0f - 75.0f / (real)actor->control.vector_avoidance_clear_times[direction_index][ring_index];
+							clear_fraction = PIN(clear_fraction, 1.0f, 2.0f);
 						}
-						else
-						{
-							clear_fraction = 1.0f - 75.0f / (real)actor->control.vector_avoidance_clear_times[direction_index][ring_index];
-						}
-
-						clear_fraction = PIN(clear_fraction, 0.0f, 1.0f);
 					}
 
 					direction_weight += clear_fraction * avoid_ray_avoidance_weights[ring_index];
@@ -1066,73 +991,11 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d *movemen
 
 			{
 				short next_index = (direction_index + 1) % VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS;
-				short next2_index = (direction_index + 2) % VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS;
 				short prev_index = (direction_index + 7) % VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS;
-				short prev2_index = (direction_index + 6) % VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS;
 
 				avoidance_weights[direction_index] += direction_weight;
-				avoidance_weights[next_index] += avoid_ray_adjacent_fractions[0] * direction_weight;
-				avoidance_weights[next2_index] += avoid_ray_adjacent_fractions[1] * direction_weight;
-				avoidance_weights[prev_index] += avoid_ray_adjacent_fractions[0] * direction_weight;
-				avoidance_weights[prev2_index] += avoid_ray_adjacent_fractions[1] * direction_weight;
-			}
-		}
-
-		{
-			real turn_speed = magnitude3d(&object->object.angular_velocity);
-
-#ifdef DEBUG
-			debug_info->turn_valid = FALSE;
-#endif
-
-			if (turn_speed > 0.02f)
-			{
-				real bonus_amount = (turn_speed - 0.02f) / 0.08f;
-				real_vector3d turn_direction_in_vector_space;
-				real turn_direction_approximation;
-				real turn_avoidance_weight_approximation;
-				boolean direction_valid = FALSE;
-
-				bonus_amount = 0.8f * MIN(bonus_amount, 1.0f);
-				turn_direction_in_vector_space.i = 0.0f;
-				turn_direction_in_vector_space.j = dot_product3d(&avoidance_data.up, &object->object.angular_velocity);
-				turn_direction_in_vector_space.k = -dot_product3d(&avoidance_data.left, &object->object.angular_velocity);
-
-				if (normalize3d(&turn_direction_in_vector_space) > 0.0f)
-				{
-					direction_valid = actor_move_vector_avoidance_find_direction(
-						VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS,
-						avoidance_directions,
-						avoidance_weights,
-						&turn_direction_in_vector_space,
-						&turn_direction_approximation,
-						&turn_avoidance_weight_approximation);
-				}
-
-				if (direction_valid && turn_avoidance_weight_approximation > 0.5f)
-				{
-					for (direction_index = 0; direction_index < VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS; direction_index++)
-					{
-						real projection = dot_product3d(&turn_direction_in_vector_space, &avoidance_directions[direction_index]);
-
-						if (projection < 0.0f)
-						{
-							avoidance_weights[direction_index] += bonus_amount * projection;
-						}
-					}
-				}
-				else
-				{
-					bonus_amount = 0.0f;
-				}
-
-#ifdef DEBUG
-				debug_info->turn_valid = TRUE;
-				debug_info->turn_weight = bonus_amount;
-				debug_info->turn_speed = turn_speed;
-				debug_info->turn_direction = turn_direction_in_vector_space;
-				debug_info->turn_avoidance_weight_approximation = turn_avoidance_weight_approximation;
-#endif
+				avoidance_weights[next_index] += avoid_ray_adjacent_fraction * direction_weight;
+				avoidance_weights[prev_index] += avoid_ray_adjacent_fraction * direction_weight;
 			}
 		}
 
@@ -1151,6 +1014,7 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d *movemen
 		match_assert(THIS_FILE, 1924, (best_avoidance_direction >= 0) && (best_avoidance_direction < VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS));
 
 #ifdef DEBUG
+		/* the original's array holds only one weight for each sense ray: the rest is overwritten below */
 		csmemcpy(debug_info->avoidance_weights, avoidance_weights, sizeof(avoidance_weights));
 #endif
 
@@ -1160,6 +1024,7 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d *movemen
 			real_vector3d movement_in_vector_space = *global_zero_vector3d;
 			real movement_direction_approximation = 0.0f;
 			real movement_avoidance_weight_approximation = 0.0f;
+			real danger_amount;
 
 			if (normalize3d(&movement_vector) > 0.0f)
 			{
@@ -1171,8 +1036,6 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d *movemen
 				if (normalize3d(&movement_in_vector_space) > 0.0f)
 				{
 					actor_move_vector_avoidance_find_direction(
-						VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS,
-						avoidance_directions,
 						avoidance_weights,
 						&movement_in_vector_space,
 						&movement_direction_approximation,
@@ -1182,175 +1045,155 @@ static void actor_move_vector_avoidance(long actor_index, real_vector3d *movemen
 
 			match_assert(THIS_FILE, 1982, (movement_direction_approximation >= 0) && (movement_direction_approximation <= ((real) VECTOR_AVOIDANCE_NUMBER_OF_DIRECTIONS)));
 
+			danger_amount = best_avoidance_weight - movement_avoidance_weight_approximation;
+
 #ifdef DEBUG
 			debug_info->forward = avoidance_data.forward;
 			debug_info->movement_direction = *movement_direction;
 			debug_info->best_avoidance_weight = best_avoidance_weight;
-			debug_info->best_avoidance_direction = best_avoidance_direction;
+			debug_info->forward_projection = turn_angle_cosine;
 			debug_info->movement_direction_approximation = movement_direction_approximation;
+			debug_info->best_avoidance_direction = best_avoidance_direction;
 			debug_info->movement_avoidance_weight_approximation = movement_avoidance_weight_approximation;
+			debug_info->avoidance_weight_difference = danger_amount;
 #endif
 
+			if (danger_amount > 5.0f && turn_angle_cosine < -0.2f && best_avoidance_weight > 4.0f)
 			{
-				real danger_amount = best_avoidance_weight - movement_avoidance_weight_approximation;
-				boolean turn_sharply = FALSE;
-				real obstruction_emergency;
+				real emergency;
 
-				if (sense_rays_obstruction > 0.6f)
-				{
-					obstruction_emergency = 1.0f + MIN(1.0f, (sense_rays_obstruction - 0.6f) / (1.0f - 0.6f));
-				}
-				else
-				{
-					obstruction_emergency = MIN(1.0f, sense_rays_obstruction / 0.3f);
-				}
+				scale_vector3d(&avoidance_rays[best_avoidance_direction][0].offset, 7.0f / avoidance_ray_offsets[0], movement_direction);
+				emergency = (4.0f - movement_avoidance_weight_approximation) * 0.2f - 0.5f;
+				*emergency_amount = PIN(emergency, 0.0f, 1.0f);
 
 #ifdef DEBUG
-				debug_info->avoidance_weight_difference = danger_amount;
-				debug_info->forward_projection = turn_angle_cosine;
+				debug_info->avoidance_decision = _vector_avoidance_decision_sharp_snap_move;
+				debug_info->avoidance_rotation = *movement_direction;
+				debug_info->emergency_amount = *emergency_amount;
 #endif
-
-				if (turn_angle_cosine < -0.2f)
+			}
+			else if (turn_angle_cosine < 0.5f)
+			{
+				if (danger_amount > 2.5f)
 				{
-					if (magnitude_squared3d(&object->object.angular_velocity) > 0.05f * 0.05f)
+					real_vector3d const *best_offset = &avoidance_rays[best_avoidance_direction][0].offset;
+					real direction_cosangle = dot_product3d(&movement_in_vector_space, best_offset) / avoidance_ray_offsets[0];
+
+					if (direction_cosangle > 0.5f)
 					{
-						turn_sharply = danger_amount > 2.0f && best_avoidance_weight > 2.0f;
-						if (turn_sharply)
+						real emergency = danger_amount * 0.4f - 0.5f;
+						real roll_angle;
+
+						emergency = PIN(emergency, 0.0f, 1.0f);
+						roll_angle = (_pi / 3.0f) * emergency;
+
+						if (movement_in_vector_space.k * best_offset->j - movement_in_vector_space.j * best_offset->k > 0.0f)
 						{
-#ifdef DEBUG
-							debug_info->avoidance_decision = _vector_avoidance_decision_sharp_change_direction;
-#endif
+							roll_angle = -roll_angle;
 						}
-					}
-					else
-					{
-						turn_sharply = obstruction_emergency > 0.5f;
-						if (turn_sharply)
-						{
+
+						rotate_vector_about_axis(movement_direction, &avoidance_data.forward, sine(roll_angle), cosine(roll_angle));
+						*emergency_amount = emergency;
+
 #ifdef DEBUG
-							debug_info->avoidance_decision = _vector_avoidance_decision_sharp_new_turn;
+						debug_info->avoidance_decision = _vector_avoidance_decision_sign_rotated;
+						debug_info->avoidance_rotation = *movement_direction;
+						debug_info->emergency_amount = *emergency_amount;
+						debug_info->rotation_angle = roll_angle;
 #endif
-						}
-					}
-				}
-
-				if (turn_sharply)
-				{
-					real_vector3d worldspace_best_direction;
-					real_vector3d rotation_axis;
-
-					actor_move_transform_avoidance_vector(&avoidance_data, &avoidance_directions[best_avoidance_direction], &worldspace_best_direction);
-					cross_product3d(movement_direction, &worldspace_best_direction, &rotation_axis);
-
-					if (normalize3d(&rotation_axis) > 0.0f)
-					{
-						real rotation_angle = angle_between_vectors3d(movement_direction, &worldspace_best_direction);
-
-						scale_vector3d(&rotation_axis, rotation_angle, &rotation_vector);
-					}
-
-					rotation_emergency = (2.0f - movement_avoidance_weight_approximation) / 2.0f;
-					rotation_emergency = PIN(rotation_emergency - 0.5f, 0.0f, 1.0f);
-					rotation_emergency = MAX(rotation_emergency, obstruction_emergency);
-					avoiding = TRUE;
-				}
-				else if (turn_angle_cosine < 0.5f)
-				{
-					if (danger_amount > 1.3f)
-					{
-						real direction_cosangle = dot_product3d(&movement_in_vector_space, &avoidance_directions[best_avoidance_direction]);
-
-						if (direction_cosangle > 0.5f)
-						{
-							real roll_angle;
-							real_vector3d cross_vector;
-
-							rotation_emergency = danger_amount / 1.3f - 0.5f;
-							rotation_emergency = PIN(rotation_emergency, 0.0f, 1.0f);
-							rotation_emergency = MAX(rotation_emergency, obstruction_emergency);
-							roll_angle = (_pi / 3.0f) * rotation_emergency;
-							cross_product3d(&avoidance_directions[best_avoidance_direction], &movement_in_vector_space, &cross_vector);
-
-							if (cross_vector.i > 0.0f)
-							{
-								roll_angle = -roll_angle;
-							}
-
-							scale_vector3d(&avoidance_data.forward, roll_angle, &rotation_vector);
-							avoiding = TRUE;
-#ifdef DEBUG
-							debug_info->avoidance_decision = _vector_avoidance_decision_sign_rotated;
-							debug_info->rotation_angle = roll_angle;
-#endif
-						}
-						else
-						{
-#ifdef DEBUG
-							debug_info->avoidance_decision = _vector_avoidance_decision_sign_too_far;
-							debug_info->direction_cosangle = direction_cosangle;
-#endif
-						}
 					}
 					else
 					{
 #ifdef DEBUG
-						debug_info->avoidance_decision = _vector_avoidance_decision_sign_no_danger;
+						debug_info->direction_cosangle = direction_cosangle;
+						debug_info->avoidance_decision = _vector_avoidance_decision_sign_too_far;
 #endif
 					}
-				}
-				else if (sense_rays_obstruction > 0.0f)
-				{
-					real rotation_angle = 0.0f;
-
-					rotation_emergency = obstruction_emergency;
-					rotation_vector = *global_zero_vector3d;
-					point_from_line3d((real_point3d *)&rotation_vector, &avoidance_data.left, -avoidance_directions[best_avoidance_direction].k, (real_point3d *)&rotation_vector);
-					point_from_line3d((real_point3d *)&rotation_vector, &avoidance_data.up, avoidance_directions[best_avoidance_direction].j, (real_point3d *)&rotation_vector);
-
-					if (normalize3d(&rotation_vector) > 0.0f)
-					{
-						rotation_angle = (_pi / 3.0f) * obstruction_emergency;
-						scale_vector3d(&rotation_vector, rotation_angle, &rotation_vector);
-					}
-
-					avoiding = TRUE;
-#ifdef DEBUG
-					debug_info->avoidance_decision = _vector_avoidance_decision_sensed;
-					debug_info->turn_rotation_angle = rotation_angle;
-					debug_info->maximum_obstruction = sense_rays_obstruction;
-#endif
 				}
 				else
 				{
 #ifdef DEBUG
-					debug_info->avoidance_decision = _vector_avoidance_decision_clear;
+					debug_info->avoidance_decision = _vector_avoidance_decision_sign_no_danger;
 #endif
 				}
+			}
+			else if (sense_rays_obstruction > 0.0f)
+			{
+				real obstruction_emergency = MIN(sense_rays_obstruction * 2.5f, 1.0f);
+				real rotation_angle = 0.0f;
+				real_vector3d rotation_axis = *global_zero_vector3d;
+
+				point_from_line3d((real_point3d *)&rotation_axis, &avoidance_data.left, -avoidance_rays[best_avoidance_direction][0].offset.k, (real_point3d *)&rotation_axis);
+				point_from_line3d((real_point3d *)&rotation_axis, &avoidance_data.up, avoidance_rays[best_avoidance_direction][0].offset.j, (real_point3d *)&rotation_axis);
+
+				if (normalize3d(&rotation_axis) > 0.0f)
+				{
+					rotation_angle = obstruction_emergency * (_pi / 3.0f);
+					rotate_vector_about_axis(movement_direction, &rotation_axis, sine(rotation_angle), cosine(rotation_angle));
+					*emergency_amount = obstruction_emergency;
+				}
+
+#ifdef DEBUG
+				debug_info->maximum_obstruction = sense_rays_obstruction;
+				debug_info->turn_rotation_angle = rotation_angle;
+				debug_info->avoidance_decision = _vector_avoidance_decision_sensed;
+				debug_info->avoidance_rotation = *movement_direction;
+				debug_info->emergency_amount = *emergency_amount;
+#endif
+			}
+			else
+			{
+#ifdef DEBUG
+				debug_info->avoidance_decision = _vector_avoidance_decision_clear;
+#endif
 			}
 		}
 
 #ifdef DEBUG
-		debug_info->sharp_turn = avoiding;
-#endif
-
-#ifdef DEBUG
 		*(struct vector_avoidance_data *)&debug_info->avoidance_data = avoidance_data;
-		debug_info->avoidance_rotation = rotation_vector;
-		debug_info->emergency_amount = rotation_emergency;
 #endif
 	}
+}
 
+void actor_move_get_avoidance_vector(struct vector_avoidance_data *data, real direction, real_vector3d *out_vector)
+{
+	real angle = REAL_MAX;
+	short ray_index;
+
+	if (direction < 0.0f || direction >= (real)NUMBER_OF_AVOIDANCE_DIRECTIONS)
 	{
-		real_vector3d rotation_axis = rotation_vector;
-		real angle = normalize3d(&rotation_axis);
+		direction = 0.0f;
+	}
 
-		if (angle > 0.0f)
+	for (ray_index = 0; ray_index < NUMBER_OF_AVOIDANCE_DIRECTIONS; ray_index++)
+	{
+		if ((real)ray_index + 1.0f > direction)
 		{
-			rotate_vector_about_axis(movement_direction, &rotation_axis, sine(angle), cosine(angle));
+			real fraction = direction - (real)ray_index;
+
+			real lower_angle = avoidance_ray_angles[ray_index];
+			real upper_angle = ray_index == NUMBER_OF_AVOIDANCE_DIRECTIONS - 1 ? avoidance_ray_angles[0] : avoidance_ray_angles[ray_index + 1];
+
+			angle = (1.0f - fraction) * lower_angle + fraction * upper_angle;
+			break;
 		}
 	}
 
-	*emergency_amount = rotation_emergency;
+	if (angle == REAL_MAX)
+	{
+#ifdef DEBUG
+		error(2, "warning: actor_move_get_avoidance_vector couldn't find out-of-bounds direction %.4f", direction);
+#endif
+		angle = 0.0f;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 2743, (angle >= 0.0f) && (angle < _full_circle));
+	}
+
+	*out_vector = *global_zero_vector3d;
+	point_from_line3d((real_point3d *)out_vector, &data->left, cosine(angle), (real_point3d *)out_vector);
+	point_from_line3d((real_point3d *)out_vector, &data->up, sine(angle), (real_point3d *)out_vector);
 }
 
 boolean actor_path_refresh(long actor_index, boolean new_destination, struct path_state *cached_path_state)
@@ -1620,15 +1463,6 @@ void actor_destination_update(long actor_index)
 			{
 				actor_path_clear(actor_index);
 			}
-#ifdef DEBUG
-			else if (ai_debug.print_unfinished_paths)
-			{
-				char buffer[512];
-
-				ai_debug_describe_actor(actor_index, NONE, TRUE, buffer, sizeof(buffer));
-				error(2, "%s: fell off end of unfinished path %d/%d", buffer, actor->control.path.path.step_count, MAXIMUM_SMOOTHED_PATH_STEPS);
-			}
-#endif
 		}
 	}
 
@@ -2309,23 +2143,10 @@ void actor_move_update(
 			break;
 		case _actor_vehicle_driver_directional_flying:
 			{
-				real_vector3d direction;
-
-				if (vehicle_stuck(actor->input.vehicle_index, &direction))
-				{
-					actor->control.moving = FALSE;
-					actor->control.free_facing_vector = FALSE;
-					actor->control.optional_facing_vector = FALSE;
-					negate_vector3d(&direction, &actor->control.desired_facing_vector);
-					crouch = FALSE;
-				}
-				else
-				{
-					crouch = FALSE;
-					facing_override = 0;
-					flying = TRUE;
-					ignore_alignment = TRUE;
-				}
+				crouch = FALSE;
+				facing_override = 0;
+				flying = TRUE;
+				ignore_alignment = TRUE;
 			}
 			break;
 		default:

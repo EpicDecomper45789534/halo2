@@ -845,27 +845,6 @@ static void render_debug_player(
 	{
 		struct player_datum *player= (struct player_datum *)datum_get(player_data,
 			local_player_get_player_index(render.local_player_index));
-
-		if (player->unit_index!=NONE)
-		{
-			struct biped_datum *biped= (struct biped_datum *)object_try_and_get_and_verify_type(player->unit_index, _object_mask_biped);
-
-			if (biped && biped->biped.elevator_object_index!=NONE)
-			{
-				render_debug_string(TRUE, "riding an elevator");
-			}
-			if (biped->object.parent_object_index!=NONE && biped->unit.parent_seat_index!=NONE)
-			{
-				struct vehicle_datum *vehicle= (struct vehicle_datum *)object_try_and_get_and_verify_type(
-					biped->object.parent_object_index, _object_mask_vehicle);
-				char buffer[1025];
-
-				sprintf(buffer, "speed %5f|nslide %5f|nturn  %5f%s",
-					vehicle->vehicle.speed, vehicle->vehicle.slide, vehicle->vehicle.turn,
-					vehicle->vehicle.stuck_mass_point_flags ? "|nstuck!" : "");
-				render_debug_string(TRUE, buffer);
-			}
-		}
 	}
 }
 

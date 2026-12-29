@@ -489,7 +489,7 @@ static void virtual_keyboard_render_internal(
 
 		bitmap = bitmap_group_get_bitmap_from_sequence(virtual_keyboard_globals.keyboard->background_bitmap_tag.index, 0, 0);
 		match_assert(THIS_FILE, 888, bitmap);
-		draw_bitmap_in_rect(bitmap, &bounds, &bounds, NULL, NONE, NULL, FALSE);
+		draw_bitmap_in_rect(bitmap, &bounds, &bounds, NULL, NONE, NULL);
 	}
 
 	draw_string_set_draw_mode(virtual_keyboard_globals.keyboard->font_tag.index, NONE, 0, 0, &caption_color);
@@ -524,7 +524,7 @@ static void virtual_keyboard_render_internal(
 			draw_unicode_string_compute_bounds(&bounds, virtual_keyboard_globals.text_buffer, &text_bounds, &cursor_bounds);
 			text_bounds.x0 -= 2;
 			text_bounds.x1 += 2;
-			draw_bitmap_in_rect(bitmap, &text_bounds, &bounds, NULL, 0x7f7f7f7f, NULL, FALSE);
+			draw_bitmap_in_rect(bitmap, &text_bounds, &bounds, NULL, 0x7f7f7f7f, NULL);
 		}
 	}
 
@@ -567,7 +567,7 @@ static void virtual_keyboard_render_internal(
 			caret_bounds.y1 = line_height + 120;
 			caret_bounds.x1 = caret_bounds.x0 + 1;
 
-			draw_bitmap_in_rect(bitmap, &caret_bounds, NULL, NULL, NONE, NULL, FALSE);
+			draw_bitmap_in_rect(bitmap, &caret_bounds, NULL, NULL, NONE, NULL);
 		}
 	}
 
@@ -618,7 +618,7 @@ static void virtual_keyboard_render_internal(
 
 				if (bitmap)
 				{
-					draw_bitmap_in_rect(bitmap, &virtual_key_bounds[key_index], NULL, NULL, NONE, NULL, FALSE);
+					draw_bitmap_in_rect(bitmap, &virtual_key_bounds[key_index], NULL, NULL, NONE, NULL);
 				}
 			}
 		}
@@ -724,7 +724,7 @@ static void virtual_keyboard_render_internal(
 
 			if (bitmap)
 			{
-				draw_bitmap_in_rect(bitmap, &virtual_key_bounds[key_index], &virtual_key_bounds[key_index], NULL, NONE, NULL, FALSE);
+				draw_bitmap_in_rect(bitmap, &virtual_key_bounds[key_index], &virtual_key_bounds[key_index], NULL, NONE, NULL);
 			}
 		}
 	}

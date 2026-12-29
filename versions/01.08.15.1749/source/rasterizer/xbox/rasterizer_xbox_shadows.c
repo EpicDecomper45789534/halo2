@@ -11,6 +11,7 @@
 #include "rasterizer/rasterizer_frame_statistics.h"
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
+#include "rasterizer/xbox/rasterizer_xbox_errors.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer/xbox/rasterizer_xbox_profile.h"
@@ -27,15 +28,18 @@ enum
 {
 	NUMBER_OF_SHADOW_CONVOLUTION_STAGES = 4,
 
+	VSDE_VERTEX = 0,
+
 	_vsh_shadow_convolve = 0,
 	_vsh_shadow_environment = 20,
 	_vsh_shadow_model = 43,
 
 	VSH_CONSTANTS__SHADOW_OFFSET = -81,
 	VSH_CONSTANTS__SHADOW_COUNT = 5,
-	VSH_CONSTANTS__CONVOLUTION_COUNT = 8,
-	VSH_CONSTANTS__TEXANIM_OFFSET = -84,
-	VSH_CONSTANTS__TEXANIM_COUNT = 3,
+	VSH_CONSTANTS__TEXANIM_OFFSET = -81,
+	VSH_CONSTANTS__TEXANIM_COUNT = 8,
+	VSH_CONSTANTS__TEXSCALE_OFFSET = -84,
+	VSH_CONSTANTS__TEXSCALE_COUNT = 3,
 	VSH_CONSTANTS__SCREENPROJ_OFFSET = -68,
 	VSH_CONSTANTS__SCREENPROJ_COUNT = 5
 };
@@ -59,33 +63,35 @@ static real_matrix4x3 local_shadow_matrix;
 void rasterizer_shadow_convolve(
 	void)
 {
+	boolean success= TRUE;
+
 	match_assert(THIS_FILE, 31, global_d3d_device);
 
 	if (rasterizer_debug_options.draw_environment_shadows && rasterizer_debug_options.shadow_convolution_enabled)
 	{
-		short stage;
+		short stage_index;
 
-		for (stage = 0; stage < NUMBER_OF_SHADOW_CONVOLUTION_STAGES; stage++)
+		for (stage_index = 0; stage_index < NUMBER_OF_SHADOW_CONVOLUTION_STAGES; stage_index++)
 		{
-			rasterizer_set_target_as_texture(stage, 2, 0);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+			rasterizer_set_target_as_texture(stage_index, 2, 0);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage_index, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage_index, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage_index, D3DTSS_MAGFILTER, D3DTEXF_LINEAR));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage_index, D3DTSS_MINFILTER, D3DTEXF_LINEAR));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage_index, D3DTSS_MIPFILTER, D3DTEXF_POINT));
 		}
 
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, _color_channel));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, D3DZB_FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0));
 
 		rasterizer_set_vertex_shader_permutation(_vsh_shadow_convolve, 8, 0);
 
 		{
-			real vsh_constants__convolution[VSH_CONSTANTS__CONVOLUTION_COUNT][4] =
+			real vsh_constants__texanim[VSH_CONSTANTS__TEXANIM_COUNT][4] =
 			{
 				{ 1.0f, 0.0f, 0.0f, -1.0f / 256.0f },
 				{ 0.0f, 1.0f, 0.0f, -1.0f / 256.0f },
@@ -97,7 +103,7 @@ void rasterizer_shadow_convolve(
 				{ 0.0f, 1.0f, 0.0f, -1.0f / 256.0f }
 			};
 
-			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SHADOW_OFFSET, vsh_constants__convolution, VSH_CONSTANTS__CONVOLUTION_COUNT);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXANIM_OFFSET, vsh_constants__texanim, VSH_CONSTANTS__TEXANIM_COUNT));
 		}
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
@@ -112,16 +118,26 @@ void rasterizer_shadow_convolve(
 
 		rasterizer_set_target(3, 0, 0, FALSE, FALSE);
 
-		IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 0);
-		IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, -1.0f - 1.0f / 128.0f, 1.0f + 1.0f / 128.0f);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 0);
-		IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, 1.0f - 1.0f / 128.0f, 1.0f + 1.0f / 128.0f);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 1);
-		IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, 1.0f - 1.0f / 128.0f, -1.0f + 1.0f / 128.0f);
-		IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 1);
-		IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, -1.0f - 1.0f / 128.0f, -1.0f + 1.0f / 128.0f);
-		IDirect3DDevice8_End(global_d3d_device);
+		{
+			real const scale= 1.0f / 128.0f;
+			real const mysterious_horizontal_offset= -1.0f / 64.0f;
+
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale - 1.0f + mysterious_horizontal_offset, scale + 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale + 1.0f + mysterious_horizontal_offset, scale + 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale + 1.0f + mysterious_horizontal_offset, scale - 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale - 1.0f + mysterious_horizontal_offset, scale - 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
+		}
+
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_shadow_convolve failed");
+		}
 	}
 }
 
@@ -281,7 +297,7 @@ void _rasterizer_environment_shadow_model_draw(
 			}
 
 			{
-				real vsh_constants__texanim[VSH_CONSTANTS__TEXANIM_COUNT][4] =
+				real vsh_constants__texscale[VSH_CONSTANTS__TEXSCALE_COUNT][4] =
 				{
 					{ shader_model->model.detail_map_scale, shader_model->model.detail_map_scale*shader_model->model.detail_map_v_scale, 1.0f, 1.0f },
 					{ 1.0f, 0.0f, 0.0f, 0.0f },
@@ -291,9 +307,9 @@ void _rasterizer_environment_shadow_model_draw(
 				shader_texture_animation_evaluate(&shader_model->model.animation, &local_parameters->animation,
 					local_parameters->base_map_scale.i*shader_model->model.map_scale.i, local_parameters->base_map_scale.j*shader_model->model.map_scale.j,
 					0.0f, 0.0f, 0.0f, global_frame_parameters.game_time_sec,
-					(real_vector4d *)vsh_constants__texanim[1], (real_vector4d *)vsh_constants__texanim[2]);
+					(real_vector4d *)vsh_constants__texscale[1], (real_vector4d *)vsh_constants__texscale[2]);
 
-				IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXANIM_OFFSET, vsh_constants__texanim, VSH_CONSTANTS__TEXANIM_COUNT);
+				IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXSCALE_OFFSET, vsh_constants__texscale, VSH_CONSTANTS__TEXSCALE_COUNT);
 			}
 
 			rasterizer_draw_static_triangles_static_vertices(triangle_buffer, 0, triangle_buffer->count, vertex_buffer);

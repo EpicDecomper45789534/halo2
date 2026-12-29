@@ -145,7 +145,7 @@ void network_game_end_and_load_ui(
 {
 	if (game->game_objects_created)
 	{
-		main_load_ui_scenario(TRUE);
+		main_load_ui_scenario();
 		csmemset(&game->game_objects_created, 0, 4);
 	}
 }

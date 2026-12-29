@@ -4,7 +4,6 @@
 #include "cseries/errors.h"
 #include "bitmaps/bitmap_group.h"
 #include "game/game_globals.h"
-#include "main/main.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_cinematics.h"
@@ -27,7 +26,6 @@ struct cinematic_screen_effect_globals
 	real filter_desaturation_intensity[2];
 	real filter_time[2];
 	real script_values[NUMBER_OF_SCRIPT_SCREEN_EFFECT_VALUES];
-	real near_clip_distance;
 };
 
 /* ---------- globals */
@@ -155,16 +153,6 @@ void rasterizer_screen_effect_set_video(short video_overbright_mode, real video_
 		if (global_rasterizer_data->screen_effect_video_scanline_map.index != NONE && global_rasterizer_data->screen_effect_video_noise_map.index != NONE)
 		{
 			csmemset(&cinematic_screen_effect_globals->parameters, 0, sizeof(cinematic_screen_effect_globals->parameters));
-			cinematic_screen_effect_globals->convolution_radius[0] = 0.0f;
-			cinematic_screen_effect_globals->convolution_radius[1] = 0.0f;
-			cinematic_screen_effect_globals->convolution_time[0] = 0.0f;
-			cinematic_screen_effect_globals->convolution_time[1] = 0.0f;
-			cinematic_screen_effect_globals->filter_light_enhancement_intensity[0] = 0.0f;
-			cinematic_screen_effect_globals->filter_light_enhancement_intensity[1] = 0.0f;
-			cinematic_screen_effect_globals->filter_desaturation_intensity[0] = 0.0f;
-			cinematic_screen_effect_globals->filter_desaturation_intensity[1] = 0.0f;
-			cinematic_screen_effect_globals->filter_time[0] = 0.0f;
-			cinematic_screen_effect_globals->filter_time[1] = 0.0f;
 			cinematic_screen_effect_globals->parameters.video_on = TRUE;
 			cinematic_screen_effect_globals->parameters.video_overbright_mode = video_overbright_mode;
 			cinematic_screen_effect_globals->parameters.video_scanline_map = TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(global_rasterizer_data->screen_effect_video_scanline_map.index)->bitmaps, 0, struct bitmap_data);
@@ -215,15 +203,12 @@ struct rasterizer_screen_effect_parameters const *rasterizer_screen_effect_get_c
 			cinematic_screen_effect_globals->parameters.filter_desaturation_tint = *global_real_rgb_green;
 		}
 
-		if (cinematic_screen_effect_globals->parameters.convolution_radius <= 0.0001f)
+		if (cinematic_screen_effect_globals->parameters.convolution_radius <= 0.0001f &&
+			convolution_t >= 1.0f)
 		{
 			cinematic_screen_effect_globals->parameters.convolution_radius = 0.0f;
 			cinematic_screen_effect_globals->parameters.convolution_type = _rasterizer_screen_effect_convolution_type_none;
 			cinematic_screen_effect_globals->parameters.convolution_extra_passes = 0;
-		}
-		else if ((short)main_get_window_count() > 1)
-		{
-			match_vassert(THIS_FILE, 325, FALSE, "### FATAL_ERROR screen effects can't use convolution when main_get_window_count>1\r\nmaybe you forgot to turn off the cinematic screen effect?");
 		}
 
 		if (cinematic_screen_effect_globals->parameters.filter_light_enhancement_intensity <= 0.0001f &&
@@ -238,24 +223,4 @@ struct rasterizer_screen_effect_parameters const *rasterizer_screen_effect_get_c
 	}
 
 	return parameters;
-}
-
-void rasterizer_set_near_clip_distance(real near_clip_distance)
-{
-	if (cinematic_screen_effect_globals)
-	{
-		cinematic_screen_effect_globals->near_clip_distance = near_clip_distance;
-	}
-}
-
-real rasterizer_get_near_clip_distance(void)
-{
-	real near_clip_distance = rasterizer_global_defaults.z_near;
-
-	if (cinematic_screen_effect_globals && cinematic_screen_effect_globals->near_clip_distance > 0.0f)
-	{
-		near_clip_distance = cinematic_screen_effect_globals->near_clip_distance;
-	}
-
-	return near_clip_distance;
 }

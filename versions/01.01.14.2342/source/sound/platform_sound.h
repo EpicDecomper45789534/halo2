@@ -1,5 +1,5 @@
-#ifndef __SOUND_MANAGER_INTERNALS_H__
-#define __SOUND_MANAGER_INTERNALS_H__
+#ifndef __PLATFORM_SOUND_H__
+#define __PLATFORM_SOUND_H__
 
 /* ---------- headers */
 

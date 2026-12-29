@@ -87,6 +87,6 @@ boolean actor_perception_become_acknowledged(long actor_index, long expected_ref
 void prop_status_refresh(long actor_index, long prop_index, struct actor_position_data *sense_position);
 boolean actor_perception_create_orphan_from_friend(long actor_index, long unit_index, long friend_actor_index, long friend_prop_index);
 void actor_perception_update(long actor_index);
-boolean actor_perception_desire_prop(long actor_index, short state, long unit_index, long prop_actor_index, boolean in_use, boolean player, boolean enemy, boolean dead, short dead_ticks, real suicide_radius, real distance_squared, short required_ticks, boolean *tracked_reference);
+boolean actor_perception_desire_prop(long actor_index, short state, long unit_index, long prop_actor_index, boolean in_use, boolean player, boolean enemy, boolean dead, real suicide_radius, real distance_squared, short required_ticks, boolean *tracked_reference);
 
 #endif // __ACTOR_PERCEPTION_H__

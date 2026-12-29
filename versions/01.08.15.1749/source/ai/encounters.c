@@ -859,7 +859,6 @@ static void encounter_new(
 		encounter->enemy_visible = FALSE;
 		encounter->enemy_visible_timer = NONE;
 		encounter->enemy_alive = FALSE;
-		encounter->enemy_alive_timer = NONE;
 		encounter->corpse_ignore_time = NONE;
 		encounter->stand_down = TRUE;
 		encounter->last_grenade_throw_time = NONE;
@@ -1199,7 +1198,7 @@ void encounter_stand_down(
 	struct encounter_actor_iterator iterator;
 	struct actor_datum *actor;
 
-	match_assert(THIS_FILE, 2429, !encounter->enemy_visible);
+	match_assert(THIS_FILE, 2238, !encounter->enemy_alive);
 	encounter->stand_down = TRUE;
 	encounter_clear_pursuit(encounter_index);
 
@@ -1241,15 +1240,6 @@ static void encounter_update_timers(
 	else if (encounter->enemy_visible_timer != NONE)
 	{
 		encounter->enemy_visible_timer += 15;
-	}
-
-	if (encounter->enemy_alive)
-	{
-		encounter->enemy_alive_timer = 0;
-	}
-	else if (encounter->enemy_alive_timer != NONE)
-	{
-		encounter->enemy_alive_timer += 15;
 	}
 
 	return;

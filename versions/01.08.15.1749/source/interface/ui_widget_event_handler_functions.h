@@ -10,7 +10,7 @@
 
 enum
 {
-	NUMBER_OF_UI_WIDGET_EVENT_HANDLER_FUNCTIONS = 102
+	NUMBER_OF_UI_WIDGET_EVENT_HANDLER_FUNCTIONS = 95
 };
 
 /* ---------- types */
@@ -18,11 +18,11 @@ enum
 struct widget_instance;
 struct event_record;
 
-typedef boolean (*ui_widget_event_handler_function)(struct widget_instance *widget, struct event_record *event, boolean *widget_deleted);
+typedef boolean (*ui_widget_event_handler_function)(struct widget_instance *widget, struct event_record *event);
 
 /* ---------- prototypes */
 
-boolean ui_widget_event_handler_function_invoke(struct widget_instance *widget, struct event_record *event, short function, boolean *widget_deleted);
+boolean ui_widget_event_handler_function_invoke(struct widget_instance *widget, struct event_record *event, short function);
 
 /* ---------- globals */
 

@@ -136,7 +136,6 @@ void rasterizer_set_model_lighting_distant_light(struct render_distant_light con
 /* ---------- globals */
 
 static short current_vertex_shader_index = NONE;
-static short current_stencil_mode = NONE;
 
 static IDirect3D8 *d3d;
 static D3DPalette *d3d_palette;
@@ -943,11 +942,6 @@ void rasterizer_set_frustum_z(real z_near, real z_far)
 	IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__FRUSTUM_OFFSET, constants, VSH_CONSTANTS__FRUSTUM_COUNT);
 }
 
-short rasterizer_get_stencil_mode(void)
-{
-	return current_stencil_mode;
-}
-
 void SetupSmartStates(void)
 {
 	long state;
@@ -1708,68 +1702,64 @@ void rasterizer_set_stencil_mode(short stencil_mode)
 		stencil_mode = 0;
 	}
 
-	if (stencil_mode != current_stencil_mode)
+	switch (stencil_mode)
 	{
-		switch (stencil_mode)
-		{
-		case 0:
-			SetRenderStateSmart(D3DRS_STENCILENABLE, FALSE);
-			break;
-		case 1:
-			SetRenderStateSmart(D3DRS_STENCILENABLE, TRUE);
-			SetRenderStateSmart(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILPASS, D3DSTENCILOP_REPLACE);
-			SetRenderStateSmart(D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
-			SetRenderStateSmart(D3DRS_STENCILREF, 1);
-			SetRenderStateSmart(D3DRS_STENCILMASK, 1);
-			SetRenderStateSmart(D3DRS_STENCILWRITEMASK, 1);
-			break;
-		case 2:
-			SetRenderStateSmart(D3DRS_STENCILENABLE, TRUE);
-			SetRenderStateSmart(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-			SetRenderStateSmart(D3DRS_STENCILREF, 0);
-			SetRenderStateSmart(D3DRS_STENCILMASK, 1);
-			SetRenderStateSmart(D3DRS_STENCILWRITEMASK, 0);
-			break;
-		case 3:
-			SetRenderStateSmart(D3DRS_STENCILENABLE, TRUE);
-			SetRenderStateSmart(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILFUNC, D3DCMP_NOTEQUAL);
-			SetRenderStateSmart(D3DRS_STENCILREF, 0);
-			SetRenderStateSmart(D3DRS_STENCILMASK, 1);
-			SetRenderStateSmart(D3DRS_STENCILWRITEMASK, 0);
-			break;
-		case 4:
-			SetRenderStateSmart(D3DRS_STENCILENABLE, TRUE);
-			SetRenderStateSmart(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILPASS, D3DSTENCILOP_REPLACE);
-			SetRenderStateSmart(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-			SetRenderStateSmart(D3DRS_STENCILREF, 2);
-			SetRenderStateSmart(D3DRS_STENCILMASK, 1);
-			SetRenderStateSmart(D3DRS_STENCILWRITEMASK, 2);
-			break;
-		case 5:
-			SetRenderStateSmart(D3DRS_STENCILENABLE, TRUE);
-			SetRenderStateSmart(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
-			SetRenderStateSmart(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-			SetRenderStateSmart(D3DRS_STENCILREF, 0);
-			SetRenderStateSmart(D3DRS_STENCILMASK, 3);
-			SetRenderStateSmart(D3DRS_STENCILWRITEMASK, 0);
-			break;
-		default:
-			match_vassert(THIS_FILE, 2588, FALSE, "### ERROR unsupported stencil mode");
-			break;
-		}
-		current_stencil_mode = stencil_mode;
+	case 0:
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILENABLE, FALSE);
+		break;
+	case 1:
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILENABLE, TRUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILPASS, D3DSTENCILOP_REPLACE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILREF, 1);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILMASK, 1);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILWRITEMASK, 1);
+		break;
+	case 2:
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILENABLE, TRUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILREF, 0);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILMASK, 1);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILWRITEMASK, 0);
+		break;
+	case 3:
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILENABLE, TRUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFUNC, D3DCMP_NOTEQUAL);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILREF, 0);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILMASK, 1);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILWRITEMASK, 0);
+		break;
+	case 4:
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILENABLE, TRUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILPASS, D3DSTENCILOP_REPLACE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILREF, 2);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILMASK, 1);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILWRITEMASK, 2);
+		break;
+	case 5:
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILENABLE, TRUE);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILREF, 0);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILMASK, 3);
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_STENCILWRITEMASK, 0);
+		break;
+	default:
+		match_vassert(THIS_FILE, 2588, FALSE, "### ERROR unsupported stencil mode");
+		break;
 	}
 }
 

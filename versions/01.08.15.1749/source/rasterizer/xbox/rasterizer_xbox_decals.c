@@ -14,6 +14,7 @@
 #include "rasterizer/rasterizer_frame_statistics.h"
 #include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/xbox/rasterizer_xbox.h"
+#include "rasterizer/xbox/rasterizer_xbox_errors.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer/xbox/rasterizer_xbox_profile.h"
@@ -187,7 +188,12 @@ void _rasterizer_decals_dispose(
 void rasterizer_decal_vertices_begin_update(
 	void)
 {
+	BYTE *vertices;
+
+	match_assert(THIS_FILE, 170, global_d3d_device);
+
 	lruv_idle(local_vertex_cache);
+	IDirect3DVertexBuffer8_Lock(local_d3d_vertex_buffer, 0, MAXIMUM_DECAL_VERTICES_PER_MAP*sizeof(struct decal_vertex), &vertices, 0);
 }
 
 void rasterizer_decal_vertices_end_update(
@@ -217,9 +223,7 @@ void *_rasterizer_decal_vertices_lock(
 	{
 		unsigned long cache_offset= lruv_block_get_address(local_vertex_cache, cache_index);
 
-		rasterizer_profile_lock_begin(5);
 		IDirect3DVertexBuffer8_Lock(local_d3d_vertex_buffer, cache_offset, cache_size, (BYTE **)&result, D3DLOCK_READONLY);
-		rasterizer_profile_lock_end();
 	}
 
 	return result;
@@ -335,6 +339,8 @@ void _rasterizer_decals_begin(
 void _rasterizer_decals_draw(
 	short cluster_index)
 {
+	boolean success= TRUE;
+
 	match_assert(THIS_FILE, 402, global_d3d_device);
 
 	if (!rasterizer_debug_options.drawing_mode && rasterizer_debug_options.draw_environment_decals)
@@ -353,11 +359,11 @@ void _rasterizer_decals_draw(
 
 				if (local_framebuffer_blend_function==1 || local_framebuffer_blend_function==2)
 				{
-					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, _all_channels));
 				}
 				else
 				{
-					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, _color_channel));
 				}
 
 				switch (local_framebuffer_blend_function)
@@ -416,6 +422,7 @@ void _rasterizer_decals_draw(
 				}
 			}
 
+			if (success)
 			{
 				unsigned long vertex_data_offset= lruv_block_get_address(local_vertex_cache, decal_index);
 				pixel32 color= decal->color;
@@ -424,8 +431,8 @@ void _rasterizer_decals_draw(
 				match_assert(THIS_FILE, 502, intensity<=PIXEL32_COMPONENT_MASK);
 				match_assert(THIS_FILE, 503, vertex_data_offset%sizeof(struct decal_vertex)==0);
 
-				IDirect3DDevice8_SetVertexData4ub(global_d3d_device, 9, (BYTE)(color>>16), (BYTE)(color>>8), (BYTE)color, (BYTE)(PIXEL32_COMPONENT_MASK - intensity));
-				IDirect3DDevice8_DrawPrimitive(global_d3d_device, D3DPT_QUADLIST, vertex_data_offset/sizeof(struct decal_vertex), decal->quad_count);
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData4ub(global_d3d_device, 9, (BYTE)(color>>16), (BYTE)(color>>8), (BYTE)color, (BYTE)(PIXEL32_COMPONENT_MASK - intensity)));
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_DrawPrimitive(global_d3d_device, D3DPT_QUADLIST, vertex_data_offset/sizeof(struct decal_vertex), decal->quad_count));
 
 				if (rasterizer_debug_options.statistics_mode==2)
 				{
@@ -436,6 +443,11 @@ void _rasterizer_decals_draw(
 			}
 
 			decal_index= decal->next_decal_index;
+		}
+
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_decals_draw failed");
 		}
 	}
 }

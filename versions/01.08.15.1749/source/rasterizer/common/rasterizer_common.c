@@ -30,13 +30,6 @@ void rasterizer_initialize_for_new_map(void)
 	rasterizer_lights_reset_for_new_map();
 	rasterizer_text_cache_flush();
 	rasterizer_screen_effects_initialize_for_new_map();
-
-	if (global_rasterizer_model_ambient_reflection_tint)
-	{
-		csmemset(global_rasterizer_model_ambient_reflection_tint, 0, sizeof(*global_rasterizer_model_ambient_reflection_tint));
-	}
-
-	rasterizer_set_near_clip_distance(0.0f);
 }
 
 void rasterizer_dispose_from_old_map(void)

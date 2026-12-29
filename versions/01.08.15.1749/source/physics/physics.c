@@ -45,10 +45,6 @@ enum
 
 static void compute_ground_plane(long object_index, struct mass_point_datum *mass_point, struct mass_point_definition const *mass_point_definition);
 static void friction_evaluate(short type, real parallel_scale, real perpendicular_scale, struct friction_datum *friction, real_vector3d *forward, real_vector3d *up);
-static void physics_compute_unit_collisions(long vehicle_index);
-static boolean physics_compute_biped_collision(struct collision_model_instance *instance, long biped_index);
-static boolean physics_compute_vehicle_collision(struct physics_instance const *instance0, struct physics_instance const *instance1);
-static void rotate_vectors3d_by_angular_velocity(real_vector3d const *forward, real_vector3d const *up, real_vector3d const *angular_velocity, real_vector3d *rotated_forward, real_vector3d *rotated_up);
 static void physics_update_old(long object_index, struct powered_mass_point_datum *powered_mass_points, struct mass_point_datum *mass_points, real_vector3d const *magic_force, real_vector3d const *magic_torque);
 
 /* ---------- globals */
@@ -306,266 +302,6 @@ static void friction_evaluate(short type, real parallel_scale, real perpendicula
 	}
 }
 
-static void physics_compute_unit_collisions(long vehicle_index)
-{
-	struct collision_model_instance model_instance;
-	boolean model_instance_valid = collision_model_instance_new(&model_instance, vehicle_index);
-	struct physics_instance instance;
-
-	if (physics_instance_new(&instance, vehicle_index))
-	{
-		struct vehicle_datum *vehicle = vehicle_get(vehicle_index);
-		long unit_indices[MAXIMUM_OBJECTS_PER_MAP];
-		short unit_count = objects_in_sphere(FLAG(_object_class_collideable), model_instance_valid ? _object_mask_unit : _object_mask_vehicle, &vehicle->object.location, &vehicle->object.bounding_sphere_center, vehicle->object.bounding_sphere_radius, unit_indices, NUMBEROF(unit_indices));
-		short unit_index;
-
-		for (unit_index = 0; unit_index < unit_count; unit_index++)
-		{
-			long other_unit_index = unit_indices[unit_index];
-
-			switch (object_get_type(other_unit_index))
-			{
-			case _object_type_biped:
-				{
-					struct biped_datum *biped = biped_get(other_unit_index);
-
-					match_assert(THIS_FILE, 669, model_instance_valid);
-					if (!TEST_FLAG(biped->object.damage_flags, _object_dead_bit))
-					{
-						physics_compute_biped_collision(&model_instance, other_unit_index);
-					}
-				}
-				break;
-			case _object_type_vehicle:
-				if (other_unit_index != vehicle_index)
-				{
-					struct physics_instance other_physics_instance;
-
-					if (physics_instance_new(&other_physics_instance, other_unit_index))
-					{
-						struct vehicle_datum *other_vehicle = vehicle_get(other_unit_index);
-
-						if (DATUM_INDEX_TO_ABSOLUTE_INDEX(other_unit_index) < DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle_index) || TEST_FLAG(other_vehicle->object.flags, _object_at_rest_bit) || other_physics_instance.physics->radius > 0.0f)
-						{
-							physics_compute_vehicle_collision(&instance, &other_physics_instance);
-						}
-					}
-				}
-				break;
-			}
-		}
-	}
-}
-
-static boolean physics_compute_biped_collision(struct collision_model_instance *instance, long biped_index)
-{
-	real_point3d base;
-	real height, width;
-	boolean hit = FALSE;
-
-	biped_get_physics_pill(biped_index, &base, &height, &width);
-	if (collision_model_test_point(instance, &base))
-	{
-		hit = TRUE;
-	}
-	else
-	{
-		struct collision_feature_list features;
-		struct collision_plane collision;
-
-		collision_features_new(&features);
-		{
-			real_point3d test_center;
-			real test_radius;
-
-			set_real_point3d(&test_center, base.x, base.y, 0.5f * height + base.z);
-			test_radius = 0.5f * height + width;
-			collision_model_get_features_in_sphere(instance, &test_center, test_radius, height, MAX(width - 0.015625f, 0.015625f), &features);
-		}
-
-		if (collision_features_test_point(&features, &base, &collision))
-		{
-			hit = TRUE;
-		}
-	}
-
-	if (hit)
-	{
-		struct vehicle_datum *vehicle = vehicle_get(instance->object_index);
-		struct biped_datum *biped = biped_get(biped_index);
-		real vehicle_velocity = magnitude3d(&vehicle->object.translational_velocity);
-		real_vector3d acceleration_vector;
-		boolean cause_damage = FALSE;
-
-		vector_from_points3d(&vehicle->object.bounding_sphere_center, &biped->object.bounding_sphere_center, &acceleration_vector);
-		normalize3d(&acceleration_vector);
-		acceleration_vector.k += 0.8f;
-		normalize3d(&acceleration_vector);
-		scale_vector3d(&acceleration_vector, MAX(vehicle_velocity, 0.1f), &acceleration_vector);
-		add_vectors3d(&acceleration_vector, &vehicle->object.translational_velocity, &acceleration_vector);
-		scale_vector3d(&acceleration_vector, 0.5f, &acceleration_vector);
-		biped_accelerate(biped_index, &acceleration_vector);
-		point_from_line3d(&base, &acceleration_vector, 2.0f, &base);
-		{
-			real_point3d new_base;
-
-			if (collision_fix_pill(_collision_test_for_bipeds_living_flags, &base, 2.0f * width, height, width, biped_index, &new_base))
-			{
-				new_base.z -= width;
-				object_translate(biped_index, &new_base, NULL);
-			}
-			else
-			{
-				cause_damage = TRUE;
-			}
-		}
-
-		if (cause_damage || ((instance->object_index != biped->unit.last_vehicle_index || game_time_get() > biped->unit.game_time_at_last_vehicle_exit + 3 * TICKS_PER_SECOND) &&
-			(vehicle_velocity > 2.0f * SECONDS_PER_TICK || distance_squared3d((real_point3d *)&vehicle->object.translational_velocity, (real_point3d *)&biped->object.translational_velocity) > SECONDS_PER_TICK * SECONDS_PER_TICK)))
-		{
-			struct game_globals_falling_damage *falling_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->falling_damage, 0, struct game_globals_falling_damage);
-
-			if (falling_damage->vehicle_collision_damage.index != NONE)
-			{
-				long owner_index = instance->object_index;
-				struct object_datum *damage_owner = (struct object_datum *)vehicle;
-				struct damage_data damage_data;
-
-				if (vehicle->unit.driver_object_index != NONE)
-				{
-					owner_index = vehicle->unit.driver_object_index;
-					damage_owner = object_get(vehicle->unit.driver_object_index);
-				}
-				damage_data_new(&damage_data, falling_damage->vehicle_collision_damage.index);
-				damage_data.scale = 1.0f;
-				damage_data.flags |= FLAG(_damage_area_of_effect_bit);
-				damage_data.owner_player_index = damage_owner->object.owner_player_index;
-				damage_data.owner_object_index = damage_owner->object.owner_object_index == NONE ? owner_index : damage_owner->object.owner_object_index;
-				damage_data.owner_team_index = damage_owner->object.owner_team_index;
-				damage_data.origin = biped->object.bounding_sphere_center;
-				damage_data.epicenter = vehicle->object.bounding_sphere_center;
-				damage_data.direction = acceleration_vector;
-				normalize3d(&damage_data.direction);
-				object_cause_damage(&damage_data, biped_index, NONE, NONE, NONE, NULL);
-			}
-			if (falling_damage->vehicle_killed_unit_damage_effect.index != NONE)
-			{
-				static real scales[] = { 0.5f, 0.25f, 1.0f };
-				struct unit_definition *unit_definition = unit_definition_get(biped->definition_index);
-				struct damage_data damage_data;
-
-				damage_data_new(&damage_data, falling_damage->vehicle_killed_unit_damage_effect.index);
-				match_assert(THIS_FILE, 830, unit_definition->unit.blip_type>=0 && unit_definition->unit.blip_type<NUMBEROF(scales));
-				damage_data.scale = scales[unit_definition->unit.blip_type];
-				damage_data.origin = biped->object.bounding_sphere_center;
-				scale_vector3d(&acceleration_vector, -1.0f, &damage_data.direction);
-				object_cause_damage(&damage_data, instance->object_index, NONE, NONE, NONE, NULL);
-			}
-		}
-	}
-
-	return hit;
-}
-
-static boolean physics_compute_vehicle_collision(struct physics_instance const *instance0, struct physics_instance const *instance1)
-{
-	boolean hit = FALSE;
-	struct vehicle_datum *vehicle0 = vehicle_get(instance0->object_index);
-	struct vehicle_datum *vehicle1 = vehicle_get(instance1->object_index);
-	real composite_mass = square_root(instance0->physics->mass * instance1->physics->mass);
-	real_vector3d total_force0, total_force1, total_torque0, total_torque1;
-	short mass_point0_index;
-
-	set_real_vector3d(&total_force0, 0.0f, 0.0f, 0.0f);
-	set_real_vector3d(&total_force1, 0.0f, 0.0f, 0.0f);
-	set_real_vector3d(&total_torque0, 0.0f, 0.0f, 0.0f);
-	set_real_vector3d(&total_torque1, 0.0f, 0.0f, 0.0f);
-
-	for (mass_point0_index = 0; mass_point0_index < instance0->physics->mass_points.count; mass_point0_index++)
-	{
-		struct mass_point_definition const *mass_point0 = TAG_BLOCK_GET_ELEMENT(&instance0->physics->mass_points, mass_point0_index, struct mass_point_definition);
-		real_point3d center0;
-		short mass_point1_index;
-
-		matrix4x3_transform_point(&instance0->world_matrix, &mass_point0->position, &center0);
-		for (mass_point1_index = 0; mass_point1_index < instance1->physics->mass_points.count; mass_point1_index++)
-		{
-			struct mass_point_definition const *mass_point1 = TAG_BLOCK_GET_ELEMENT(&instance1->physics->mass_points, mass_point1_index, struct mass_point_definition);
-			real total_radius = mass_point0->radius + mass_point1->radius;
-			real_point3d center1;
-			real_vector3d axis;
-			real distance;
-
-			matrix4x3_transform_point(&instance1->world_matrix, &mass_point1->position, &center1);
-			vector_from_points3d(&center0, &center1, &axis);
-			distance = normalize3d(&axis);
-			if (distance < total_radius && distance > 0.0f)
-			{
-				real overlap = (total_radius - distance) * 0.5f;
-				real force = 2.0f * composite_mass * global_gravity / global_physics_collision_depth * overlap;
-				real_vector3d force0, force1, radius0, radius1, torque0, torque1;
-				real_point3d point;
-
-				scale_vector3d(&axis, -force, &force0);
-				scale_vector3d(&axis, force, &force1);
-				point_from_line3d(&center0, &axis, mass_point0->radius - overlap, &point);
-				vector_from_points3d(&vehicle0->object.position, &point, &radius0);
-				vector_from_points3d(&vehicle1->object.position, &point, &radius1);
-				cross_product3d(&radius0, &force0, &torque0);
-				cross_product3d(&radius1, &force1, &torque1);
-				add_vectors3d(&total_force0, &force0, &total_force0);
-				add_vectors3d(&total_force1, &force1, &total_force1);
-				add_vectors3d(&total_torque0, &torque0, &total_torque0);
-				add_vectors3d(&total_torque1, &torque1, &total_torque1);
-				hit = TRUE;
-			}
-		}
-	}
-
-	if (hit)
-	{
-		add_vectors3d(&vehicle0->vehicle.collision_force, &total_force0, &vehicle0->vehicle.collision_force);
-		add_vectors3d(&vehicle0->vehicle.collision_torque, &total_torque0, &vehicle0->vehicle.collision_torque);
-		SET_FLAG(vehicle0->object.flags, _object_at_rest_bit, FALSE);
-		if (!(instance1->physics->radius > 0.0f))
-		{
-			add_vectors3d(&vehicle1->vehicle.collision_force, &total_force1, &vehicle1->vehicle.collision_force);
-			add_vectors3d(&vehicle1->vehicle.collision_torque, &total_torque1, &vehicle1->vehicle.collision_torque);
-			SET_FLAG(vehicle1->object.flags, _object_at_rest_bit, FALSE);
-		}
-	}
-
-	return hit;
-}
-
-static void rotate_vectors3d_by_angular_velocity(real_vector3d const *forward, real_vector3d const *up, real_vector3d const *angular_velocity, real_vector3d *rotated_forward, real_vector3d *rotated_up)
-{
-	real_vector3d axis = *angular_velocity;
-	real angle = normalize3d(&axis);
-
-	match_assert(THIS_FILE, 944, forward!=rotated_forward);
-	match_assert(THIS_FILE, 945, up!=rotated_up);
-
-	if (angle != 0.0f)
-	{
-		real_matrix4x3 rotation;
-
-		matrix4x3_rotation_from_axis_and_angle(&rotation, &axis, sine(angle), cosine(angle));
-		matrix4x3_transform_vector(&rotation, forward, rotated_forward);
-		matrix4x3_transform_vector(&rotation, up, rotated_up);
-		normalize3d(rotated_forward);
-		point_from_line3d((real_point3d *)rotated_up, rotated_forward, -dot_product3d(rotated_up, rotated_forward), (real_point3d *)rotated_up);
-		normalize3d(rotated_up);
-	}
-	else
-	{
-		*rotated_forward = *forward;
-		*rotated_up = *up;
-	}
-
-	match_assert_valid_real_vector3d_axes2(THIS_FILE, 965, rotated_forward, rotated_up);
-}
-
 void physics_compute_new(struct physics_instance const *instance, struct powered_mass_point_datum const *powered_mass_points, struct mass_point_datum *mass_points, real_vector3d *total_force, real_vector3d *total_torque)
 {
 	struct object_datum *object = object_get(instance->object_index);
@@ -761,8 +497,31 @@ void physics_update_new(struct physics_instance const *instance, struct powered_
 	}
 	match_assert_valid_real_vector3d(THIS_FILE, 663, &angular_acceleration);
 	add_vectors3d(&object->object.angular_velocity, &angular_acceleration, &angular_velocity);
-	match_assert_valid_real_vector3d(THIS_FILE, 1012, &angular_velocity);
-	rotate_vectors3d_by_angular_velocity(&object->object.forward, &object->object.up, &angular_velocity, &forward, &up);
+
+	{
+		real_vector3d axis = angular_velocity;
+		real angle = normalize3d(&axis);
+
+		if (angle != 0.0f)
+		{
+			real_matrix4x3 rotation;
+
+			matrix4x3_rotation_from_axis_and_angle(&rotation, &axis, sine(angle), cosine(angle));
+			matrix4x3_transform_vector(&rotation, &object->object.forward, &forward);
+			matrix4x3_transform_vector(&rotation, &object->object.up, &up);
+			normalize3d(&forward);
+			point_from_line3d((real_point3d *)&up, &forward, -dot_product3d(&up, &forward), (real_point3d *)&up);
+			normalize3d(&up);
+		}
+		else
+		{
+			forward = object->object.forward;
+			up = object->object.up;
+		}
+
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 689, &forward, &up);
+	}
+
 	object->object.translational_velocity = linear_velocity;
 	object->object.angular_velocity = angular_velocity;
 
@@ -771,74 +530,41 @@ void physics_update_new(struct physics_instance const *instance, struct powered_
 		object_set_position(instance->object_index, &position, &forward, &up);
 	}
 	else
+	if (debug_physics_disable_penetration_freeze)
 	{
-		short tries_left = 4;
-		unsigned long stuck_mass_point_flags;
+		object_set_position(instance->object_index, &position, &forward, &up);
+	}
+	else
+	{
+		real_matrix4x3 world_matrix;
+		real_point3d negative_center_of_mass;
+		short mass_point_index;
 
-		while (tries_left-- > 0)
+		matrix4x3_from_point_and_vectors(&world_matrix, &position, &forward, &up);
+		set_real_point3d(&negative_center_of_mass, -instance->physics->center_of_mass.x, -instance->physics->center_of_mass.y, -instance->physics->center_of_mass.z);
+		matrix4x3_transform_point(&world_matrix, &negative_center_of_mass, &negative_center_of_mass);
+		world_matrix.position = negative_center_of_mass;
+
+		for (mass_point_index = 0; mass_point_index < instance->physics->mass_points.count; mass_point_index++)
 		{
-			real_matrix4x3 world_matrix;
-			real_point3d negative_center_of_mass;
-			short mass_point_index;
-			boolean collision_valid = FALSE;
-			struct collision_result found_collision;
-			real_vector3d found_collision_vector;
+			struct mass_point_definition const *mass_point_definition = TAG_BLOCK_GET_ELEMENT(&instance->physics->mass_points, mass_point_index, struct mass_point_definition);
+			struct mass_point_datum const *mass_point = &mass_points[mass_point_index];
+			real_point3d new_position;
+			real_vector3d vector;
+			struct collision_result collision;
 
-			stuck_mass_point_flags = 0;
-			matrix4x3_from_point_and_vectors(&world_matrix, &position, &forward, &up);
-			set_real_point3d(&negative_center_of_mass, -instance->physics->center_of_mass.x, -instance->physics->center_of_mass.y, -instance->physics->center_of_mass.z);
-			matrix4x3_transform_point(&world_matrix, &negative_center_of_mass, &negative_center_of_mass);
-			world_matrix.position = negative_center_of_mass;
-
-			for (mass_point_index = 0; mass_point_index < instance->physics->mass_points.count; mass_point_index++)
+			matrix4x3_transform_point(&world_matrix, &mass_point_definition->position, &new_position);
+			vector_from_points3d(&mass_point->position, &new_position, &vector);
+			if (collision_test_vector(_collision_test_for_vehicles_flags, &mass_point->position, &vector, instance->object_index, &collision))
 			{
-				struct mass_point_definition const *mass_point_definition = TAG_BLOCK_GET_ELEMENT(&instance->physics->mass_points, mass_point_index, struct mass_point_definition);
-				struct mass_point_datum const *mass_point = &mass_points[mass_point_index];
-				real_point3d new_position;
-				real_vector3d vector;
-				struct collision_result collision;
-
-				matrix4x3_transform_point(&world_matrix, &mass_point_definition->position, &new_position);
-				vector_from_points3d(&mass_point->position, &new_position, &vector);
-				if (collision_test_vector(_collision_test_for_vehicles_flags, &mass_point->position, &vector, instance->object_index, &collision))
-				{
-					SET_FLAG(stuck_mass_point_flags, mass_point_index, TRUE);
-					if (!collision_valid || found_collision.t > collision.t)
-					{
-						collision_valid = TRUE;
-						found_collision_vector = vector;
-						found_collision = collision;
-					}
-				}
-			}
-
-			if (collision_valid)
-			{
-				real const minimum_distance = 0.0078125f;
-				real const default_t_adjustment = 0.03125f;
-				real normal_distance = dot_product3d(&found_collision_vector, &found_collision.plane.n);
-				real t_adjustment = normal_distance != 0.0f ? minimum_distance / fabs(normal_distance) : default_t_adjustment;
-				real t = MAX(found_collision.t - t_adjustment, 0.0f);
-				real normal_component = dot_product3d(&linear_velocity, &found_collision.plane.n);
-
-				if (normal_component < 0.0f)
-				{
-					point_from_line3d((real_point3d *)&linear_velocity, &found_collision.plane.n, normal_component * (t - 1.0f), (real_point3d *)&linear_velocity);
-					object->object.translational_velocity = linear_velocity;
-					add_vectors3d((real_vector3d *)&object->object.position, &linear_velocity, (real_vector3d *)&position);
-				}
-				scale_vector3d(&angular_velocity, t, &angular_velocity);
-				object->object.angular_velocity = angular_velocity;
-				rotate_vectors3d_by_angular_velocity(&object->object.forward, &object->object.up, &angular_velocity, &forward, &up);
-			}
-			else
-			{
-				object_set_position(instance->object_index, &position, &forward, &up);
 				break;
 			}
 		}
 
-		object->vehicle.stuck_mass_point_flags = stuck_mass_point_flags;
+		if (mass_point_index >= instance->physics->mass_points.count)
+		{
+			object_set_position(instance->object_index, &position, &forward, &up);
+		}
 	}
 
 	{
@@ -1186,15 +912,6 @@ void physics_update(long object_index, struct powered_mass_point_datum *powered_
 		}
 		physics_compute_new(&instance, powered_mass_points, mass_points, &total_force, &total_torque);
 
-		{
-			struct vehicle_datum *vehicle = vehicle_get(object_index);
-
-			add_vectors3d(&total_force, &vehicle->vehicle.collision_force, &total_force);
-			add_vectors3d(&total_torque, &vehicle->vehicle.collision_torque, &total_torque);
-			set_real_vector3d(&vehicle->vehicle.collision_force, 0.0f, 0.0f, 0.0f);
-			set_real_vector3d(&vehicle->vehicle.collision_torque, 0.0f, 0.0f, 0.0f);
-		}
-
 		if (magic_force)
 		{
 			match_assert_valid_real_vector3d(THIS_FILE, 254, magic_force);
@@ -1206,6 +923,5 @@ void physics_update(long object_index, struct powered_mass_point_datum *powered_
 			add_vectors3d(&total_torque, magic_torque, &total_torque);
 		}
 		physics_update_new(&instance, powered_mass_points, mass_points, &total_force, &total_torque);
-		physics_compute_unit_collisions(object_index);
 	}
 }

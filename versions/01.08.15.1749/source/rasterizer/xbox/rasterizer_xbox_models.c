@@ -260,23 +260,6 @@ void _rasterizer_models_end(
 	return;
 }
 
-void rasterizer_model_ambient_reflection_tint(
-	real alpha,
-	real red,
-	real green,
-	real blue)
-{
-	if (global_rasterizer_model_ambient_reflection_tint)
-	{
-		global_rasterizer_model_ambient_reflection_tint->alpha = alpha;
-		global_rasterizer_model_ambient_reflection_tint->red = red;
-		global_rasterizer_model_ambient_reflection_tint->green = green;
-		global_rasterizer_model_ambient_reflection_tint->blue = blue;
-	}
-
-	return;
-}
-
 void rasterizer_model_draw_environment_shader(
 	struct shader const *shader,
 	short shader_permutation_index,
@@ -788,91 +771,53 @@ void _rasterizer_model_draw(
 
 				if (TEST_FLAG(local_parameters->geometry_flags, 3))
 				{
-					SetRenderStateSmart(D3DRS_ZENABLE, FALSE);
-					SetRenderStateSmart(D3DRS_ZBIAS, 0);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
 				}
 				else
 				{
-					SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
-					SetRenderStateSmart(D3DRS_ZWRITEENABLE, !alpha_blended);
-					SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-					SetRenderStateSmart(D3DRS_ZBIAS, alpha_blended ? rasterizer_debug_options.zbias : 0);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, TRUE);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZWRITEENABLE, !alpha_blended);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, alpha_blended ? rasterizer_debug_options.zbias : 0);
 				}
-				SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CCW);
-				SetRenderStateSmart(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-				SetRenderStateSmart(D3DRS_ALPHABLENDENABLE, alpha_blended);
-				SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-				SetRenderStateSmart(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-				SetRenderStateSmart(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-				SetRenderStateSmart(D3DRS_ALPHATESTENABLE, !alpha_blended && !TEST_FLAG(shader_model->model.flags, 2));
-				SetRenderStateSmart(D3DRS_ALPHAREF, 0x7f);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, alpha_blended);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, !alpha_blended && !TEST_FLAG(shader_model->model.flags, 2));
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHAREF, 0x7f);
 
 				rasterizer_set_texture(0, _bitmap_type_2d, _bitmap_usage_multiplicative, shader_model->model.base_map.index, shader_permutation_index);
-				SetTextureStageStateSmart(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
 
 				rasterizer_set_texture(1, _bitmap_type_2d, _bitmap_usage_detail, shader_model->model.detail_map.index, shader_permutation_index);
-				SetTextureStageStateSmart(1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(1, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 1, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
 
 				rasterizer_set_texture(2, _bitmap_type_2d, _bitmap_usage_multiplicative, shader_model->model.multipurpose_map.index, shader_permutation_index);
-				SetTextureStageStateSmart(2, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(2, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-				SetTextureStageStateSmart(2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(2, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(2, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 2, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
 
 				rasterizer_set_texture(3, _bitmap_type_cube_map, _bitmap_usage_additive, shader_model->model.reflection_map.index, shader_permutation_index);
-				SetTextureStageStateSmart(3, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-				SetTextureStageStateSmart(3, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-				SetTextureStageStateSmart(3, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-				SetTextureStageStateSmart(3, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(3, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-				SetTextureStageStateSmart(3, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-
-				seed = local_parameters->unique_id;
-				time_offset = TEST_FLAG(shader_model->model.self_illumination_flags, 0) ? 0.0f : real_seed_random(&seed);
-
-				match_assert(THIS_FILE, 967, shader_model->model.self_illumination_animation_period!=0.0f);
-
-				subtract_vectors3d((real_vector3d const *)&shader_model->model.self_illumination_animation_color_upper_bound, (real_vector3d const *)&shader_model->model.self_illumination_animation_color_lower_bound, &delta);
-				point_from_line3d((real_point3d const *)&shader_model->model.self_illumination_animation_color_lower_bound, &delta, periodic_function_evaluate(shader_model->model.self_illumination_animation_function, global_frame_parameters.game_time_sec/shader_model->model.self_illumination_animation_period + time_offset), (real_point3d *)&self_illumination_color);
-
-				match_assert(THIS_FILE, 979, self_illumination_color.red >=0.0f && self_illumination_color.red <=1.0f);
-				match_assert(THIS_FILE, 980, self_illumination_color.green>=0.0f && self_illumination_color.green<=1.0f);
-				match_assert(THIS_FILE, 981, self_illumination_color.blue >=0.0f && self_illumination_color.blue <=1.0f);
-
-				if (shader_model->model.self_illumination_color_source>0 && shader_model->model.self_illumination_color_source<5)
-				{
-					real_rgb_color const *external_color = &local_parameters->animation.colors[shader_model->model.self_illumination_color_source - 1];
-
-					match_assert(THIS_FILE, 990, external_color->red >=0.0f && external_color->red <=1.0f);
-					match_assert(THIS_FILE, 991, external_color->green>=0.0f && external_color->green<=1.0f);
-					match_assert(THIS_FILE, 992, external_color->blue >=0.0f && external_color->blue <=1.0f);
-
-					self_illumination_color.red *= external_color->red;
-					self_illumination_color.green *= external_color->green;
-					self_illumination_color.blue *= external_color->blue;
-				}
-
-				if (shader_model->model.diffuse_change_color_source>0 && shader_model->model.diffuse_change_color_source<5)
-				{
-					diffuse_change_color = local_parameters->animation.colors[shader_model->model.diffuse_change_color_source - 1];
-
-					match_assert(THIS_FILE, 1007, diffuse_change_color.red >=0.0f && diffuse_change_color.red <=1.0f);
-					match_assert(THIS_FILE, 1008, diffuse_change_color.green>=0.0f && diffuse_change_color.green<=1.0f);
-					match_assert(THIS_FILE, 1009, diffuse_change_color.blue >=0.0f && diffuse_change_color.blue <=1.0f);
-				}
-				else
-				{
-					diffuse_change_color = *global_real_rgb_white;
-				}
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 3, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 3, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 3, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 3, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 3, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+				IDirect3DDevice8_SetTextureStageState(global_d3d_device, 3, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
 
 				bytes = rasterizer_frame_statistics.unknown_158;
 
@@ -889,10 +834,7 @@ void _rasterizer_model_draw(
 					vertex_shader_permutation = 1;
 				}
 				else if (local_parameters->skinning.node_matrix_count<=1 &&
-					(shader_model->model.multipurpose_map.index==NONE ||
-					(shader_model->model.detail_mask==0 &&
-					self_illumination_color.red==0.0f && self_illumination_color.green==0.0f && self_illumination_color.blue==0.0f &&
-					diffuse_change_color.red==1.0f && diffuse_change_color.green==1.0f && diffuse_change_color.blue==1.0f)) &&
+					shader_model->model.multipurpose_map.index==NONE &&
 					(shader_model->model.reflection_map.index==NONE || reflection_fade<=0.0f))
 				{
 					vertex_shader_permutation = 3;
@@ -941,20 +883,44 @@ void _rasterizer_model_draw(
 					IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, vsh_constants__texanim, 3);
 					IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, vsh_constants__eyelight, 2);
 
-					if (global_rasterizer_model_ambient_reflection_tint &&
-						(global_rasterizer_model_ambient_reflection_tint->alpha>0.0f ||
-						global_rasterizer_model_ambient_reflection_tint->red>0.0f ||
-						global_rasterizer_model_ambient_reflection_tint->green>0.0f ||
-						global_rasterizer_model_ambient_reflection_tint->blue>0.0f))
-					{
-						vsh_constants__eyelight[0][0] = 0.0f;
-						vsh_constants__eyelight[0][1] = 0.0f;
-						vsh_constants__eyelight[0][2] = 0.0f;
-						vsh_constants__eyelight[0][3] = 0.0f;
-						*(real_argb_color *)vsh_constants__eyelight[1] = *global_rasterizer_model_ambient_reflection_tint;
+				}
 
-						IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, vsh_constants__eyelight, 2);
-					}
+				seed = local_parameters->unique_id;
+				time_offset = TEST_FLAG(shader_model->model.self_illumination_flags, 0) ? 0.0f : real_seed_random(&seed);
+
+				match_assert(THIS_FILE, 967, shader_model->model.self_illumination_animation_period!=0.0f);
+
+				subtract_vectors3d((real_vector3d const *)&shader_model->model.self_illumination_animation_color_upper_bound, (real_vector3d const *)&shader_model->model.self_illumination_animation_color_lower_bound, &delta);
+				point_from_line3d((real_point3d const *)&shader_model->model.self_illumination_animation_color_lower_bound, &delta, periodic_function_evaluate(shader_model->model.self_illumination_animation_function, global_frame_parameters.game_time_sec/shader_model->model.self_illumination_animation_period + time_offset), (real_point3d *)&self_illumination_color);
+
+				match_assert(THIS_FILE, 979, self_illumination_color.red >=0.0f && self_illumination_color.red <=1.0f);
+				match_assert(THIS_FILE, 980, self_illumination_color.green>=0.0f && self_illumination_color.green<=1.0f);
+				match_assert(THIS_FILE, 981, self_illumination_color.blue >=0.0f && self_illumination_color.blue <=1.0f);
+
+				if (shader_model->model.self_illumination_color_source>0 && shader_model->model.self_illumination_color_source<5)
+				{
+					real_rgb_color const *external_color = &local_parameters->animation.colors[shader_model->model.self_illumination_color_source - 1];
+
+					match_assert(THIS_FILE, 990, external_color->red >=0.0f && external_color->red <=1.0f);
+					match_assert(THIS_FILE, 991, external_color->green>=0.0f && external_color->green<=1.0f);
+					match_assert(THIS_FILE, 992, external_color->blue >=0.0f && external_color->blue <=1.0f);
+
+					self_illumination_color.red *= external_color->red;
+					self_illumination_color.green *= external_color->green;
+					self_illumination_color.blue *= external_color->blue;
+				}
+
+				if (shader_model->model.diffuse_change_color_source>0 && shader_model->model.diffuse_change_color_source<5)
+				{
+					diffuse_change_color = local_parameters->animation.colors[shader_model->model.diffuse_change_color_source - 1];
+
+					match_assert(THIS_FILE, 1007, diffuse_change_color.red >=0.0f && diffuse_change_color.red <=1.0f);
+					match_assert(THIS_FILE, 1008, diffuse_change_color.green>=0.0f && diffuse_change_color.green<=1.0f);
+					match_assert(THIS_FILE, 1009, diffuse_change_color.blue >=0.0f && diffuse_change_color.blue <=1.0f);
+				}
+				else
+				{
+					diffuse_change_color = *global_real_rgb_white;
 				}
 
 				match_assert(THIS_FILE, 1017, global_window_parameters.fog.atmospheric_maximum_distance>global_window_parameters.fog.atmospheric_minimum_distance);
@@ -1015,7 +981,7 @@ void _rasterizer_model_draw(
 
 				rasterizer_model_set_pixel_shader(real_rgb_color_to_pixel32(&self_illumination_color), shader_model->model.detail_mask, shader_model->model.detail_function, real_rgb_color_to_pixel32(&diffuse_change_color), cc0_pixel, cc0_error_pixel, cc1_pixel, TEST_FLAG(shader_model->model.flags, 0), TEST_FLAG(shader_model->model.flags, 4));
 
-				SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CCW);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
 
 				rasterizer_draw(triangle_buffer, dynamic_triangle_buffer_index, 0, triangle_count, vertex_buffer, dynamic_vertex_buffer_index);
 
@@ -1043,7 +1009,7 @@ void _rasterizer_model_draw(
 
 					IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, vsh_constants__texanim, 3);
 
-					SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CW);
+					IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CW);
 
 					rasterizer_draw(triangle_buffer, dynamic_triangle_buffer_index, 0, triangle_count, vertex_buffer, dynamic_vertex_buffer_index);
 

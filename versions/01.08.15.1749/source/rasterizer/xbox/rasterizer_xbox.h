@@ -5,6 +5,12 @@
 
 #include "rasterizer/rasterizer.h"
 
+/* ---------- constants */
+
+#define _color_channel (D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE)
+#define _alpha_channel D3DCOLORWRITEENABLE_ALPHA
+#define _all_channels D3DCOLORWRITEENABLE_ALL
+
 /* ---------- prototypes */
 
 boolean _rasterizer_initialize(void);

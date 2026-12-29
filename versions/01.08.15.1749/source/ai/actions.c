@@ -181,7 +181,6 @@ __inline real square(real x)
 }
 
 static void actor_action_determine_pursuit_options(long actor_index, short when_to_search_at_target, short when_to_pursue, short when_to_search_pursuit, boolean controlled_by_group, boolean wait_after_pursuit, boolean pursuit_forbidden, boolean forced_to_charge, boolean *allow_target_uncover, boolean *allow_uncover_search, boolean *allow_target_search, boolean *allow_pursuit, boolean *allow_pursuit_search, boolean *allow_wait);
-static boolean actor_pursuit_consider_nearby_actor(long actor_index, boolean pursuit_coordinator, long friend_actor_index);
 static boolean actor_action_find_escape_from_danger(long actor_index, short *escape_direction_reference, real *escape_distance_reference, real_vector2d *alignment_vector_reference, boolean *escape_is_ledge_reference);
 
 /* ---------- globals */
@@ -866,8 +865,7 @@ boolean actor_action_test_grenade(
 		{
 			short enemy_count;
 
-			if (actor_combat_check_collateral_damage(actor_index, variant_definition->grenade_combat.enemy_radius,
-				variant_definition->grenade_combat.collateral_damage_radius, &target_point, &enemy_count))
+			if (actor_combat_check_collateral_damage(actor_index, &target_point, &enemy_count))
 			{
 				if (enemy_count >= variant_definition->grenade_combat.minimum_enemy_count)
 				{
@@ -996,32 +994,6 @@ struct pursuit_location *actor_get_pursuit_location(
 	}
 
 	return location;
-}
-
-static boolean actor_pursuit_consider_nearby_actor(
-	long actor_index,
-	boolean pursuit_coordinator,
-	long friend_actor_index)
-{
-	struct actor_datum *actor = actor_get(actor_index);
-	struct actor_datum *friend_actor = (struct actor_datum *)datum_try_and_get(actor_data, friend_actor_index);
-	boolean result = FALSE;
-
-	if (friend_actor &&
-		friend_actor->state.combat_status >= 2 && friend_actor->state.combat_status < 4 &&
-		(friend_actor->state.action == _actor_action_search ||
-		friend_actor->state.action == _actor_action_uncover ||
-		(!pursuit_coordinator &&
-		(friend_actor->state.action == _actor_action_wait ||
-		(friend_actor->state.action == _actor_action_guard &&
-		!friend_actor->state.action_data.guard.cower &&
-		friend_actor->state.action_data.guard.wait_ticks > 0)))) &&
-		actor_type_get_pursuit_controller(friend_actor->meta.type) != pursuit_coordinator)
-	{
-		result = TRUE;
-	}
-
-	return result;
 }
 
 char const *actor_action_name(
@@ -2684,7 +2656,6 @@ long actor_pursuit_find_nearby_actors(
 	boolean pursuit_coordinator)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	short desired_count = pursuit_coordinator ? 2 : 1;
 	long count = 0;
 	long best_prop_index = NONE;
 	real best_distance = REAL_MAX;
@@ -2695,49 +2666,23 @@ long actor_pursuit_find_nearby_actors(
 	while ((prop = prop_iterator_next(&iterator)) != NULL)
 	{
 		if (!prop->enemy && !prop->dead && prop->actor_index != NONE &&
-			(!pursuit_coordinator || (prop->state >= 2 && prop->state <= 3)) &&
-			actor_pursuit_consider_nearby_actor(actor_index, pursuit_coordinator, prop->actor_index))
+			(!pursuit_coordinator || (prop->state >= 2 && prop->state <= 3)))
 		{
-			count++;
-			if (prop->distance < best_distance)
+			struct actor_datum *friend_actor = (struct actor_datum *)datum_try_and_get(actor_data, prop->actor_index);
+
+			if (friend_actor &&
+				friend_actor->state.combat_status >= 2 && friend_actor->state.combat_status < 4 &&
+				(friend_actor->state.action == _actor_action_search ||
+				friend_actor->state.action == _actor_action_uncover ||
+				(!pursuit_coordinator &&
+				friend_actor->state.action == _actor_action_wait &&
+				friend_actor->external_orders.pursuit_is_coordinator)))
 			{
-				best_prop_index = iterator.index;
-				best_distance = prop->distance;
-			}
-		}
-	}
-
-	if (count < desired_count && actor->meta.encounter_index != NONE)
-	{
-		struct encounter_actor_iterator actor_iterator;
-		struct actor_datum *friend_actor;
-
-		encounter_actor_iterator_new(&actor_iterator, actor->meta.encounter_index);
-		while ((friend_actor = encounter_actor_iterator_next(&actor_iterator)) != NULL)
-		{
-			if (friend_actor->meta.unit_index != NONE &&
-				actor_pursuit_consider_nearby_actor(actor_index, pursuit_coordinator, actor_iterator.index))
-			{
-				long prop_index = prop_get_active_by_unit_index(actor_index, friend_actor->meta.unit_index);
-
-				if (prop_index == NONE)
+				count++;
+				if (prop->distance < best_distance)
 				{
-					prop_index = prop_get_base_by_unit_index(actor_index, friend_actor->meta.unit_index, TRUE, FALSE);
-				}
-				if (prop_index != NONE)
-				{
-					real distance = distance3d(&actor->input.position.body_position, &friend_actor->input.position.body_position);
-
-					count++;
-					if (distance < best_distance)
-					{
-						best_distance = distance;
-						best_prop_index = prop_index;
-					}
-					if (count >= desired_count)
-					{
-						break;
-					}
+					best_prop_index = iterator.index;
+					best_distance = prop->distance;
 				}
 			}
 		}

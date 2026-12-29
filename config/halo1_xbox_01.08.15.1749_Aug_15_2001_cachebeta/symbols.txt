@@ -1214,12 +1214,12 @@ _actor_path_debug_array = 0x002E9914 ai_debug.obj size:0x4
 _global_ai_default_state_names = 0x002A0AD4 ai_scenario_definitions.obj size:0x30
 
 # <common>
-_avoidance_rays = 0x004C6780 <common> size:0x1C0
+_avoidance_rays = 0x004C6780 <common> size:0x2A0
 _sense_rays = 0x004C6A20 <common> size:0x90
 
 # actor_moving.obj
-_avoidance_ray_offsets = 0x0022FF50 actor_moving.obj size:0x8
-_avoid_ray_avoidance_weights = 0x00230008 actor_moving.obj size:0x8
+_avoidance_ray_offsets = 0x0022FF50 actor_moving.obj size:0xC
+_avoid_ray_avoidance_weights = 0x00230008 actor_moving.obj size:0xC
 
 # structure_render.obj
 _debug_leaf_index = 0x002DBF58 structure_render.obj size:0x4
@@ -1935,3 +1935,8 @@ _default_sound_preferences = 0x002DB380 sound_preferences.obj size:0x204
 
 # spheroids.obj
 _spheroid_globals = 0x002F9860 spheroids.obj size:0x18
+
+# main.obj
+_main_globals = 0x00311E80 main.obj size:0x284
+?window@?1??main_pregame_render@@9@9 = 0x00311DD0 main.obj size:0xAC
+?windows@?1??main_game_render@@9@9 = 0x00312110 main.obj size:0x35C

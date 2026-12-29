@@ -293,45 +293,6 @@ boolean cache_file_header_verify(
 	return FALSE;
 }
 
-boolean cache_files_give_time_to_precache(
-	char const *name)
-{
-	boolean result = FALSE;
-
-	if (cache_files_precache_map_loaded(name))
-	{
-		result = TRUE;
-	}
-	else
-	{
-		if (cache_files_precache_in_progress() && !cache_files_precache_is_copying_map(name))
-		{
-			cache_files_precache_map_end();
-		}
-
-		if (cache_files_precache_in_progress())
-		{
-			real progress;
-			short status = cache_files_precache_map_status(&progress);
-
-			if (status == 2 || status == 1)
-			{
-				cache_files_precache_map_end();
-			}
-		}
-		else
-		{
-			cache_files_precache_set_priority(0);
-			if (!cache_files_precache_map_begin(name, FALSE))
-			{
-				display_error_damaged_media();
-			}
-		}
-	}
-
-	return result;
-}
-
 long scenario_tags_load(
 	char const *scenario_name)
 {

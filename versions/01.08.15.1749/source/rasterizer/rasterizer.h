@@ -424,7 +424,6 @@ extern struct rasterizer_debug_options rasterizer_debug_options;
 extern struct rasterizer_window_begin_parameters global_window_parameters;
 extern struct rasterizer_frame_begin_parameters global_frame_parameters;
 extern struct game_globals_rasterizer_data *global_rasterizer_data;
-extern real_argb_color *global_rasterizer_model_ambient_reflection_tint;
 void rasterizer_lens_flares_submit_occlusion_tests(void);
 void rasterizer_lens_flares_draw(void);
 void rasterizer_transparent_geometry_draw(boolean unknown);

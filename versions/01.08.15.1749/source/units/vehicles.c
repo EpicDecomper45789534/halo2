@@ -153,6 +153,7 @@ void vehicle_hover(
 		if (hover)
 		{
 			object_get_origin(vehicle_index, &vehicle->vehicle.hover_position);
+			object_get_orientation(vehicle_index, &vehicle->vehicle.hover_forward, &vehicle->vehicle.hover_up);
 		}
 		SET_FLAG(vehicle->vehicle.flags, _vehicle_hovering_bit, hover);
 	}
@@ -194,20 +195,9 @@ static void compute_airborne_ticks(
 		if (TEST_FLAG(mass_point->flags, _point_on_ground_bit))
 		{
 			vehicle->vehicle.airborne_ticks = 0;
-			if (vehicle->vehicle.on_ground_ticks < UNSIGNED_CHAR_MAX)
-			{
-				vehicle->vehicle.on_ground_ticks++;
-			}
 			return;
 		}
-
-		if (TEST_FLAG(mass_point->flags, _point_antigraving_bit))
-		{
-			vehicle->vehicle.airborne_ticks = 0;
-		}
 	}
-
-	vehicle->vehicle.on_ground_ticks = 0;
 }
 
 real_quaternion *set_real_quaternion(real_quaternion *q, real i, real j, real k, real w);
@@ -220,9 +210,7 @@ void vehicle_reset(
 	vehicle->vehicle.flags = 0;
 	vehicle->vehicle.stop_time = 0;
 	vehicle->vehicle.airborne_ticks = 0;
-	vehicle->vehicle.upending_type = 0;
 	vehicle->vehicle.upending_ticks = 0;
-	vehicle->vehicle.on_ground_ticks = 0;
 	vehicle->vehicle.speed = 0.0f;
 	vehicle->vehicle.slide = 0.0f;
 	vehicle->vehicle.turn = 0.0f;
@@ -232,9 +220,6 @@ void vehicle_reset(
 	vehicle->vehicle.thrust = 0.0f;
 	vehicle->vehicle.hover = 0.0f;
 	csmemset(vehicle->vehicle.suspension, 0, sizeof(vehicle->vehicle.suspension));
-	set_real_vector3d(&vehicle->vehicle.collision_force, 0.0f, 0.0f, 0.0f);
-	set_real_vector3d(&vehicle->vehicle.collision_torque, 0.0f, 0.0f, 0.0f);
-	vehicle->vehicle.stuck_mass_point_flags = 0;
 }
 
 boolean vehicle_new(
@@ -1396,54 +1381,6 @@ boolean vehicle_moving_near_any_player(void)
 	return !safe;
 }
 
-boolean vehicle_stuck(
-	long vehicle_index,
-	real_vector3d *approximate_direction)
-{
-	struct vehicle_datum *vehicle = vehicle_get(vehicle_index);
-	boolean stuck = FALSE;
-
-	if (vehicle->vehicle.stuck_mass_point_flags)
-	{
-		struct physics_instance instance;
-
-		if (physics_instance_new(&instance, vehicle_index))
-		{
-			short stuck_count = 0;
-			real_point3d stuck_centroid = *global_origin3d;
-			short mass_point_index;
-
-			for (mass_point_index = 0; mass_point_index < instance.physics->mass_points.count; mass_point_index++)
-			{
-				if (TEST_FLAG(vehicle->vehicle.stuck_mass_point_flags, mass_point_index))
-				{
-					struct mass_point_definition *mass_point = TAG_BLOCK_GET_ELEMENT(&instance.physics->mass_points, mass_point_index, struct mass_point_definition);
-
-					point_from_line3d(&stuck_centroid, (real_vector3d *)&mass_point->position, 1.0f, &stuck_centroid);
-					stuck_count += 1;
-				}
-			}
-
-			if (stuck_count > 0)
-			{
-				real_point3d vehicle_origin;
-				real_point3d stuck_point;
-
-				scale_vector3d((real_vector3d *)&stuck_centroid, 1.0f / stuck_count, (real_vector3d *)&stuck_centroid);
-				matrix4x3_transform_point(&instance.world_matrix, &stuck_centroid, &stuck_point);
-				object_get_origin(vehicle_index, &vehicle_origin);
-				vector_from_points3d(&vehicle_origin, &stuck_point, approximate_direction);
-				if (normalize3d(approximate_direction) != 0.0f)
-				{
-					stuck = TRUE;
-				}
-			}
-		}
-	}
-
-	return stuck;
-}
-
 static void update_human_plane_physics(
 	long vehicle_index,
 	struct powered_mass_point_datum *powered_mass_points,
@@ -1546,12 +1483,48 @@ static void update_alien_scout_physics(
 	struct vehicle_datum *vehicle = vehicle_get(vehicle_index);
 	struct vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
 	struct physics_definition *physics = physics_definition_get(vehicle_definition->object.physics.index);
-	real const usable_water_depth = 0.5f;
 	real water_depth = scenario_location_water_depth(&vehicle->object.location, &vehicle->object.position);
-	real_vector3d magic_force = *global_zero_vector3d;
-	real_vector3d magic_torque = *global_zero_vector3d;
 	real driver_fraction = vehicle->unit.seat_power[_powered_seat_driver];
+	real_vector3d magic_force;
+	real_vector3d magic_torque;
 	short powered_mass_point_index;
+
+	if (TEST_FLAG(vehicle->vehicle.flags, _vehicle_control_jump_bit))
+	{
+		driver_fraction *= 0.3;
+	}
+
+	magic_force = *global_zero_vector3d;
+	magic_torque = *global_zero_vector3d;
+
+	if (water_depth < 0.5f && vehicle_get(vehicle_index)->object.up.k >= 0.2f)
+	{
+		real_matrix4x3 vehicle_matrix;
+		real_vector3d velocity;
+		real_vector3d desired_acceleration;
+		real maximum_speed = vehicle_definition->vehicle.maximum_forward_speed;
+		real const maximum_alpha = _pi / (TICKS_PER_SECOND * TICKS_PER_SECOND);
+		real omega;
+		real alpha;
+
+		matrix4x3_from_point_and_vectors(&vehicle_matrix, &vehicle->object.position, &vehicle->object.forward, &vehicle->object.up);
+		matrix4x3_inverse_transform_vector(&vehicle_matrix, &vehicle->object.translational_velocity, &velocity);
+
+		desired_acceleration.i = maximum_speed * vehicle->unit.throttle.i - velocity.i;
+		desired_acceleration.j = maximum_speed * vehicle->unit.throttle.j - velocity.j;
+		desired_acceleration.k = 0.0f;
+		limit3d(&desired_acceleration, vehicle_definition->vehicle.speed_acceleration);
+		matrix4x3_transform_vector(&vehicle_matrix, &desired_acceleration, &desired_acceleration);
+		scale_vector3d(&desired_acceleration, physics->mass, &magic_force);
+
+		omega = dot_product3d(&vehicle->object.up, &vehicle->object.angular_velocity);
+		alpha = SGN(steering) * square_root(2.0f * maximum_alpha * fabs(steering)) - omega;
+		alpha = PIN(alpha, -maximum_alpha, maximum_alpha);
+		point_from_line3d((real_point3d *)&magic_torque, &vehicle->object.up, physics->zz_moment * alpha, (real_point3d *)&magic_torque);
+
+		scale_vector3d(&magic_force, driver_fraction, &magic_force);
+		scale_vector3d(&magic_torque, driver_fraction, &magic_torque);
+	}
 
 	for (powered_mass_point_index = 0; powered_mass_point_index < physics->powered_mass_points.count; powered_mass_point_index++)
 	{
@@ -1561,211 +1534,7 @@ static void update_alien_scout_physics(
 		set_real_quaternion(&powered_mass_point->rotation, 0.0f, 0.0f, 0.0f, 1.0f);
 	}
 
-	if (water_depth < usable_water_depth && vehicle->object.up.k > -0.2f)
-	{
-		real_matrix4x3 vehicle_matrix;
-		real_vector3d velocity;
-
-		matrix4x3_from_point_and_vectors(&vehicle_matrix, &vehicle->object.position, &vehicle->object.forward, &vehicle->object.up);
-		matrix4x3_inverse_transform_vector(&vehicle_matrix, &vehicle->object.translational_velocity, &velocity);
-
-		if (vehicle->vehicle.hover > 0.0f)
-		{
-			real_vector3d desired_velocity;
-			real_vector3d desired_acceleration;
-			real acceleration;
-			real maximum_speed = vehicle_definition->vehicle.maximum_forward_speed;
-
-			if (TEST_FLAG(vehicle->vehicle.flags, _vehicle_control_jump_bit))
-			{
-				real const boost_scale = 0.8f;
-
-				maximum_speed *= boost_scale;
-			}
-
-			scale_vector3d(&vehicle->unit.throttle, maximum_speed, &desired_velocity);
-			subtract_vectors3d(&desired_velocity, &velocity, &desired_acceleration);
-			desired_acceleration.k = 0.0f;
-			acceleration = vehicle_definition->vehicle.speed_acceleration;
-			if (vehicle->vehicle.on_ground_ticks > 0 && fabs(steering) > _pi / 4.0f)
-			{
-				real const decay_rate = 0.05f;
-				real const decay_max = 0.98f;
-				real decay = MIN(vehicle->vehicle.on_ground_ticks * decay_rate, decay_max);
-
-				acceleration *= 1.0f - decay;
-			}
-
-			limit3d(&desired_acceleration, acceleration);
-			matrix4x3_transform_vector(&vehicle_matrix, &desired_acceleration, &desired_acceleration);
-			point_from_line3d((real_point3d *)&magic_force, &desired_acceleration, physics->mass * vehicle->vehicle.hover, (real_point3d *)&magic_force);
-		}
-
-		if (vehicle->vehicle.hover > 0.0f)
-		{
-			real const maximum_alpha = _pi / (TICKS_PER_SECOND * TICKS_PER_SECOND);
-			real omega = dot_product3d(&vehicle->object.up, &vehicle->object.angular_velocity);
-			real desired_omega = SGN(steering) * square_root(2.0f * maximum_alpha * fabs(steering));
-			real alpha;
-			real torque;
-
-			if (fabs(desired_omega) > _real_epsilon && steering / desired_omega < 2.0f)
-			{
-				desired_omega = 0.5f * steering;
-			}
-
-			alpha = PIN(desired_omega - omega, -maximum_alpha, maximum_alpha);
-			torque = physics->zz_moment * alpha;
-			point_from_line3d((real_point3d *)&magic_torque, &vehicle->object.up, torque * vehicle->vehicle.hover, (real_point3d *)&magic_torque);
-		}
-
-		if (vehicle->vehicle.hover < 1.0f)
-		{
-			real const maximum_angular_acceleration = (80.0f * (_pi / 180.0f)) / (TICKS_PER_SECOND * TICKS_PER_SECOND);
-			real_vector3d vehicle_left;
-			real_vector2d vehicle_forward_horizontal;
-			real_vector2d vehicle_left_horizontal;
-			real_vector2d applied_alpha = *global_zero_vector2d;
-
-			cross_product3d(&vehicle->object.up, &vehicle->object.forward, &vehicle_left);
-			vehicle_forward_horizontal = *(real_vector2d const *)&vehicle->object.forward;
-			vehicle_left_horizontal = *(real_vector2d const *)&vehicle_left;
-			normalize2d(&vehicle_forward_horizontal);
-			normalize2d(&vehicle_left_horizontal);
-
-			if (vehicle->object.up.k > 0.0f)
-			{
-				real_vector2d offset_from_vertical;
-				real_vector2d omega;
-				real_vector2d desired_alpha;
-				real_vector2d alpha_bonus;
-
-				offset_from_vertical.i = dot_product2d((real_vector2d const *)&vehicle->object.up, &vehicle_forward_horizontal);
-				offset_from_vertical.j = dot_product2d((real_vector2d const *)&vehicle->object.up, &vehicle_left_horizontal);
-				omega.i = dot_product2d((real_vector2d const *)&vehicle->object.angular_velocity, &vehicle_left_horizontal);
-				omega.j = -dot_product2d((real_vector2d const *)&vehicle->object.angular_velocity, &vehicle_forward_horizontal);
-
-				desired_alpha = *global_zero_vector2d;
-				point_from_line2d((real_point2d *)&desired_alpha, &offset_from_vertical, -1.0f, (real_point2d *)&desired_alpha);
-				point_from_line2d((real_point2d *)&desired_alpha, &omega, -15.0f, (real_point2d *)&desired_alpha);
-
-				alpha_bonus.i = SGN(desired_alpha.i * vehicle->unit.throttle.i) * (real)fabs(desired_alpha.i);
-				alpha_bonus.j = SGN(desired_alpha.j * vehicle->unit.throttle.j) * (real)fabs(desired_alpha.j);
-				applied_alpha.i += maximum_angular_acceleration * vehicle->unit.throttle.i * PIN(1.0f + alpha_bonus.i, 0.3f, 2.5f);
-				applied_alpha.j += maximum_angular_acceleration * vehicle->unit.throttle.j * PIN(1.0f + alpha_bonus.j, 0.3f, 2.5f);
-
-				{
-					real const leveling_alpha = (200.0f * (_pi / 180.0f)) / (TICKS_PER_SECOND * TICKS_PER_SECOND);
-
-					point_from_line2d((real_point2d *)&applied_alpha, &desired_alpha, leveling_alpha * (1.0f - vehicle->object.up.k), (real_point2d *)&applied_alpha);
-				}
-			}
-			else
-			{
-				applied_alpha.i += maximum_angular_acceleration * vehicle->unit.throttle.i;
-				applied_alpha.j += maximum_angular_acceleration * vehicle->unit.throttle.j;
-			}
-
-			{
-				real_vector3d turning_torque = *global_zero_vector3d;
-
-				point_from_line3d((real_point3d *)&turning_torque, &vehicle_left, applied_alpha.i * physics->yy_moment, (real_point3d *)&turning_torque);
-				point_from_line3d((real_point3d *)&turning_torque, &vehicle->object.forward, -(applied_alpha.j * physics->xx_moment), (real_point3d *)&turning_torque);
-				point_from_line3d((real_point3d *)&magic_torque, &turning_torque, 1.0f - vehicle->vehicle.hover, (real_point3d *)&magic_torque);
-			}
-		}
-
-		if (TEST_FLAG(vehicle->vehicle.flags, _vehicle_control_jump_bit))
-		{
-			real speed_fraction = dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.forward) / vehicle_definition->vehicle.maximum_forward_speed;
-			real_vector3d vehicle_left;
-
-			speed_fraction = PIN(speed_fraction, 0.0f, 1.0f);
-			cross_product3d(&vehicle->object.up, &vehicle->object.forward, &vehicle_left);
-			if (speed_fraction > 0.0f)
-			{
-				real const jump_pitch_alpha = (300.0f * (_pi / 180.0f)) / (TICKS_PER_SECOND * TICKS_PER_SECOND);
-				real const jump_lift_acceleration = 0.004f;
-
-				point_from_line3d((real_point3d *)&magic_torque, &vehicle_left, physics->yy_moment * vehicle->vehicle.hover * speed_fraction * -jump_pitch_alpha, (real_point3d *)&magic_torque);
-				point_from_line3d((real_point3d *)&magic_force, global_up3d, physics->mass * vehicle->vehicle.hover * speed_fraction * jump_lift_acceleration, (real_point3d *)&magic_force);
-			}
-
-			if (vehicle->vehicle.airborne_ticks > 0)
-			{
-				real_vector3d vehicle_horizontal_forward;
-
-				cross_product3d(&vehicle_left, global_up3d, &vehicle_horizontal_forward);
-				if (normalize3d(&vehicle_horizontal_forward) > 0.0f)
-				{
-					real const forward_boost = 0.002f;
-					real const lift_boost = 0.001f;
-					real const maximum_airborne_ticks = 30.0f;
-					real scale = PIN(1.0f - vehicle->vehicle.airborne_ticks / maximum_airborne_ticks, 0.0f, 1.0f);
-
-					point_from_line3d((real_point3d *)&magic_force, &vehicle_horizontal_forward, (1.0f - vehicle->vehicle.hover) * physics->mass * scale * forward_boost, (real_point3d *)&magic_force);
-					point_from_line3d((real_point3d *)&magic_force, global_up3d, (1.0f - vehicle->vehicle.hover) * physics->mass * scale * lift_boost, (real_point3d *)&magic_force);
-				}
-			}
-		}
-
-		scale_vector3d(&magic_force, driver_fraction, &magic_force);
-		scale_vector3d(&magic_torque, driver_fraction, &magic_torque);
-	}
-
 	physics_update(vehicle_index, powered_mass_points, mass_points, &magic_force, &magic_torque);
-
-	{
-		real maximum_hover_fraction = MAX(0.4f, vehicle->object.up.k);
-		real hover = 0.0f;
-		short powered_points = 0;
-		short antigrav_points = 0;
-		short mass_point_index;
-		real desired_hover;
-
-		for (mass_point_index = 0; mass_point_index < physics->mass_points.count; mass_point_index++)
-		{
-			struct mass_point_definition *mass_point_definition = TAG_BLOCK_GET_ELEMENT(&physics->mass_points, mass_point_index, struct mass_point_definition);
-
-			if (mass_point_definition->powered_mass_point_index != NONE)
-			{
-				struct mass_point_datum *mass_point = &mass_points[mass_point_index];
-
-				powered_points += 1;
-				if (TEST_FLAG(mass_point->flags, _point_antigraving_bit))
-				{
-					antigrav_points += 1;
-				}
-			}
-		}
-
-		if (powered_points > 0)
-		{
-			hover = (real)antigrav_points / (real)powered_points;
-		}
-
-		desired_hover = PIN(maximum_hover_fraction * hover, 0.0f, 1.0f);
-
-		{
-			real const maximum_hover_change = 0.1f;
-			real hover_change = desired_hover - vehicle->vehicle.hover;
-
-			if (hover_change > maximum_hover_change)
-			{
-				vehicle->vehicle.hover += maximum_hover_change;
-			}
-			else if (hover_change < -maximum_hover_change)
-			{
-				vehicle->vehicle.hover -= maximum_hover_change;
-			}
-			else
-			{
-				vehicle->vehicle.hover = desired_hover;
-			}
-		}
-	}
-
-	create_ghost_effect(vehicle_index);
 }
 
 static void update_alien_fighter_physics(

@@ -11,6 +11,7 @@
 #include "math/real_math.h"
 #include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
+#include "rasterizer/xbox/rasterizer_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_errors.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
@@ -27,6 +28,8 @@
 
 enum
 {
+	VSDE_VERTEX = 0,
+
 	MAXIMUM_WATER_RIPPLES = 4,
 	MAXIMUM_WATER_MIPMAPS = 4,
 
@@ -66,6 +69,8 @@ boolean rasterizer_water_get_visibility_for_window(
 void rasterizer_water_build_bumpmap(
 	struct shader const *shader)
 {
+	boolean success= TRUE;
+
 	match_assert(THIS_FILE, 47, shader);
 	match_assert(THIS_FILE, 48, global_d3d_device);
 
@@ -75,9 +80,7 @@ void rasterizer_water_build_bumpmap(
 		short mipmap_count= CEILING(water->water.ripple_mipmap_levels, MAXIMUM_WATER_MIPMAPS);
 		struct shader_transparent_water_ripple ripples[MAXIMUM_WATER_RIPPLES];
 		real vsh_constants__texanim[VSH_CONSTANTS__TEXANIM_COUNT][4];
-		boolean success;
 		short ripple_index;
-		short stage;
 		short mipmap_index;
 
 		for (ripple_index= 0; ripple_index<MAXIMUM_WATER_RIPPLES; ripple_index++)
@@ -103,22 +106,22 @@ void rasterizer_water_build_bumpmap(
 			ripples[3].contibution_factor= 1.0f;
 		}
 
-		for (stage= 0; stage<MAXIMUM_WATER_RIPPLES; stage++)
+		for (ripple_index= 0; ripple_index<MAXIMUM_WATER_RIPPLES; ripple_index++)
 		{
-			rasterizer_set_texture(stage, 0, 3, stage<water->water.ripples.count ? water->water.ripple_maps.index : NONE, ripples[stage].map_index);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-			IDirect3DDevice8_SetTextureStageState(global_d3d_device, stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+			rasterizer_set_texture(ripple_index, 0, 3, ripple_index<water->water.ripples.count ? water->water.ripple_maps.index : NONE, ripples[ripple_index].map_index);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, ripple_index, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, ripple_index, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, ripple_index, D3DTSS_MAGFILTER, D3DTEXF_LINEAR));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, ripple_index, D3DTSS_MINFILTER, D3DTEXF_LINEAR));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetTextureStageState(global_d3d_device, ripple_index, D3DTSS_MIPFILTER, D3DTEXF_LINEAR));
 		}
 
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
-		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE, _color_channel));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, D3DZB_FALSE));
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0));
 		rasterizer_set_vertex_shader_permutation(0x00, 8, 0);
 
 		for (ripple_index= 0; ripple_index<MAXIMUM_WATER_RIPPLES; ripple_index++)
@@ -143,9 +146,7 @@ void rasterizer_water_build_bumpmap(
 			vsh_constants__texanim[2*ripple_index+1][3]= distance*sine + ripples[ripple_index].map_offset.j;
 		}
 
-		IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXANIM_OFFSET, vsh_constants__texanim, VSH_CONSTANTS__TEXANIM_COUNT);
-
-		success= TRUE;
+		RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXANIM_OFFSET, vsh_constants__texanim, VSH_CONSTANTS__TEXANIM_COUNT));
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D);
@@ -172,8 +173,8 @@ void rasterizer_water_build_bumpmap(
 
 		for (mipmap_index= 0; mipmap_index<mipmap_count; mipmap_index++)
 		{
-			real offset;
-			real double_offset;
+			real scale;
+			real mysterious_horizontal_offset;
 
 			if (water->water.ripple_mipmap_levels>1)
 			{
@@ -187,18 +188,18 @@ void rasterizer_water_build_bumpmap(
 			rasterizer_set_pixel_shader(&pixel_shader);
 			rasterizer_set_target(6, mipmap_index, 0, 0, FALSE);
 
-			offset= 1.0f/(0x80>>mipmap_index);
-			double_offset= offset*2.0f;
+			scale= 1.0f/(0x80>>mipmap_index);
+			mysterious_horizontal_offset= -2.0f*scale;
 
 			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
 			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 0));
-			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, offset - 1.0f + double_offset, offset + 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale - 1.0f + mysterious_horizontal_offset, scale + 1.0f));
 			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 0));
-			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, double_offset + offset + 1.0f, offset + 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale + 1.0f + mysterious_horizontal_offset, scale + 1.0f));
 			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 1, 1));
-			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, double_offset + offset + 1.0f, offset - 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale + 1.0f + mysterious_horizontal_offset, scale - 1.0f));
 			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 4, 0, 1));
-			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, offset - 1.0f + double_offset, offset - 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, scale - 1.0f + mysterious_horizontal_offset, scale - 1.0f));
 			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 		}
 

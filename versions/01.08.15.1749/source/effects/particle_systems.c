@@ -862,7 +862,7 @@ static void particle_system_render(long system_index)
 
 						if (shader && transition_shader &&
 							shader->effect.framebuffer_blend_function == transition_shader->effect.framebuffer_blend_function &&
-							*(word *)&shader->effect.unknown_6[0] == *(word *)&transition_shader->effect.unknown_6[0] &&
+							shader->effect.primary_map_flags == transition_shader->effect.primary_map_flags &&
 							state_definition->sequence_index == transition_state_definition->sequence_index)
 						{
 							weight1 = 1.0f;

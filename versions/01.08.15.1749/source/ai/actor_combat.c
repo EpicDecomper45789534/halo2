@@ -49,7 +49,6 @@ enum
 /* ---------- prototypes */
 
 static boolean actor_combat_enable_special_fire_situation(long actor_index, short special_fire_situation);
-static boolean actor_combat_allow_special_fire_situation(long actor_index, short special_fire_situation);
 static void actor_get_weapon_vector(long actor_index, real_vector3d *weapon_vector);
 static void actor_combat_find_nearby_target(real_point3d *target_point, real miss_distance);
 static void actor_start_burst(long actor_index);
@@ -182,53 +181,46 @@ void actor_combat_update(long actor_index)
 
 		match_assert(THIS_FILE, 162, weapon_index != NONE);
 
-		if (firing_variant_definition->ranged_combat.special_fire_mode > _actor_special_fire_mode_none &&
-			actor->control.fire_state != _actor_fire_state_bursting &&
-			actor->control.fire_state != _actor_fire_state_wild &&
-			actor->control.special_fire_delay <= 0 &&
-			actor->control.special_fire_deny_attempts <= 0)
+		if (firing_variant_definition->ranged_combat.special_fire_mode > _actor_special_fire_mode_none)
 		{
-			struct weapon_datum *weapon = weapon_get(weapon_index);
-			struct weapon_definition *special_weapon_definition = weapon_definition_get(weapon->definition_index);
-			boolean allow_special_firing = TRUE;
+			boolean allow_special_firing = actor->control.fire_state != _actor_fire_state_bursting &&
+				actor->control.fire_state != _actor_fire_state_wild &&
+				actor_combat_enable_special_fire_situation(actor_index, firing_variant_definition->ranged_combat.special_fire_situation);
 
-			game_difficulty_get_team_value(_game_difficulty_special_fire_delay_scale, actor->meta.team_index);
-
-			switch (firing_variant_definition->ranged_combat.special_fire_mode)
+			if (allow_special_firing)
 			{
-				case _actor_special_fire_mode_overcharge:
-					game_difficulty_get_team_value(_game_difficulty_overcharge_chance_scale, actor->meta.team_index);
+				struct weapon_datum *weapon = weapon_get(weapon_index);
+				struct weapon_definition *special_weapon_definition = weapon_definition_get(weapon->definition_index);
 
-					if (special_weapon_definition->weapon.triggers.count > 0)
-					{
-						struct weapon_trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&special_weapon_definition->weapon.triggers, 0, struct weapon_trigger_definition);
-					}
-					else
-					{
-						allow_special_firing = FALSE;
-					}
-					break;
+				switch (firing_variant_definition->ranged_combat.special_fire_mode)
+				{
+					case _actor_special_fire_mode_overcharge:
+						if (special_weapon_definition->weapon.triggers.count > 0)
+						{
+							struct weapon_trigger_definition *trigger = TAG_BLOCK_GET_ELEMENT(&special_weapon_definition->weapon.triggers, 0, struct weapon_trigger_definition);
+						}
+						else
+						{
+							allow_special_firing = FALSE;
+						}
+						break;
 
-				case _actor_special_fire_mode_secondary:
-					allow_special_firing = special_weapon_definition->weapon.triggers.count > 1;
-					break;
+					case _actor_special_fire_mode_secondary:
+						allow_special_firing = special_weapon_definition->weapon.triggers.count > 1;
+						break;
+				}
 			}
 
-			if (allow_special_firing &&
-				actor_combat_enable_special_fire_situation(actor_index, firing_variant_definition->ranged_combat.special_fire_situation))
+			if (actor->control.special_fire_delay <= 0 && allow_special_firing)
 			{
 				real random_delay_time = real_random_range(0.0f, 1.5f) + firing_variant_definition->ranged_combat.special_fire_delay;
 				real random_value = real_random();
 
 				actor->control.special_fire_delay = (short)(random_delay_time * TICKS_PER_SECOND);
 
-				if (random_value < firing_variant_definition->ranged_combat.special_fire_chance &&
-					actor_combat_allow_special_fire_situation(actor_index, firing_variant_definition->ranged_combat.special_fire_situation))
+				if (random_value < firing_variant_definition->ranged_combat.special_fire_chance)
 				{
-					if (firing_variant_definition->ranged_combat.special_fire_situation == _actor_special_fire_situation_strafing)
-					{
-						actor->control.special_fire_deny_attempts = 3;
-					}
+					actor->control.special_fire_deny_attempts = 0;
 
 					switch (firing_variant_definition->ranged_combat.special_fire_mode)
 					{
@@ -240,6 +232,10 @@ void actor_combat_update(long actor_index)
 							actor->control.next_burst_secondary = TRUE;
 							break;
 					}
+				}
+				else
+				{
+					actor->control.special_fire_deny_attempts++;
 				}
 			}
 		}
@@ -841,46 +837,24 @@ static boolean actor_combat_enable_special_fire_situation(long actor_index, shor
 			break;
 
 		case _actor_special_fire_situation_strafing:
-			enable_special_firing = actor->control.current_fire_target_type == _actor_fire_target_prop &&
-				actor->target.target_type >= 8 &&
-				actor->input.vehicle_gunner;
+			if (actor->control.current_fire_target_type == _actor_fire_target_prop)
+			{
+				struct prop_datum *prop = prop_get(actor->control.current_fire_target_prop_index);
+
+				enable_special_firing = actor->target.target_type >= 8 &&
+					actor->input.vehicle_gunner &&
+					actor->state.action == _actor_action_charge &&
+					prop->vehicle_index != NONE;
+
+				if (actor->control.special_fire_deny_attempts >= 3)
+				{
+					enable_special_firing = FALSE;
+				}
+			}
 			break;
 	}
 
 	return enable_special_firing;
-}
-
-static boolean actor_combat_allow_special_fire_situation(long actor_index, short special_fire_situation)
-{
-	struct actor_datum *actor = actor_get(actor_index);
-	boolean allow_special_firing = TRUE;
-
-	if (special_fire_situation == _actor_special_fire_situation_strafing)
-	{
-		struct prop_datum *prop;
-
-		match_assert(THIS_FILE, 970, actor->control.current_fire_target_type == _actor_fire_target_prop);
-
-		prop = prop_get(actor->control.current_fire_target_prop_index);
-
-		if (prop->vehicle_index != NONE)
-		{
-			allow_special_firing = TRUE;
-		}
-		else if (prop->player)
-		{
-			allow_special_firing = FALSE;
-		}
-		else
-		{
-			short enemy_count = 0;
-
-			actor_combat_check_collateral_damage(actor_index, 6.0f, 0.0f, &prop->body_position, &enemy_count);
-			allow_special_firing = enemy_count >= 3;
-		}
-	}
-
-	return allow_special_firing;
 }
 
 void actor_combat_fire_wildly(long actor_index, long fire_ticks)
@@ -1252,114 +1226,52 @@ boolean actor_combat_find_grenade_target(long actor_index, real_point3d *grenade
 	return success;
 }
 
-boolean actor_combat_check_collateral_damage(long actor_index, real enemy_radius, real collateral_damage_radius, real_point3d const *target_point, short *enemy_count_reference)
+boolean actor_combat_check_collateral_damage(long actor_index, real_point3d const *target_point, short *enemy_count_reference)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *variant_definition = actor_variant_definition_get(actor->meta.variant_definition_index);
 	boolean success = TRUE;
 	short enemy_count = 0;
-	short enemy_actor_count = 0;
-	long enemy_actor_indices[MAXIMUM_COLLATERAL_DAMAGE_ENEMY_ACTORS];
+	struct prop_iterator prop_iterator;
+	struct prop_datum *prop;
 
+	prop_iterator_new(&prop_iterator, actor_index);
+
+	for (prop = prop_iterator_next(&prop_iterator); prop; prop = prop_iterator_next(&prop_iterator))
 	{
-		struct prop_iterator prop_iterator;
-		struct prop_datum *prop;
-
-		prop_iterator_new(&prop_iterator, actor_index);
-
-		for (prop = prop_iterator_next(&prop_iterator); prop; prop = prop_iterator_next(&prop_iterator))
+		if (prop_acknowledged(prop) && !prop->dead)
 		{
-			if (prop_acknowledged(prop) && !prop->dead)
+			if (prop->enemy)
 			{
-				if (prop->enemy)
+				if (distance_squared3d(target_point, &prop->body_position) < variant_definition->grenade_combat.enemy_radius * variant_definition->grenade_combat.enemy_radius)
 				{
-					if (distance_squared3d(&prop->body_position, target_point) < enemy_radius * enemy_radius)
+					if (prop->player)
 					{
-						if (prop->player)
-						{
-							enemy_count += 10;
-						}
-						else if (prop->vehicle_index != NONE)
-						{
-							enemy_count += 5;
-						}
-						else if (prop->actor_index != NONE)
-						{
-							if (enemy_actor_count < NUMBEROF(enemy_actor_indices))
-							{
-								enemy_actor_indices[enemy_actor_count++] = prop->actor_index;
-							}
-
-							if (prop->swarm)
-							{
-								enemy_count += actor_get(prop->actor_index)->meta.swarm_unit_count;
-							}
-							else
-							{
-								enemy_count++;
-							}
-						}
+						enemy_count += 10;
+					}
+					else if (prop->vehicle_index != NONE)
+					{
+						enemy_count += 5;
+					}
+					else if (prop->swarm && prop->actor_index != NONE)
+					{
+						enemy_count += actor_get(prop->actor_index)->meta.swarm_unit_count;
+					}
+					else
+					{
+						enemy_count++;
 					}
 				}
-				else if (collateral_damage_radius > 0.0f)
-				{
-					if (distance_squared3d(&prop->body_position, target_point) < collateral_damage_radius * collateral_damage_radius)
-					{
-						success = FALSE;
-						break;
-					}
-				}
+			}
+			else if (distance_squared3d(target_point, &prop->body_position) < variant_definition->grenade_combat.collateral_damage_radius * variant_definition->grenade_combat.collateral_damage_radius)
+			{
+				success = FALSE;
+				break;
 			}
 		}
 	}
 
-	if (enemy_radius > 0.0f && actor->target.target_prop_index != NONE)
-	{
-		struct prop_datum *target_prop = prop_get(actor->target.target_prop_index);
-
-		if (target_prop->actor_index != NONE)
-		{
-			struct actor_datum *target_actor = actor_get(target_prop->actor_index);
-
-			if (target_actor->meta.encounter_index != NONE)
-			{
-				struct encounter_actor_iterator iterator;
-				struct actor_datum *friend_actor;
-
-				encounter_actor_iterator_new(&iterator, target_actor->meta.encounter_index);
-
-				for (friend_actor = encounter_actor_iterator_next(&iterator); friend_actor; friend_actor = encounter_actor_iterator_next(&iterator))
-				{
-					boolean found = FALSE;
-					short i;
-
-					for (i = 0; i < enemy_actor_count; i++)
-					{
-						if (enemy_actor_indices[i] == iterator.index)
-						{
-							found = TRUE;
-							break;
-						}
-					}
-
-					if (!found &&
-						distance_squared3d(&friend_actor->input.position.body_position, target_point) < enemy_radius * enemy_radius)
-					{
-						if (friend_actor->meta.swarm)
-						{
-							enemy_count += friend_actor->meta.swarm_unit_count;
-						}
-						else
-						{
-							enemy_count++;
-						}
-					}
-				}
-			}
-		}
-	}
-
-	if (success && actor->meta.encounter_index != NONE && collateral_damage_radius > 0.0f)
+	if (success && actor->meta.encounter_index != NONE)
 	{
 		struct encounter_actor_iterator iterator;
 		struct actor_datum *friend_actor;
@@ -1368,7 +1280,7 @@ boolean actor_combat_check_collateral_damage(long actor_index, real enemy_radius
 
 		for (friend_actor = encounter_actor_iterator_next(&iterator); friend_actor; friend_actor = encounter_actor_iterator_next(&iterator))
 		{
-			if (distance_squared3d(&friend_actor->input.position.body_position, target_point) < collateral_damage_radius * collateral_damage_radius)
+			if (distance_squared3d(target_point, &friend_actor->input.position.body_position) < variant_definition->grenade_combat.collateral_damage_radius * variant_definition->grenade_combat.collateral_damage_radius)
 			{
 				success = FALSE;
 				break;
@@ -1537,12 +1449,6 @@ static void actor_start_burst(long actor_index)
 	real_point3d origin;
 	real_vector3d offset;
 	real_vector3d adjustment;
-
-	if (actor->control.next_burst_secondary &&
-		!actor_combat_allow_special_fire_situation(actor_index, variant_definition->ranged_combat.special_fire_situation))
-	{
-		actor->control.next_burst_secondary = FALSE;
-	}
 
 	actor->control.fire_burst_secondary = actor->control.next_burst_secondary;
 	actor->control.next_burst_secondary = FALSE;
@@ -1812,15 +1718,9 @@ static void actor_start_burst(long actor_index)
 static boolean actor_combat_retarget_grenade(long actor_index, real_point3d const *desired_grenade_target)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	struct actor_variant_definition *variant_definition = actor_variant_definition_get(actor->meta.variant_definition_index);
 	boolean success = FALSE;
 
-	if (actor_combat_check_collateral_damage(
-		actor_index,
-		variant_definition->grenade_combat.enemy_radius,
-		variant_definition->grenade_combat.collateral_damage_radius,
-		desired_grenade_target,
-		NULL))
+	if (actor_combat_check_collateral_damage(actor_index, desired_grenade_target, NULL))
 	{
 		actor->control.grenade_current_target = *desired_grenade_target;
 		success = TRUE;
@@ -1834,7 +1734,6 @@ long actor_aim_grenade(long actor_index, real_point3d const *origin, real_vector
 	struct actor_datum *actor = actor_get(actor_index);
 	long target_prop_index = actor->control.grenade_current_prop_index;
 	long aim_unit_index = NONE;
-	real_vector3d aim_vector;
 
 	if (target_prop_index != NONE)
 	{
@@ -1856,30 +1755,7 @@ long actor_aim_grenade(long actor_index, real_point3d const *origin, real_vector
 
 	actor_combat_reaim_grenade(actor_index, origin);
 
-	if (actor->input.vehicle_index == NONE)
-	{
-		real_vector2d horizontal_direction;
-
-		aim_vector = actor->control.grenade_current_aim_vector;
-		horizontal_direction = *(real_vector2d *)&aim_vector;
-
-		if (normalize2d(&horizontal_direction) > 0.0f &&
-			dot_product2d(&horizontal_direction, (real_vector2d *)&actor->input.facing_vector) < 0.8660254f)
-		{
-			real_vector3d new_aim_vector = actor->input.facing_vector;
-			boolean clockwise = cross_product2d((real_vector2d *)&actor->input.facing_vector, &horizontal_direction) > 0.0f;
-
-			rotate_vector_about_axis(&new_aim_vector, global_up3d, (clockwise ? 1 : -1) * 0.5f, 0.8660254f);
-			scale_vector2d((real_vector2d *)&new_aim_vector, magnitude2d((real_vector2d *)&aim_vector), (real_vector2d *)&new_aim_vector);
-			new_aim_vector.k = aim_vector.k;
-
-			match_assert_valid_real_normal3d(THIS_FILE, 1743, &new_aim_vector);
-
-			aim_vector = new_aim_vector;
-		}
-	}
-
-	scale_vector3d(&aim_vector, actor->control.grenade_current_aim_speed, initial_velocity);
+	scale_vector3d(&actor->control.grenade_current_aim_vector, actor->control.grenade_current_aim_speed, initial_velocity);
 
 	return aim_unit_index;
 }

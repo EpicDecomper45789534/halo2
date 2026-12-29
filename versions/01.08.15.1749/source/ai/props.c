@@ -24,11 +24,6 @@ PROPS.C
 
 #define THIS_FILE "c:\\halo\\SOURCE\\ai\\props.c"
 
-enum
-{
-	MAXIMUM_NUMBER_OF_PROPS = 0x300
-};
-
 /* ---------- prototypes */
 
 static void prop_add(long actor_index, long prop_index, long unit_index);
@@ -247,7 +242,7 @@ long prop_new_unacknowledged(
 			boolean tracked = FALSE;
 
 			if (!actor_perception_desire_prop(actor_index, NONE, prop->unit_index, prop->actor_index, prop->in_use, prop->player,
-				prop->enemy, prop->dead, prop->dead_ticks, prop->suicide_radius, prop->distance * prop->distance, prop->required_ticks, &tracked))
+				prop->enemy, prop->dead, prop->suicide_radius, prop->distance * prop->distance, prop->required_ticks, &tracked))
 			{
 				if (prop->distance < best_distance)
 				{

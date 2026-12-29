@@ -1924,7 +1924,7 @@ void players_update_before_game(void)
 					}
 					else if (!players_globals->all_dead)
 					{
-						main_respawn(players_globals->force_respawn);
+						main_respawn();
 					}
 				}
 			}

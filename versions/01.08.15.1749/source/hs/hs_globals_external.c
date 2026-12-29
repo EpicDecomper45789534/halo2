@@ -6,7 +6,6 @@
 /* ---------- prototypes */
 
 extern byte ai_debug[];
-extern byte ai_profile[];
 extern byte allow_out_of_sync[];
 extern byte breakable_surface_effect_enabled[];
 extern byte cheat[];
@@ -35,7 +34,6 @@ extern byte collision_debug_flag_try_to_keep_location_valid[];
 extern byte collision_debug_flag_use_vehicle_physics[];
 extern byte collision_debug_height[];
 extern byte collision_debug_length[];
-extern byte collision_debug_phantom_bsp[];
 extern byte collision_debug_point[];
 extern byte collision_debug_repeat[];
 extern byte collision_debug_spray[];
@@ -420,7 +418,6 @@ static struct hs_global_external collision_debug_vector_k_global = { "collision_
 static struct hs_global_external collision_debug_length_global = { "collision_debug_length", _hs_type_real, collision_debug_length };
 static struct hs_global_external collision_debug_width_global = { "collision_debug_width", _hs_type_real, collision_debug_width };
 static struct hs_global_external collision_debug_height_global = { "collision_debug_height", _hs_type_real, collision_debug_height };
-static struct hs_global_external collision_debug_phantom_bsp_global = { "collision_debug_phantom_bsp", _hs_type_boolean, collision_debug_phantom_bsp };
 static struct hs_global_external debug_obstacle_path_global = { "debug_obstacle_path", _hs_type_boolean, debug_obstacle_path };
 static struct hs_global_external debug_obstacle_path_on_failure_global = { "debug_obstacle_path_on_failure", _hs_type_boolean, debug_obstacle_path_on_failure };
 static struct hs_global_external debug_obstacle_path_start_point_x_global = { "debug_obstacle_path_start_point_x", _hs_type_real, debug_obstacle_path_start_point };
@@ -449,94 +446,89 @@ static struct hs_global_external debug_collision_skip_objects_global = { "debug_
 static struct hs_global_external debug_collision_skip_vectors_global = { "debug_collision_skip_vectors", _hs_type_boolean, debug_collision_skip_vectors };
 static struct hs_global_external debug_material_effects_global = { "debug_material_effects", _hs_type_boolean, debug_material_effects };
 static struct hs_global_external weather_global = { "weather", _hs_type_boolean, weather };
-static struct hs_global_external ai_profile_disable_global = { "ai_profile_disable", _hs_type_boolean, ai_profile };
-static struct hs_global_external ai_profile_random_global = { "ai_profile_random", _hs_type_boolean, (byte *)&ai_profile + 0x1 };
-static struct hs_global_external ai_show_global = { "ai_show", _hs_type_boolean, (byte *)&ai_profile + 0x4 };
-static struct hs_global_external ai_show_stats_global = { "ai_show_stats", _hs_type_boolean, (byte *)&ai_profile + 0x5 };
-static struct hs_global_external ai_show_actors_global = { "ai_show_actors", _hs_type_boolean, (byte *)&ai_profile + 0x6 };
-static struct hs_global_external ai_show_swarms_global = { "ai_show_swarms", _hs_type_boolean, (byte *)&ai_profile + 0x7 };
-static struct hs_global_external ai_show_paths_global = { "ai_show_paths", _hs_type_boolean, (byte *)&ai_profile + 0x8 };
-static struct hs_global_external ai_show_line_of_sight_global = { "ai_show_line_of_sight", _hs_type_boolean, (byte *)&ai_profile + 0x9 };
-static struct hs_global_external ai_show_prop_types_global = { "ai_show_prop_types", _hs_type_boolean, (byte *)&ai_profile + 0xa };
-static struct hs_global_external ai_show_sound_distance_global = { "ai_show_sound_distance", _hs_type_boolean, (byte *)&ai_profile + 0xb };
-static struct hs_global_external ai_render_global = { "ai_render", _hs_type_boolean, (byte *)&ai_debug + 0xa5 };
-static struct hs_global_external ai_render_all_actors_global = { "ai_render_all_actors", _hs_type_boolean, (byte *)&ai_debug + 0xa6 };
-static struct hs_global_external ai_render_inactive_actors_global = { "ai_render_inactive_actors", _hs_type_boolean, (byte *)&ai_debug + 0xa7 };
-static struct hs_global_external ai_render_lineoffire_crouching_global = { "ai_render_lineoffire_crouching", _hs_type_boolean, (byte *)&ai_debug + 0xa8 };
-static struct hs_global_external ai_render_lineoffire_global = { "ai_render_lineoffire", _hs_type_boolean, (byte *)&ai_debug + 0xa9 };
-static struct hs_global_external ai_render_lineofsight_global = { "ai_render_lineofsight", _hs_type_boolean, (byte *)&ai_debug + 0xaa };
-static struct hs_global_external ai_render_ballistic_lineoffire_global = { "ai_render_ballistic_lineoffire", _hs_type_boolean, (byte *)&ai_debug + 0xab };
-static struct hs_global_external ai_render_encounter_activeregion_global = { "ai_render_encounter_activeregion", _hs_type_boolean, (byte *)&ai_debug + 0xac };
-static struct hs_global_external ai_render_vision_cones_global = { "ai_render_vision_cones", _hs_type_boolean, (byte *)&ai_debug + 0xad };
-static struct hs_global_external ai_render_current_state_global = { "ai_render_current_state", _hs_type_boolean, (byte *)&ai_debug + 0xae };
-static struct hs_global_external ai_render_detailed_state_global = { "ai_render_detailed_state", _hs_type_boolean, (byte *)&ai_debug + 0xaf };
-static struct hs_global_external ai_render_props_global = { "ai_render_props", _hs_type_boolean, (byte *)&ai_debug + 0xb0 };
-static struct hs_global_external ai_render_props_web_global = { "ai_render_props_web", _hs_type_boolean, (byte *)&ai_debug + 0xb1 };
-static struct hs_global_external ai_render_props_no_friends_global = { "ai_render_props_no_friends", _hs_type_boolean, (byte *)&ai_debug + 0xb2 };
-static struct hs_global_external ai_render_props_unreachable_global = { "ai_render_props_unreachable", _hs_type_boolean, (byte *)&ai_debug + 0xb4 };
-static struct hs_global_external ai_render_props_unopposable_global = { "ai_render_props_unopposable", _hs_type_boolean, (byte *)&ai_debug + 0xb5 };
-static struct hs_global_external ai_render_props_target_weight_global = { "ai_render_props_target_weight", _hs_type_boolean, (byte *)&ai_debug + 0xb3 };
-static struct hs_global_external ai_render_idle_look_global = { "ai_render_idle_look", _hs_type_boolean, (byte *)&ai_debug + 0xb6 };
-static struct hs_global_external ai_render_support_surfaces_global = { "ai_render_support_surfaces", _hs_type_boolean, (byte *)&ai_debug + 0xba };
-static struct hs_global_external ai_render_recent_damage_global = { "ai_render_recent_damage", _hs_type_boolean, (byte *)&ai_debug + 0xbb };
-static struct hs_global_external ai_render_threats_global = { "ai_render_threats", _hs_type_boolean, (byte *)&ai_debug + 0xbc };
-static struct hs_global_external ai_render_emotions_global = { "ai_render_emotions", _hs_type_boolean, (byte *)&ai_debug + 0xbd };
-static struct hs_global_external ai_render_audibility_global = { "ai_render_audibility", _hs_type_boolean, (byte *)&ai_debug + 0xbe };
-static struct hs_global_external ai_render_aiming_vectors_global = { "ai_render_aiming_vectors", _hs_type_boolean, (byte *)&ai_debug + 0xbf };
-static struct hs_global_external ai_render_secondary_looking_global = { "ai_render_secondary_looking", _hs_type_boolean, (byte *)&ai_debug + 0xc0 };
-static struct hs_global_external ai_render_targets_global = { "ai_render_targets", _hs_type_boolean, (byte *)&ai_debug + 0xb7 };
-static struct hs_global_external ai_render_targets_last_visible_global = { "ai_render_targets_last_visible", _hs_type_boolean, (byte *)&ai_debug + 0xb8 };
-static struct hs_global_external ai_render_states_global = { "ai_render_states", _hs_type_boolean, (byte *)&ai_debug + 0xb9 };
-static struct hs_global_external ai_render_vitality_global = { "ai_render_vitality", _hs_type_boolean, (byte *)&ai_debug + 0xc1 };
-static struct hs_global_external ai_render_active_cover_seeking_global = { "ai_render_active_cover_seeking", _hs_type_boolean, (byte *)&ai_debug + 0xc2 };
-static struct hs_global_external ai_render_evaluations_global = { "ai_render_evaluations", _hs_type_boolean, (byte *)&ai_debug + 0xc3 };
-static struct hs_global_external ai_render_pursuit_global = { "ai_render_pursuit", _hs_type_boolean, (byte *)&ai_debug + 0xc4 };
-static struct hs_global_external ai_render_shooting_global = { "ai_render_shooting", _hs_type_boolean, (byte *)&ai_debug + 0xc5 };
-static struct hs_global_external ai_render_trigger_global = { "ai_render_trigger", _hs_type_boolean, (byte *)&ai_debug + 0xc6 };
-static struct hs_global_external ai_render_projectile_aiming_global = { "ai_render_projectile_aiming", _hs_type_boolean, (byte *)&ai_debug + 0xc7 };
-static struct hs_global_external ai_render_aiming_validity_global = { "ai_render_aiming_validity", _hs_type_boolean, (byte *)&ai_debug + 0xc8 };
-static struct hs_global_external ai_render_speech_global = { "ai_render_speech", _hs_type_boolean, (byte *)&ai_debug + 0xc9 };
-static struct hs_global_external ai_render_teams_global = { "ai_render_teams", _hs_type_boolean, (byte *)&ai_debug + 0xca };
-static struct hs_global_external ai_render_player_ratings_global = { "ai_render_player_ratings", _hs_type_boolean, (byte *)&ai_debug + 0xcb };
-static struct hs_global_external ai_render_spatial_effects_global = { "ai_render_spatial_effects", _hs_type_boolean, (byte *)&ai_debug + 0xcc };
-static struct hs_global_external ai_render_firing_positions_global = { "ai_render_firing_positions", _hs_type_boolean, (byte *)&ai_debug + 0xcd };
-static struct hs_global_external ai_render_gun_positions_global = { "ai_render_gun_positions", _hs_type_boolean, (byte *)&ai_debug + 0xce };
-static struct hs_global_external ai_render_burst_geometry_global = { "ai_render_burst_geometry", _hs_type_boolean, (byte *)&ai_debug + 0xcf };
-static struct hs_global_external ai_render_vehicle_avoidance_global = { "ai_render_vehicle_avoidance", _hs_type_boolean, (byte *)&ai_debug + 0xd0 };
-static struct hs_global_external ai_render_vehicles_enterable_global = { "ai_render_vehicles_enterable", _hs_type_boolean, (byte *)&ai_debug + 0xd1 };
-static struct hs_global_external ai_render_melee_check_global = { "ai_render_melee_check", _hs_type_boolean, (byte *)&ai_debug + 0xd2 };
-static struct hs_global_external ai_render_dialogue_variants_global = { "ai_render_dialogue_variants", _hs_type_boolean, (byte *)&ai_debug + 0xd3 };
-static struct hs_global_external ai_render_grenade_decisions_global = { "ai_render_grenade_decisions", _hs_type_boolean, (byte *)&ai_debug + 0xd4 };
-static struct hs_global_external ai_render_danger_zones_global = { "ai_render_danger_zones", _hs_type_boolean, (byte *)&ai_debug + 0xd5 };
-static struct hs_global_external ai_render_charge_decisions_global = { "ai_render_charge_decisions", _hs_type_boolean, (byte *)&ai_debug + 0xd6 };
-static struct hs_global_external ai_render_control_global = { "ai_render_control", _hs_type_boolean, (byte *)&ai_debug + 0xd7 };
-static struct hs_global_external ai_render_activation_global = { "ai_render_activation", _hs_type_boolean, (byte *)&ai_debug + 0xd8 };
-static struct hs_global_external ai_render_paths_global = { "ai_render_paths", _hs_type_boolean, (byte *)&ai_debug + 0xd9 };
-static struct hs_global_external ai_render_paths_selected_only_global = { "ai_render_paths_selected_only", _hs_type_boolean, (byte *)&ai_debug + 0xda };
-static struct hs_global_external ai_render_paths_destination_global = { "ai_render_paths_destination", _hs_type_boolean, (byte *)&ai_debug + 0xe4 };
-static struct hs_global_external ai_render_paths_raw_global = { "ai_render_paths_raw", _hs_type_boolean, (byte *)&ai_debug + 0xdd };
-static struct hs_global_external ai_render_paths_current_global = { "ai_render_paths_current", _hs_type_boolean, (byte *)&ai_debug + 0xdc };
-static struct hs_global_external ai_render_paths_failed_global = { "ai_render_paths_failed", _hs_type_boolean, (byte *)&ai_debug + 0xdb };
-static struct hs_global_external ai_render_paths_smoothed_global = { "ai_render_paths_smoothed", _hs_type_boolean, (byte *)&ai_debug + 0xde };
-static struct hs_global_external ai_render_paths_avoided_global = { "ai_render_paths_avoided", _hs_type_boolean, (byte *)&ai_debug + 0xdf };
-static struct hs_global_external ai_render_paths_avoidance_segment_global = { "ai_render_paths_avoidance_segment", _hs_type_short_integer, (byte *)&ai_debug + 0xe0 };
-static struct hs_global_external ai_render_paths_avoidance_obstacles_global = { "ai_render_paths_avoidance_obstacles", _hs_type_boolean, (byte *)&ai_debug + 0xe2 };
-static struct hs_global_external ai_render_paths_avoidance_search_global = { "ai_render_paths_avoidance_search", _hs_type_boolean, (byte *)&ai_debug + 0xe3 };
-static struct hs_global_external ai_render_paths_nodes_global = { "ai_render_paths_nodes", _hs_type_boolean, (byte *)&ai_debug + 0xe5 };
-static struct hs_global_external ai_render_paths_nodes_all_global = { "ai_render_paths_nodes_all", _hs_type_boolean, (byte *)&ai_debug + 0xe6 };
-static struct hs_global_external ai_render_paths_nodes_polygons_global = { "ai_render_paths_nodes_polygons", _hs_type_boolean, (byte *)&ai_debug + 0xe7 };
-static struct hs_global_external ai_render_paths_nodes_costs_global = { "ai_render_paths_nodes_costs", _hs_type_boolean, (byte *)&ai_debug + 0xe8 };
-static struct hs_global_external ai_render_paths_nodes_closest_global = { "ai_render_paths_nodes_closest", _hs_type_boolean, (byte *)&ai_debug + 0xe9 };
-static struct hs_global_external ai_render_player_aiming_blocked_global = { "ai_render_player_aiming_blocked", _hs_type_boolean, (byte *)&ai_debug + 0xea };
-static struct hs_global_external ai_render_vector_avoidance_global = { "ai_render_vector_avoidance", _hs_type_boolean, (byte *)&ai_debug + 0xeb };
-static struct hs_global_external ai_render_vector_avoidance_rays_global = { "ai_render_vector_avoidance_rays", _hs_type_boolean, (byte *)&ai_debug + 0xec };
-static struct hs_global_external ai_render_vector_avoidance_sense_t_global = { "ai_render_vector_avoidance_sense_t", _hs_type_boolean, (byte *)&ai_debug + 0xed };
-static struct hs_global_external ai_render_vector_avoidance_avoid_t_global = { "ai_render_vector_avoidance_avoid_t", _hs_type_boolean, (byte *)&ai_debug + 0xee };
-static struct hs_global_external ai_render_vector_avoidance_clear_time_global = { "ai_render_vector_avoidance_clear_time", _hs_type_boolean, (byte *)&ai_debug + 0xef };
-static struct hs_global_external ai_render_vector_avoidance_weights_global = { "ai_render_vector_avoidance_weights", _hs_type_boolean, (byte *)&ai_debug + 0xf0 };
-static struct hs_global_external ai_render_vector_avoidance_objects_global = { "ai_render_vector_avoidance_objects", _hs_type_boolean, (byte *)&ai_debug + 0xf1 };
-static struct hs_global_external ai_render_vector_avoidance_intermediate_global = { "ai_render_vector_avoidance_intermediate", _hs_type_boolean, (byte *)&ai_debug + 0xf2 };
-static struct hs_global_external ai_render_postcombat_global = { "ai_render_postcombat", _hs_type_boolean, (byte *)&ai_debug + 0xf3 };
+static struct hs_global_external ai_show_global = { "ai_show", _hs_type_boolean, (byte *)&ai_debug + 0xef };
+static struct hs_global_external ai_show_stats_global = { "ai_show_stats", _hs_type_boolean, (byte *)&ai_debug + 0xf0 };
+static struct hs_global_external ai_show_swarms_global = { "ai_show_swarms", _hs_type_boolean, (byte *)&ai_debug + 0xf1 };
+static struct hs_global_external ai_show_paths_global = { "ai_show_paths", _hs_type_boolean, (byte *)&ai_debug + 0xf2 };
+static struct hs_global_external ai_show_line_of_sight_global = { "ai_show_line_of_sight", _hs_type_boolean, (byte *)&ai_debug + 0xf3 };
+static struct hs_global_external ai_show_prop_types_global = { "ai_show_prop_types", _hs_type_boolean, (byte *)&ai_debug + 0xf4 };
+static struct hs_global_external ai_show_sound_distance_global = { "ai_show_sound_distance", _hs_type_boolean, (byte *)&ai_debug + 0xf5 };
+static struct hs_global_external ai_render_global = { "ai_render", _hs_type_boolean, (byte *)&ai_debug + 0xa1 };
+static struct hs_global_external ai_render_all_actors_global = { "ai_render_all_actors", _hs_type_boolean, (byte *)&ai_debug + 0xa2 };
+static struct hs_global_external ai_render_inactive_actors_global = { "ai_render_inactive_actors", _hs_type_boolean, (byte *)&ai_debug + 0xa3 };
+static struct hs_global_external ai_render_lineoffire_crouching_global = { "ai_render_lineoffire_crouching", _hs_type_boolean, (byte *)&ai_debug + 0xa4 };
+static struct hs_global_external ai_render_lineoffire_global = { "ai_render_lineoffire", _hs_type_boolean, (byte *)&ai_debug + 0xa5 };
+static struct hs_global_external ai_render_lineofsight_global = { "ai_render_lineofsight", _hs_type_boolean, (byte *)&ai_debug + 0xa6 };
+static struct hs_global_external ai_render_ballistic_lineoffire_global = { "ai_render_ballistic_lineoffire", _hs_type_boolean, (byte *)&ai_debug + 0xa7 };
+static struct hs_global_external ai_render_encounter_activeregion_global = { "ai_render_encounter_activeregion", _hs_type_boolean, (byte *)&ai_debug + 0xa8 };
+static struct hs_global_external ai_render_vision_cones_global = { "ai_render_vision_cones", _hs_type_boolean, (byte *)&ai_debug + 0xa9 };
+static struct hs_global_external ai_render_current_state_global = { "ai_render_current_state", _hs_type_boolean, (byte *)&ai_debug + 0xaa };
+static struct hs_global_external ai_render_detailed_state_global = { "ai_render_detailed_state", _hs_type_boolean, (byte *)&ai_debug + 0xab };
+static struct hs_global_external ai_render_props_global = { "ai_render_props", _hs_type_boolean, (byte *)&ai_debug + 0xac };
+static struct hs_global_external ai_render_props_web_global = { "ai_render_props_web", _hs_type_boolean, (byte *)&ai_debug + 0xad };
+static struct hs_global_external ai_render_props_no_friends_global = { "ai_render_props_no_friends", _hs_type_boolean, (byte *)&ai_debug + 0xae };
+static struct hs_global_external ai_render_props_unreachable_global = { "ai_render_props_unreachable", _hs_type_boolean, (byte *)&ai_debug + 0xb0 };
+static struct hs_global_external ai_render_props_unopposable_global = { "ai_render_props_unopposable", _hs_type_boolean, (byte *)&ai_debug + 0xb1 };
+static struct hs_global_external ai_render_props_target_weight_global = { "ai_render_props_target_weight", _hs_type_boolean, (byte *)&ai_debug + 0xaf };
+static struct hs_global_external ai_render_idle_look_global = { "ai_render_idle_look", _hs_type_boolean, (byte *)&ai_debug + 0xb2 };
+static struct hs_global_external ai_render_support_surfaces_global = { "ai_render_support_surfaces", _hs_type_boolean, (byte *)&ai_debug + 0xb6 };
+static struct hs_global_external ai_render_recent_damage_global = { "ai_render_recent_damage", _hs_type_boolean, (byte *)&ai_debug + 0xb7 };
+static struct hs_global_external ai_render_threats_global = { "ai_render_threats", _hs_type_boolean, (byte *)&ai_debug + 0xb8 };
+static struct hs_global_external ai_render_emotions_global = { "ai_render_emotions", _hs_type_boolean, (byte *)&ai_debug + 0xb9 };
+static struct hs_global_external ai_render_audibility_global = { "ai_render_audibility", _hs_type_boolean, (byte *)&ai_debug + 0xba };
+static struct hs_global_external ai_render_aiming_vectors_global = { "ai_render_aiming_vectors", _hs_type_boolean, (byte *)&ai_debug + 0xbb };
+static struct hs_global_external ai_render_secondary_looking_global = { "ai_render_secondary_looking", _hs_type_boolean, (byte *)&ai_debug + 0xbc };
+static struct hs_global_external ai_render_targets_global = { "ai_render_targets", _hs_type_boolean, (byte *)&ai_debug + 0xb3 };
+static struct hs_global_external ai_render_targets_last_visible_global = { "ai_render_targets_last_visible", _hs_type_boolean, (byte *)&ai_debug + 0xb4 };
+static struct hs_global_external ai_render_states_global = { "ai_render_states", _hs_type_boolean, (byte *)&ai_debug + 0xb5 };
+static struct hs_global_external ai_render_vitality_global = { "ai_render_vitality", _hs_type_boolean, (byte *)&ai_debug + 0xbd };
+static struct hs_global_external ai_render_active_cover_seeking_global = { "ai_render_active_cover_seeking", _hs_type_boolean, (byte *)&ai_debug + 0xbe };
+static struct hs_global_external ai_render_evaluations_global = { "ai_render_evaluations", _hs_type_boolean, (byte *)&ai_debug + 0xbf };
+static struct hs_global_external ai_render_pursuit_global = { "ai_render_pursuit", _hs_type_boolean, (byte *)&ai_debug + 0xc0 };
+static struct hs_global_external ai_render_shooting_global = { "ai_render_shooting", _hs_type_boolean, (byte *)&ai_debug + 0xc1 };
+static struct hs_global_external ai_render_trigger_global = { "ai_render_trigger", _hs_type_boolean, (byte *)&ai_debug + 0xc2 };
+static struct hs_global_external ai_render_projectile_aiming_global = { "ai_render_projectile_aiming", _hs_type_boolean, (byte *)&ai_debug + 0xc3 };
+static struct hs_global_external ai_render_aiming_validity_global = { "ai_render_aiming_validity", _hs_type_boolean, (byte *)&ai_debug + 0xc4 };
+static struct hs_global_external ai_render_speech_global = { "ai_render_speech", _hs_type_boolean, (byte *)&ai_debug + 0xc5 };
+static struct hs_global_external ai_render_teams_global = { "ai_render_teams", _hs_type_boolean, (byte *)&ai_debug + 0xc6 };
+static struct hs_global_external ai_render_player_ratings_global = { "ai_render_player_ratings", _hs_type_boolean, (byte *)&ai_debug + 0xc7 };
+static struct hs_global_external ai_render_spatial_effects_global = { "ai_render_spatial_effects", _hs_type_boolean, (byte *)&ai_debug + 0xc8 };
+static struct hs_global_external ai_render_firing_positions_global = { "ai_render_firing_positions", _hs_type_boolean, (byte *)&ai_debug + 0xc9 };
+static struct hs_global_external ai_render_gun_positions_global = { "ai_render_gun_positions", _hs_type_boolean, (byte *)&ai_debug + 0xca };
+static struct hs_global_external ai_render_burst_geometry_global = { "ai_render_burst_geometry", _hs_type_boolean, (byte *)&ai_debug + 0xcb };
+static struct hs_global_external ai_render_vehicle_avoidance_global = { "ai_render_vehicle_avoidance", _hs_type_boolean, (byte *)&ai_debug + 0xcc };
+static struct hs_global_external ai_render_vehicles_enterable_global = { "ai_render_vehicles_enterable", _hs_type_boolean, (byte *)&ai_debug + 0xcd };
+static struct hs_global_external ai_render_melee_check_global = { "ai_render_melee_check", _hs_type_boolean, (byte *)&ai_debug + 0xce };
+static struct hs_global_external ai_render_dialogue_variants_global = { "ai_render_dialogue_variants", _hs_type_boolean, (byte *)&ai_debug + 0xcf };
+static struct hs_global_external ai_render_grenade_decisions_global = { "ai_render_grenade_decisions", _hs_type_boolean, (byte *)&ai_debug + 0xd0 };
+static struct hs_global_external ai_render_danger_zones_global = { "ai_render_danger_zones", _hs_type_boolean, (byte *)&ai_debug + 0xd1 };
+static struct hs_global_external ai_render_charge_decisions_global = { "ai_render_charge_decisions", _hs_type_boolean, (byte *)&ai_debug + 0xd2 };
+static struct hs_global_external ai_render_control_global = { "ai_render_control", _hs_type_boolean, (byte *)&ai_debug + 0xd3 };
+static struct hs_global_external ai_render_activation_global = { "ai_render_activation", _hs_type_boolean, (byte *)&ai_debug + 0xd4 };
+static struct hs_global_external ai_render_paths_global = { "ai_render_paths", _hs_type_boolean, (byte *)&ai_debug + 0xd5 };
+static struct hs_global_external ai_render_paths_selected_only_global = { "ai_render_paths_selected_only", _hs_type_boolean, (byte *)&ai_debug + 0xd6 };
+static struct hs_global_external ai_render_paths_destination_global = { "ai_render_paths_destination", _hs_type_boolean, (byte *)&ai_debug + 0xe0 };
+static struct hs_global_external ai_render_paths_raw_global = { "ai_render_paths_raw", _hs_type_boolean, (byte *)&ai_debug + 0xd8 };
+static struct hs_global_external ai_render_paths_current_global = { "ai_render_paths_current", _hs_type_boolean, (byte *)&ai_debug + 0xd7 };
+static struct hs_global_external ai_render_paths_smoothed_global = { "ai_render_paths_smoothed", _hs_type_boolean, (byte *)&ai_debug + 0xd9 };
+static struct hs_global_external ai_render_paths_avoided_global = { "ai_render_paths_avoided", _hs_type_boolean, (byte *)&ai_debug + 0xda };
+static struct hs_global_external ai_render_paths_avoidance_segment_global = { "ai_render_paths_avoidance_segment", _hs_type_short_integer, (byte *)&ai_debug + 0xdc };
+static struct hs_global_external ai_render_paths_avoidance_obstacles_global = { "ai_render_paths_avoidance_obstacles", _hs_type_boolean, (byte *)&ai_debug + 0xde };
+static struct hs_global_external ai_render_paths_avoidance_search_global = { "ai_render_paths_avoidance_search", _hs_type_boolean, (byte *)&ai_debug + 0xdf };
+static struct hs_global_external ai_render_paths_nodes_global = { "ai_render_paths_nodes", _hs_type_boolean, (byte *)&ai_debug + 0xe1 };
+static struct hs_global_external ai_render_paths_nodes_all_global = { "ai_render_paths_nodes_all", _hs_type_boolean, (byte *)&ai_debug + 0xe2 };
+static struct hs_global_external ai_render_paths_nodes_polygons_global = { "ai_render_paths_nodes_polygons", _hs_type_boolean, (byte *)&ai_debug + 0xe3 };
+static struct hs_global_external ai_render_paths_nodes_costs_global = { "ai_render_paths_nodes_costs", _hs_type_boolean, (byte *)&ai_debug + 0xe4 };
+static struct hs_global_external ai_render_paths_nodes_closest_global = { "ai_render_paths_nodes_closest", _hs_type_boolean, (byte *)&ai_debug + 0xe5 };
+static struct hs_global_external ai_render_player_aiming_blocked_global = { "ai_render_player_aiming_blocked", _hs_type_boolean, (byte *)&ai_debug + 0xe6 };
+static struct hs_global_external ai_render_vector_avoidance_global = { "ai_render_vector_avoidance", _hs_type_boolean, (byte *)&ai_debug + 0xe7 };
+static struct hs_global_external ai_render_vector_avoidance_rays_global = { "ai_render_vector_avoidance_rays", _hs_type_boolean, (byte *)&ai_debug + 0xe8 };
+static struct hs_global_external ai_render_vector_avoidance_sense_t_global = { "ai_render_vector_avoidance_sense_t", _hs_type_boolean, (byte *)&ai_debug + 0xe9 };
+static struct hs_global_external ai_render_vector_avoidance_avoid_t_global = { "ai_render_vector_avoidance_avoid_t", _hs_type_boolean, (byte *)&ai_debug + 0xea };
+static struct hs_global_external ai_render_vector_avoidance_clear_time_global = { "ai_render_vector_avoidance_clear_time", _hs_type_boolean, (byte *)&ai_debug + 0xeb };
+static struct hs_global_external ai_render_vector_avoidance_weights_global = { "ai_render_vector_avoidance_weights", _hs_type_boolean, (byte *)&ai_debug + 0xec };
+static struct hs_global_external ai_render_vector_avoidance_objects_global = { "ai_render_vector_avoidance_objects", _hs_type_boolean, (byte *)&ai_debug + 0xed };
+static struct hs_global_external ai_render_vector_avoidance_intermediate_global = { "ai_render_vector_avoidance_intermediate", _hs_type_boolean, (byte *)&ai_debug + 0xee };
 static struct hs_global_external ai_print_pursuit_checks_global = { "ai_print_pursuit_checks", _hs_type_boolean, (byte *)&ai_debug + 0x8a };
 static struct hs_global_external ai_print_rules_global = { "ai_print_rules", _hs_type_boolean, (byte *)&ai_debug + 0x8b };
 static struct hs_global_external ai_print_rule_values_global = { "ai_print_rule_values", _hs_type_boolean, (byte *)&ai_debug + 0x8c };
@@ -561,10 +553,6 @@ static struct hs_global_external ai_print_secondary_looking_global = { "ai_print
 static struct hs_global_external ai_print_oversteer_global = { "ai_print_oversteer", _hs_type_boolean, (byte *)&ai_debug + 0x9e };
 static struct hs_global_external ai_print_conversations_global = { "ai_print_conversations", _hs_type_boolean, (byte *)&ai_debug + 0x9f };
 static struct hs_global_external ai_print_killing_sprees_global = { "ai_print_killing_sprees", _hs_type_boolean, (byte *)&ai_debug + 0xa0 };
-static struct hs_global_external ai_print_acknowledgement_global = { "ai_print_acknowledgement", _hs_type_boolean, (byte *)&ai_debug + 0xa1 };
-static struct hs_global_external ai_print_unfinished_paths_global = { "ai_print_unfinished_paths", _hs_type_boolean, (byte *)&ai_debug + 0xa2 };
-static struct hs_global_external ai_print_bsp_transition_global = { "ai_print_bsp_transition", _hs_type_boolean, (byte *)&ai_debug + 0xa3 };
-static struct hs_global_external ai_print_uncovering_global = { "ai_print_uncovering", _hs_type_boolean, (byte *)&ai_debug + 0xa4 };
 static struct hs_global_external ai_debug_fast_los_global = { "ai_debug_fast_los", _hs_type_boolean, (byte *)&ai_debug + 0x4 };
 static struct hs_global_external ai_debug_oversteer_disable_global = { "ai_debug_oversteer_disable", _hs_type_boolean, (byte *)&ai_debug + 0x11 };
 static struct hs_global_external ai_debug_evaluate_all_positions_global = { "ai_debug_evaluate_all_positions", _hs_type_boolean, (byte *)&ai_debug + 0x5 };
@@ -837,7 +825,6 @@ struct hs_global_external *hs_external_globals[] =
 	&collision_debug_length_global,
 	&collision_debug_width_global,
 	&collision_debug_height_global,
-	&collision_debug_phantom_bsp_global,
 	&collision_log_render_global,
 	&collision_log_detailed_global,
 	&collision_log_extended_global,
@@ -941,7 +928,6 @@ struct hs_global_external *hs_external_globals[] =
 	&ai_render_paths_selected_only_global,
 	&ai_render_paths_destination_global,
 	&ai_render_paths_current_global,
-	&ai_render_paths_failed_global,
 	&ai_render_paths_raw_global,
 	&ai_render_paths_smoothed_global,
 	&ai_render_paths_avoided_global,
@@ -962,7 +948,6 @@ struct hs_global_external *hs_external_globals[] =
 	&ai_render_vector_avoidance_weights_global,
 	&ai_render_vector_avoidance_objects_global,
 	&ai_render_vector_avoidance_intermediate_global,
-	&ai_render_postcombat_global,
 	&ai_print_pursuit_checks_global,
 	&ai_print_rules_global,
 	&ai_print_rule_values_global,
@@ -987,15 +972,8 @@ struct hs_global_external *hs_external_globals[] =
 	&ai_print_oversteer_global,
 	&ai_print_conversations_global,
 	&ai_print_killing_sprees_global,
-	&ai_print_acknowledgement_global,
-	&ai_print_unfinished_paths_global,
-	&ai_print_bsp_transition_global,
-	&ai_print_uncovering_global,
-	&ai_profile_disable_global,
-	&ai_profile_random_global,
 	&ai_show_global,
 	&ai_show_stats_global,
-	&ai_show_actors_global,
 	&ai_show_swarms_global,
 	&ai_show_paths_global,
 	&ai_show_line_of_sight_global,

@@ -72,7 +72,7 @@ MAIN.C
 #define LAST_SOLO_MAP_FILE_NAME "z:\\last_solo.txt"
 #ifdef DEBUG
 #define BUILD_DESCRIPTION "halobeta xbox 01.08.15.1749"
-#define BUILD_TIME "Sep 25 2001 12:27:39"
+#define BUILD_TIME "Aug 15 2001 19:36:58"
 #else
 #define BUILD_DESCRIPTION "halo xbox 01.08.15.1749"
 #define BUILD_TIME "Sep 25 2001 12:28:48"
@@ -117,10 +117,6 @@ enum
 struct _main_globals
 {
 	unsigned long last_time_msec;
-	__int64 last_time_clocks;
-	__int64 initial_render_clocks;
-	__int64 achieved_render_clocks;
-	__int64 presented_render_clocks;
 	real seconds_elapsed;
 	short connection;
 	word screenshot_identifier;
@@ -132,14 +128,11 @@ struct _main_globals
 	boolean reset_map;
 	boolean change_map;
 	boolean revert_map;
-	boolean skip_cinematic;
 	boolean save_map;
 	boolean save_map_safely;
-	boolean save_map_timeout;
 	boolean saving_map;
 	long ticks_until_next_save_check;
 	long ticks_unable_to_save;
-	unsigned long map_change_load_timer;
 	short safe_intervals;
 	boolean won_map;
 	boolean lost_map;
@@ -154,28 +147,11 @@ struct _main_globals
 	boolean film_playback;
 	boolean time_running;
 	boolean restart_time;
-	boolean load_last_solo_level;
-	boolean cutscene_skip;
-	short skip_ticks;
 	short loss_timer;
 	short respawn_timer;
-	boolean queue_map;
-	byte unused[3];
 	char map_name[MAXIMUM_MAP_NAME_LENGTH + 1];
 	char multiplayer_map_name[MAXIMUM_MAP_NAME_LENGTH + 1];
-	char queued_map_name[MAXIMUM_MAP_NAME_LENGTH + 1];
 	char core_name[MAXIMUM_CORE_NAME_LENGTH + 1];
-	short current_frame_rate;
-	short target_frame_rate;
-	boolean frame_rate_lapsed;
-	short throttle_failures[NUMBER_OF_THROTTLE_HISTORY_ENTRIES];
-	__int64 throttle_failure_clocks[NUMBER_OF_THROTTLE_HISTORY_ENTRIES];
-	unsigned long *flip_count;
-	short vblank_delta_index;
-	short vblank_deltas[NUMBER_OF_VBLANK_DELTAS];
-#ifdef DEBUG
-	char timing_string[TIMING_STRING_LENGTH];
-#endif
 };
 
 /* ---------- prototypes */
@@ -198,21 +174,15 @@ void telnet_console_process(void);
 #endif
 char const *tiff_export(struct file_reference *file, struct bitmap_data *bitmap);
 void ui_set_next_level(short level);
-void ui_widgets_disable_pause_game(long ticks);
-void ui_widgets_inhibit_processing(boolean inhibit);
-void main_screen_shell_begin_fade(unsigned long duration);
 void main_screen_shell_load(void);
 void main_menu_active(boolean active);
 
 static int __cdecl sort_desired_local_player_controllers(void const *a, void const *b);
 static void create_local_players(void);
-static void main_queue_map_private(void);
 static void compute_subframe_counts(long player_count, long *horizontal_count, long *vertical_count);
 static void main_new_map(struct game_options *options);
 static void main_change_map_name(void);
 static void main_revert_map_private(void);
-static void main_skip_cinematic_private(void);
-static void main_skip_private(void);
 static void main_saving_map_private(void);
 static void main_save_map_private(void);
 static void main_switch_to_structure_bsp_private(void);
@@ -321,7 +291,6 @@ void main_set_map_name(
 	if (game_in_editor() || (game_in_progress() && game_connection() == _game_connection_local))
 	{
 		main_globals.change_map = TRUE;
-		game_precache_new_map(main_globals.map_name, FALSE);
 	}
 
 	return;
@@ -340,7 +309,20 @@ void main_set_multiplayer_map_name(
 {
 	csstrncpy(main_globals.multiplayer_map_name, name, MAXIMUM_MAP_NAME_LENGTH);
 	main_globals.multiplayer_map_name[MAXIMUM_MAP_NAME_LENGTH] = 0;
-	cache_files_give_time_to_precache(main_globals.multiplayer_map_name);
+
+	if (!cache_files_precache_map_loaded(main_globals.multiplayer_map_name))
+	{
+		if (cache_files_precache_in_progress() && !cache_files_precache_is_copying_map(main_globals.multiplayer_map_name))
+		{
+			cache_files_precache_map_end();
+		}
+
+		if (cache_files_precache_map_begin(main_globals.multiplayer_map_name, FALSE))
+		{
+			error(_error_silent, "shouln't be here... map '%s' either doesn't exist, or it wasn't loaded, but now it is...");
+		}
+	}
+
 
 	return;
 }
@@ -381,17 +363,12 @@ static int __cdecl sort_desired_local_player_controllers(
 	short controller_a = *(short const *)a;
 	short controller_b = *(short const *)b;
 
-	if (controller_a == NONE && controller_b != NONE)
+	if (controller_a == NONE || controller_b == NONE || controller_a > controller_b)
 	{
 		return 1;
 	}
 
-	if (controller_a != NONE && controller_b == NONE)
-	{
-		return -1;
-	}
-
-	return controller_a > controller_b ? 1 : (controller_a < controller_b ? -1 : 0);
+	return controller_a < controller_b ? -1 : 0;
 }
 
 static void create_local_players(
@@ -404,30 +381,17 @@ static void create_local_players(
 	else
 	{
 		short controller_players[MAXIMUM_GAMEPADS];
-		short default_controllers[MAXIMUM_GAMEPADS];
 		short desired_controllers[MAXIMUM_GAMEPADS];
 		long i;
 
 		csmemset(controller_players, NONE, sizeof(controller_players));
 		csmemset(desired_controllers, NONE, sizeof(desired_controllers));
 
-		default_controllers[0] = 0;
-		default_controllers[1] = 1;
-		default_controllers[2] = 2;
-		default_controllers[3] = 3;
-
 		match_assert(THIS_FILE, 542, game_connection() == _game_connection_local);
 
 		for (i = 0; i < player_spawn_count; i++)
 		{
 			desired_controllers[i] = player_ui_get_single_player_local_player_controller(i);
-
-			if (desired_controllers[i] == NONE)
-			{
-				desired_controllers[i] = default_controllers[i];
-			}
-
-			match_assert(THIS_FILE, 745, (desired_controllers[i]>=0) && (desired_controllers[i]<MAXIMUM_GAMEPADS));
 
 			if (controller_players[desired_controllers[i]] != NONE)
 			{
@@ -472,7 +436,6 @@ void main_reset_map(
 	main_globals.switch_to_structure_bsp_index = NONE;
 	main_globals.save_map = FALSE;
 	main_globals.reset_map = TRUE;
-	main_globals.lost_map = FALSE;
 
 	return;
 }
@@ -483,17 +446,6 @@ void main_revert_map(
 	main_globals.switch_to_structure_bsp_index = NONE;
 	main_globals.save_map = FALSE;
 	main_globals.revert_map = TRUE;
-	main_globals.lost_map = FALSE;
-
-	return;
-}
-
-void main_skip_cinematic(
-	void)
-{
-	main_globals.switch_to_structure_bsp_index = NONE;
-	main_globals.save_map = FALSE;
-	main_globals.skip_cinematic = TRUE;
 
 	return;
 }
@@ -513,26 +465,14 @@ boolean main_saving_map(
 	return main_globals.save_map;
 }
 
-void main_save_cancel(
-	void)
-{
-	main_globals.save_map = FALSE;
-
-	return;
-}
-
 void main_save_map_safe(
 	void)
 {
-	if (!main_globals.save_map || main_globals.save_map_timeout)
-	{
-		main_globals.save_map = TRUE;
-		main_globals.save_map_safely = TRUE;
-		main_globals.save_map_timeout = TRUE;
-		main_globals.ticks_until_next_save_check = 0;
-		main_globals.ticks_unable_to_save = 0;
-		main_globals.safe_intervals = 0;
-	}
+	main_globals.save_map = TRUE;
+	main_globals.save_map_safely = TRUE;
+	main_globals.ticks_until_next_save_check = 0;
+	main_globals.ticks_unable_to_save = 0;
+	main_globals.safe_intervals = 0;
 
 	return;
 }
@@ -556,14 +496,9 @@ void main_lost_map(
 }
 
 void main_respawn(
-	boolean immediately)
+	void)
 {
 	main_globals.respawn = TRUE;
-
-	if (immediately)
-	{
-		main_globals.respawn_timer = 91;
-	}
 
 	return;
 }
@@ -653,82 +588,12 @@ void main_switch_structure_bsp(
 	return;
 }
 
-void main_skip(
-	short ticks)
-{
-	if (ticks <= MAXIMUM_SKIP_TICKS)
-	{
-		main_globals.skip_ticks = ticks;
-		main_globals.cutscene_skip = TRUE;
-	}
-	else
-	{
-		error(2, "cannot skip more than 15 frames (half a second)");
-	}
-
-	return;
-}
-
-void main_queue_map_name(
-	char const *name)
-{
-	if (name)
-	{
-		csstrncpy(main_globals.queued_map_name, name, MAXIMUM_MAP_NAME_LENGTH);
-		main_globals.queue_map = TRUE;
-	}
-	else
-	{
-		main_globals.queued_map_name[0] = 0;
-		main_globals.queue_map = FALSE;
-	}
-
-	return;
-}
-
-static void main_queue_map_private(
-	void)
-{
-	if (cache_files_precache_in_progress())
-	{
-		real progress;
-
-		if (cache_files_precache_map_status(&progress) == 1)
-		{
-			cache_files_precache_map_end();
-		}
-	}
-
-	if (!cache_files_precache_in_progress())
-	{
-		cache_files_precache_map_begin(main_globals.queued_map_name, FALSE);
-		main_globals.queue_map = FALSE;
-	}
-
-	return;
-}
-
 void main_goto_main_menu(
 	void)
 {
 	main_globals.switch_to_structure_bsp_index = NONE;
 	main_globals.save_map = FALSE;
 	main_globals.want_to_be_at_main_menu = TRUE;
-
-	return;
-}
-
-void main_menu_precache_resources(
-	void)
-{
-	struct scenario *scenario = global_scenario_get();
-
-	if (scenario)
-	{
-		match_assert(THIS_FILE, 1123, scenario->type==_scenario_type_main_menu);
-
-		predicted_resources_precache(&scenario->predicted_ui_resources);
-	}
 
 	return;
 }
@@ -740,22 +605,6 @@ void main_menu_unload(
 	main_globals.main_menu_scenario_loaded = FALSE;
 
 	return;
-}
-
-void main_menu_ensure_player_queues_exist(
-	void)
-{
-	update_server_delete();
-	update_server_new();
-	update_server_start();
-
-	return;
-}
-
-long main_menu_fade_active(
-	void)
-{
-	return main_globals.map_change_load_timer != 0;
 }
 
 void main_menu_switch_to_single_player(
@@ -996,7 +845,6 @@ static void main_new_map(
 	main_globals.reset_map = FALSE;
 	main_globals.change_map = FALSE;
 	main_globals.revert_map = FALSE;
-	main_globals.skip_cinematic = FALSE;
 	main_globals.save_map = FALSE;
 	main_globals.won_map = FALSE;
 	main_globals.lost_map = FALSE;
@@ -1005,59 +853,26 @@ static void main_new_map(
 	main_globals.load_core = main_globals.load_core_at_startup;
 	main_globals.load_core_at_startup = FALSE;
 
-	game_state_try_and_load_from_persistent_storage();
-	ui_widgets_disable_pause_game(30);
-
 	return;
 }
 
 static void main_change_map_name(
 	void)
 {
-	if (main_globals.main_menu_scenario_loaded == TRUE)
+	main_menu_unload();
+
+	if (game_in_progress() && game_connection() == _game_connection_local)
 	{
-		if (!main_globals.map_change_load_timer)
-		{
-			if (ui_main_menu_music_active() == TRUE)
-			{
-				main_globals.map_change_load_timer = main_globals.last_time_msec + 1000;
-				main_screen_shell_begin_fade(1000);
-				ui_widgets_inhibit_processing(TRUE);
-				ui_widgets_set_fade_value(0.0f);
-			}
-		}
-		else
-		{
-			ui_widgets_set_fade_value(1.0f - (main_globals.map_change_load_timer - main_globals.last_time_msec) * 0.001f);
-		}
-	}
-	else
-	{
-		main_globals.map_change_load_timer = 0;
-	}
+		struct game_options options;
 
-	if (main_globals.last_time_msec >= main_globals.map_change_load_timer)
-	{
-		ui_widgets_set_fade_value(-1.0f);
-		main_menu_unload();
-		ui_widgets_inhibit_processing(FALSE);
+		game_options_new(&options);
+		csstrncpy(options.map_name, main_globals.map_name, MAXIMUM_MAP_NAME_LENGTH);
+		options.map_name[MAXIMUM_MAP_NAME_LENGTH] = 0;
+		options.difficulty = global_difficulty_level;
 
-		if (game_in_progress() && game_connection() == _game_connection_local)
-		{
-			struct game_options options;
-
-			game_options_new(&options);
-			csstrncpy(options.map_name, main_globals.map_name, MAXIMUM_MAP_NAME_LENGTH);
-			options.map_name[MAXIMUM_MAP_NAME_LENGTH] = 0;
-			options.difficulty = global_difficulty_level;
-
-			game_dispose_from_old_map();
-			game_precache_new_map(options.map_name, TRUE);
-			game_unload();
-			main_new_map(&options);
-		}
-
-		main_globals.map_change_load_timer = 0;
+		game_dispose_from_old_map();
+		game_unload();
+		main_new_map(&options);
 	}
 
 	return;
@@ -1069,46 +884,6 @@ static void main_revert_map_private(
 	game_state_revert();
 	scripted_hud_messages_clear();
 	main_globals.revert_map = FALSE;
-
-	return;
-}
-
-static void main_skip_cinematic_private(
-	void)
-{
-	if (cinematic_can_be_skipped())
-	{
-		main_revert_map_private();
-	}
-
-	main_globals.skip_cinematic = FALSE;
-
-	return;
-}
-
-static void main_skip_private(
-	void)
-{
-	if (main_globals.skip_ticks && cinematic_in_progress())
-	{
-		real speed = game_time_get_speed();
-
-		game_time_set_speed(1.0f);
-
-		while (main_globals.skip_ticks-- > 0)
-		{
-			game_time_update(SECONDS_PER_TICK);
-		}
-
-		game_time_set_speed(speed);
-	}
-	else
-	{
-		error(2, "manual skipping doesn't work outside of cinemtatic start/stop...");
-	}
-
-	main_globals.skip_ticks = 0;
-	main_globals.cutscene_skip = FALSE;
 
 	return;
 }
@@ -1132,7 +907,26 @@ static void main_save_map_private(
 
 		if (main_globals.save_map_safely)
 		{
-			if (main_globals.ticks_unable_to_save++ >= 240 && main_globals.save_map_timeout)
+			if (main_globals.ticks_unable_to_save++ < 240)
+			{
+				if (main_globals.ticks_until_next_save_check-- <= 0)
+				{
+					if (game_safe_to_save())
+					{
+						if (main_globals.safe_intervals++ >= 3)
+						{
+							save = TRUE;
+						}
+					}
+					else
+					{
+						main_globals.safe_intervals = 0;
+					}
+
+					main_globals.ticks_until_next_save_check = 10;
+				}
+			}
+			else
 			{
 				if (debug_game_save)
 				{
@@ -1140,22 +934,6 @@ static void main_save_map_private(
 				}
 
 				main_globals.save_map = FALSE;
-			}
-			else if (main_globals.ticks_until_next_save_check-- <= 0)
-			{
-				if (game_safe_to_save())
-				{
-					if (main_globals.safe_intervals++ >= 3)
-					{
-						save = TRUE;
-					}
-				}
-				else
-				{
-					main_globals.safe_intervals = 0;
-				}
-
-				main_globals.ticks_until_next_save_check = 10;
 			}
 		}
 		else
@@ -1197,6 +975,7 @@ static void main_lost_map_private(
 		main_globals.lost_map = FALSE;
 		main_globals.loss_timer = 0;
 		game_state_revert();
+		scripted_hud_messages_clear();
 	}
 
 	return;
@@ -1205,7 +984,7 @@ static void main_lost_map_private(
 static void main_respawn_private(
 	void)
 {
-	if (!game_time_get_paused() && !cinematic_in_progress() && main_globals.respawn_timer++ > 90 && players_respawn_coop())
+	if (!game_time_get_paused() && main_globals.respawn_timer++ > 90 && players_respawn_coop())
 	{
 		main_globals.respawn = FALSE;
 		main_globals.respawn_timer = 0;
@@ -1218,7 +997,6 @@ static void main_won_map_private(
 	void)
 {
 	short level;
-	short i;
 
 	main_globals.want_to_be_at_main_menu = TRUE;
 	main_globals.won_map = FALSE;
@@ -1230,11 +1008,7 @@ static void main_won_map_private(
 		level = NONE;
 	}
 
-	for (i = 0; i < player_spawn_count; i++)
-	{
-		player_profile_save_level_completed(i);
-	}
-
+	player_profile_save_level_completed(0);
 	ui_set_next_level(level);
 
 	return;
@@ -1270,7 +1044,6 @@ static void main_reset_map_private(
 		create_local_players();
 		game_time_start();
 		game_initial_pulse();
-		ui_widgets_disable_pause_game(30);
 		main_globals.reset_map = FALSE;
 	}
 
@@ -1521,107 +1294,28 @@ void __cdecl main_vertical_blank_interrupt_handler(
 	return;
 }
 
-void main_save_current_solo_map(
-	char const *name)
-{
-	if ((short)main_get_solo_level_from_name(name) != NONE)
-	{
-		FILE *file = fopen(LAST_SOLO_MAP_FILE_NAME, "w");
-
-		if (file)
-		{
-			fwrite(name, 1, csstrlen(name) + 1, file);
-			fclose(file);
-		}
-		else
-		{
-			error(2, "Couldn't create a file to write the current solo map to");
-		}
-	}
-
-	return;
-}
-
-void main_load_last_solo_map(
-	void)
-{
-	if (main_globals.load_last_solo_level && !bink_playback_active())
-	{
-		char name[256];
-		boolean valid = FALSE;
-		FILE *file = fopen(LAST_SOLO_MAP_FILE_NAME, "r");
-
-		if (file)
-		{
-			long count = fread(name, 1, sizeof(name) - 1, file);
-
-			fclose(file);
-			name[CEILING(count, (long)sizeof(name) - 1)] = 0;
-			valid = (short)main_get_solo_level_from_name(name) != NONE;
-		}
-
-		if (file && valid)
-		{
-			main_set_map_name(name);
-		}
-		else
-		{
-			main_set_map_name(solo_level_names[0]);
-		}
-		main_globals.change_map = FALSE;
-		main_globals.load_last_solo_level = FALSE;
-	}
-
-	return;
-}
-
-void main_save_map_no_timeout(
-	void)
-{
-	if (!main_globals.save_map || main_globals.save_map_timeout)
-	{
-		main_globals.save_map = TRUE;
-		main_globals.save_map_safely = TRUE;
-		main_globals.ticks_until_next_save_check = 0;
-		main_globals.ticks_unable_to_save = 0;
-		main_globals.safe_intervals = 0;
-		main_globals.save_map_timeout = FALSE;
-	}
-
-	return;
-}
-
 void main_load_ui_scenario(
-	boolean precache_resources)
+	void)
 {
 	struct game_options options;
 
-	game_precache_new_map(MAIN_MENU_MAP_NAME, TRUE);
+	game_wait_on_new_map(MAIN_MENU_MAP_NAME);
 
 	match_assert(THIS_FILE, 787, !main_globals.main_menu_scenario_loaded);
 
-	game_options_new(&options);
-	csstrncpy(options.map_name, MAIN_MENU_MAP_NAME, MAXIMUM_MAP_NAME_LENGTH);
-	options.map_name[MAXIMUM_MAP_NAME_LENGTH] = 0;
-
-	game_precache_new_map(options.map_name, TRUE);
 	game_dispose_from_old_map();
 	game_unload();
 	game_engine_dispose();
 	game_set_game_variant(NULL);
 
+	game_options_new(&options);
+	csstrncpy(options.map_name, MAIN_MENU_MAP_NAME, MAXIMUM_MAP_NAME_LENGTH);
+	options.map_name[MAXIMUM_MAP_NAME_LENGTH] = 0;
+
 	main_globals.main_menu_scenario_loaded = TRUE;
 	main_new_map(&options);
 
-	director_script_camera(TRUE);
-	scripted_camera_set(0, 0, NONE);
 	main_menu_active(TRUE);
-	main_globals.load_last_solo_level = TRUE;
-
-	if (precache_resources)
-	{
-		main_menu_precache_resources();
-	}
 
 	return;
 }
@@ -1631,26 +1325,11 @@ void main_menu_load(
 {
 	if (!main_globals.main_menu_scenario_loaded)
 	{
-		main_load_ui_scenario(FALSE);
+		main_load_ui_scenario();
 	}
 
 	main_screen_shell_load();
-	main_menu_precache_resources();
-	main_menu_ensure_player_queues_exist();
-	game_time_dispose_from_old_map();
-	game_time_initialize_for_new_map();
-	game_time_start();
 	main_globals.want_to_be_at_main_menu = FALSE;
-
-	return;
-}
-
-void main_roll_credits(
-	void)
-{
-	error(2, "congratulations, you won the game!");
-	main_menu_load();
-	game_end_credits_start();
 
 	return;
 }
@@ -1663,6 +1342,7 @@ void main_pregame_render(
 	real_vector3d forward;
 	real_vector3d up;
 
+	lock_global_random_seed();
 	sound_render();
 
 	window.local_player_index = NONE;
@@ -1679,6 +1359,8 @@ void main_pregame_render(
 	window.render_camera = window.rasterizer_camera;
 
 	render_frame_pregame(&window, main_globals.movie);
+
+	unlock_global_random_seed();
 
 	return;
 }
@@ -1728,22 +1410,6 @@ void set_window_camera_values(
 	return;
 }
 
-void main_present_frame(
-	void)
-{
-	if (global_screenshot_count <= 0 && main_globals.movie)
-	{
-		char file_name[512];
-		struct file_reference file;
-
-		_snprintf(file_name, sizeof(file_name), "movie\\frame%06d.tga", main_globals.recording_frame_index++);
-		file_reference_create_from_path(&file, file_name, FALSE);
-		screenshot_record(&file, main_globals.movie);
-	}
-
-	return;
-}
-
 static void main_setup_connection(
 	void)
 {
@@ -1753,6 +1419,8 @@ static void main_setup_connection(
 		game_connection_set(_game_connection_film_playback);
 		error(2, "error opening saved film");
 		main_globals.want_to_be_at_main_menu = TRUE;
+		main_menu_load();
+		return;
 	}
 
 	if (main_globals.want_to_be_at_main_menu)
@@ -1769,7 +1437,6 @@ static void main_setup_connection(
 		options.map_name[MAXIMUM_MAP_NAME_LENGTH] = 0;
 		options.difficulty = global_difficulty_level;
 
-		game_precache_new_map(options.map_name, TRUE);
 		game_dispose_from_old_map();
 		main_new_map(&options);
 	}
@@ -1794,11 +1461,12 @@ static void screenshot_render(
 
 	if (bitmap)
 	{
-		short local_player_index = window->local_player_index;
+		short local_player_index;
 		point2d screenshot_count;
 		point2d screenshot_index;
 
 		screenshot_count.x = screenshot_count.y = MIN(global_screenshot_count, 16);
+		local_player_index = window->local_player_index;
 
 		console_printf(TRUE, "");
 		console_close();
@@ -1831,99 +1499,6 @@ static void screenshot_render(
 	}
 
 	global_screenshot_count = 0;
-
-	return;
-}
-
-void main_framerate_render(
-	void)
-{
-	if (display_framerate)
-	{
-		long font_index = hud_globals->messaging.single_player_font.index;
-
-		if (font_index != NONE)
-		{
-			rectangle2d bounds = global_window_parameters.camera.window_bounds;
-			short frame_rate = fast_ftol(1.0f / MAX(main_globals.seconds_elapsed, 0.01f));
-			char string[4];
-
-			if (main_globals.frame_rate_lapsed)
-			{
-				frame_rate = 60 / main_globals.current_frame_rate;
-			}
-
-			_snprintf(string, 3, "%d", frame_rate);
-			string[3] = 0;
-
-			bounds.x0 = bounds.x1 - 50;
-			bounds.y0 = bounds.y1 - 50;
-
-			draw_string_set_format(NONE, 0, 0);
-			draw_string_set_color(frame_rate >= 30 ? global_real_argb_green : global_real_argb_red);
-			draw_string_set_font(font_index);
-			rasterizer_draw_string(&bounds, NULL, NULL, 0, string);
-		}
-	}
-
-	if (display_vblank_deltas)
-	{
-		long font_index = hud_globals->messaging.single_player_font.index;
-
-		if (font_index != NONE)
-		{
-			rectangle2d bounds = global_window_parameters.camera.window_bounds;
-			short i;
-
-			bounds.x0 = bounds.x1 - 50;
-			bounds.y0 = bounds.y1 - 50;
-
-			for (i = (main_globals.vblank_delta_index + NUMBER_OF_VBLANK_DELTAS - 1) % NUMBER_OF_VBLANK_DELTAS;
-				i != main_globals.vblank_delta_index;
-				i = (i + NUMBER_OF_VBLANK_DELTAS - 1) % NUMBER_OF_VBLANK_DELTAS)
-			{
-				char string[4];
-
-				bounds.y0 -= 20;
-				bounds.y1 -= 20;
-
-				_snprintf(string, 3, "%d", main_globals.vblank_deltas[i]);
-				string[3] = 0;
-
-				draw_string_set_format(NONE, 1, 0);
-				draw_string_set_font(font_index);
-				draw_string_set_color(main_globals.vblank_deltas[i] == 2 ? global_real_argb_white : global_real_argb_red);
-				rasterizer_draw_string(&bounds, NULL, NULL, 0, string);
-			}
-		}
-	}
-
-	if (display_precache_progress && cache_files_precache_in_progress())
-	{
-		long font_index = hud_globals->messaging.single_player_font.index;
-
-		if (font_index != NONE)
-		{
-			real progress;
-
-			if (cache_files_precache_map_status(&progress) == 0)
-			{
-				rectangle2d bounds = global_window_parameters.camera.window_bounds;
-				char string[4];
-
-				_snprintf(string, 3, "%d", (short)fast_ftol(progress * 100.0f));
-				string[3] = 0;
-
-				bounds.x0 = bounds.x1 - 50;
-				bounds.y0 = bounds.y1 - 100;
-
-				draw_string_set_format(NONE, 0, 0);
-				draw_string_set_color(global_real_argb_purple);
-				draw_string_set_font(font_index);
-				rasterizer_draw_string(&bounds, NULL, NULL, 0, string);
-			}
-		}
-	}
 
 	return;
 }
@@ -2015,23 +1590,6 @@ void halt_and_catch_fire(
 	exit(0);
 }
 
-void main_loop_of_death(
-	void)
-{
-	for (;;)
-	{
-		input_frame_begin();
-		input_update();
-		shell_idle();
-		event_manager_update();
-		telnet_console_process();
-		process_ui_widgets();
-		main_pregame_render();
-		main_present_frame();
-		input_frame_end();
-	}
-}
-
 static void main_game_render(
 	double time_delta_since_tick)
 {
@@ -2101,6 +1659,16 @@ static void main_game_render(
 	if (global_screenshot_count <= 0)
 	{
 		render_frame(windows, window_count + 1, NULL, NULL, main_globals.movie, (real)time_delta_since_tick);
+
+		if (main_globals.movie)
+		{
+			char file_name[512];
+			struct file_reference file;
+
+			_snprintf(file_name, sizeof(file_name), "movie\\frame%06d.tga", main_globals.recording_frame_index++);
+			file_reference_create_from_path(&file, file_name, FALSE);
+			screenshot_record(&file, main_globals.movie);
+		}
 	}
 	else
 	{
@@ -2131,6 +1699,7 @@ void main_loop(
 	console_startup();
 	main_setup_connection();
 	main_initialize_time();
+	rasterizer_set_vblank_callback(main_vertical_blank_interrupt_handler);
 
 	for (;;)
 	{
@@ -2164,10 +1733,6 @@ void main_loop(
 			{
 				main_revert_map_private();
 			}
-			if (main_globals.skip_cinematic)
-			{
-				main_skip_cinematic_private();
-			}
 			if (main_globals.reset_map)
 			{
 				main_reset_map_private();
@@ -2184,21 +1749,9 @@ void main_loop(
 			{
 				main_menu_load();
 			}
-			if (main_globals.load_last_solo_level)
-			{
-				main_load_last_solo_map();
-			}
 			if (main_globals.run_xdemos)
 			{
 				main_run_demos_private();
-			}
-			if (main_globals.cutscene_skip)
-			{
-				main_skip_private();
-			}
-			if (main_globals.queue_map)
-			{
-				main_queue_map_private();
 			}
 		}
 		else if (main_globals.reset_map)
@@ -2225,7 +1778,6 @@ void main_loop(
 				{
 					if (!network_game_client_start_frame())
 					{
-						display_error_when_main_menu_loaded(6);
 						error(2, "the game host went down");
 						network_game_abort();
 					}
@@ -2234,13 +1786,11 @@ void main_loop(
 				{
 					if (!network_game_client_start_frame())
 					{
-						display_error_when_main_menu_loaded(1);
 						error(2, "the game host went down");
 						network_game_abort();
 					}
 					else if (!network_game_server_start_frame())
 					{
-						display_error_when_main_menu_loaded(1);
 						error(2, "the game host went down");
 						network_game_abort();
 					}
@@ -2278,12 +1828,15 @@ void main_loop(
 					cheats_update();
 					player_control_update(main_globals.time_running * main_globals.seconds_elapsed);
 
-					if ((long)main_globals.connection > _game_connection_local && (long)main_globals.connection <= _game_connection_network_server)
 					{
-						if (!network_game_client_end_frame())
+						long connection = game_connection();
+
+						if (connection > _game_connection_local && connection <= _game_connection_network_server)
 						{
-							display_error_when_main_menu_loaded(1);
-							network_game_abort();
+							if (!network_game_client_end_frame())
+							{
+								network_game_abort();
+							}
 						}
 					}
 
@@ -2304,34 +1857,17 @@ void main_loop(
 
 				if (render && !debug_no_drawing)
 				{
-					profile_render_start();
 					main_game_render(main_globals.seconds_elapsed);
-					profile_render_end();
 				}
 			}
 			else
 			{
-				profile_render_start();
 				main_pregame_render();
-				profile_render_end();
 			}
 
-
-			if (render && !debug_no_drawing)
-			{
-				main_present_frame();
-			}
 		}
 
 		input_frame_end();
-		profile_frame_end();
 		main_frame_rate_debug();
-
-		if (main_globals.restart_time)
-		{
-			main_globals.restart_time = FALSE;
-			main_initialize_time();
-			main_globals.time_running = TRUE;
-		}
 	}
 }

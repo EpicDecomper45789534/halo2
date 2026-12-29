@@ -164,8 +164,7 @@ struct _vehicle_datum
 	short stop_time;
 	byte airborne_ticks;
 	byte upending_type;
-	byte upending_ticks;
-	byte on_ground_ticks;
+	short upending_ticks;
 	real speed;
 	real slide;
 	real turn;
@@ -176,9 +175,8 @@ struct _vehicle_datum
 	real thrust;
 	byte suspension[8];
 	real_point3d hover_position;
-	real_vector3d collision_force;
-	real_vector3d collision_torque;
-	unsigned long stuck_mass_point_flags;
+	real_vector3d hover_forward;
+	real_vector3d hover_up;
 };
 
 struct vehicle_datum
@@ -228,7 +226,6 @@ void vehicle_render_debug(long vehicle_index);
 long vehicle_find_pathfinding_surface_index(long vehicle_index, real_point3d *pathfinding_point);
 long vehicle_is_flipped(long vehicle_index);
 void vehicle_export_function_values(long vehicle_index);
-boolean vehicle_stuck(long vehicle_index, real_vector3d *approximate_direction);
 
 boolean biped_flying_through_air(long biped_index);
 boolean vehicle_moving_near_any_player(void);

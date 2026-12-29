@@ -43,6 +43,7 @@ UI_WIDGET.C
 #include "networking/network_client_manager.h"
 #include "networking/network_game_globals.h"
 #include "networking/network_server_manager.h"
+#include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_dynamic_screen_geometry.h"
 #include "rasterizer/rasterizer_text.h"
 #include "saved_games/player_profile.h"
@@ -187,7 +188,7 @@ struct text_box_parameters
 struct list_parameters
 {
 	short current_item_index;
-	short scroll_ticks;
+	short previous_item_index;
 	void *items;
 	unsigned short number_of_items;
 	struct widget_instance *extended_description_widget;
@@ -202,44 +203,24 @@ struct deferred_error
 	boolean pause_game_time;
 };
 
-struct deferred_dashboard_error
-{
-	short error_index;
-	boolean modal;
-};
-
-struct deferred_cinematic_error
-{
-	short error_index;
-	boolean modal;
-	boolean pause_game_time;
-};
-
 struct widget_globals
 {
 	struct widget_instance *active_widgets[MAXIMUM_GAMEPADS];
 	struct widget_stack_node *widget_stack[MAXIMUM_GAMEPADS];
+	rectangle2d window_bounds[MAXIMUM_GAMEPADS];
 	unsigned long current_time;
-	long pause_game_inhibit_ticks;
 	short main_menu_error_index;
-	short pause_counter;
-	real fade_value;
-	struct deferred_error deferred_errors[MAXIMUM_GAMEPADS];
-	struct deferred_dashboard_error deferred_dashboard_error;
-	struct deferred_cinematic_error deferred_cinematic_errors[MAXIMUM_GAMEPADS];
+	struct deferred_error deferred_error;
 	boolean initialized;
+	boolean game_paused;
 	boolean generating_list_items;
 	boolean debug_show_path;
-	boolean inhibit_processing;
-	boolean main_menu_music_active;
-	boolean sound_paused;
 };
 
 /* ---------- prototypes */
 
 static void *pool_alloc(long size);
 static void pool_free(void *pointer);
-static real compute_offset_coordinate(long time, real rate);
 static void push_widget(struct widget_stack_node **top, struct widget_stack_node_data *data);
 static void pop_widget(struct widget_stack_node **top, struct widget_stack_node_data *data);
 static void dispose_widget_stack(struct widget_stack_node **top);
@@ -275,10 +256,10 @@ static void widget_instance_render_spinner_list(struct widget_instance *widget, 
 static void widget_instance_give_focus_by_tag(struct widget_instance *widget, long tag_index, short local_player_index);
 static void widget_instance_go_back_to_previous(struct widget_instance *widget);
 static void event_handler_dispatch(struct widget_instance *widget, struct ui_widget_definition *definition, struct event_record *event, struct event_handler_reference *event_handler, boolean *calling_widget_deleted);
-static void widget_instance_render_recursive(struct widget_instance *widget, rectangle2d *clip_rect, point2d offset, boolean focus, boolean use_nifty_plasma_fx);
+static void widget_instance_render_recursive(struct widget_instance *widget, rectangle2d *clip_rect, point2d offset, boolean focus);
 static void widget_instance_render_column_list(struct widget_instance *widget, struct ui_widget_definition *definition, rectangle2d *clip_rect, point2d offset, boolean focus);
 static void widget_instance_initialize(struct widget_instance *widget, struct widget_instance *parent, long ui_widget_definition_index, short local_player_index, short widget_stack_index, struct ui_widget_definition *definition);
-static void widget_instance_process_one_event_recursive(struct widget_instance *widget, struct ui_widget_definition *definition, struct event_record *event, boolean *return_widget_deleted);
+static void widget_instance_process_one_event_recursive(struct widget_instance *widget, struct ui_widget_definition *definition, struct event_record *event);
 static boolean ui_check_for_pause_game(void);
 static struct widget_instance *ui_widget_launch_widget(struct widget_instance *widget, long new_widget_tag_index);
 
@@ -382,23 +363,10 @@ __inline int event_controller_index_compatible_with_widget(
 	return widget->local_player_index == NONE || widget->local_player_index == event->controller_index;
 }
 
-void set_ui_plasma_effect_color(
-	real alpha,
-	real red,
-	real green,
-	real blue)
-{
-	ui_plasma_effect_color.alpha = alpha;
-	ui_plasma_effect_color.red = red;
-	ui_plasma_effect_color.green = green;
-	ui_plasma_effect_color.blue = blue;
-}
-
 void ui_widgets_initialize(
 	void)
 {
 	boolean success = TRUE;
-	int i;
 	void *memory = pool_alloc(WIDGET_MEMORY_POOL_SIZE);
 
 	if (memory)
@@ -414,25 +382,8 @@ void ui_widgets_initialize(
 
 	csmemset(&widget_globals, 0, sizeof(widget_globals));
 	widget_globals.main_menu_error_index = NONE;
-	widget_globals.deferred_dashboard_error.error_index = NONE;
-	for (i = 0; i < MAXIMUM_GAMEPADS; i++)
-	{
-		widget_globals.deferred_errors[i].error_index = NONE;
-		widget_globals.deferred_cinematic_errors[i].error_index = NONE;
-	}
+	widget_globals.deferred_error.error_index = NONE;
 	widget_globals.initialized = success;
-	widget_globals.fade_value = -1.0f;
-}
-
-void ui_widgets_safe_to_load(
-	boolean safe)
-{
-}
-
-void ui_widgets_set_fade_value(
-	real fade_value)
-{
-	widget_globals.fade_value = fade_value;
 }
 
 void ui_widget_debug_show_path(
@@ -541,50 +492,22 @@ boolean ui_widgets_active_for_local_player(
 	return result;
 }
 
-void ui_widgets_inhibit_processing(
-	boolean inhibit)
-{
-	match_assert(THIS_FILE, 1158, widget_globals.initialized);
-
-	widget_globals.inhibit_processing = inhibit;
-}
-
-static real compute_offset_coordinate(
-	long time,
-	real rate)
-{
-	return (real)fmod(time * (rate * 0.001f), 1.0);
-}
-
 void draw_bitmap_in_rect(
 	struct bitmap_data *bitmap,
 	rectangle2d *rect,
 	rectangle2d *bitmap_rect,
 	rectangle2d *clip_rect,
 	unsigned long color,
-	struct rasterizer_dynamic_screen_geometry_parameters *multitexture_params,
-	boolean no_plasma)
+	struct rasterizer_dynamic_screen_geometry_parameters *multitexture_params)
 {
-	if (bitmap && rect)
-	{
-		struct dynamic_screen_vertex vertices[4];
-		struct rasterizer_dynamic_screen_geometry_parameters parameters;
-		real_rgb_color tint;
-		real_point2d points[4];
-		real fade;
-		real_point2d plasma_offset0;
-		real_point2d plasma_offset1;
-		rectangle2d temp;
-		short used_width;
-		short used_height;
-		real u;
-		real v;
-		short i;
+	long triangle_buffer_index = rasterizer_dynamic_triangles_new(2);
+	long vertex_buffer_index = rasterizer_dynamic_vertices_new(8, 4);
 
-		tint.red = 0.9f;
-		tint.green = 0.9f;
-		tint.blue = 0.9f;
-		fade = 0.9f;
+	if (bitmap && rect && triangle_buffer_index != NONE && vertex_buffer_index != NONE)
+	{
+		struct rasterizer_triangle *triangles = rasterizer_dynamic_triangles_lock(triangle_buffer_index);
+		struct dynamic_screen_vertex *vertices = rasterizer_dynamic_vertices_lock(vertex_buffer_index);
+		rectangle2d temp;
 
 		if (!bitmap_rect)
 		{
@@ -595,100 +518,85 @@ void draw_bitmap_in_rect(
 			bitmap_rect = &temp;
 		}
 
-		used_width = rect->x1 - rect->x0;
-		used_height = rect->y1 - rect->y0;
-		set_real_point2d(&points[0], rect->x0, rect->y0);
-		set_real_point2d(&points[1], rect->x0 + used_width, rect->y0);
-		set_real_point2d(&points[2], rect->x0 + used_width, rect->y0 + used_height);
-		set_real_point2d(&points[3], rect->x0, rect->y0 + used_height);
-
-		if (clip_rect)
+		if (triangles && vertices)
 		{
-			if (clip_rect->x0 > rect->x0)
-			{
-				points[0].x = points[3].x = clip_rect->x0;
-			}
-			if (clip_rect->x1 < rect->x1)
-			{
-				points[1].x = points[2].x = clip_rect->x1;
-			}
-			if (clip_rect->y0 > rect->y0)
-			{
-				points[0].y = points[1].y = clip_rect->y0;
-			}
-			if (clip_rect->y1 < rect->y1)
-			{
-				points[2].y = points[3].y = clip_rect->y1;
-			}
-		}
+			struct rasterizer_dynamic_screen_geometry_parameters parameters;
+			real_point2d points[4];
+			short used_width;
+			short used_height;
+			real u;
+			real v;
+			short i;
 
-		u = (real)(short)(bitmap_rect->x1 - bitmap_rect->x0) / MAX(1.0f, bitmap->width);
-		u = MIN(u, 1.0f);
-		v = (real)(short)(bitmap_rect->y1 - bitmap_rect->y0) / MAX(1.0f, bitmap->height);
-		v = MIN(v, 1.0f);
+			used_width = rect->x1 - rect->x0;
+			used_height = rect->y1 - rect->y0;
+			set_real_point2d(&points[0], rect->x0, rect->y0);
+			set_real_point2d(&points[1], rect->x0, rect->y0 + used_height);
+			set_real_point2d(&points[2], rect->x0 + used_width, rect->y0);
+			set_real_point2d(&points[3], rect->x0 + used_width, rect->y0 + used_height);
 
-		for (i = 0; i < 4; i++)
-		{
-			vertices[i].color = color;
-			vertices[i].texcoord.x = (i % 3) ? u : 0.0f;
-			vertices[i].texcoord.y = (i > 1) ? v : 0.0f;
-			vertices[i].position = points[i];
-		}
+			if (clip_rect)
+			{
+				if (clip_rect->x0 > rect->x0)
+				{
+					points[0].x = points[1].x = clip_rect->x0;
+				}
+				if (clip_rect->x1 < rect->x1)
+				{
+					points[2].x = points[3].x = clip_rect->x1;
+				}
+				if (clip_rect->y0 > rect->y0)
+				{
+					points[0].y = points[2].y = clip_rect->y0;
+				}
+				if (clip_rect->y1 < rect->y1)
+				{
+					points[1].y = points[3].y = clip_rect->y1;
+				}
+			}
 
-		csmemset(&parameters, 0, sizeof(parameters));
+			u = (real)(short)(bitmap_rect->x1 - bitmap_rect->x0) / MAX(1.0f, bitmap->width);
+			u = MIN(u, 1.0f);
+			v = (real)(short)(bitmap_rect->y1 - bitmap_rect->y0) / MAX(1.0f, bitmap->height);
+			v = MIN(v, 1.0f);
 
-		if (no_plasma)
-		{
+			triangles[0].vertex_indices[0] = 0;
+			triangles[0].vertex_indices[1] = 2;
+			triangles[0].vertex_indices[2] = 1;
+			triangles[1].vertex_indices[0] = 1;
+			triangles[1].vertex_indices[1] = 2;
+			triangles[1].vertex_indices[2] = 3;
+
+			for (i = 0; i < 4; i++)
+			{
+				vertices[i].color = color;
+				vertices[i].texcoord.x = (i & 2) ? u : 0.0f;
+				vertices[i].texcoord.y = (i & 1) ? v : 0.0f;
+				vertices[i].position = points[i];
+			}
+
+			rasterizer_dynamic_triangles_unlock(triangle_buffer_index);
+			rasterizer_dynamic_vertices_unlock(vertex_buffer_index);
+
+			csmemset(&parameters, 0, sizeof(parameters));
+
+			if (multitexture_params)
+			{
+				rasterizer_dynamic_screen_geometry_add_multitexture_params_to_base(&parameters, multitexture_params);
+			}
+
 			parameters.map_texture_scale[0].i = 1.0f;
 			parameters.map_texture_scale[0].j = 1.0f;
 			parameters.map_scale[0].i = 1.0f;
 			parameters.map_scale[0].j = 1.0f;
 			parameters.map[0] = bitmap;
+			parameters.meter_parameters = NULL;
+			parameters.point_sampled = FALSE;
+			parameters.framebuffer_blend_function = 0;
+			rasterizer_dynamic_screen_geometry_draw(&parameters, triangle_buffer_index, vertex_buffer_index, 2);
+			rasterizer_dynamic_triangles_delete(triangle_buffer_index);
+			rasterizer_dynamic_vertices_delete(vertex_buffer_index);
 		}
-		else
-		{
-			struct bitmap_data *plasma_bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(interface_get_tag_index(_interface_bitmap_iface_map3))->bitmaps, 0, struct bitmap_data);
-			long time = system_milliseconds();
-
-			plasma_offset0.x = compute_offset_coordinate(time, 1.0f / 31.1f) * 311.0f;
-			plasma_offset0.y = compute_offset_coordinate(time, 1.0f / 37.32f) * 311.0f;
-			plasma_offset1.x = -compute_offset_coordinate(time, 1.0f / 28.14f) * 201.0f;
-			plasma_offset1.y = -compute_offset_coordinate(time, 0.031094524f) * 201.0f;
-
-			parameters.map_anchor_screen[0] = TRUE;
-			parameters.map_anchor_screen[1] = TRUE;
-			parameters.map[0] = plasma_bitmap;
-			parameters.map[1] = plasma_bitmap;
-			parameters.map[2] = bitmap;
-			parameters.map_wrapped[0] = TRUE;
-			parameters.map_wrapped[1] = TRUE;
-			parameters.map_offset[0] = &plasma_offset0;
-			parameters.map_offset[1] = &plasma_offset1;
-			parameters.map_scale[0].i = 1.0f;
-			parameters.map_scale[0].j = 1.0f;
-			parameters.map_scale[1].i = 1.0f;
-			parameters.map_scale[1].j = 1.0f;
-			parameters.map_scale[2].i = 1.0f;
-			parameters.map_scale[2].j = 1.0f;
-			parameters.map_texture_scale[0].i = 1.0f / 311.0f;
-			parameters.map_texture_scale[0].j = 1.0f / 311.0f;
-			parameters.map_texture_scale[1].i = 1.0f / 201.0f;
-			parameters.map_texture_scale[1].j = 1.0f / 201.0f;
-			parameters.map_texture_scale[2].i = 1.0f;
-			parameters.map_texture_scale[2].j = 1.0f;
-			parameters.map_tint[0] = &tint;
-			parameters.map_tint[1] = &tint;
-			parameters.map_fade[0] = &fade;
-			parameters.map_fade[1] = &fade;
-			parameters.map_fade[2] = NULL;
-			parameters.map0_to_1_blend_function = 5;
-			parameters.map1_to_2_blend_function = 0;
-		}
-
-		parameters.meter_parameters = NULL;
-		parameters.point_sampled = FALSE;
-		parameters.framebuffer_blend_function = 0;
-		rasterizer_psuedo_dynamic_screen_quad_draw(&parameters, vertices);
 	}
 }
 
@@ -785,19 +693,14 @@ void ui_set_next_level(
 		main_set_map_name(main_get_solo_level_name(level));
 		break;
 	case NONE:
-		main_roll_credits();
+		error(_error_silent, "congratulations, you won the game!");
+		game_end_credits_start();
 		break;
 	default:
 		error(_error_silent, "unknown level");
 		main_goto_main_menu();
 		break;
 	}
-}
-
-void ui_widget_load_progress_widget(
-	void)
-{
-	error(_error_silent, "the old loading progress screen has been replaced with glowy halo gravy");
 }
 
 void display_error_when_main_menu_loaded(
@@ -819,90 +722,17 @@ void display_error_deferred(
 	boolean modal,
 	boolean pause_game_time)
 {
-	int index = local_player_index == NONE ? 0 : local_player_index;
-
-	match_assert(THIS_FILE, 2228, (index>=0) && (index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
-
-	if (widget_globals.deferred_errors[index].error_index == NONE)
+	if (widget_globals.deferred_error.error_index == NONE)
 	{
-		widget_globals.deferred_errors[index].error_index = error_index;
-		widget_globals.deferred_errors[index].local_player_index = local_player_index;
-		widget_globals.deferred_errors[index].modal = modal;
-		widget_globals.deferred_errors[index].pause_game_time = pause_game_time;
+		widget_globals.deferred_error.error_index = error_index;
+		widget_globals.deferred_error.local_player_index = local_player_index;
+		widget_globals.deferred_error.modal = modal;
+		widget_globals.deferred_error.pause_game_time = pause_game_time;
 	}
 	else
 	{
-		error(_error_silent, "there is already a deferred error message for local player %d; ignoring this one", index);
+		error(_error_silent, "there is already a deferred error message; ignoring this one");
 	}
-}
-
-void display_error_abort_to_dashboard_deferred(
-	short error_index,
-	boolean modal)
-{
-	if (widget_globals.deferred_dashboard_error.error_index == NONE)
-	{
-		widget_globals.deferred_dashboard_error.error_index = error_index;
-		widget_globals.deferred_dashboard_error.modal = modal;
-	}
-	else
-	{
-		error(_error_silent, "there is already a deferred dashbaord error queued; ignoring this one!");
-	}
-}
-
-void ui_start_main_menu_music(
-	void)
-{
-	if (!widget_globals.main_menu_music_active && !(boolean)main_menu_fade_active())
-	{
-		long tag_index = tag_loaded('lsnd', "sound\\music\\title1\\title1");
-
-		if (tag_index != NONE)
-		{
-			error(_error_silent, "starting main menu music");
-			scripted_looping_sound_start(tag_index, NONE, 1.0f);
-			widget_globals.main_menu_music_active = TRUE;
-		}
-		else
-		{
-			error(_error_silent, "title music tag not found");
-		}
-	}
-}
-
-void ui_stop_main_menu_music(
-	void)
-{
-	if (widget_globals.main_menu_music_active == TRUE)
-	{
-		long tag_index = tag_loaded('lsnd', "sound\\music\\title1\\title1");
-
-		if (tag_index != NONE)
-		{
-			error(_error_silent, "stopping main menu music");
-			scripted_looping_sound_stop(tag_index);
-		}
-		else
-		{
-			error(_error_silent, "title music tag not found");
-		}
-		widget_globals.main_menu_music_active = FALSE;
-	}
-}
-
-boolean ui_main_menu_music_active(
-	void)
-{
-	return widget_globals.main_menu_music_active;
-}
-
-void ui_widgets_disable_pause_game(
-	long duration_ticks)
-{
-	match_assert(THIS_FILE, 2456, duration_ticks>=0);
-
-	widget_globals.pause_game_inhibit_ticks = duration_ticks;
 }
 
 static void push_widget(
@@ -1280,8 +1110,22 @@ static void widget_instance_update_animation_parameters(
 	struct widget_instance *widget,
 	struct ui_widget_definition *definition)
 {
-	widget->animation_data.first_frame_index = FLOOR(widget->animation_data.first_frame_index, 0);
-	widget->animation_data.last_frame_index = FLOOR(widget->animation_data.last_frame_index, 0);
+	short first_frame_index = FLOOR(widget->animation_data.first_frame_index, 0);
+	short last_frame_index;
+
+	widget->animation_data.first_frame_index = first_frame_index;
+	last_frame_index = FLOOR(widget->animation_data.last_frame_index, 0);
+	widget->animation_data.last_frame_index = last_frame_index;
+
+	if (widget->animation_data.frames_per_second > 0 &&
+		widget_globals.current_time - widget->animation_data.last_frame_milliseconds >= 1000 / widget->animation_data.frames_per_second)
+	{
+		widget->animation_data.current_frame_index++;
+		if (widget->animation_data.current_frame_index > last_frame_index)
+		{
+			widget->animation_data.current_frame_index = first_frame_index;
+		}
+	}
 }
 
 void widget_instance_reload_recursive(
@@ -1413,10 +1257,11 @@ static void widget_instance_set_focused_child_by_index(
 static void play_sound_tag(
 	long definition_index)
 {
-	if (definition_index != NONE)
-	{
-		unspatialized_impulse_sound_new(definition_index, 1.0f);
-	}
+	struct sound_location sound_location = { 0 };
+	struct location location = { 0 };
+
+	sound_location.forward.k = 1.0f;
+	unattached_impulse_sound_new(definition_index, &sound_location, &location, 1.0f);
 }
 
 static long search_and_replace(
@@ -1639,111 +1484,85 @@ __inline unsigned long modulate_pixel32_by_real_alpha(
 void ui_widget_delete(
 	struct widget_instance *widget)
 {
-	struct ui_widget_definition *definition;
-	int i;
-
-	match_assert(THIS_FILE, 354, widget && widget_globals.initialized);
-
-	if (widget->local_player_index != NONE && !widget->parent)
+	if (widget)
 	{
-		player_control_inhibit_buttons(widget->local_player_index, 0xfff, TRUE);
-	}
+		struct ui_widget_definition *definition;
+		int i;
 
-	definition = ui_widget_definition_get(widget->ui_widget_tag_index);
-	for (i = 0; i < definition->event_handler_references.count; i++)
-	{
-		struct event_handler_reference *event_handler = TAG_BLOCK_ELEMENT(&definition->event_handler_references, struct event_handler_reference) + i;
+		match_assert(THIS_FILE, 354, widget && widget_globals.initialized);
 
-		if (event_handler->event_type == _widget_event_deleted && TEST_FLAG(event_handler->flags, _event_handler_run_function_bit))
+		if (widget->local_player_index != NONE)
 		{
-			boolean widget_deleted = FALSE;
-			boolean success = ui_widget_event_handler_function_invoke(widget, NULL, event_handler->function, &widget_deleted);
+			player_control_inhibit_buttons(widget->local_player_index, 3, TRUE);
+		}
 
-			match_vassert(THIS_FILE, 520, !widget_deleted, "a 'widget deleted' event handler tried to delete the widget being deleted!");
+		definition = ui_widget_definition_get(widget->ui_widget_tag_index);
+		for (i = 0; i < definition->event_handler_references.count; i++)
+		{
+			struct event_handler_reference *event_handler = TAG_BLOCK_ELEMENT(&definition->event_handler_references, struct event_handler_reference) + i;
 
-			if (success == TRUE && TEST_FLAG(event_handler->flags, _event_handler_open_widget_bit) &&
-				event_handler->ui_widget_tag.index != NONE)
+			if (event_handler->event_type == _widget_event_deleted &&
+				!ui_widget_event_handler_function_invoke(widget, NULL, event_handler->function))
 			{
-				if (!ui_widget_launch_widget(widget, event_handler->ui_widget_tag.index))
-				{
-					error(_error_silent, "event handler failed to spawn widget");
-				}
+				error(_error_silent, "_widget_event_deleted event handler failed for widget '%s'", widget->name);
 			}
 		}
-	}
 
-	if (widget->pause_game_time == TRUE)
-	{
-		match_vassert(THIS_FILE, 544, widget_globals.pause_counter>0, "widget pause counter out of whack");
-		if (--widget_globals.pause_counter == 0)
+		if (widget->pause_game_time == TRUE && widget_globals.game_paused && game_time_get_paused())
 		{
-			if (game_time_get_paused())
+			game_time_set_paused(FALSE);
+		}
+
+		ui_widget_delete_children_recursive(widget);
+
+		if (widget->previous)
+		{
+			widget->previous->next = widget->next;
+		}
+		if (widget->next)
+		{
+			widget->next->previous = widget->previous;
+		}
+		if (widget->parent && widget->parent->children == widget)
+		{
+			widget->parent->children = widget->next;
+		}
+
+		switch (widget->widget_type)
+		{
+		case _widget_type_text_box:
+			if (text_box_widget_parameters(widget)->text)
 			{
-				game_time_set_paused(FALSE);
-				if (main_menu_is_active_flag)
-				{
-					main_menu_ensure_player_queues_exist();
-					game_time_dispose_from_old_map();
-					game_time_initialize_for_new_map();
-					game_time_start();
-				}
+				widget_free(text_box_widget_parameters(widget)->text);
 			}
-			if (widget_globals.sound_paused == TRUE)
-			{
-				widget_globals.sound_paused = FALSE;
-			}
-		}
-	}
-
-	ui_widget_delete_children_recursive(widget);
-
-	if (widget->previous)
-	{
-		widget->previous->next = widget->next;
-	}
-	if (widget->next)
-	{
-		widget->next->previous = widget->previous;
-	}
-	if (widget->parent && widget->parent->children == widget)
-	{
-		widget->parent->children = widget->next;
-	}
-
-	switch (widget->widget_type)
-	{
-	case _widget_type_text_box:
-		if (text_box_widget_parameters(widget)->text)
-		{
-			widget_free(text_box_widget_parameters(widget)->text);
-		}
-		break;
-	case _widget_type_spinner_list:
-	case _widget_type_column_list:
-		if (list_parameters(widget)->items)
-		{
-			error(_error_silent, "###WARNING: possible memory leak disposing of a list widget (%s)",
-				definition->name ? definition->name : "<unknown>");
-		}
-		if (list_parameters(widget)->item_text)
-		{
-			widget_free(list_parameters(widget)->item_text);
-		}
-		if (list_parameters(widget)->extended_description_widget)
-		{
-			ui_widget_delete(list_parameters(widget)->extended_description_widget);
-		}
-		break;
-	}
-
-	widget_free(widget);
-
-	for (i = 0; i < MAXIMUM_GAMEPADS; i++)
-	{
-		if (widget_globals.active_widgets[i] == widget)
-		{
-			widget_globals.active_widgets[i] = NULL;
 			break;
+		case _widget_type_spinner_list:
+		case _widget_type_column_list:
+			if (list_parameters(widget)->items)
+			{
+				error(_error_silent, "###WARNING: possible memory leak disposing of a list widget (%s)",
+					definition->name ? definition->name : "<unknown>");
+			}
+			if (list_parameters(widget)->item_text)
+			{
+				widget_free(list_parameters(widget)->item_text);
+			}
+			if (list_parameters(widget)->extended_description_widget)
+			{
+				ui_widget_delete(list_parameters(widget)->extended_description_widget);
+			}
+			break;
+		}
+
+		widget_free(widget);
+
+		for (i = 0; i < MAXIMUM_GAMEPADS; i++)
+		{
+			if (widget_globals.active_widgets[i] == widget)
+			{
+				widget_globals.active_widgets[i] = NULL;
+				break;
+			}
 		}
 	}
 }
@@ -1817,28 +1636,6 @@ void ui_widgets_pop_stack(
 	if (widget_globals.widget_stack[local_player_index])
 	{
 		pop_widget(&widget_globals.widget_stack[local_player_index], &data);
-	}
-}
-
-void main_screen_shell_begin_fade(
-	unsigned long duration)
-{
-	int i;
-
-	ui_stop_main_menu_music();
-
-	for (i = 0; i < MAXIMUM_GAMEPADS; i++)
-	{
-		if (widget_globals.active_widgets[i])
-		{
-			widget_globals.active_widgets[i]->auto_close_fade_time = duration;
-			widget_globals.active_widgets[i]->milliseconds_to_auto_close =
-				widget_globals.current_time - widget_globals.active_widgets[i]->creation_time + 100;
-			if (widget_globals.widget_stack[i])
-			{
-				dispose_widget_stack(&widget_globals.widget_stack[i]);
-			}
-		}
 	}
 }
 
@@ -1960,7 +1757,7 @@ static boolean ui_widget_load_children_recursive(
 		if (WIDGET_IS_LIST(widget))
 		{
 			list_parameters(widget)->current_item_index = 0;
-			list_parameters(widget)->scroll_ticks = 0;
+			list_parameters(widget)->previous_item_index = 0;
 			focus_a_child = TRUE;
 		}
 		else if (TEST_FLAG(definition->flags, _widget_pass_unhandled_events_to_focused_child_bit))
@@ -2268,20 +2065,26 @@ static void widget_instance_render_spinner_list(
 		struct rasterizer_dynamic_screen_geometry_parameters parameters;
 		rectangle2d bounds;
 
-		if (list_parameters(widget)->scroll_ticks)
+		if (definition->child_widget_references.count == 0 ||
+			(definition->child_widget_references.count == NUMBER_OF_SPINNER_LIST_ITEMS_SHOWN && widget->focused_child != widget->children->next))
 		{
-			int direction = list_parameters(widget)->scroll_ticks >= 0 ? 1 : -1;
-
-			switch (direction)
+			if (list_parameters(widget)->current_item_index == 0 &&
+				list_parameters(widget)->previous_item_index == list_parameters(widget)->number_of_items - 1)
 			{
-			case -1:
-				list_parameters(widget)->scroll_ticks++;
+				footer_frame = 1;
+			}
+			else if (list_parameters(widget)->current_item_index == list_parameters(widget)->number_of_items - 1 &&
+				list_parameters(widget)->previous_item_index == 0)
+			{
 				header_frame = 1;
-				break;
-			case 1:
-				list_parameters(widget)->scroll_ticks--;
-				footer_frame = direction;
-				break;
+			}
+			else if (list_parameters(widget)->current_item_index > list_parameters(widget)->previous_item_index)
+			{
+				footer_frame = 1;
+			}
+			else if (list_parameters(widget)->current_item_index < list_parameters(widget)->previous_item_index)
+			{
+				header_frame = 1;
 			}
 		}
 
@@ -2296,7 +2099,7 @@ static void widget_instance_render_spinner_list(
 			bounds.y0 += offset.y;
 			bounds.x1 += offset.x;
 			bounds.y1 += offset.y;
-			draw_bitmap_in_rect(bitmap, &bounds, &bounds, clip_rect, color, &parameters, FALSE);
+			draw_bitmap_in_rect(bitmap, &bounds, &bounds, clip_rect, color, &parameters);
 		}
 
 		bitmap = bitmap_group_get_bitmap_from_sequence(definition->list_footer_bitmap.index, 0, footer_frame);
@@ -2310,7 +2113,7 @@ static void widget_instance_render_spinner_list(
 			bounds.y0 += offset.y;
 			bounds.x1 += offset.x;
 			bounds.y1 += offset.y;
-			draw_bitmap_in_rect(bitmap, &bounds, &bounds, clip_rect, color, &parameters, FALSE);
+			draw_bitmap_in_rect(bitmap, &bounds, &bounds, clip_rect, color, &parameters);
 		}
 
 		if (definition->child_widget_references.count == 0)
@@ -2375,10 +2178,6 @@ static void widget_instance_render_spinner_list(
 						else
 						{
 							text_color = definition->text_color;
-							if (1.0f == text_color.red && 1.0f == text_color.green && 1.0f == text_color.blue)
-							{
-								text_color.alpha = definition->text_color.alpha;
-							}
 						}
 						text_color.alpha *= cumulative_alpha;
 
@@ -2406,6 +2205,8 @@ static void widget_instance_render_spinner_list(
 				}
 			}
 		}
+
+		list_parameters(widget)->previous_item_index = list_parameters(widget)->current_item_index;
 	}
 }
 
@@ -2434,12 +2235,10 @@ static void widget_instance_go_back_to_previous(
 	struct widget_stack_node_data data;
 	short widget_stack_index = widget->local_player_index == NONE ? 0 : widget->local_player_index;
 	long previous_widget_tag;
-	short local_player_index = NONE;
 
 	if (widget_globals.widget_stack[widget_stack_index])
 	{
 		pop_widget(&widget_globals.widget_stack[widget_stack_index], &data);
-		local_player_index = data.local_player_index;
 		previous_widget_tag = data.previous_widget_tag;
 	}
 	else
@@ -2452,7 +2251,7 @@ static void widget_instance_go_back_to_previous(
 	if (previous_widget_tag != NONE)
 	{
 		struct widget_instance *new_widget = ui_widget_load_by_name_or_tag(NULL, previous_widget_tag, NULL,
-			local_player_index, NONE, NONE, NONE);
+			NONE, NONE, NONE, NONE);
 
 		if (new_widget)
 		{
@@ -2478,8 +2277,7 @@ void ui_widgets_dispose(
 
 boolean widget_event_function_list_widget_goto_next_item(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition;
 	struct widget_instance *child;
@@ -2525,7 +2323,6 @@ boolean widget_event_function_list_widget_goto_next_item(
 			}
 			list_parameters(widget)->current_item_index = item_index;
 		}
-		list_parameters(widget)->scroll_ticks = 15;
 		return TRUE;
 	}
 
@@ -2544,7 +2341,6 @@ boolean widget_event_function_list_widget_goto_next_item(
 		{
 			list_parameters(widget)->current_item_index = 0;
 		}
-		list_parameters(widget)->scroll_ticks = 15;
 		return TRUE;
 	}
 
@@ -2569,7 +2365,6 @@ give_focus:
 	{
 		widget_instance_give_focus_by_tag(widget, child->ui_widget_tag_index, widget->local_player_index);
 		list_parameters(widget)->current_item_index = item_index;
-		list_parameters(widget)->scroll_ticks = 15;
 		return TRUE;
 	}
 
@@ -2580,8 +2375,7 @@ give_focus:
 
 boolean widget_event_function_list_widget_goto_previous_item(
 	struct widget_instance *widget,
-	struct event_record *event,
-	boolean *widget_deleted)
+	struct event_record *event)
 {
 	struct ui_widget_definition *definition;
 	struct widget_instance *child;
@@ -2627,14 +2421,12 @@ boolean widget_event_function_list_widget_goto_previous_item(
 					{
 						widget_instance_give_focus_directly(widget, widget->focused_child->previous);
 						list_parameters(widget)->current_item_index = item_index;
-						list_parameters(widget)->scroll_ticks = -15;
 						return TRUE;
 					}
 				}
 			}
 			list_parameters(widget)->current_item_index = item_index;
 		}
-		list_parameters(widget)->scroll_ticks = -15;
 		return TRUE;
 	}
 
@@ -2653,7 +2445,6 @@ boolean widget_event_function_list_widget_goto_previous_item(
 		{
 			list_parameters(widget)->current_item_index = list_parameters(widget)->number_of_items - 1;
 		}
-		list_parameters(widget)->scroll_ticks = -15;
 		return TRUE;
 	}
 
@@ -2676,7 +2467,6 @@ boolean widget_event_function_list_widget_goto_previous_item(
 
 	widget_instance_give_focus_by_tag(widget, child->ui_widget_tag_index, widget->local_player_index);
 	list_parameters(widget)->current_item_index = item_index;
-	list_parameters(widget)->scroll_ticks = -15;
 
 	return TRUE;
 }
@@ -2689,107 +2479,79 @@ static void event_handler_dispatch(
 	boolean *calling_widget_deleted)
 {
 	boolean widget_deleted = FALSE;
-	boolean success = TRUE;
-	boolean event_handler_function_failed = FALSE;
-	int audio_feedback = _audio_feedback_none;
-	boolean close_topmost_parent_widget = FALSE;
 	boolean close_widget = FALSE;
 	boolean close_all_widgets = FALSE;
 
 	if (TEST_FLAG(event_handler->flags, _event_handler_run_scenario_script_bit) && event_handler->script_command[0])
 	{
-		if (!hs_evaluate_by_name(event_handler->script_command))
+		if (!hs_compile_and_evaluate(event_handler->script_command))
 		{
 			error(_error_silent, "failed to run ui widget event script '%s'", event_handler->script_command);
 		}
 	}
 
-	if (TEST_FLAG(event_handler->flags, _event_handler_run_function_bit) && !widget_deleted &&
-		!ui_widget_event_handler_function_invoke(widget, event, event_handler->function, &widget_deleted))
+	if (TEST_FLAG(event_handler->flags, _event_handler_run_function_bit) &&
+		!ui_widget_event_handler_function_invoke(widget, event, event_handler->function))
 	{
-		error(_error_silent, "event handler function failed");
-		event_handler_function_failed = TRUE;
-		success = FALSE;
+		error(_error_silent, "event handler function failed for widget '%s'", widget->name);
 	}
 	else
 	{
-		if (TEST_FLAG(event_handler->flags, _event_handler_give_focus_to_widget_bit) && !widget_deleted)
+		if (TEST_FLAG(event_handler->flags, _event_handler_give_focus_to_widget_bit) && event_handler->ui_widget_tag.index != NONE)
 		{
-			if (event_handler->ui_widget_tag.index != NONE)
+			struct widget_instance *topmost_parent = widget_instance_get_topmost_parent(widget);
+			struct widget_instance *target = widget_instance_find_by_tag_index_recursive(topmost_parent, event_handler->ui_widget_tag.index);
+
+			if (target)
 			{
-				widget_instance_give_focus_by_tag(widget, event_handler->ui_widget_tag.index, widget->local_player_index);
-				audio_feedback = _audio_feedback_cursor;
+				widget_instance_give_focus_directly(topmost_parent, target);
 			}
 			else
 			{
-				error(_error_silent, "failed to give focus to a widget because event_handler->ui_widget_tag == NONE");
-				success = FALSE;
+				error(_error_silent, "failed to find event focus target widget");
 			}
 		}
 
-		if (TEST_FLAG(event_handler->flags, _event_handler_reload_self_bit) && !widget_deleted)
+		if (TEST_FLAG(event_handler->flags, _event_handler_close_current_widget_bit))
 		{
-			if (event_handler->ui_widget_tag.index != NONE)
-			{
-				ui_widget_reload_by_tag(event_handler->ui_widget_tag.index);
-			}
-			else
-			{
-				error(_error_silent, "failed to reload widget because event_handler->ui_widget_tag == NONE");
-				success = FALSE;
-			}
+			close_widget = TRUE;
 		}
 
-		if (TEST_FLAG(event_handler->flags, _event_handler_close_current_widget_bit) && !widget_deleted)
+		if (TEST_FLAG(event_handler->flags, _event_handler_close_other_widget_bit) && event_handler->ui_widget_tag.index != NONE)
 		{
-			close_topmost_parent_widget = TRUE;
-		}
+			struct widget_instance *other_widget = widget_instance_find_by_tag_index(event_handler->ui_widget_tag.index);
 
-		if (TEST_FLAG(event_handler->flags, _event_handler_close_other_widget_bit) && !widget_deleted)
-		{
-			long tag_index = event_handler->ui_widget_tag.index;
-
-			if (tag_index != NONE)
+			if (other_widget)
 			{
-				struct widget_instance *other_widget = widget_instance_find_by_tag_index(tag_index);
-
-				if (other_widget)
+				if (other_widget == widget)
 				{
-					if (other_widget == widget)
-					{
-						close_widget = TRUE;
-					}
-					else
-					{
-						ui_widget_delete(other_widget);
-					}
+					close_widget = TRUE;
 				}
 				else
 				{
-					error(_error_silent, "failed to close widget because event_handler->ui_widget_tag == NONE");
-					success = FALSE;
+					ui_widget_delete(other_widget);
 				}
 			}
 		}
 
-		if (TEST_FLAG(event_handler->flags, _event_handler_close_all_widgets_bit) && !widget_deleted)
+		if (TEST_FLAG(event_handler->flags, _event_handler_close_all_widgets_bit))
 		{
 			close_all_widgets = TRUE;
 		}
 
 		if (TEST_FLAG(event_handler->flags, _event_handler_open_widget_bit) && event_handler->ui_widget_tag.index != NONE)
 		{
-			if (!ui_widget_launch_widget(widget, event_handler->ui_widget_tag.index))
+			struct widget_instance *topmost_parent = widget_instance_get_topmost_parent(widget);
+
+			if (!ui_widget_load_by_name_or_tag(NULL, event_handler->ui_widget_tag.index, NULL, NONE,
+				topmost_parent->ui_widget_tag_index,
+				widget->parent ? widget->parent->ui_widget_tag_index : NONE,
+				widget_instance_get_child_index_from_parent(widget)))
 			{
 				error(_error_silent, "event handler failed to spawn widget");
-				success = FALSE;
 			}
 			else
 			{
-				if (!audio_feedback)
-				{
-					audio_feedback = _audio_feedback_forward;
-				}
 				widget_deleted = TRUE;
 			}
 		}
@@ -2849,37 +2611,26 @@ static void event_handler_dispatch(
 					}
 				}
 
-				if (!audio_feedback)
-				{
-					audio_feedback = _audio_feedback_forward;
-				}
 				widget->previous = NULL;
 				widget->next = NULL;
 				widget->parent = NULL;
 				close_widget = TRUE;
-			}
-			else
-			{
-				error(_error_silent, "failed to open widget because the specified widget tag was not found");
-				success = FALSE;
 			}
 		}
 
 		if (TEST_FLAG(event_handler->flags, _event_handler_go_back_to_previous_widget_bit))
 		{
 			widget_instance_go_back_to_previous(widget);
-			if (!audio_feedback)
-			{
-				audio_feedback = _audio_feedback_back;
-			}
 			widget_deleted = TRUE;
 		}
 
-		play_sound_tag(event_handler->sound_effect_tag.index);
+		if (event_handler->sound_effect_tag.index != NONE)
+		{
+			play_sound_tag(event_handler->sound_effect_tag.index);
+		}
 
 		if (close_all_widgets)
 		{
-			struct widget_stack_node_data data;
 			int i;
 
 			for (i = 0; i < MAXIMUM_GAMEPADS; i++)
@@ -2890,14 +2641,11 @@ static void event_handler_dispatch(
 				}
 				while (widget_globals.widget_stack[i])
 				{
+					struct widget_stack_node_data data;
+
 					pop_widget(&widget_globals.widget_stack[i], &data);
 				}
 			}
-			widget_deleted = TRUE;
-		}
-		else if (close_topmost_parent_widget)
-		{
-			ui_widget_delete(widget_instance_get_topmost_parent(widget));
 			widget_deleted = TRUE;
 		}
 		else if (close_widget)
@@ -2907,40 +2655,6 @@ static void event_handler_dispatch(
 		}
 	}
 
-	if (!success && TEST_FLAG(event_handler->flags, _event_handler_try_to_branch_on_failure_bit))
-	{
-		int i;
-
-		for (i = 0; i < definition->conditional_widget_references.count; i++)
-		{
-			struct conditional_widget_reference *reference = TAG_BLOCK_ELEMENT(&definition->conditional_widget_references, struct conditional_widget_reference) + i;
-
-			if (event_handler_function_failed == TRUE &&
-				TEST_FLAG(reference->flags, _conditional_widget_load_if_event_handler_function_fails_bit))
-			{
-				if (!widget_deleted)
-				{
-					if (reference->ui_widget_tag.index != NONE)
-					{
-						if (!ui_widget_launch_widget(widget, reference->ui_widget_tag.index))
-						{
-							error(_error_silent, "condition handler failed to spawn widget");
-						}
-						else
-						{
-							widget_deleted = TRUE;
-						}
-					}
-				}
-				else
-				{
-					error(_error_silent, "couldn't load conditional widget because the calling widget was deleted");
-				}
-			}
-		}
-	}
-
-	ui_play_audio_feedback_sound(audio_feedback);
 	*calling_widget_deleted = widget_deleted;
 }
 
@@ -2948,17 +2662,11 @@ static void widget_instance_render_recursive(
 	struct widget_instance *widget,
 	rectangle2d *clip_rect,
 	point2d offset,
-	boolean focus,
-	boolean use_nifty_plasma_fx)
+	boolean focus)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->ui_widget_tag_index);
 	real alpha = widget_instance_get_cumulative_alpha_modifier(widget);
 	int i;
-
-	if (!use_nifty_plasma_fx && TEST_FLAG(definition->flags, _widget_always_use_nifty_render_fx_bit))
-	{
-		use_nifty_plasma_fx = TRUE;
-	}
 
 	offset.x += widget->horizontal_offset;
 	offset.y += widget->vertical_offset;
@@ -2976,7 +2684,7 @@ static void widget_instance_render_recursive(
 
 		if (bitmap)
 		{
-			struct rasterizer_dynamic_screen_geometry_parameters parameters;
+			struct rasterizer_dynamic_screen_geometry_parameters parameters = { 0 };
 			real bitmap_alpha = alpha;
 			rectangle2d bounds = definition->bounds;
 			rectangle2d local_clip;
@@ -2985,11 +2693,6 @@ static void widget_instance_render_recursive(
 			struct bitmap_group *group = bitmap_group_get(definition->background_bitmap.index);
 
 			TAG_BLOCK_GET_ELEMENT(&group->sequences, 0, struct bitmap_group_sequence);
-
-			if (use_nifty_plasma_fx)
-			{
-				set_ui_plasma_effect_color(0.0f, 0.05f, 0.05f, 0.05f);
-			}
 
 			bounds.x0 += offset.x;
 			bounds.x1 += offset.x;
@@ -3012,12 +2715,7 @@ static void widget_instance_render_recursive(
 			}
 
 			color = modulate_pixel32_by_real_alpha(0xffffffff, bitmap_alpha);
-			draw_bitmap_in_rect(bitmap, &bounds, &bounds, clip, color, &parameters, FALSE);
-
-			if (use_nifty_plasma_fx)
-			{
-				set_ui_plasma_effect_color(0.0f, 0.0f, 0.0f, 0.0f);
-			}
+			draw_bitmap_in_rect(bitmap, &bounds, &bounds, clip, color, &parameters);
 		}
 
 		{
@@ -3048,16 +2746,7 @@ static void widget_instance_render_recursive(
 
 				for (child = widget->children; child; child = child->next)
 				{
-					focus = child == widget->focused_child;
-					if (focus && WIDGET_IS_LIST(widget))
-					{
-						use_nifty_plasma_fx = TRUE;
-					}
-					else
-					{
-						use_nifty_plasma_fx = FALSE;
-					}
-					widget_instance_render_recursive(child, clip_rect, offset, focus, use_nifty_plasma_fx);
+					widget_instance_render_recursive(child, clip_rect, offset, child == widget->focused_child);
 				}
 			}
 		}
@@ -3073,8 +2762,7 @@ static void widget_instance_render_column_list(
 {
 	if (list_parameters(widget)->extended_description_widget)
 	{
-		list_parameters(widget)->extended_description_widget->alpha_modifier = widget_instance_get_cumulative_alpha_modifier(widget);
-		widget_instance_render_recursive(list_parameters(widget)->extended_description_widget, clip_rect, offset, FALSE, TRUE);
+		widget_instance_render_recursive(list_parameters(widget)->extended_description_widget, clip_rect, offset, FALSE);
 	}
 
 	if (TEST_FLAG(definition->list_flags, _list_items_generated_by_code_bit))
@@ -3084,47 +2772,11 @@ static void widget_instance_render_column_list(
 
 		for (child = widget->children, i = 0; child && i < list_parameters(widget)->number_of_items; child = child->next, i++)
 		{
-			widget_instance_render_recursive(child, clip_rect, offset, i == list_parameters(widget)->current_item_index, focus);
+			widget_instance_render_recursive(child, clip_rect, offset, focus);
 		}
 	}
 
-	list_parameters(widget)->scroll_ticks = 0;
-}
-
-void render_ui_widgets_postgame(
-	short local_player_index,
-	rectangle2d *window_bounds)
-{
-	point2d offsets[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS][MAXIMUM_NUMBER_OF_LOCAL_PLAYERS] =
-	{
-		{ { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 } },
-		{ { 0, 0 }, { 0, 240 }, { 0, 0 }, { 0, 0 } },
-		{ { 0, 0 }, { 0, 240 }, { 320, 240 }, { 0, 0 } },
-		{ { 0, 0 }, { 320, 0 }, { 0, 240 }, { 320, 240 } }
-	};
-	rectangle2d local_window_bounds;
-	int i;
-
-	if (!virtual_keyboard_active())
-	{
-		local_player_index = PIN(local_player_index, 0, 3);
-
-		for (i = 0; i < MAXIMUM_GAMEPADS; i++)
-		{
-			struct widget_instance *widget = widget_globals.active_widgets[i];
-
-			if (widget && (widget->local_player_index == local_player_index || (widget->local_player_index == NONE && i == 0) ||
-				widget->render_regardless_of_controller_index))
-			{
-				local_window_bounds.x0 = 0;
-				local_window_bounds.y0 = 0;
-				local_window_bounds.x1 = window_bounds->x1 - window_bounds->x0;
-				local_window_bounds.y1 = window_bounds->y1 - window_bounds->y0;
-				widget_instance_render_recursive(widget_globals.active_widgets[i], &local_window_bounds,
-					offsets[local_player_count() - 1][local_player_index], TRUE, FALSE);
-			}
-		}
-	}
+	list_parameters(widget)->previous_item_index = list_parameters(widget)->current_item_index;
 }
 
 void render_ui_widgets(
@@ -3136,13 +2788,14 @@ void render_ui_widgets(
 
 	match_assert(THIS_FILE, 553, window_bounds != NULL);
 
-	local_player_index_for_draw_string_and_hack_in_icons = local_player_index == NONE ? 0 : local_player_index;
+	local_player_index_for_draw_string_and_hack_in_icons = local_player_index;
 
 	if (!bink_playback_ui_rendering_inhibited())
 	{
 		if (!virtual_keyboard_active())
 		{
 			local_player_index = PIN(local_player_index, 0, 3);
+			widget_globals.window_bounds[local_player_index] = *window_bounds;
 
 			for (i = 0; i < MAXIMUM_GAMEPADS; i++)
 			{
@@ -3159,7 +2812,7 @@ void render_ui_widgets(
 					local_window_bounds.y1 = window_bounds->y1 - window_bounds->y0;
 					offset.x = 0;
 					offset.y = 0;
-					widget_instance_render_recursive(widget_globals.active_widgets[i], &local_window_bounds, offset, TRUE, FALSE);
+					widget_instance_render_recursive(widget_globals.active_widgets[i], &local_window_bounds, offset, TRUE);
 
 					if (widget_globals.debug_show_path)
 					{
@@ -3178,21 +2831,6 @@ void render_ui_widgets(
 							tag_get_name(widget_globals.active_widgets[i]->ui_widget_tag_index));
 					}
 				}
-			}
-
-			if (widget_globals.fade_value >= 0.0f && widget_globals.fade_value <= 1.0f)
-			{
-				rectangle2d screen_bounds;
-
-				screen_bounds.x0 = 0;
-				screen_bounds.x1 = 640;
-				screen_bounds.y0 = 0;
-				screen_bounds.y1 = 480;
-				if (widget_globals.fade_value >= 0.95f)
-				{
-					widget_globals.fade_value = 1.0f;
-				}
-				draw_quad(&screen_bounds, fast_ftol(widget_globals.fade_value * 255.0f) << 24);
 			}
 		}
 		else
@@ -3227,7 +2865,7 @@ static void widget_instance_initialize(
 	widget->visible = TRUE;
 	widget->render_regardless_of_controller_index = TEST_FLAG(definition->flags, _widget_render_regardless_of_controller_index_bit) != 0;
 	widget->pause_game_time = TEST_FLAG(definition->flags, _widget_pause_game_time_bit) != 0;
-	widget->creation_time = widget_globals.current_time;
+	widget->creation_time = system_milliseconds();
 	widget->milliseconds_to_auto_close = MAX(definition->millisecond_to_auto_close, 0);
 	widget->auto_close_fade_time = MAX(definition->millisecond_auto_close_fade_time, 0);
 	widget->alpha_modifier = 1.0f;
@@ -3238,6 +2876,16 @@ static void widget_instance_initialize(
 	case _widget_type_text_box:
 		text_box_widget_parameters(widget)->string_list_index = NONE;
 		break;
+	}
+
+	if (definition->animation_references.count > 0)
+	{
+		struct animation_reference *animation = TAG_BLOCK_GET_ELEMENT(&definition->animation_references, 0, struct animation_reference);
+
+		widget->animation_data.first_frame_index = widget->animation_data.current_frame_index = FLOOR(animation->first_frame_index, 0);
+		widget->animation_data.last_frame_index = FLOOR(animation->last_frame_index, 0);
+		widget->animation_data.frames_per_second = animation->frames_per_second;
+		widget->animation_data.flags = FLOOR(animation->flags, 0);
 	}
 
 	if (definition->background_bitmap.index != NONE)
@@ -3262,10 +2910,8 @@ static void widget_instance_initialize(
 		if (event_handler->event_type == _widget_event_created)
 		{
 			boolean widgets_were_deleted;
-			struct event_record null_event = { 0 };
 
-			null_event.controller_index = widget->local_player_index;
-			event_handler_dispatch(widget, definition, &null_event, event_handler, &widgets_were_deleted);
+			event_handler_dispatch(widget, definition, NULL, event_handler, &widgets_were_deleted);
 		}
 	}
 
@@ -3282,42 +2928,21 @@ static void widget_instance_initialize(
 		}
 	}
 
-	if (widget->pause_game_time == TRUE)
+	if (widget->pause_game_time == TRUE && !game_time_get_paused())
 	{
-		widget_globals.pause_counter++;
-		if (!game_time_get_paused())
-		{
-			game_time_set_paused(TRUE);
-		}
-		if (!widget_globals.sound_paused && !main_menu_is_active_flag)
-		{
-			widget_globals.sound_paused = TRUE;
-		}
+		game_time_set_paused(TRUE);
+		widget_globals.game_paused = TRUE;
 	}
 }
 
 static void widget_instance_process_one_event_recursive(
 	struct widget_instance *widget,
 	struct ui_widget_definition *definition,
-	struct event_record *event,
-	boolean *return_widget_deleted)
+	struct event_record *event)
 {
 	boolean event_handled = FALSE;
 	boolean widget_deleted = FALSE;
 	boolean widget_can_process_event = event_controller_index_compatible_with_widget(event, widget);
-	int audio_feedback = _audio_feedback_none;
-
-	match_assert(THIS_FILE, 3004, widget && definition && event && return_widget_deleted);
-
-	if (event->type == _event_type_button && event->data.button.frames > 1 &&
-		event->controller_index >= 0 && event->controller_index < MAXIMUM_GAMEPADS &&
-		event->data.button.code >= _gamepad_binary_button_dpad_up && event->data.button.code <= _gamepad_binary_button_dpad_right)
-	{
-		if (widget_globals.current_time - dpad_event_times[event->controller_index][event->data.button.code - _gamepad_binary_button_dpad_up] >= DPAD_REPEAT_MILLISECONDS)
-		{
-			event->data.button.frames = 1;
-		}
-	}
 
 	if (widget_can_process_event && !widget_deleted && event->type == _event_type_button && event->data.button.frames == 1)
 	{
@@ -3355,7 +2980,6 @@ static void widget_instance_process_one_event_recursive(
 		if (go_back)
 		{
 			widget_instance_go_back_to_previous(widget);
-			audio_feedback = _audio_feedback_back;
 			widget_deleted = TRUE;
 			event_handled = TRUE;
 			goto dispatch_handlers;
@@ -3368,7 +2992,7 @@ static void widget_instance_process_one_event_recursive(
 		{
 			if (widget_globals.current_time - widget->creation_time >= widget->milliseconds_to_auto_close + widget->auto_close_fade_time)
 			{
-				ui_widget_delete(widget_instance_get_topmost_parent(widget));
+				ui_widget_delete(widget);
 				widget_deleted = TRUE;
 				goto dispatch_handlers;
 			}
@@ -3404,12 +3028,10 @@ static void widget_instance_process_one_event_recursive(
 					{
 					case _gamepad_binary_button_dpad_up:
 						widget_instance_tab_to_previous_valid_widget(widget);
-						audio_feedback = _audio_feedback_cursor;
 						event_handled = TRUE;
 						break;
 					case _gamepad_binary_button_dpad_down:
 						widget_instance_tab_to_next_valid_widget(widget);
-						audio_feedback = _audio_feedback_cursor;
 						event_handled = TRUE;
 						break;
 					}
@@ -3420,12 +3042,10 @@ static void widget_instance_process_one_event_recursive(
 					{
 					case SHORT_MIN:
 						widget_instance_tab_to_next_valid_widget(widget);
-						audio_feedback = _audio_feedback_cursor;
 						event_handled = TRUE;
 						break;
 					case SHORT_MAX:
 						widget_instance_tab_to_previous_valid_widget(widget);
-						audio_feedback = _audio_feedback_cursor;
 						event_handled = TRUE;
 						break;
 					}
@@ -3440,18 +3060,10 @@ static void widget_instance_process_one_event_recursive(
 					{
 					case _gamepad_binary_button_dpad_left:
 						widget_instance_tab_to_previous_valid_widget(widget);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
 						event_handled = TRUE;
 						break;
 					case _gamepad_binary_button_dpad_right:
 						widget_instance_tab_to_next_valid_widget(widget);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
 						event_handled = TRUE;
 						break;
 					}
@@ -3462,18 +3074,10 @@ static void widget_instance_process_one_event_recursive(
 					{
 					case SHORT_MIN:
 						widget_instance_tab_to_previous_valid_widget(widget);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
 						event_handled = TRUE;
 						break;
 					case SHORT_MAX:
 						widget_instance_tab_to_next_valid_widget(widget);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
 						event_handled = TRUE;
 						break;
 					}
@@ -3487,19 +3091,11 @@ static void widget_instance_process_one_event_recursive(
 					switch (event->data.button.code)
 					{
 					case _gamepad_binary_button_dpad_up:
-						widget_event_function_list_widget_goto_previous_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_previous_item(widget, event);
 						event_handled = TRUE;
 						break;
 					case _gamepad_binary_button_dpad_down:
-						widget_event_function_list_widget_goto_next_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_next_item(widget, event);
 						event_handled = TRUE;
 						break;
 					}
@@ -3509,19 +3105,11 @@ static void widget_instance_process_one_event_recursive(
 					switch (event->data.stick.y)
 					{
 					case SHORT_MIN:
-						widget_event_function_list_widget_goto_next_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_next_item(widget, event);
 						event_handled = TRUE;
 						break;
 					case SHORT_MAX:
-						widget_event_function_list_widget_goto_previous_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_previous_item(widget, event);
 						event_handled = TRUE;
 						break;
 					}
@@ -3535,19 +3123,11 @@ static void widget_instance_process_one_event_recursive(
 					switch (event->data.button.code)
 					{
 					case _gamepad_binary_button_dpad_left:
-						widget_event_function_list_widget_goto_previous_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_previous_item(widget, event);
 						event_handled = TRUE;
 						break;
 					case _gamepad_binary_button_dpad_right:
-						widget_event_function_list_widget_goto_next_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_next_item(widget, event);
 						event_handled = TRUE;
 						break;
 					}
@@ -3557,19 +3137,11 @@ static void widget_instance_process_one_event_recursive(
 					switch (event->data.stick.x)
 					{
 					case SHORT_MIN:
-						widget_event_function_list_widget_goto_previous_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_previous_item(widget, event);
 						event_handled = TRUE;
 						break;
 					case SHORT_MAX:
-						widget_event_function_list_widget_goto_next_item(widget, event, &widget_deleted);
-						if (!audio_feedback)
-						{
-							audio_feedback = _audio_feedback_cursor;
-						}
+						widget_event_function_list_widget_goto_next_item(widget, event);
 						event_handled = TRUE;
 						break;
 					}
@@ -3655,11 +3227,7 @@ dispatch_handlers:
 			{
 				if (event_controller_index_compatible_with_widget(event, child))
 				{
-					widget_instance_process_one_event_recursive(child, ui_widget_definition_get(child->ui_widget_tag_index), event, &widget_deleted);
-					if (widget_deleted == TRUE)
-					{
-						break;
-					}
+					widget_instance_process_one_event_recursive(child, ui_widget_definition_get(child->ui_widget_tag_index), event);
 				}
 			}
 		}
@@ -3669,7 +3237,7 @@ dispatch_handlers:
 
 			if (child && event_controller_index_compatible_with_widget(event, child))
 			{
-				widget_instance_process_one_event_recursive(child, ui_widget_definition_get(child->ui_widget_tag_index), event, &widget_deleted);
+				widget_instance_process_one_event_recursive(child, ui_widget_definition_get(child->ui_widget_tag_index), event);
 			}
 		}
 	}
@@ -3690,16 +3258,6 @@ dispatch_handlers:
 			main_goto_main_menu();
 		}
 	}
-
-	if (event->type == _event_type_button && event->data.button.frames == 1 &&
-		event->controller_index >= 0 && event->controller_index < MAXIMUM_GAMEPADS &&
-		event->data.button.code >= _gamepad_binary_button_dpad_up && event->data.button.code <= _gamepad_binary_button_dpad_right)
-	{
-		dpad_event_times[event->controller_index][event->data.button.code - _gamepad_binary_button_dpad_up] = widget_globals.current_time;
-	}
-
-	ui_play_audio_feedback_sound(audio_feedback);
-	*return_widget_deleted = widget_deleted;
 }
 
 struct widget_instance *ui_widget_load_by_name_or_tag(
@@ -3844,177 +3402,74 @@ void display_error(
 	boolean modal,
 	boolean pause_game_time)
 {
-	if (cinematic_in_progress())
+	short index;
+	char const *name;
+	struct widget_instance *widget;
+	struct widget_instance *active_widget;
+	rectangle2d *bounds;
+
+	if (local_player_index != NONE)
 	{
-		short index = local_player_index == NONE ? 0 : local_player_index;
-
-		match_assert(THIS_FILE, 2029, local_player_index>=0 && local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS);
-
-		if (widget_globals.deferred_cinematic_errors[index].error_index == NONE)
+		for (index = local_player_get_next(NONE); index != NONE; index = local_player_get_next(index))
 		{
-			widget_globals.deferred_cinematic_errors[index].error_index = error_index;
-			widget_globals.deferred_cinematic_errors[index].modal = modal;
-			widget_globals.deferred_cinematic_errors[index].pause_game_time = pause_game_time;
+			if (index == local_player_index)
+			{
+				break;
+			}
+		}
+	}
+	else
+	{
+		index = NONE;
+	}
+
+	if (index == NONE)
+	{
+		index = 0;
+		local_player_index = NONE;
+	}
+
+	bounds = &widget_globals.window_bounds[index];
+	if (bounds->y1 - bounds->y0 < 480)
+	{
+		if (bounds->x1 - bounds->x0 < 640)
+		{
+			name = modal ? "ui\\shell\\error\\error_modal_qtrscreen" : "ui\\shell\\error\\error_nonmodal_qtrscreen";
 		}
 		else
 		{
-			error(_error_silent, "there is already a deferred-for-cinematic error queued for player #%d; ignoring this one", index);
-		}
-	}
-	else
-	{
-		short local_player_count = 0;
-		boolean is_first_player = TRUE;
-		char const *name;
-		struct widget_instance *widget;
-		short widget_stack;
-		struct widget_instance *active_widget;
-
-		if (local_player_index != NONE)
-		{
-			short found_player_index = NONE;
-			short player_index;
-
-			for (player_index = local_player_get_next(NONE); player_index != NONE; player_index = local_player_get_next(player_index))
-			{
-				if (player_index == local_player_index)
-				{
-					found_player_index = local_player_index;
-					if (local_player_count > 0)
-					{
-						is_first_player = FALSE;
-					}
-				}
-				local_player_count++;
-			}
-			if (found_player_index == NONE && !main_menu_is_active_flag)
-			{
-				local_player_index = NONE;
-			}
-		}
-		else if (!main_menu_is_active_flag)
-		{
-			local_player_index = NONE;
-		}
-
-		switch (local_player_count)
-		{
-		case 0:
-		case 1:
-			name = modal ? "ui\\shell\\error\\error_modal_fullscreen" : "ui\\shell\\error\\error_nonmodal_fullscreen";
-			break;
-		case 2:
 			name = modal ? "ui\\shell\\error\\error_modal_halfscreen" : "ui\\shell\\error\\error_nonmodal_halfscreen";
-			break;
-		case 3:
-			if (is_first_player == TRUE)
-			{
-				name = modal ? "ui\\shell\\error\\error_modal_halfscreen" : "ui\\shell\\error\\error_nonmodal_halfscreen";
-			}
-			else
-			{
-				name = modal ? "ui\\shell\\error\\error_modal_qtrscreen" : "ui\\shell\\error\\error_nonmodal_qtrscreen";
-			}
-			break;
-		case 4:
-			name = modal ? "ui\\shell\\error\\error_modal_qtrscreen" : "ui\\shell\\error\\error_nonmodal_qtrscreen";
-			break;
-		default:
-			match_vassert(THIS_FILE, 2113, FALSE, "invalid local player count");
-			return;
 		}
-
-		widget_stack = local_player_index == NONE ? 0 : local_player_index;
-		match_assert(THIS_FILE, 2120, (widget_stack>=0) && (widget_stack<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
-
-		active_widget = widget_globals.active_widgets[widget_stack];
-		widget = ui_widget_load_by_name_or_tag((char *)name, NONE, NULL, local_player_index,
-			active_widget ? active_widget->ui_widget_tag_index : NONE, NONE, NONE);
-		if (widget)
-		{
-			struct widget_instance *child;
-
-			match_vassert(THIS_FILE, 1395, widget->children && widget->children->children, "error screen widget tag not layed out as expected");
-			child = widget->children->children;
-			match_vassert(THIS_FILE, 1397, child->widget_type == _widget_type_text_box, "expected a text box widget in the error widget");
-
-			text_box_widget_parameters(child)->string_list_index = PIN(error_index, 0, 24);
-			if (!widget->pause_game_time && (widget->pause_game_time = pause_game_time) == TRUE)
-			{
-				match_vassert(THIS_FILE, 2157, widget_globals.pause_counter >= 0, "widget pause counter is out of whack");
-				widget_globals.pause_counter++;
-				if (!game_time_get_paused())
-				{
-					game_time_set_paused(TRUE);
-				}
-				if (!widget_globals.sound_paused && !main_menu_is_active_flag)
-				{
-					widget_globals.sound_paused = TRUE;
-				}
-			}
-
-			return;
-		}
-		error(_error_silent, "failed to display error message");
-	}
-}
-
-void display_error_abort_to_dashboard(
-	short error_index,
-	boolean modal)
-{
-	char *name;
-	struct widget_instance *widget;
-
-	if (modal == TRUE)
-	{
-		name = "ui\\shell\\error\\error_abort_to_dashboard";
 	}
 	else
 	{
-		name = "ui\\shell\\error\\error_abort_to_dashboard_you_have_no_choice";
-	}
-	if (!modal)
-	{
-		ui_widgets_close_all();
+		name = modal ? "ui\\shell\\error\\error_modal_fullscreen" : "ui\\shell\\error\\error_nonmodal_fullscreen";
 	}
 
-	widget = ui_widget_load_by_name_or_tag(name, NONE, NULL, NONE, NONE, NONE, NONE);
+	active_widget = widget_globals.active_widgets[index];
+	widget = ui_widget_load_by_name_or_tag((char *)name, NONE, NULL, local_player_index,
+		active_widget ? active_widget->ui_widget_tag_index : NONE, NONE, NONE);
 	if (widget)
 	{
-		match_vassert(THIS_FILE, 2258, widget->widget_type == _widget_type_text_box, "expected a text box widget");
-		text_box_widget_parameters(widget)->string_list_index = error_index;
+		struct widget_instance *child;
+
+		match_vassert(THIS_FILE, 1395, widget->children && widget->children->children, "error screen widget tag not layed out as expected");
+		child = widget->children->children;
+		match_vassert(THIS_FILE, 1397, child->widget_type == _widget_type_text_box, "expected a text box widget in the error widget");
+
+		text_box_widget_parameters(child)->string_list_index = PIN(error_index, 0, 24);
+		if (!widget->pause_game_time && (widget->pause_game_time = pause_game_time) == TRUE)
+		{
+			if (!game_time_get_paused())
+			{
+				game_time_set_paused(TRUE);
+				widget_globals.game_paused = TRUE;
+			}
+		}
 	}
 	else
 	{
-		error(_error_silent, "failed to load '%s' widget", name);
-	}
-}
-
-void display_error_damaged_media(
-	void)
-{
-	display_error_abort_to_dashboard(35, FALSE);
-	input_frame_end();
-	main_loop_of_death();
-}
-
-void display_errors_deferred_until_cinematic_stop(
-	void)
-{
-	short i;
-
-	match_vassert(THIS_FILE, 2304, !cinematic_in_progress(), "Noooooooooooooooooo!!!");
-
-	for (i = 0; i < MAXIMUM_GAMEPADS; i++)
-	{
-		struct deferred_cinematic_error *deferred = &widget_globals.deferred_cinematic_errors[i];
-
-		if (deferred->error_index >= 0 && deferred->error_index < 40)
-		{
-			display_error(deferred->error_index, i, deferred->modal, deferred->pause_game_time);
-		}
-		deferred->error_index = NONE;
+		error(_error_silent, "failed to display error message");
 	}
 }
 
@@ -4110,136 +3565,116 @@ void display_scenario_help(
 static boolean ui_check_for_pause_game(
 	void)
 {
-	boolean is_first_player;
 	boolean result = FALSE;
 	boolean multiplayer = network_game_is_active();
 
-	if (game_in_progress() && !cinematic_in_progress() && game_connection() != 3 &&
-		!main_menu_is_active_flag && !widget_globals.pause_game_inhibit_ticks)
+	if (game_in_progress() && game_connection() != 3 && !main_menu_is_active_flag)
 	{
-		int i;
+		short i;
 
 		for (i = 0; i < MAXIMUM_GAMEPADS; i++)
 		{
 			if (input_has_gamepad(i) && local_player_exists(i) &&
 				input_get_gamepad_state(i)->button_frames[_gamepad_binary_button_start] == 1)
 			{
-				short count;
-				short pause_controller_index;
-				short player_index;
-				short controller_index = i;
-
 				result = TRUE;
-				is_first_player = TRUE;
-				count = 0;
-				pause_controller_index = NONE;
-				for (player_index = local_player_get_next(NONE); player_index != NONE; player_index = local_player_get_next(player_index))
-				{
-					if (player_index == controller_index)
-					{
-						pause_controller_index = controller_index;
-						if (count >= 1)
-						{
-							is_first_player = FALSE;
-						}
-					}
-					count++;
-				}
 
 				if (multiplayer)
 				{
-					if (game_engine_allow_pause() && pause_controller_index == controller_index)
+					short player_index;
+
+					for (player_index = local_player_get_next(NONE); player_index != NONE; player_index = local_player_get_next(player_index))
 					{
-						struct widget_instance *widget = widget_globals.active_widgets[controller_index];
-
-						if (!widget)
+						if (player_index == i)
 						{
-							char *name = NULL;
-							struct network_game_client *client = global_network_game_client_get();
+							break;
+						}
+					}
 
-							network_game_client_get_game(client);
-							network_game_client_get_machine_index(client);
-							switch (count)
+					if (player_index == i)
+					{
+						if (!ui_widgets_active_for_local_player(i))
+						{
+							rectangle2d *bounds = &widget_globals.window_bounds[i];
+							char const *name;
+
+							if (bounds->y1 - bounds->y0 > 240)
 							{
-							case 1:
 								name = "ui\\shell\\multiplayer_game\\pause_game\\1p_pause_game";
-								break;
-							case 2:
-								name = "ui\\shell\\multiplayer_game\\pause_game\\2p_pause_game";
-								break;
-							case 3:
-								name = is_first_player == TRUE
+							}
+							else
+							{
+								name = bounds->x1 - bounds->x0 > 320
 									? "ui\\shell\\multiplayer_game\\pause_game\\2p_pause_game"
 									: "ui\\shell\\multiplayer_game\\pause_game\\4p_pause_game";
-								break;
-							case 4:
-								name = "ui\\shell\\multiplayer_game\\pause_game\\4p_pause_game";
-								break;
-							default:
-								error(_error_silent, "invalid local player count for multiplayer game");
-								break;
 							}
-							if (name && !ui_widget_load_by_name_or_tag(name, NONE, NULL, controller_index, NONE, NONE, NONE))
+
+							if (!ui_widget_load_by_name_or_tag((char *)name, NONE, NULL, i, NONE, NONE, NONE))
 							{
 								error(_error_silent, "failed to load multiplayer pause game window");
 							}
 						}
 						else
 						{
-							ui_widget_delete(widget);
+							ui_widgets_close_all_for_local_player(i);
 						}
 					}
 				}
 				else
 				{
-					switch (count)
+					switch (player_ui_get_single_player_local_player_from_controller(i))
 					{
-					case 2:
-						if (!widget_globals.active_widgets[controller_index])
+					case 0:
+						if (!ui_widgets_active())
 						{
-							if (!game_time_get_paused())
+							if (widget_globals.window_bounds[0].y1 - widget_globals.window_bounds[0].y0 > 240)
 							{
-								if (!ui_widget_load_by_name_or_tag("ui\\shell\\solo_game\\pause_game\\pause_game_split_screen",
-									NONE, NULL, controller_index, NONE, NONE, NONE))
+								if (!ui_widget_load_by_name_or_tag("ui\\shell\\solo_game\\pause_game\\pause_game", NONE, NULL, i, NONE, NONE, NONE))
+								{
+									error(_error_silent, "failed to load full screen pause game window");
+								}
+							}
+							else
+							{
+								if (!ui_widget_load_by_name_or_tag("ui\\shell\\solo_game\\pause_game\\pause_game_split_screen", NONE, NULL, i, NONE, NONE, NONE))
 								{
 									error(_error_silent, "failed to load split screen pause game window");
 								}
 							}
 						}
-						else if (game_time_get_paused() == TRUE)
+						else
 						{
 							ui_widgets_close_all();
 						}
 						break;
-					case 0:
 					case 1:
-						if (widget_globals.active_widgets[controller_index])
+						if (widget_globals.window_bounds[0].y1 - widget_globals.window_bounds[0].y0 <= 240)
 						{
-							if (game_time_get_paused() == TRUE)
+							if (!ui_widgets_active())
+							{
+								if (!ui_widget_load_by_name_or_tag("ui\\shell\\solo_game\\pause_game\\pause_game_split_screen", NONE, NULL, i, NONE, NONE, NONE))
+								{
+									error(_error_silent, "failed to load split screen pause game window");
+								}
+							}
+							else
 							{
 								ui_widgets_close_all();
-							}
-						}
-						else
-						{
-							if (!ui_widget_load_by_name_or_tag("ui\\shell\\solo_game\\pause_game\\pause_game", NONE, NULL, controller_index, NONE, NONE, NONE))
-							{
-								error(_error_silent, "failed to load full screen pause game window");
 							}
 						}
 						break;
 					default:
 						error(_error_silent, "the ui seems to be confused... assuming you are playing full-screen single player?");
-						if (ui_widgets_active())
+						if (!ui_widgets_active())
 						{
-							ui_widgets_close_all();
-						}
-						else
-						{
-							if (!ui_widget_load_by_name_or_tag("ui\\shell\\solo_game\\pause_game\\pause_game", NONE, NULL, controller_index, NONE, NONE, NONE))
+							if (!ui_widget_load_by_name_or_tag("ui\\shell\\solo_game\\pause_game\\pause_game", NONE, NULL, i, NONE, NONE, NONE))
 							{
 								error(_error_silent, "failed to load full screen pause game window");
 							}
+						}
+						else
+						{
+							ui_widgets_close_all();
 						}
 						break;
 					}
@@ -4248,8 +3683,6 @@ static boolean ui_check_for_pause_game(
 			}
 		}
 	}
-
-	widget_globals.pause_game_inhibit_ticks = FLOOR(widget_globals.pause_game_inhibit_ticks - 1, 0);
 
 	return result;
 }
@@ -4332,114 +3765,88 @@ void process_ui_widgets(
 	void)
 {
 	boolean widget_processed = FALSE;
+	boolean ignore_events = FALSE;
+	int i;
 
 	match_assert(THIS_FILE, 464, widget_globals.initialized);
 
+	if (virtual_keyboard_active())
+	{
+		virtual_keyboard_process();
+		event_manager_flush();
+		return;
+	}
+	if (attract_mode_should_start())
+	{
+		attract_mode_start();
+		return;
+	}
+	if (widget_globals.deferred_error.error_index != NONE)
+	{
+		display_error(widget_globals.deferred_error.error_index, widget_globals.deferred_error.local_player_index,
+			widget_globals.deferred_error.modal, widget_globals.deferred_error.pause_game_time);
+		widget_globals.deferred_error.error_index = NONE;
+		return;
+	}
+
 	widget_globals.current_time = system_milliseconds();
 
-	if (!progress_bar_is_active())
+	if (game_in_progress())
 	{
-		if (virtual_keyboard_active())
-		{
-			virtual_keyboard_process();
-			event_manager_flush();
-			return;
-		}
-		if (attract_mode_should_start())
-		{
-			attract_mode_start();
-			return;
-		}
-		if (widget_globals.deferred_dashboard_error.error_index != NONE)
-		{
-			display_error_abort_to_dashboard(widget_globals.deferred_dashboard_error.error_index,
-				widget_globals.deferred_dashboard_error.modal);
-			widget_globals.deferred_dashboard_error.error_index = NONE;
-			return;
-		}
-		if (widget_globals.deferred_errors[0].error_index == NONE &&
-			widget_globals.deferred_errors[1].error_index == NONE &&
-			widget_globals.deferred_errors[2].error_index == NONE &&
-			widget_globals.deferred_errors[3].error_index == NONE)
-		{
-			boolean ignore_events = ui_check_for_pause_game();
-			int i;
+		ignore_events = ui_check_for_pause_game();
+	}
 
-			for (i = 0; i < MAXIMUM_GAMEPADS; i++)
+	for (i = 0; i < MAXIMUM_GAMEPADS; i++)
+	{
+		struct widget_instance *widget = widget_globals.active_widgets[i];
+
+		if (widget)
+		{
+			struct ui_widget_definition *definition = ui_widget_definition_get(widget->ui_widget_tag_index);
+			struct event_record event = { 0 };
+			short local_player_index = widget->local_player_index;
+
+			if (get_next_event(&event, widget->local_player_index))
 			{
-				struct widget_instance *widget = widget_globals.active_widgets[i];
-
-				if (widget)
+				do
 				{
-					struct ui_widget_definition *definition = ui_widget_definition_get(widget->ui_widget_tag_index);
-					struct event_record event = { 0 };
-					boolean widget_deleted;
-
-					if (!widget_globals.inhibit_processing && get_next_event(&event, widget->local_player_index))
+					if (!ignore_events)
 					{
-						do
-						{
-							if (!ignore_events)
-							{
-								widget_instance_process_one_event_recursive(widget, definition, &event, &widget_deleted);
-								if (widget_deleted == TRUE)
-								{
-									break;
-								}
-							}
-							if (widget != widget_globals.active_widgets[i])
-							{
-								break;
-							}
-						}
-						while (get_next_event(&event, widget->local_player_index));
+						widget_instance_process_one_event_recursive(widget, definition, &event);
 					}
-					else if (!ignore_events)
+					widget = widget_globals.active_widgets[i];
+				}
+				while (widget && get_next_event(&event, widget->local_player_index));
+			}
+			else if (!ignore_events)
+			{
+				event.controller_index = widget->local_player_index;
+				widget_instance_process_one_event_recursive(widget, definition, &event);
+			}
+
+			widget_processed = TRUE;
+			if (!widget_globals.active_widgets[i] && widget_globals.widget_stack[i])
+			{
+				struct widget_stack_node_data data;
+
+				pop_widget(&widget_globals.widget_stack[i], &data);
+				if (data.previous_widget_tag != NONE)
+				{
+					struct widget_instance *new_widget = ui_widget_load_by_name_or_tag(NULL, data.previous_widget_tag, NULL,
+						local_player_index, NONE, NONE, NONE);
+
+					if (new_widget)
 					{
-						event.controller_index = widget->local_player_index;
-						widget_instance_process_one_event_recursive(widget, definition, &event, &widget_deleted);
-					}
-
-					widget_processed = TRUE;
-					if (!widget_globals.active_widgets[i] && widget_globals.widget_stack[i])
-					{
-						struct widget_stack_node_data data;
-
-						pop_widget(&widget_globals.widget_stack[i], &data);
-						if (data.previous_widget_tag != NONE)
-						{
-							struct widget_instance *new_widget = ui_widget_load_by_name_or_tag(NULL, data.previous_widget_tag, NULL,
-								data.local_player_index, NONE, NONE, NONE);
-
-							if (new_widget)
-							{
-								widget_instance_set_focused_child_by_index(new_widget, data.focused_child_parent_widget_tag, data.focused_child_index);
-							}
-						}
+						widget_instance_set_focused_child_by_index(new_widget, data.focused_child_parent_widget_tag, data.focused_child_index);
 					}
 				}
 			}
-
-			if (widget_processed)
-			{
-				event_manager_flush();
-			}
 		}
-		else
-		{
-			int i;
+	}
 
-			for (i = 0; i < MAXIMUM_GAMEPADS; i++)
-			{
-				struct deferred_error *deferred = &widget_globals.deferred_errors[i];
-
-				if (deferred->error_index != NONE)
-				{
-					display_error(deferred->error_index, deferred->local_player_index, deferred->modal, deferred->pause_game_time);
-					deferred->error_index = NONE;
-				}
-			}
-		}
+	if (widget_processed)
+	{
+		event_manager_flush();
 	}
 }
 
@@ -4447,49 +3854,40 @@ void main_screen_shell_load(
 	void)
 {
 	static boolean first_time = TRUE;
-	boolean load_main_screen = TRUE;
 
 	if (first_time == TRUE)
 	{
 		char *command_line = shell_get_command_line();
 
-		if (command_line && !_stricmp(command_line, "xdemo"))
+		if (!command_line || !strstr(command_line, "xdemo"))
 		{
-			error(_error_silent, "xbox command line= '%s'", command_line);
-		}
-		else
-		{
-			bink_playback_start("d:\\bink\\intro.bik", 0xe6);
-			load_main_screen = FALSE;
-			if (!bink_playback_active())
+			if (!ui_widget_load_by_name_or_tag("ui\\shell\\main_menu\\bink_backdrop", NONE, NULL, NONE, NONE, NONE, NONE))
 			{
-				load_main_screen = TRUE;
+				error(_error_silent, "failed to load main screen shell window");
+			}
+			bink_playback_start("d:\\bink\\intro.bik", 0x26);
+			first_time = FALSE;
+			if (bink_playback_active())
+			{
+				return;
 			}
 		}
 	}
 
-	if (load_main_screen)
+	ui_widgets_close_all();
+	if (!ui_widget_load_by_name_or_tag("ui\\shell\\main_menu\\main_menu", NONE, NULL, NONE, NONE, NONE, NONE))
 	{
-		attract_mode_reset_timer();
-		ui_widgets_close_all();
-		if (!ui_widget_load_by_name_or_tag("ui\\shell\\main_menu\\main_menu", NONE, NULL, NONE, NONE, NONE, NONE))
-		{
-			error(_error_silent, "failed to load main screen shell window");
-		}
-		if (widget_globals.main_menu_error_index != NONE)
-		{
-			display_error(widget_globals.main_menu_error_index, NONE, TRUE, FALSE);
-			widget_globals.main_menu_error_index = NONE;
-		}
-		if (!widget_globals.main_menu_music_active)
-		{
-			ui_start_main_menu_music();
-		}
+		error(_error_silent, "failed to load main screen shell window");
 	}
-
 	if (!virtual_keyboard_initialize())
 	{
 		error(_error_silent, "failed to initialize the virtual keyboard");
 	}
-	first_time = FALSE;
+	attract_mode_reset_timer();
+	if (widget_globals.main_menu_error_index != NONE)
+	{
+		display_error(widget_globals.main_menu_error_index, NONE, TRUE, TRUE);
+		widget_globals.main_menu_error_index = NONE;
+	}
 }
+

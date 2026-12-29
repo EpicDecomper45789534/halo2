@@ -51,14 +51,14 @@ struct ui_widget_definition
 	struct tag_reference background_bitmap;
 	struct tag_block game_data_input_references;
 	struct tag_block event_handler_references;
-	struct tag_block search_and_replace_references;
+	struct tag_block animation_references;
 	long unused[32];
 	struct tag_reference text_label_unicode_string_list_tag;
 	struct tag_reference font_tag;
 	real_argb_color text_color;
 	short justification;
 	short text_box_flags;
-	struct tag_block unused_tag_block;
+	struct tag_block search_and_replace_references;
 	short pad1;
 	short string_list_index;
 	short hoffset;
@@ -130,7 +130,18 @@ struct widget_animation_data
 	short current_frame_index;
 	short first_frame_index;
 	short last_frame_index;
+	short frames_per_second;
+	short flags;
 	short number_of_sprite_frames;
+	unsigned long last_frame_milliseconds;
+};
+
+struct animation_reference
+{
+	short flags;
+	short first_frame_index;
+	short last_frame_index;
+	short frames_per_second;
 };
 
 struct widget_instance
@@ -176,12 +187,9 @@ struct widget_stack_node
 
 void ui_widgets_initialize(void);
 void ui_widgets_dispose(void);
-void ui_widgets_safe_to_load(boolean safe);
-void ui_widgets_set_fade_value(real fade_value);
 void ui_widget_debug_show_path(boolean show);
 void process_ui_widgets(void);
 void render_ui_widgets(short local_player_index, rectangle2d const *viewport_bounds);
-void render_ui_widgets_postgame(short local_player_index, rectangle2d *viewport_bounds);
 
 struct widget_instance *ui_widget_load_by_name_or_tag(char *name, long tag_index, struct widget_instance *parent, short controller_index, long topmost_tag_index, long focused_child_parent_tag_index, short focused_child_index);
 void ui_widget_delete(struct widget_instance *widget);
@@ -194,30 +202,23 @@ void widget_instance_set_visibility_recursive(struct widget_instance *widget, bo
 boolean ui_widgets_active(void);
 boolean ui_widgets_active_for_local_player(short local_player_index);
 
-boolean widget_event_function_list_widget_goto_next_item(struct widget_instance *widget, struct event_record *event, boolean *processed);
-boolean widget_event_function_list_widget_goto_previous_item(struct widget_instance *widget, struct event_record *event, boolean *processed);
+boolean widget_event_function_list_widget_goto_next_item(struct widget_instance *widget, struct event_record *event);
+boolean widget_event_function_list_widget_goto_previous_item(struct widget_instance *widget, struct event_record *event);
 
 void main_screen_shell_load(void);
-void main_screen_shell_begin_fade(unsigned long duration);
 void ui_play_audio_feedback_sound(short sound);
 void display_error(short error_index, short local_player_index, boolean modal, boolean pause_game_time);
 void display_error_when_main_menu_loaded(short error_index);
 boolean main_menu_is_active(void);
 void display_error_deferred(short error_index, short local_player_index, boolean modal, boolean pause_game_time);
-void display_error_abort_to_dashboard_deferred(short error_index, boolean modal);
-void display_error_damaged_media(void);
 void display_scenario_help(short help_index);
 boolean main_menu_screen_is_active(void);
-void ui_start_main_menu_music(void);
-void ui_stop_main_menu_music(void);
-boolean ui_main_menu_music_active(void);
 
-void display_errors_deferred_until_cinematic_stop(void);
 
 struct bitmap_data;
 struct rasterizer_dynamic_screen_geometry_parameters;
 
-void draw_bitmap_in_rect(struct bitmap_data *bitmap, rectangle2d *rect, rectangle2d *bitmap_rect, rectangle2d *clip_rect, unsigned long color, struct rasterizer_dynamic_screen_geometry_parameters *multitexture_params, boolean no_plasma);
+void draw_bitmap_in_rect(struct bitmap_data *bitmap, rectangle2d *rect, rectangle2d *bitmap_rect, rectangle2d *clip_rect, unsigned long color, struct rasterizer_dynamic_screen_geometry_parameters *multitexture_params);
 #ifdef DEBUG
 void *ui_widget_realloc(void *pointer, word size, char const *file, long line);
 #else
@@ -226,20 +227,16 @@ void *ui_widget_realloc(void *pointer, word size);
 #endif
 void widget_free(void *pointer);
 void ui_widgets_pop_stack(short local_player_index);
-void ui_widget_load_progress_widget(void);
 
 short remap_sticks_for_local_player(short icon_index, short local_player_index);
 void draw_string_and_hack_in_icons(rectangle2d *bounds, rectangle2d const *clip, point2d *cursor_reference, short height_adjust, unsigned short const *string, boolean unknown);
 
 void ui_widgets_close_all_for_local_player(short local_player_index);
 void ui_widgets_delete_history(void);
-void ui_widgets_inhibit_processing(boolean inhibit);
-void ui_widgets_disable_pause_game(long duration_ticks);
 void main_menu_active(boolean active);
 void ui_set_next_level(short level);
 void network_game_reset_to_pregame_ui(void);
 unsigned long modulate_pixel32_by_real_alpha(unsigned long argb, real alpha);
-void set_ui_plasma_effect_color(real alpha, real red, real green, real blue);
 real_rgb_color get_ui_rgb_white(void);
 real_argb_color get_ui_argb_white(void);
 

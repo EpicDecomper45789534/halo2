@@ -65,7 +65,6 @@ struct encounter_datum
 	boolean enemy_visible;
 	boolean enemy_traitor;
 	long enemy_visible_timer;
-	long enemy_alive_timer;
 	long corpse_ignore_time;
 	long last_grenade_throw_time;
 	boolean playfighting;

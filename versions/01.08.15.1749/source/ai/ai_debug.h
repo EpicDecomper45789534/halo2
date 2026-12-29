@@ -46,8 +46,8 @@ struct actor_debug_avoidance_object
 {
 	long unknown_0;
 	real_point3d base;
-	real width;
 	real height;
+	real width;
 };
 
 struct actor_debug_avoidance_data
@@ -58,6 +58,7 @@ struct actor_debug_avoidance_data
 	short avoidance_object_count;
 	short unknown_3e;
 	struct actor_debug_avoidance_object avoidance_objects[1024];
+	byte unknown_6040[8];
 };
 
 struct actor_debug_info
@@ -136,17 +137,15 @@ struct actor_debug_info
 	boolean charge_leaping;
 	long vector_avoidance_time;
 	struct actor_debug_avoidance_data avoidance_data;
-	byte unknown_61e0[8];
-	short sense_ray_result[9];
-	real sense_ray_t[9];
-	real_point3d sense_ray_origin[9];
-	real_vector3d sense_ray_direction[9];
-	short avoid_ray_result[8][2];
-	real avoid_ray_t[8][2];
-	real_point3d avoid_ray_origin[8][2];
-	real_vector3d avoid_ray_direction[8][2];
-	real avoidance_weights[8];
-	long unknown_64f8;
+	short sense_ray_result[5];
+	real sense_ray_t[5];
+	real_point3d sense_ray_origin[5];
+	real_vector3d sense_ray_direction[5];
+	short avoid_ray_result[8][3];
+	real avoid_ray_t[8][3];
+	real_point3d avoid_ray_origin[8][3];
+	real_vector3d avoid_ray_direction[8][3];
+	real avoidance_weights[5];
 	real best_avoidance_weight;
 	short best_avoidance_direction;
 	real movement_direction_approximation;
@@ -162,17 +161,6 @@ struct actor_debug_info
 	short avoidance_decision;
 	real_vector3d avoidance_rotation;
 	real emergency_amount;
-	boolean sharp_turn;
-	boolean turn_valid;
-	real turn_weight;
-	real turn_speed;
-	real_vector3d turn_direction;
-	real turn_avoidance_weight_approximation;
-	long vision_last_time;
-	real vision_last_maximum_distance;
-	real vision_last_perception_factor;
-	short unknown_6578;
-	short unknown_657a;
 };
 
 struct ai_debug_globals
@@ -240,10 +228,6 @@ struct ai_debug_globals
 	boolean print_oversteer;
 	boolean print_conversations;
 	boolean print_killing_sprees;
-	boolean print_acknowledgement;
-	boolean print_unfinished_paths;
-	boolean print_bsp_transition;
-	boolean print_uncovering;
 	boolean render;
 	boolean render_all_actors;
 	boolean render_inactive_actors;
@@ -298,7 +282,6 @@ struct ai_debug_globals
 	boolean render_activation;
 	boolean render_paths;
 	boolean render_paths_selected_only;
-	boolean render_paths_failed;
 	boolean render_paths_current;
 	boolean render_paths_raw;
 	boolean render_paths_smoothed;
@@ -321,8 +304,13 @@ struct ai_debug_globals
 	boolean render_vector_avoidance_weights;
 	boolean render_vector_avoidance_objects;
 	boolean render_vector_avoidance_intermediate;
-	boolean render_postcombat;
-	byte unknown_f4[4];
+	boolean show;
+	boolean show_stats;
+	boolean show_swarms;
+	boolean show_paths;
+	boolean show_line_of_sight;
+	boolean show_prop_types;
+	boolean show_sound_distance;
 	long current_render_id;
 	short render_spray;
 	boolean lineoffire_valid;
@@ -351,6 +339,8 @@ struct ai_debug_globals
 	real ballistic_pillwidth[MAXIMUM_BALLISTIC_PILLS];
 	long ballistic_numpoints;
 	real_point3d ballistic_points[MAXIMUM_BALLISTIC_POINTS];
+	boolean sound_point_valid;
+	real_point3d sound_point;
 	boolean path_start_valid;
 	real_point3d path_start_point;
 	long path_start_surface_index;
@@ -359,7 +349,6 @@ struct ai_debug_globals
 	struct path_destination path_destination;
 	boolean path_state_valid;
 	struct path_state path_state;
-	byte unknown_path_state[0xC];
 	struct path_result path;
 	struct path_debug_storage path_debug;
 	boolean firing_position_context_valid;

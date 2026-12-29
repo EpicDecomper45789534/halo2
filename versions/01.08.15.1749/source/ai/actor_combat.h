@@ -92,7 +92,7 @@ boolean actor_combat_currently_firing_burst(long actor_index);
 struct weapon_definition *actor_get_weapon_definition(long actor_index);
 struct actor_variant_definition *actor_combat_get_firing_variant_definition(long param0);
 boolean actor_combat_find_grenade_target(long actor_index, real_point3d *grenade_target, long *grenade_target_prop_index, long *grenade_ignore_object_index);
-boolean actor_combat_check_collateral_damage(long actor_index, real enemy_radius, real collateral_damage_radius, real_point3d const *target_point, short *enemy_count_reference);
+boolean actor_combat_check_collateral_damage(long actor_index, real_point3d const *target_point, short *enemy_count_reference);
 boolean actor_combat_plan_grenade_trajectory(long actor_index, short trajectory_type, real_point3d const *grenade_target, long grenade_target_prop_index, long grenade_ignore_object_index);
 long actor_aim_projectile(long actor_index, real_point3d const *origin, real_vector3d *vector, real *error_reference);
 long actor_aim_grenade(long actor_index, real_point3d const *origin, real_vector3d *initial_velocity);

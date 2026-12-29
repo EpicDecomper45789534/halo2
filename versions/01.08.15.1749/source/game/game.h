@@ -39,7 +39,7 @@ struct game_options
 
 void game_initialize(void);
 void game_dispose(void);
-void game_precache_new_map(char const *map_name, boolean precache);
+void game_wait_on_new_map(char const *map_name);
 boolean game_map_loading_in_progress(real *progress);
 boolean game_load(struct game_options const *options);
 void game_unload(void);
