@@ -252,10 +252,10 @@ boolean endpoint_readable(
 		}
 		else
 		{
-			FD_ZERO(&fds);
-			FD_SET(ep->socket, &fds);
 			timeout.tv_sec = 0;
 			timeout.tv_usec = timeout_milliseconds * 1000;
+			FD_ZERO(&fds);
+			FD_SET(ep->socket, &fds);
 
 			result = select(1, &fds, NULL, NULL, &timeout) > 0 && FD_ISSET(ep->socket, &fds);
 		}
@@ -273,10 +273,10 @@ boolean endpoint_writeable(
 
 	match_assert(THIS_FILE, 1047, ep && (ep->socket != INVALID_SOCKET));
 
-	FD_ZERO(&fds);
-	FD_SET(ep->socket, &fds);
 	timeout.tv_sec = 0;
 	timeout.tv_usec = timeout_milliseconds * 1000;
+	FD_ZERO(&fds);
+	FD_SET(ep->socket, &fds);
 
 	if (select(1, NULL, &fds, NULL, &timeout) > 0 && FD_ISSET(ep->socket, &fds))
 	{

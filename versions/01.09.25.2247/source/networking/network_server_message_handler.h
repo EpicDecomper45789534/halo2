@@ -14,7 +14,7 @@ boolean network_game_server_send_message_to_machine(struct network_game_server *
 boolean network_game_server_send_message_to_all_machines(struct network_game_server *server, message_header *message);
 boolean network_game_server_send_player_joined_info_ingame(struct network_game_server *server, struct network_player *player);
 boolean network_game_server_send_game_data_pregame(struct network_game_server *server);
-boolean network_game_server_handle_datagram(struct network_game_server *server, message_header *message, unsigned short datagram_size, struct transport_address *source_address);
-boolean network_game_server_handle_client_message(struct network_game_server *server, struct network_client_machine *client_machine, message_header *message, unsigned short message_buffer_size);
+boolean network_game_server_handle_datagram(struct network_game_server *server, message_header *message, short datagram_size, struct transport_address *source_address);
+boolean network_game_server_handle_client_message(struct network_game_server *server, struct network_client_machine *client_machine, message_header *message, short message_buffer_size);
 
 #endif

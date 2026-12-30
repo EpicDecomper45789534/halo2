@@ -334,7 +334,7 @@ void rasterizer_debug_line_shaded(real_point3d const *p0, real_point3d const *p1
 
 			if (primitive_index != NONE)
 			{
-				struct debug_primitive *primitive = &(opaque ? debug_data.opaque_lines : debug_data.non_opaque_primitives)[primitive_index];
+				struct debug_primitive *primitive = opaque ? &debug_data.opaque_lines[primitive_index] : &debug_data.non_opaque_primitives[primitive_index];
 				real_vector3d v0;
 				real_vector3d v1;
 
@@ -372,7 +372,7 @@ void rasterizer_debug_triangle_shaded(real_point3d const *p0, real_point3d const
 
 			if (primitive_index != NONE)
 			{
-				struct debug_primitive *primitive = &(opaque ? debug_data.opaque_triangles : debug_data.non_opaque_primitives)[primitive_index];
+				struct debug_primitive *primitive = opaque ? &debug_data.opaque_triangles[primitive_index] : &debug_data.non_opaque_primitives[primitive_index];
 				real_vector3d v0;
 				real_vector3d v1;
 				real_vector3d v2;

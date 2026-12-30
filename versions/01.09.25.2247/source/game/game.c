@@ -68,6 +68,15 @@
 
 #define THIS_FILE "c:\\halo\\SOURCE\\game\\game.c"
 
+/* ---------- macros */
+
+#ifndef DEBUG
+#define profile_tick_start()
+#define profile_tick_end()
+#define telnet_console_initialize()
+#define telnet_console_dispose()
+#endif
+
 /* ---------- types */
 
 struct game_state_globals
@@ -236,8 +245,9 @@ void game_precache_new_map(char const *map_name, boolean precache)
 			if (status == 2)
 			{
 				display_error_damaged_media();
-				cache_files_precache_map_end();
 			}
+
+			cache_files_precache_map_end();
 
 			match_assert(THIS_FILE, 282, cache_files_precache_map_loaded(map_name));
 			game_globals->map_load_in_progress = FALSE;
@@ -308,8 +318,9 @@ void game_unload(void)
 		if (status == 2)
 		{
 			display_error_damaged_media();
-			cache_files_precache_map_end();
 		}
+
+		cache_files_precache_map_end();
 	}
 
 	if (game_globals->map_loaded)

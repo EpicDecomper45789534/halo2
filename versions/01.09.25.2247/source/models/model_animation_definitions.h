@@ -273,7 +273,12 @@ char const *animation_list_get_string(struct animation_list const *list, short i
 #define animation_get_default_data(animation) ((animation)->default_data.address)
 
 void *animation_get_frame_data(struct animation const *animation, short frame_index);
+#ifdef DEBUG
 void *animation_get_frame_info(struct animation const *animation, short frame_index, short size);
+#else
+#define animation_get_frame_info(animation, frame_index, size) \
+	TAG_DATA_GET_POINTER(&(animation)->frame_info, (frame_index) * (size), size, void)
+#endif
 
 /* ---------- globals */
 

@@ -347,28 +347,31 @@ void input_abstraction_update(void)
 			if (main_menu_is_active())
 			{
 				long controller_count = 0;
-				short i;
+				long i = 0;
 
-				for (i = 0; i < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; i++)
+				do
 				{
 					if (input_abstraction_globals.controller_available[i])
 					{
 						controller_count++;
 					}
+					i++;
 				}
+				while (i < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS);
 
 				pause_game_time = FALSE;
 				error_index = _error_controller_unplugged;
 
 				if (controller_count >= 2)
 				{
-					if (player_ui_get_single_player_local_player_controller(0) == local_player_index ||
-						player_ui_get_single_player_local_player_controller(1) == local_player_index ||
-						player_ui_get_single_player_local_player_controller(2) == local_player_index ||
-						player_ui_get_single_player_local_player_controller(3) == local_player_index ||
-						player_ui_local_player_wants_to_play_multiplayer((short)local_player_index))
+					display = TRUE;
+					if (player_ui_get_single_player_local_player_controller(0) != local_player_index &&
+						player_ui_get_single_player_local_player_controller(1) != local_player_index &&
+						player_ui_get_single_player_local_player_controller(2) != local_player_index &&
+						player_ui_get_single_player_local_player_controller(3) != local_player_index &&
+						!player_ui_local_player_wants_to_play_multiplayer((short)local_player_index))
 					{
-						display = TRUE;
+						display = FALSE;
 					}
 				}
 				else
@@ -390,16 +393,19 @@ void input_abstraction_update(void)
 				{
 					pause_game_time = FALSE;
 					error_index = _error_controller_unplugged;
+					if (local_player_exists(local_player_index) == TRUE)
+					{
+						display = TRUE;
+					}
 				}
 				else
 				{
 					pause_game_time = TRUE;
 					error_index = _error_controller_unplugged_start_to_continue;
-				}
-
-				if (local_player_exists(local_player_index) == TRUE)
-				{
-					display = TRUE;
+					if (local_player_exists(local_player_index) == TRUE)
+					{
+						display = TRUE;
+					}
 				}
 			}
 

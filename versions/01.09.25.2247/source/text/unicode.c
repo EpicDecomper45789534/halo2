@@ -135,9 +135,9 @@ size_t ustrnlen(
 
 	match_assert(THIS_FILE, 208, string);
 
-	for (; size < count; size++)
+	while (size < count && *string++)
 	{
-		if (!*string++) break;
+		size++;
 	}
 
 	match_assert(THIS_FILE, 214, size < MAXIMUM_STRING_SIZE);

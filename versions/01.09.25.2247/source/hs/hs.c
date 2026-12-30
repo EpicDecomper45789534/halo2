@@ -11887,7 +11887,9 @@ short hs_find_script_by_name(
 
 		for (script_index = 0; script_index < scenario->hs_scripts.count; script_index++)
 		{
-			if (!csstrcmp(name, TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, struct hs_script)->name))
+			struct hs_script *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, script_index, struct hs_script);
+
+			if (!csstrcmp(name, script->name))
 			{
 				return script_index;
 			}
@@ -11907,7 +11909,9 @@ short hs_find_tag_reference_by_index(
 
 		for (reference_index = 0; reference_index < scenario->hs_references.count; reference_index++)
 		{
-			if (TAG_BLOCK_GET_ELEMENT(&scenario->hs_references, reference_index, struct hs_tag_reference)->reference.index == tag_index)
+			struct hs_tag_reference *reference = TAG_BLOCK_GET_ELEMENT(&scenario->hs_references, reference_index, struct hs_tag_reference);
+
+			if (reference->reference.index == tag_index)
 			{
 				return reference_index;
 			}

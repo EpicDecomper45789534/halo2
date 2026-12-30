@@ -183,8 +183,8 @@ static void console_complete(void)
 
 	if (count)
 	{
-		boolean columnize = count > MAXIMUM_CONSOLE_UNCOLUMNIZED_ITEMS;
 		short last_similar_character_index = SHORT_MAX;
+		boolean columnize = count > MAXIMUM_CONSOLE_UNCOLUMNIZED_ITEMS;
 		short item_index;
 
 		print_buffer[0] = 0;
@@ -222,7 +222,7 @@ static void console_complete(void)
 			}
 		}
 
-		if (columnize && (count - 1) % CONSOLE_COMPLETION_COLUMNS != CONSOLE_COMPLETION_COLUMNS - 1)
+		if (columnize && (item_index - 1) % CONSOLE_COMPLETION_COLUMNS != CONSOLE_COMPLETION_COLUMNS - 1)
 		{
 			console_printf(FALSE, print_buffer);
 		}
@@ -299,9 +299,12 @@ boolean console_update(void)
 				{
 					console_process_command(console_globals.input_state.result);
 					console_globals.input_state.result[0] = 0;
-					break;
 				}
-				/* fall through */
+				else
+				{
+					console_close();
+				}
+				break;
 
 			case _key_tab:
 				console_complete();

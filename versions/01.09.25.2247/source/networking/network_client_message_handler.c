@@ -34,11 +34,6 @@ enum
 	_packet_class_postgame = 6
 };
 
-enum
-{
-	MINIMUM_ERROR_MESSAGE_SIZE = 0x83
-};
-
 /* ---------- types */
 
 /* ---------- prototypes */
@@ -69,14 +64,14 @@ boolean network_game_client_handle_message(
 	struct transport_address *source_address)
 {
 	boolean success = TRUE;
-	message_header header;
 	unsigned short type;
+	unsigned short flags;
 
 	match_assert(THIS_FILE, 47, client && message && (message_size == GET_MESSAGE_SIZE(*message)) && source_address);
 
-	header = *message;
-	type = (byte)GET_MESSAGE_TYPE(header);
-	if (GET_MESSAGE_FLAGS(header))
+	type = (byte)GET_MESSAGE_TYPE(*message);
+	flags = GET_MESSAGE_FLAGS(*message);
+	if (flags)
 	{
 		network_event("client received client message with invalid flags");
 	}
@@ -84,6 +79,19 @@ boolean network_game_client_handle_message(
 	{
 		switch (type)
 		{
+		case _message_type_error:
+			if (message_size >= sizeof(*message) + sizeof(struct network_error_message))
+			{
+				struct network_error_message *error_message = (struct network_error_message *)(message + 1);
+
+				network_event("client received low-level error message: error= #%d (%s)", error_message->error_code, error_message->text);
+			}
+			else
+			{
+				network_event("client received a malformed/damaged message from a server");
+			}
+			break;
+
 		case _message_type_packet:
 			switch (((byte *)message)[message_size - 1])
 			{
@@ -225,19 +233,6 @@ boolean network_game_client_handle_message(
 			network_event("client received a bad message type (_message_type_data)");
 			break;
 
-		case _message_type_error:
-			if (message_size >= MINIMUM_ERROR_MESSAGE_SIZE)
-			{
-				struct network_error_message *error_message = (struct network_error_message *)(message + 1);
-
-				network_event("client received low-level error message: error= #%d (%s)", error_message->error_code, error_message->text);
-			}
-			else
-			{
-				network_event("client received a malformed/damaged message from a server");
-			}
-			break;
-
 		default:
 			network_event("client received a message with an unknown message type");
 			break;
@@ -262,7 +257,7 @@ static boolean network_game_client_handle_message_server_game_advertise(
 		short packet_version = 1;
 
 		message_size -= sizeof(message_header);
-		if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_advertisement))
+		if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_advertisement))
 		{
 			if (transport_is_nonce(data.client_nonce, sizeof(data.client_nonce)))
 			{
@@ -295,7 +290,7 @@ static boolean network_game_client_handle_message_server_pong(
 		short packet_version = 1;
 
 		message_size -= sizeof(message_header);
-		if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_advertisement))
+		if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_advertisement))
 		{
 			network_game_client_ponged(client, source_address, data.time);
 		}
@@ -328,7 +323,7 @@ static boolean network_game_client_handle_message_server_machine_accepted(
 		short packet_version = 1;
 
 		message_size -= sizeof(message_header);
-		if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_pregame))
+		if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_pregame))
 		{
 			network_game_client_accepted_into_game(client, source_address, &data);
 		}
@@ -363,7 +358,7 @@ static boolean network_game_client_handle_message_server_machine_rejected(
 		short packet_version = 1;
 
 		message_size -= sizeof(message_header);
-		if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_pregame))
+		if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_pregame))
 		{
 			network_game_client_rejected_by_game(client, source_address, data.reason);
 		}
@@ -402,7 +397,7 @@ static boolean network_game_client_handle_message_server_game_settings_update(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_pregame))
+			if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_pregame))
 			{
 				success = network_game_client_game_settings_updated(client, (struct network_game_data *)&data);
 				if (!success)
@@ -448,7 +443,7 @@ static boolean network_game_client_handle_message_server_pregame_countdown(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_pregame))
+			if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_pregame))
 			{
 				network_game_client_countdown_timer_update(client, data.seconds_to_game_start);
 			}
@@ -488,7 +483,7 @@ static boolean network_game_client_handle_message_server_pregame_keep_alive(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (!decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_pregame))
+			if (!decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_pregame))
 			{
 				network_event("failed to decode a message_server_pregame_keep_alive packet");
 			}
@@ -524,7 +519,7 @@ static boolean network_game_client_handle_message_server_postgame_keep_alive(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (!decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_postgame))
+			if (!decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_postgame))
 			{
 				network_event("failed to decode a message_server_postgame_keep_alive packet");
 			}
@@ -559,7 +554,7 @@ static boolean network_game_client_handle_message_server_begin_game(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_pregame))
+			if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_pregame))
 			{
 				success = network_game_client_game_has_started(client);
 				if (!success)
@@ -601,7 +596,7 @@ static boolean network_game_client_handle_message_server_graceful_game_exit_preg
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_pregame))
+			if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_pregame))
 			{
 				network_game_client_game_shutdown(client);
 			}
@@ -640,31 +635,33 @@ static boolean network_game_client_handle_message_server_game_update(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_ingame))
+			if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_ingame))
 			{
 				success = network_game_client_handle_game_update(client, &data);
 				if (!success)
 				{
 					network_event("network_game_client_handle_game_update() failed");
-					network_game_client_game_out_of_sync(client);
 				}
 			}
 			else
 			{
 				network_event("failed to decode a message_server_game_update packet");
-				network_game_client_game_out_of_sync(client);
 			}
 		}
 		else
 		{
 			network_event("failed to handle a message_server_game_update message; we are not in game");
-			network_game_client_game_out_of_sync(client);
 		}
 	}
 	else
 	{
 		network_event("ignoring a message_server_game_update message; came from a bad machine");
 		success = TRUE;
+	}
+
+	if (!success)
+	{
+		network_game_client_game_out_of_sync(client);
 	}
 
 	return success;
@@ -687,31 +684,33 @@ static boolean network_game_client_handle_message_server_add_player_ingame(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_ingame))
+			if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_ingame))
 			{
 				success = network_game_client_add_player_to_game(client, (struct network_player *)&data);
 				if (!success)
 				{
 					network_event("network_game_client_add_player_to_game() failed");
-					network_game_client_game_out_of_sync(client);
 				}
 			}
 			else
 			{
 				network_event("failed to decode a message_server_add_player_ingame packet");
-				network_game_client_game_out_of_sync(client);
 			}
 		}
 		else
 		{
 			network_event("failed to handle a message_server_add_player_ingame message; we are not in game");
-			network_game_client_game_out_of_sync(client);
 		}
 	}
 	else
 	{
 		network_event("ignoring a message_server_add_player_ingame message; came from a bad machine");
 		success = TRUE;
+	}
+
+	if (!success)
+	{
+		network_game_client_game_out_of_sync(client);
 	}
 
 	return success;
@@ -734,31 +733,33 @@ static boolean network_game_client_handle_message_server_remove_player_ingame(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_ingame))
+			if (decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_ingame))
 			{
 				success = network_game_client_remove_player(client, &data.player, data.game_time);
 				if (!success)
 				{
 					network_event("network_game_client_remove_player() failed");
-					network_game_client_game_out_of_sync(client);
 				}
 			}
 			else
 			{
 				network_event("failed to decode a message_server_remove_player_ingame packet");
-				network_game_client_game_out_of_sync(client);
 			}
 		}
 		else
 		{
 			network_event("failed to handle a message_server_remove_player_ingame message; we are not in game");
-			network_game_client_game_out_of_sync(client);
 		}
 	}
 	else
 	{
 		network_event("ignoring a message_server_remove_player_ingame message; came from a bad machine");
 		success = TRUE;
+	}
+
+	if (!success)
+	{
+		network_game_client_game_out_of_sync(client);
 	}
 
 	return success;
@@ -779,7 +780,7 @@ static boolean network_game_client_handle_message_server_game_over(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (!decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_ingame))
+			if (!decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_ingame))
 			{
 				network_event("failed to decode a message_server_game_over message (not critical)");
 			}
@@ -815,7 +816,7 @@ static boolean network_game_client_handle_message_server_switch_to_pregame(
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (!decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_postgame))
+			if (!decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_postgame))
 			{
 				network_event("failed to decode a message_server_switch_to_pregame packet");
 			}
@@ -856,7 +857,7 @@ static boolean network_game_client_handle_message_server_graceful_game_exit_post
 			short packet_version = 1;
 
 			message_size -= sizeof(message_header);
-			if (!decode_network_game_message(&data, message + 1, (short *)&message_size, &packet_type, &packet_version, _packet_class_postgame))
+			if (!decode_network_game_message(&data, message + 1, &message_size, &packet_type, &packet_version, _packet_class_postgame))
 			{
 				network_event("failed to decode a message_server_graceful_game_exit_postgame packet (not critical)");
 			}

@@ -181,8 +181,8 @@ boolean game_state_write_core(
 		{
 			success = TRUE;
 		}
-		CloseHandle(file);
 	}
+	CloseHandle(file);
 
 	return success;
 }
@@ -206,8 +206,8 @@ boolean game_state_read_core_header(
 		{
 			success = TRUE;
 		}
-		CloseHandle(file);
 	}
+	CloseHandle(file);
 
 	return success;
 }
@@ -264,6 +264,7 @@ static HANDLE game_state_open_persistent_storage(
 {
 	char path[256];
 	HANDLE file;
+	boolean success = FALSE;
 
 	if (path_override || game_state_get_persistent_storage_path(path))
 	{
@@ -274,8 +275,8 @@ static HANDLE game_state_open_persistent_storage(
 		else
 		{
 			game_state_get_persistent_storage_path(path);
-			csstrcat(path, game_state_get_persistent_storage_filename());
 		}
+		csstrcat(path, game_state_get_persistent_storage_filename());
 
 		file = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, 0, NULL);
 		if (file != INVALID_HANDLE_VALUE)
@@ -286,26 +287,32 @@ static HANDLE game_state_open_persistent_storage(
 				DWORD bytes_written;
 
 				csmemset(buffer, 0, sizeof(buffer));
-				if (!(WriteFile(file, buffer, sizeof(buffer), &bytes_written, NULL)
+				if (WriteFile(file, buffer, sizeof(buffer), &bytes_written, NULL)
 					&& bytes_written == sizeof(buffer)
 					&& SetFilePointer(file, PERSISTENT_STORAGE_SIZE, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER
-					&& SetEndOfFile(file)))
+					&& SetEndOfFile(file))
+				{
+					success = TRUE;
+				}
+				else
 				{
 					match_vassert(THIS_FILE, 488, FALSE, csprintf(temporary, "couldn't resize persistent storage \"%s\"", path));
 					delete_persistent_storage();
 					CloseHandle(file);
-					return INVALID_HANDLE_VALUE;
 				}
+			}
+			else
+			{
+				success = TRUE;
 			}
 		}
 		else
 		{
 			match_vassert(THIS_FILE, 495, FALSE, csprintf(temporary, "couldn't open or create persistent storage \"%s\"", path));
-			file = INVALID_HANDLE_VALUE;
 		}
-
 	}
-	else
+
+	if (!success)
 	{
 		file = INVALID_HANDLE_VALUE;
 	}
@@ -349,11 +356,10 @@ boolean game_state_read_header_from_persistent_storage(
 			{
 				count = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
 
-				if (!ReadFile(file, buffer, count, &bytes_read, NULL) || bytes_read != count)
+				if (ReadFile(file, buffer, count, &bytes_read, NULL) && bytes_read == count)
 				{
-					break;
+					crc_checksum_buffer(&crc, buffer, count);
 				}
-				crc_checksum_buffer(&crc, buffer, count);
 			}
 
 			if (crc == stored_checksum)

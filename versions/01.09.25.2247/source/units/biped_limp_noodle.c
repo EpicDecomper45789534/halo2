@@ -453,7 +453,7 @@ boolean biped_limp_noodle_relax_nodes_onto_environment(
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *biped_definition = biped_definition_get(biped->definition_index);
 	struct animation_graph *graph = (struct animation_graph *)tag_get('antr', biped_definition->object.animation_graph.index);
-	real_matrix4x3 *node_matrices = (real_matrix4x3 *)object_header_block_get(biped_index, &object_get(biped_index)->object.node_matrices);
+	real_matrix4x3 *node_matrices = (real_matrix4x3 *)object_block_get(biped_index, object_get(biped_index), node_matrices);
 	boolean done = biped->biped.limp_body_current_relaxation_iterations >= biped->biped.limp_body_max_relaxation_iterations;
 
 	if (!done)

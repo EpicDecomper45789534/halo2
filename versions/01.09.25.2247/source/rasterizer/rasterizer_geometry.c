@@ -60,7 +60,7 @@ long rasterizer_geometry_get_vertex_size(short type)
 	return vertex_type_sizes[type];
 }
 
-void rasterizer_geometry_byte_swap_vertices(short type, long count, void *vertices)
+void rasterizer_geometry_byte_swap_vertices(short type, long count, void *vertices, long vertices_size)
 {
 }
 
@@ -75,14 +75,14 @@ void rasterizer_geometry_uncompress_vertices(short type, long count, void *uncom
 	{
 	case _rasterizer_vertex_type_environment_compressed:
 	{
-		struct environment_vertex_uncompressed *dst = uncompressed;
-		struct environment_vertex_compressed const *src = compressed;
-
 		match_assert(THIS_FILE, 287, count*sizeof(struct environment_vertex_uncompressed)==uncompressed_size);
 		match_assert(THIS_FILE, 288, count*sizeof(struct environment_vertex_compressed)==compressed_size);
 
-		for (i = 0; i < count; i++, dst++, src++)
+		for (i = 0; i < count; i++)
 		{
+			struct environment_vertex_uncompressed *dst = &((struct environment_vertex_uncompressed *)uncompressed)[i];
+			struct environment_vertex_compressed const *src = &((struct environment_vertex_compressed const *)compressed)[i];
+
 			dst->position = src->position;
 			dst->normal = uncompress_int32_to_real_vector3d(src->normal);
 			dst->binormal = uncompress_int32_to_real_vector3d(src->binormal);
@@ -93,14 +93,14 @@ void rasterizer_geometry_uncompress_vertices(short type, long count, void *uncom
 	}
 	case _rasterizer_vertex_type_environment_lightmap_compressed:
 	{
-		struct environment_lightmap_vertex_uncompressed *dst = uncompressed;
-		struct environment_lightmap_vertex_compressed const *src = compressed;
-
 		match_assert(THIS_FILE, 307, count*sizeof(struct environment_lightmap_vertex_uncompressed)==uncompressed_size);
 		match_assert(THIS_FILE, 308, count*sizeof(struct environment_lightmap_vertex_compressed)==compressed_size);
 
-		for (i = 0; i < count; i++, dst++, src++)
+		for (i = 0; i < count; i++)
 		{
+			struct environment_lightmap_vertex_uncompressed *dst = &((struct environment_lightmap_vertex_uncompressed *)uncompressed)[i];
+			struct environment_lightmap_vertex_compressed const *src = &((struct environment_lightmap_vertex_compressed const *)compressed)[i];
+
 			dst->incident_radiosity = uncompress_int32_to_real_vector3d(src->incident_radiosity);
 			dst->texcoord.x = uncompress_int16_to_real(src->lightmap_u);
 			dst->texcoord.y = uncompress_int16_to_real(src->lightmap_v);
@@ -109,14 +109,14 @@ void rasterizer_geometry_uncompress_vertices(short type, long count, void *uncom
 	}
 	case _rasterizer_vertex_type_model_compressed:
 	{
-		struct model_vertex_uncompressed *dst = uncompressed;
-		struct model_vertex_compressed const *src = compressed;
-
 		match_assert(THIS_FILE, 325, count*sizeof(struct model_vertex_uncompressed)==uncompressed_size);
 		match_assert(THIS_FILE, 326, count*sizeof(struct model_vertex_compressed)==compressed_size);
 
-		for (i = 0; i < count; i++, dst++, src++)
+		for (i = 0; i < count; i++)
 		{
+			struct model_vertex_uncompressed *dst = &((struct model_vertex_uncompressed *)uncompressed)[i];
+			struct model_vertex_compressed const *src = &((struct model_vertex_compressed const *)compressed)[i];
+
 			dst->position = src->position;
 			dst->normal = uncompress_int32_to_real_vector3d(src->normal);
 			dst->binormal = uncompress_int32_to_real_vector3d(src->binormal);
@@ -138,7 +138,7 @@ void rasterizer_geometry_uncompress_vertices(short type, long count, void *uncom
 	}
 }
 
-boolean rasterizer_geometry_stripify(void)
+boolean rasterizer_geometry_stripify(void const *unknown0, long unknown1)
 {
 	return TRUE;
 }
@@ -210,11 +210,9 @@ short compress_real_to_int16_clamp(real z)
 
 unsigned long compress_real_vector3d_to_int32(real_vector3d const *v)
 {
-	unsigned long i;
-	unsigned long j;
-	unsigned long k;
-	unsigned long result;
-	real_vector3d v2;
+	long i;
+	long j;
+	long k;
 
 	match_assert(THIS_FILE, 69, v);
 	match_vassert(THIS_FILE, 78,
@@ -225,37 +223,37 @@ unsigned long compress_real_vector3d_to_int32(real_vector3d const *v)
 	i = fast_ftol((real)floor(v->i * 1023.5f)) & 0x7FF;
 	j = fast_ftol((real)floor(v->j * 1023.5f)) & 0x7FF;
 	k = fast_ftol((real)floor(v->k * 511.5f)) & 0x3FF;
-	result = (((k << 11) | j) << 11) | i;
+	{
+		real_vector3d v2 = uncompress_int32_to_real_vector3d((k << 22) | (j << 11) | i);
 
-	v2 = uncompress_int32_to_real_vector3d(result);
-	match_assert(THIS_FILE, 92, fabs(v2.i - v->i)<0.01f);
-	match_assert(THIS_FILE, 93, fabs(v2.j - v->j)<0.01f);
-	match_assert(THIS_FILE, 94, fabs(v2.k - v->k)<0.01f);
+		match_assert(THIS_FILE, 92, fabs(v2.i - v->i)<0.01f);
+		match_assert(THIS_FILE, 93, fabs(v2.j - v->j)<0.01f);
+		match_assert(THIS_FILE, 94, fabs(v2.k - v->k)<0.01f);
+	}
 
-	return result;
+	return (k << 22) | (j << 11) | i;
 }
 
 unsigned long compress_real_vector3d_to_int32_clamp(real_vector3d const *v)
 {
-	unsigned long i;
-	unsigned long j;
-	unsigned long k;
-	unsigned long result;
-	real_vector3d v2;
+	long i;
+	long j;
+	long k;
 
 	match_assert(THIS_FILE, 104, v);
 
 	i = fast_ftol((real)floor(PIN(v->i, -1.0f, 1.0f) * 1023.5f)) & 0x7FF;
 	j = fast_ftol((real)floor(PIN(v->j, -1.0f, 1.0f) * 1023.5f)) & 0x7FF;
 	k = fast_ftol((real)floor(PIN(v->k, -1.0f, 1.0f) * 511.5f)) & 0x3FF;
-	result = (((k << 11) | j) << 11) | i;
+	{
+		real_vector3d v2 = uncompress_int32_to_real_vector3d((k << 22) | (j << 11) | i);
 
-	v2 = uncompress_int32_to_real_vector3d(result);
-	match_assert(THIS_FILE, 118, fabs(v2.i - v->i)<0.01f);
-	match_assert(THIS_FILE, 119, fabs(v2.j - v->j)<0.01f);
-	match_assert(THIS_FILE, 120, fabs(v2.k - v->k)<0.01f);
+		match_assert(THIS_FILE, 118, fabs(v2.i - v->i)<0.01f);
+		match_assert(THIS_FILE, 119, fabs(v2.j - v->j)<0.01f);
+		match_assert(THIS_FILE, 120, fabs(v2.k - v->k)<0.01f);
+	}
 
-	return result;
+	return (k << 22) | (j << 11) | i;
 }
 
 void rasterizer_geometry_compress_vertices(short type, long count, void *compressed, long compressed_size, void const *uncompressed, long uncompressed_size)

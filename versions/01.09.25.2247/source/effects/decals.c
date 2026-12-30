@@ -748,10 +748,10 @@ void decals_delete_permanent_from_cluster(short cluster_index)
 				{
 					SET_FLAG(decal->flags, _decal_permanent_bit, FALSE);
 					decal_globals->permanent_count--;
-				}
 
-				match_assert(THIS_FILE, 927, !TEST_FLAG(decal->flags, _decal_locked_bit));
-				rasterizer_decal_vertices_delete(decal_index);
+					match_assert(THIS_FILE, 927, !TEST_FLAG(decal->flags, _decal_locked_bit));
+					rasterizer_decal_vertices_delete(decal_index);
+				}
 				decal_index = next_decal_index;
 			}
 		}

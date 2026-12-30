@@ -99,6 +99,7 @@ enum
 #define profile_exit(section)
 #define profile_function_enter(name) {
 #define profile_function_exit(name) }
+#define profile_rasterizer_stats(gpu_msec, pushbuffer_size)
 
 #endif
 
@@ -133,7 +134,9 @@ struct profile_frame_iterator
 /* ---------- prototypes */
 
 void profile_initialize(void);
-void profile_rasterizer_stats(real gpu_msec, unsigned long pushbuffer_size);
+#ifdef DEBUG
+void profile_rasterizer_stats(real gpu_msec, __int64 pushbuffer_size);
+#endif
 void profile_seconds_elapsed(real seconds_elapsed);
 void profile_lapsed_frames(short lapsed_frames, boolean synchronized, char const *message);
 void profile_lapsed_msec(long lapsed_msec);

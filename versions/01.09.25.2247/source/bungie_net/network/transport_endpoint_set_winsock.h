@@ -30,7 +30,7 @@ long add_endpoint_to_set(struct transport_endpoint *ep, struct transport_endpoin
 long remove_endpoint_from_set(struct transport_endpoint *ep, struct transport_endpoint_set *set);
 void rewind_endpoint_set(struct transport_endpoint_set *set);
 struct transport_endpoint *get_next_endpoint_from_set(struct transport_endpoint_set *set);
-short count_endpoints_in_set(struct transport_endpoint_set *set);
+long count_endpoints_in_set(struct transport_endpoint_set *set);
 void transport_client_start(void const *host_address, void const *key, void const *key_id, unsigned short port, struct transport_address *address);
 
 #endif

@@ -56,28 +56,30 @@ boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, short 
 		if (success)
 		{
 			rasterizer_globals.current_lock_operation = 2;
-			IDirect3DVertexBuffer8_Lock(d3d_vertex_buffer, 0, buffer_size, &data, 0);
+			RASTERIZER_XBOX_CALL(IDirect3DVertexBuffer8_Lock(d3d_vertex_buffer, 0, buffer_size, &data, 0));
 			rasterizer_globals.current_lock_operation = 0;
 
-			if (data)
-			{
-				csmemcpy(data, vertices, buffer_size);
-				IDirect3DVertexBuffer8_Unlock(d3d_vertex_buffer);
-				D3DVertexBuffer_MoveResourceMemory(d3d_vertex_buffer, D3DMEM_VIDEO);
-			}
-			else
+			if (!data)
 			{
 				success = FALSE;
+			}
+
+			if (!success)
+			{
 				data = NULL;
 			}
 		}
 
 		if (success)
 		{
+			csmemcpy(data, vertices, buffer_size);
+			RASTERIZER_XBOX_CALL(IDirect3DVertexBuffer8_Unlock(d3d_vertex_buffer));
+			D3DVertexBuffer_MoveResourceMemory(d3d_vertex_buffer, D3DMEM_VIDEO);
+
 			vertex_buffer->count = count;
 			vertex_buffer->offset = 0;
-			vertex_buffer->base_address = (void *)vertices;
 			vertex_buffer->type = type;
+			vertex_buffer->base_address = (void *)vertices;
 			vertex_buffer->hardware_format = d3d_vertex_buffer;
 		}
 	}
@@ -146,22 +148,28 @@ boolean rasterizer_triangle_buffer_new(struct triangle_buffer *triangle_buffer, 
 
 	if (success)
 	{
-		IDirect3DIndexBuffer8_Lock(d3d_index_buffer, 0, buffer_size, &data, 0);
+		RASTERIZER_XBOX_CALL(IDirect3DIndexBuffer8_Lock(d3d_index_buffer, 0, buffer_size, &data, 0));
 
-		if (data)
-		{
-			csmemcpy(data, triangles, buffer_size);
-			IDirect3DIndexBuffer8_Unlock(d3d_index_buffer);
-
-			triangle_buffer->type = type;
-			triangle_buffer->count = count;
-			triangle_buffer->base_address = (void *)triangles;
-			triangle_buffer->hardware_format = d3d_index_buffer;
-		}
-		else
+		if (!data)
 		{
 			success = FALSE;
 		}
+
+		if (!success)
+		{
+			data = NULL;
+		}
+	}
+
+	if (success)
+	{
+		csmemcpy(data, triangles, buffer_size);
+		RASTERIZER_XBOX_CALL(IDirect3DIndexBuffer8_Unlock(d3d_index_buffer));
+
+		triangle_buffer->type = type;
+		triangle_buffer->count = count;
+		triangle_buffer->base_address = (void *)triangles;
+		triangle_buffer->hardware_format = d3d_index_buffer;
 	}
 
 	if (!success)

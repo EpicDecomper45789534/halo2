@@ -534,8 +534,8 @@ static void observer_update_positions(short local_player_index)
 	struct observer_derivative new_camera_displacements;
 
 	real *positions = observer->positions;
-	real *camera_displacements = new_camera_displacements.n;
 	real const *velocities = observer->velocities.n;
+	real *camera_displacements = new_camera_displacements.n;
 	real const *command_positions = observer->last_command.parameters;
 	real *a = observer->a;
 	real *b = observer->b;
@@ -661,9 +661,9 @@ static void observer_check_penetration(real_point3d *focus_position, real_vector
 	scenario_location_from_point(&location, focus_position);
 	underwater = scenario_location_underwater(&location, focus_position, NULL);
 
-	camera_ray.i = -((*distance + safe_distance) * forward->i);
-	camera_ray.j = -((*distance + safe_distance) * forward->j);
-	camera_ray.k = -((*distance + safe_distance) * forward->k);
+	camera_ray.i = -(*distance + safe_distance) * forward->i;
+	camera_ray.j = -(*distance + safe_distance) * forward->j;
+	camera_ray.k = -(*distance + safe_distance) * forward->k;
 	camera_point.x = focus_position->x + camera_ray.i;
 	camera_point.y = focus_position->y + camera_ray.j;
 	camera_point.z = focus_position->z + camera_ray.k;

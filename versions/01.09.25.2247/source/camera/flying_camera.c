@@ -5,6 +5,7 @@
 #include "camera/flying_camera.h"
 #include "camera/observer.h"
 #include "math/real_math.h"
+#include "rasterizer/rasterizer.h"
 
 /* ---------- constants */
 
@@ -13,10 +14,6 @@
 /* ---------- macros */
 
 #define THIS_FILE "c:\\halo\\SOURCE\\camera\\flying_camera.c"
-
-/* ---------- globals */
-
-static short flying_camera_reset_ticks;
 
 /* ---------- public code */
 
@@ -51,12 +48,12 @@ void flying_camera_update(void *camera_data, struct camera_control const *contro
 		camera->roll += controls->facing_delta.roll;
 	}
 
-	if (flying_camera_reset_ticks > 0)
+	if (rasterizer_debug_options.freeze_flying_camera > 0)
 	{
 		camera->orientation.yaw = 0.0f;
 		camera->orientation.pitch = 0.0f;
 		camera->roll = 0.0f;
-		flying_camera_reset_ticks--;
+		rasterizer_debug_options.freeze_flying_camera--;
 	}
 
 	result->timer = 0.3f;

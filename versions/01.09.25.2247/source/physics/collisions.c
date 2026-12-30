@@ -398,7 +398,7 @@ boolean collision_test_vector(unsigned long flags, real_point3d const *point, re
 						object_index != NONE;
 						object_index = cluster_get_next_collideable_object(&state))
 					{
-						if (object_mark_function(object_index) &&
+						if (object_mark(object_index) &&
 							object_test_vector(object_index, flags, bsp_flags, point, vector, ignore_object_index, collision))
 						{
 							hit = TRUE;
@@ -427,7 +427,8 @@ boolean collision_test_vector(unsigned long flags, real_point3d const *point, re
 			scenario_location_from_point(&collision->location, &collision->point);
 			if (collision->location.leaf_index == NONE)
 			{
-				real projection = dot_product3d(vector, &collision->plane.n);
+				real_vector3d const *normal = &collision->plane.n;
+				real projection = dot_product3d(vector, normal);
 				real dt = projection != 0.0f ? (1.0 / 4096.0) / fabs(projection) : 1.0 / 32.0;
 
 				do
@@ -568,9 +569,9 @@ boolean collision_test_pill_new(unsigned long flags, real_point3d const *point, 
 
 	if (collision_bsp_test_pill_new(global_collision_bsp_get(), 0, NULL, point, vector, radius, &t, &normal))
 	{
+		collision->type = _collision_result_structure;
 		collision->t = t;
 		collision->plane.n = normal;
-		collision->type = _collision_result_structure;
 		collision->plane.d = REAL_MAX;
 		collision->material_type = NONE;
 		collision->surface_index = NONE;
@@ -712,7 +713,7 @@ boolean collision_get_features_in_sphere(unsigned long flags, real_point3d const
 						object_index != NONE;
 						object_index = cluster_get_next_collideable_object(&state))
 					{
-						if (object_mark_function(object_index))
+						if (object_mark(object_index))
 						{
 							object_get_features_in_sphere(flags, object_index, center, radius, height, width, ignore_object_index, features);
 						}
@@ -816,7 +817,7 @@ boolean collision_fix_pill(
 	}
 	else
 	{
-		static real_vector3d const offsets[] =
+		static real_vector3d offsets[] =
 		{
 			{ -1.0f, 0.0f, 0.0f },
 			{ 1.0f, 0.0f, 0.0f },
@@ -1096,7 +1097,7 @@ short collision_move_point(
 		{
 			struct collision_plane *downmost_clip_collision = &collisions[clip_collisions[downmost_clip_index]];
 
-			point_from_line3d((real_point3d const *)global_up3d, &downmost_clip_collision->plane.n, -downmost_clip_collision->plane.n.k, (real_point3d *)&composite->plane.n);
+			point_from_line3d((real_point3d const *)global_up3d, &downmost_clip_collision->plane.n, -(downmost_clip_collision->plane.n.k), (real_point3d *)&composite->plane.n);
 
 			if (normalize3d(&composite->plane.n) != 0.0f)
 			{

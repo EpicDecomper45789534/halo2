@@ -1040,7 +1040,8 @@ static boolean hs_add_global(long expression_index)
 
 					if (hs_parse(initialization_index, type))
 					{
-						short global_index = tag_block_add_element(&global_scenario_get()->hs_globals);
+						struct scenario *scenario = global_scenario_get();
+						short global_index = tag_block_add_element(&scenario->hs_globals);
 
 						if (global_index!=NONE)
 						{

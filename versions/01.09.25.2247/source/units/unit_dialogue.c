@@ -249,7 +249,9 @@ void unit_dialogue_determine_variant(long unit_index)
 				}
 				else
 				{
+#ifdef DEBUG
 					error(2, "unit_dialogue_determine_variant overflowed variant array");
+#endif
 					break;
 				}
 			}
@@ -303,45 +305,48 @@ char *unit_describe_speech(long unit_index, boolean verbose, short buffer_length
 	}
 	else
 	{
-		char const *name = "<none>";
-		short vocalization_type;
+		char const *sound_name = "<none>";
 
 		if (unit->unit.speech.current.sound_definition_index != NONE)
 		{
-			name = tag_get_name(unit->unit.speech.current.sound_definition_index);
+			sound_name = tag_get_name(unit->unit.speech.current.sound_definition_index);
 		}
 
 		if (verbose)
 		{
-			char const *separator = name;
+			short count = 2;
+			char const *separator = sound_name;
 
-			while (separator && (separator = strchr(separator, '\\')) != NULL)
+			while (count > 0 && separator)
 			{
-				name = ++separator;
+				separator = strchr(separator, '\\');
+				if (separator)
+				{
+					sound_name = ++separator;
+				}
 			}
 		}
 		else
 		{
-			char const *separator = strrchr(name, '\\');
+			char const *separator = strrchr(sound_name, '\\');
 
 			if (separator)
 			{
-				name = separator + 1;
+				sound_name = separator + 1;
 			}
 		}
 
-		vocalization_type = unit->unit.speech.current.vocalization_type;
-		if (vocalization_type == NONE)
+		if (unit->unit.speech.current.vocalization_type == NONE)
 		{
-			_snprintf(buffer, buffer_length, "%s", name);
+			_snprintf(buffer, buffer_length, "%s", sound_name);
 		}
 		else if (verbose)
 		{
-			_snprintf(buffer, buffer_length, "%s %s", dialogue_get_vocalization_name(vocalization_type, FALSE), name);
+			_snprintf(buffer, buffer_length, "%s %s", dialogue_get_vocalization_name(unit->unit.speech.current.vocalization_type, FALSE), sound_name);
 		}
 		else
 		{
-			_snprintf(buffer, buffer_length, "%s", dialogue_get_vocalization_name(vocalization_type, FALSE));
+			_snprintf(buffer, buffer_length, "%s", dialogue_get_vocalization_name(unit->unit.speech.current.vocalization_type, FALSE));
 		}
 	}
 

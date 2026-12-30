@@ -28,8 +28,10 @@ unsigned short *network_game_get_random_player_name(
 
 		if (string_count)
 		{
+			short last_string_index = (short)(*string_count - 1);
+
 			name = unicode_string_list_get_string(tag_index,
-				seed_random_range(get_global_local_random_seed_address(), 0, (short)(*string_count - 1)));
+				seed_random_range(get_global_local_random_seed_address(), 0, last_string_index));
 		}
 	}
 

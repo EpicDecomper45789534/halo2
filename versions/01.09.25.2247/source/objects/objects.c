@@ -600,49 +600,54 @@ static void object_postprocess_node_matrices(
 
 	if (definition->object.model.index != NONE && definition->object.animation_graph.index != NONE)
 	{
-		object_type_postprocess_node_matrices(object_index, (real_matrix4x3 *)object_header_block_get(object_index, &object->object.node_matrices));
+		object_type_postprocess_node_matrices(object_index, (real_matrix4x3 *)object_block_get(object_index, object, node_matrices));
 	}
 }
 
 static void object_choose_random_change_colors(
 	long object_index,
-	real_rgb_color const *change_colors)
+	real_rgb_color const *placement_change_colors)
 {
 	struct object_datum *object = object_get(object_index);
-	struct object_definition *definition = object_definition_get(object->definition_index);
+	struct object_definition *object_definition = object_definition_get(object->definition_index);
 	short change_color_index;
 
 	for (change_color_index = 0; change_color_index < NUMBER_OF_OBJECT_CHANGE_COLORS; change_color_index++)
 	{
-		real_rgb_color const *change_color_source = &change_colors[change_color_index];
-		real_rgb_color *base_change_color = &object->object.base_change_colors[change_color_index];
-		real_rgb_color *outgoing_change_color = &object->object.outgoing_change_colors[change_color_index];
+		object->object.base_change_colors[change_color_index] = placement_change_colors[change_color_index];
 
-		*base_change_color = *change_color_source;
-
-		if (change_color_index < definition->object.change_colors.count)
+		if (change_color_index < object_definition->object.change_colors.count)
 		{
-			struct object_change_color_definition *change_color = TAG_BLOCK_GET_ELEMENT(&definition->object.change_colors, change_color_index, struct object_change_color_definition);
-			real random = (real)fmod(fabs((object->object.position.z * 744.12415f + object->object.position.x * 315.89313f + object->object.position.y * 587.12946f) +
-				change_color_index * 431.12894f), 1.0);
+			struct object_change_color_definition *change_color = TAG_BLOCK_GET_ELEMENT(&object_definition->object.change_colors, change_color_index, struct object_change_color_definition);
+			real random_weight = fmod(
+				fabs(
+					object->object.position.x * 315.89313f +
+					object->object.position.y * 587.12946f +
+					object->object.position.z * 744.12415f +
+					change_color_index * 431.12894f),
+				1.0f);
 			short permutation_index;
 
 			for (permutation_index = 0; permutation_index < change_color->permutations.count; permutation_index++)
 			{
 				struct object_change_color_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&change_color->permutations, permutation_index, struct object_change_color_permutation);
 
-				if (random <= permutation->weight)
+				if (random_weight <= permutation->weight)
 				{
-					rgb_colors_interpolate(base_change_color, 1, &permutation->color_lower_bound, &permutation->color_upper_bound,
-						(real)fmod(fabs(object->object.position.y) + change_color_index * 0.71211f, 1.0));
+					rgb_colors_interpolate(
+						&object->object.base_change_colors[change_color_index],
+						FLAG(0),
+						&permutation->color_lower_bound,
+						&permutation->color_upper_bound,
+						fmod(fabs(object->object.position.y) + change_color_index * 0.71211f, 1.0f));
 					break;
 				}
 			}
 		}
 
-		outgoing_change_color->red = PIN(base_change_color->red, 0.0f, 1.0f);
-		outgoing_change_color->green = PIN(base_change_color->green, 0.0f, 1.0f);
-		outgoing_change_color->blue = PIN(base_change_color->blue, 0.0f, 1.0f);
+		object->object.outgoing_change_colors[change_color_index].red = PIN(object->object.base_change_colors[change_color_index].red, 0.0f, 1.0f);
+		object->object.outgoing_change_colors[change_color_index].green = PIN(object->object.base_change_colors[change_color_index].green, 0.0f, 1.0f);
+		object->object.outgoing_change_colors[change_color_index].blue = PIN(object->object.base_change_colors[change_color_index].blue, 0.0f, 1.0f);
 	}
 }
 
@@ -1192,8 +1197,7 @@ long find_objects_from_point_vector(
 				if (cluster_pvs[cluster_long_index])
 				{
 					short first_cluster_index = cluster_long_index << LONG_BITS_BITS;
-					short last_cluster_index = first_cluster_index + LONG_BITS > global_structure_bsp_get()->clusters.count ?
-						(short)global_structure_bsp_get()->clusters.count : first_cluster_index + LONG_BITS;
+					short last_cluster_index = (short)MIN(first_cluster_index + LONG_BITS, global_structure_bsp_get()->clusters.count);
 					short other_cluster_index;
 
 					for (other_cluster_index = first_cluster_index; other_cluster_index < last_cluster_index; other_cluster_index++)
@@ -1645,7 +1649,7 @@ short object_get_first_cluster(
 real_matrix4x3 *object_get_node_matrices(
 	long object_index)
 {
-	return (real_matrix4x3 *)object_header_block_get(object_index, &object_get(object_index)->object.node_matrices);
+	return (real_matrix4x3 *)object_block_get(object_index, object_get(object_index), node_matrices);
 }
 
 char const *object_get_attachment_marker_name(
@@ -1784,8 +1788,8 @@ void object_start_interpolation(
 
 	match_assert(THIS_FILE, 1518, !TEST_FLAG(_object_mask_cannot_interpolate, object->object.type));
 
-	csmemcpy(object_header_block_get(object_index, &object->object.original_node_orientations),
-		object_header_block_get(object_index, &object->object.node_orientations),
+	csmemcpy(object_block_get(object_index, object, original_node_orientations),
+		object_block_get(object_index, object, node_orientations),
 		node_count * sizeof(real_orientation));
 
 	if (frame_count >= object->object.animation.interpolation_frame_count - object->object.animation.interpolation_frame_index)
@@ -1805,7 +1809,7 @@ void object_offset_interpolation(
 
 	if (object->object.animation.interpolation_frame_count)
 	{
-		real_orientation *orientation = (real_orientation *)object_header_block_get(object_index, &object->object.original_node_orientations);
+		real_orientation *orientation = (real_orientation *)object_block_get(object_index, object, original_node_orientations);
 
 		orientation->translation.x += offset->i;
 		orientation->translation.y += offset->j;
@@ -1973,63 +1977,66 @@ boolean object_visible_to_any_player(
 {
 	struct object_header_datum *object_header = object_header_get(object_index);
 	struct object_datum *object = object_get(object_index);
-	boolean result = FALSE;
+	boolean visible = FALSE;
 
-	if (TEST_FLAG(object_header->flags, _object_header_active_bit) &&
-		TEST_FLAG(object->object.flags, _object_connected_to_map_bit) &&
-		!TEST_FLAG(object->object.flags, _object_outside_of_map_bit))
+	if (TEST_FLAG(object_header->flags, _object_header_active_bit)
+		&& TEST_FLAG(object->object.flags, _object_connected_to_map_bit)
+		&& !TEST_FLAG(object->object.flags, _object_outside_of_map_bit))
 	{
-		unsigned long *combined_pvs = players_get_combined_pvs();
-		struct object_cluster_iterator cluster_iterator;
+		unsigned long const *pvs = players_get_combined_pvs();
+		struct object_cluster_iterator iterator;
 		short cluster_index;
 
-		for (cluster_index = object_get_first_cluster(&cluster_iterator, object_index);
-			cluster_index != NONE && !BIT_VECTOR_TEST_FLAG(combined_pvs, cluster_index);
-			cluster_index = object_get_next_cluster(&cluster_iterator, object_index))
+		for (cluster_index = object_get_first_cluster(&iterator, object_index); cluster_index != NONE; cluster_index = object_get_next_cluster(&iterator, object_index))
 		{
+			if (BIT_VECTOR_TEST_FLAG(pvs, cluster_index))
+			{
+				break;
+			}
 		}
 
 		if (cluster_index != NONE)
 		{
-			real maximum_distance = object->object.bounding_sphere_radius;
+			real radius_squared = object->object.bounding_sphere_radius * object->object.bounding_sphere_radius;
 			long player_index;
 
-			maximum_distance = maximum_distance * maximum_distance;
-
-			for (player_index = data_next_index(player_data, NONE);
-				player_index != NONE;
-				player_index = data_next_index(player_data, player_index))
+			for (player_index = data_next_index(player_data, NONE); player_index != NONE; player_index = data_next_index(player_data, player_index))
 			{
 				struct player_datum *player = player_get(player_index);
 
 				if (player->unit_index != NONE)
 				{
-					real_point3d head_position;
-					real_vector3d to_object;
-					struct unit_datum *unit;
+					real_point3d player_position;
 
-					unit_get_head_position(player->unit_index, &head_position);
+					unit_get_head_position(player->unit_index, &player_position);
 
-					if (distance_squared3d(&head_position, &object->object.bounding_sphere_center) < maximum_distance)
+					if (distance_squared3d(&player_position, &object->object.bounding_sphere_center) < radius_squared)
 					{
-						result = TRUE;
+						visible = TRUE;
 						break;
 					}
-
-					unit = unit_get(player->unit_index);
-					vector_from_points3d(&head_position, &object->object.bounding_sphere_center, &to_object);
-
-					if (cosine((real)arctangent(object->object.bounding_sphere_radius, normalize3d(&to_object)) + _pi / 4) < dot_product3d(&to_object, &unit->unit.desired_aiming_vector))
+					else
 					{
-						result = TRUE;
-						break;
+						struct unit_datum *unit = unit_get(player->unit_index);
+						real sloppy_maximum_field_of_view = 0.78539816f;
+						real_vector3d eye_to_point;
+						real distance;
+
+						vector_from_points3d(&player_position, &object->object.bounding_sphere_center, &eye_to_point);
+						distance = normalize3d(&eye_to_point);
+
+						if (dot_product3d(&eye_to_point, &unit->unit.desired_aiming_vector) > cosine(arctangent(object->object.bounding_sphere_radius, distance) + sloppy_maximum_field_of_view))
+						{
+							visible = TRUE;
+							break;
+						}
 					}
 				}
 			}
 		}
 	}
 
-	return result;
+	return visible;
 }
 
 void object_pvs_activate(
@@ -2232,7 +2239,7 @@ real_matrix4x3 *object_get_node_matrix(
 {
 	match_assert(THIS_FILE, 1055, object_has_node(object_index, node_index));
 
-	return (real_matrix4x3 *)object_header_block_get(object_index, &object_get(object_index)->object.node_matrices) + node_index;
+	return (real_matrix4x3 *)object_block_get(object_index, object_get(object_index), node_matrices) + node_index;
 }
 
 short object_get_marker_by_name(
@@ -2464,28 +2471,14 @@ short objects_in_sphere(
 	cluster_count = structure_clusters_in_sphere(location->cluster_index, center, radius, 512, cluster_indices);
 	candidate_count = objects_in_clusters_by_indices(class_flags, cluster_count, cluster_indices, MAXIMUM_OBJECTS_PER_MAP, candidate_indices);
 
-	for (candidate_index = 0; candidate_index < candidate_count; candidate_index++)
+	for (candidate_index = 0; candidate_index < candidate_count && result < maximum_count; candidate_index++)
 	{
-		if (result >= maximum_count)
+		long object_index = candidate_indices[candidate_index];
+		struct object_datum *object = object_get(object_index);
+
+		if (TEST_FLAG(type_flags, object->object.type) && point_in_sphere(center, &object->object.bounding_sphere_center, (object->object.bounding_sphere_radius) + radius))
 		{
-			break;
-		}
-		else
-		{
-			long object_index = candidate_indices[candidate_index];
-			struct object_datum *object = object_get(object_index);
-
-			if (TEST_FLAG(type_flags, object->object.type))
-			{
-				real maximum_distance = object->object.bounding_sphere_radius;
-
-				maximum_distance += radius;
-
-				if (distance_squared3d(center, &object->object.bounding_sphere_center) <= maximum_distance * maximum_distance)
-				{
-					object_indices[result++] = object_index;
-				}
-			}
+			object_indices[result++] = object_index;
 		}
 	}
 
@@ -2616,8 +2609,10 @@ void object_export_function_values(
 
 				if (fabs(matrix->forward.k) < 0.995f)
 				{
-					value = signed_angular_difference(global_scenario_get()->local_north, (real)atan2(matrix->forward.i, matrix->forward.j))
-						* (1.0f / (2.0f * _pi)) + 0.5f;
+					real angle = arctangent(matrix->forward.i, matrix->forward.j);
+
+					angle = signed_angular_difference(global_scenario_get()->local_north, angle);
+					value = (1.0f / (2.0f * _pi)) * angle + 0.5f;
 
 					if (value < 0.0f)
 					{
@@ -2655,7 +2650,7 @@ void object_compute_node_matrices(
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *definition = object_definition_get(object->definition_index);
-	real_matrix4x3 *node_matrices = (real_matrix4x3 *)object_header_block_get(object_index, &object->object.node_matrices);
+	real_matrix4x3 *node_matrices = (real_matrix4x3 *)object_block_get(object_index, object, node_matrices);
 	real_orientation *node_orientations;
 	real_orientation cannot_interpolate_node_orientations_storage[MAXIMUM_NODES_PER_MODEL];
 
@@ -2665,7 +2660,7 @@ void object_compute_node_matrices(
 	}
 	else
 	{
-		node_orientations = (real_orientation *)object_header_block_get(object_index, &object->object.node_orientations);
+		node_orientations = (real_orientation *)object_block_get(object_index, object, node_orientations);
 	}
 
 	if (definition->object.model.index != NONE)
@@ -2748,7 +2743,7 @@ void object_compute_node_matrices(
 			match_assert(THIS_FILE, 2772, !TEST_FLAG(_object_mask_cannot_interpolate, object->object.type));
 
 			interpolate_node_orientations((short)model->nodes.count,
-				(real_orientation *)object_header_block_get(object_index, &object->object.original_node_orientations),
+				(real_orientation *)object_block_get(object_index, object, original_node_orientations),
 				node_orientations,
 				object->object.animation.interpolation_frame_index,
 				object->object.animation.interpolation_frame_count);
@@ -3230,8 +3225,8 @@ void object_translate(
 long object_new(
 	struct object_placement_data *data)
 {
-	long definition_index = data->definition_index;
 	long object_index = NONE;
+	long definition_index = data->definition_index;
 
 	match_assert_valid_real_point3d(THIS_FILE, 617, &data->position);
 	match_assert_valid_real_vector3d_axes2(THIS_FILE, 618, &data->forward, &data->up);
@@ -3276,7 +3271,7 @@ long object_new(
 			object->object.translational_velocity = data->translational_velocity;
 			object->object.angular_velocity = data->angular_velocity;
 
-			point_from_line3d(&object->object.position, &object->object.up, data->height, &object->object.position);
+			point_from_line3d(&object->object.position, &object->object.up, (data->height), &object->object.position);
 
 			SET_FLAG(object->object.flags, _object_mirrored_bit, TEST_FLAG(data->flags, _new_object_mirrored_bit));
 
@@ -3492,25 +3487,29 @@ boolean object_force_inside_bsp(
 	real_point3d const *known_good_point)
 {
 	struct object_datum *object = object_get(object_index);
-	boolean result = FALSE;
+	boolean success = FALSE;
 	struct collision_result collision;
-	real_vector3d vector;
 
 	collision_log_begin_user(THIS_FILE, 2360, _collision_user_objects);
 
-	vector_from_points3d(known_good_point, &object->object.position, &vector);
-
-	if (collision_test_vector(0x1000e9, known_good_point, &vector, NONE, &collision) ||
-		(object->object.location.cluster_index == NONE && collision.location.cluster_index != NONE))
+	if (collision_test_line(0x1000E9, known_good_point, &object->object.position, NONE, &collision)
+		|| object->object.location.cluster_index == NONE)
 	{
-		object_translate(object_index, &collision.point, &collision.location);
-		object_compute_node_matrices(object_index);
-		result = TRUE;
+		if (collision.location.cluster_index != NONE)
+		{
+			object_translate(object_index, &collision.point, &collision.location);
+			object_compute_node_matrices(object_index);
+			success = TRUE;
+		}
+	}
+	else
+	{
+		success = TRUE;
 	}
 
 	collision_log_end_user(THIS_FILE, 2382);
 
-	return result;
+	return success;
 }
 
 static boolean object_update(
@@ -3705,33 +3704,29 @@ void objects_garbage_collection(
 	{
 		urgency = 0;
 	}
-	else
+	else if (memory_pool_get_contiguous_free_size(object_memory_pool) <= 0xCCCC)
 	{
-		if (memory_pool_get_contiguous_free_size(object_memory_pool) <= 0xCCCC)
-		{
-			memory_pool_compact(object_memory_pool);
+		memory_pool_compact(object_memory_pool);
 
-			if (memory_pool_get_contiguous_free_size(object_memory_pool) <= 0x19999)
-			{
-				urgency = 2;
-			}
-		}
-		else if (MAXIMUM_OBJECTS_PER_MAP - object_header_data->actual_count <= 102)
+		if (memory_pool_get_contiguous_free_size(object_memory_pool) <= 0x19999)
 		{
 			urgency = 2;
 		}
-		else if (object_globals->active_garbage_object_count >= 50)
-		{
-			urgency = 1;
-		}
+	}
+	else if (MAXIMUM_OBJECTS_PER_MAP - object_header_data->actual_count <= 102)
+	{
+		urgency = 2;
+	}
+	else if (object_globals->active_garbage_object_count >= 50)
+	{
+		urgency = 1;
 	}
 
 	if (urgency != NONE)
 	{
-		long garbage_object_indices[MAXIMUM_OBJECTS_PER_MAP];
 		short garbage_object_count = 0;
 		boolean finished = FALSE;
-		long object_index;
+		long garbage_object_indices[MAXIMUM_OBJECTS_PER_MAP];
 
 #ifdef DEBUG
 		if (debug_object_garbage_collection)
@@ -3741,19 +3736,24 @@ void objects_garbage_collection(
 		}
 #endif
 
-		for (object_index = object_globals->first_garbage_object_index; object_index != NONE; )
 		{
-			struct object_datum *object = object_get(object_index);
+			long garbage_object_index = object_globals->first_garbage_object_index;
 
-			match_assert(THIS_FILE, 4269, garbage_object_count<MAXIMUM_OBJECTS_PER_MAP);
-			garbage_object_indices[garbage_object_count++] = object_index;
-			object_index = object->object.next_garbage_object_index;
+			while (garbage_object_index != NONE)
+			{
+				struct object_datum *garbage_object = object_get(garbage_object_index);
+
+				match_assert(THIS_FILE, 4269, garbage_object_count<MAXIMUM_OBJECTS_PER_MAP);
+				garbage_object_indices[garbage_object_count++] = garbage_object_index;
+				garbage_object_index = garbage_object->object.next_garbage_object_index;
+			}
 		}
 
-		for (;;)
+		while (TRUE)
 		{
-			boolean visible_only;
+			long object_index;
 			struct object_header_datum *object_header;
+			boolean can_delete;
 
 			switch (urgency)
 			{
@@ -3775,21 +3775,31 @@ void objects_garbage_collection(
 				break;
 			}
 
-			if (finished || !garbage_object_count)
+			if (finished)
+			{
+				break;
+			}
+
+			if (garbage_object_count == 0)
 			{
 				break;
 			}
 
 			object_index = garbage_object_indices[--garbage_object_count];
 			object_header = object_header_get(object_index);
-			visible_only = TRUE;
+			can_delete = TRUE;
 
 			if (urgency == 1)
 			{
-				visible_only = TEST_FLAG(object_header->flags, _object_header_active_bit);
+				can_delete = TEST_FLAG(object_header->flags, _object_header_active_bit);
 			}
 
-			if (!object_visible_to_any_player(object_index) && visible_only)
+			if (object_visible_to_any_player(object_index))
+			{
+				can_delete = FALSE;
+			}
+
+			if (can_delete)
 			{
 				struct object_datum *object = object_get(object_index);
 
@@ -3827,20 +3837,28 @@ void objects_garbage_collection(
 
 			if (object_globals->last_garbage_warn_time == NONE || object_globals->last_garbage_warn_time + 150 < time)
 			{
+				boolean warn = FALSE;
+				boolean critical = FALSE;
+				char status[512];
+
 				switch (urgency)
 				{
 				case 1:
+					warn = FALSE;
+					critical = FALSE;
 					break;
 
 				case 2:
-				{
-				long contiguous_free_size = memory_pool_get_contiguous_free_size(object_memory_pool);
-				short free_slots = MAXIMUM_OBJECTS_PER_MAP - object_header_data->count;
-				boolean warn = (short)contiguous_free_size <= 0xCCCC || free_slots <= 102;
-				boolean critical = (short)contiguous_free_size <= 0x6666 || free_slots <= 51;
-				char status[512];
+					{
+						short contiguous_free_size = memory_pool_get_contiguous_free_size(object_memory_pool);
+						short free_slots = MAXIMUM_OBJECTS_PER_MAP - object_header_data->count;
 
-				sprintf(status, "%4.2f%% free, %d slots", (real)(contiguous_free_size * 100.0f) * (1.0f / MEG), free_slots);
+						warn = contiguous_free_size <= 0xCCCC || free_slots <= 102;
+						critical = contiguous_free_size <= 0x6666 || free_slots <= 51;
+						sprintf(status, "%4.2f%% free, %d slots", (real)(contiguous_free_size * 100.0f) * (1.0f / MEG), free_slots);
+					}
+					break;
+				}
 
 				if (warn)
 				{
@@ -3852,13 +3870,9 @@ void objects_garbage_collection(
 					{
 						error(2, "garbage collection warning (%s)", status);
 					}
-				}
 
-				break;
+					object_globals->last_garbage_warn_time = time;
 				}
-				}
-
-				object_globals->last_garbage_warn_time = time;
 			}
 		}
 	}

@@ -419,7 +419,11 @@ void rasterizer_transparent_geometry_group_draw(
 					SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
 					SetRenderStateSmart(D3DRS_ZWRITEENABLE, FALSE);
 					SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+#ifdef DEBUG
 					SetRenderStateSmart(D3DRS_ZBIAS, shader_is_decal(group->shader) ? rasterizer_debug_options.zbias : 0);
+#else
+					SetRenderStateSmart(D3DRS_ZBIAS, shader_is_decal(group->shader) ? 8 : 0);
+#endif
 				}
 
 				for (pass = 0; pass<2; pass++)
@@ -1732,7 +1736,7 @@ void rasterizer_transparent_geometry_groups_end(
 
 		rasterizer_transparent_geometry_overdraw_pixels += result;
 
-		if (global_window_parameters.window_index==(short)main_get_window_count() - 1)
+		if (global_window_parameters.window_index==main_get_window_count() - 1)
 		{
 			long font_index = hud_globals->messaging.single_player_font.index;
 
@@ -1797,7 +1801,7 @@ boolean rasterizer_transparent_geometry_initialize_aux_buffer(
 			vertices += sizeof(texcoords);
 		}
 
-		IDirect3DVertexBuffer8_Unlock(rasterizer_xbox_transparent_geometry_texcoord_stream);
+		RASTERIZER_XBOX_CALL(IDirect3DVertexBuffer8_Unlock(rasterizer_xbox_transparent_geometry_texcoord_stream));
 	}
 	else
 	{

@@ -157,7 +157,7 @@ void _rasterizer_environment_fog_begin(
 		real atmospheric_eye= PIN(distance/global_window_parameters.fog.atmospheric_maximum_distance, 0.0f, 1.0f);
 		real planar_eye= PIN(-(distance/global_window_parameters.fog.planar_maximum_depth), 0.0f, 1.0f);
 
-		if (TEST_FLAG(global_window_parameters.fog.runtime_flags, 1))
+		if (TEST_FLAG(global_window_parameters.fog.fog_definition_flags, 1))
 		{
 			atmospheric_eye= 1.0f;
 
@@ -390,12 +390,9 @@ static void rasterizer_environment_fog_screen_wind_update(
 
 		if (global_frame_parameters.game_time_sec - wind->time>=wind->period)
 		{
-			real sign;
-			real weight= real_local_random();
+			real weight= (real)pow(real_local_random(), 1.0f - screen->wind_perpendicular_weight);
+			real sign= local_random_boolean() ? -1.0f : 1.0f;
 			real_vector2d perpendicular;
-
-			weight= (real)pow(weight, 1.0f - screen->wind_perpendicular_weight);
-			sign= local_random_boolean() ? -1.0f : 1.0f;
 
 			perpendicular2d(&wind->direction, &perpendicular);
 			scale_vector2d(&perpendicular, sign*weight, &perpendicular);

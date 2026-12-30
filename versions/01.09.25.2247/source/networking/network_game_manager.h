@@ -57,13 +57,10 @@ struct network_game_data
 	byte unknown_431[3];
 };
 
-/* ---------- inline code */
+/* ---------- macros */
 
-static __inline boolean network_machine_is_valid(
-	struct network_machine const *machine)
-{
-	return machine && machine->machine_index >= 0 && machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT;
-}
+#define network_machine_is_valid(machine) \
+	((machine) && (machine)->machine_index >= 0 && (machine)->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
 
 /* ---------- prototypes */
 
@@ -74,7 +71,6 @@ void xbox_set_machine_name(char const *name);
 void network_game_generate_local_machine_name(unsigned short *name);
 void network_game_end_and_load_ui(struct network_game_data *game);
 void network_game_reset_for_next_round(struct network_game_data *game, boolean load_ui);
-void network_game_assign_players_to_team(void);
 boolean network_player_is_valid(struct network_player const *player);
 void network_game_invalidate_machine(struct network_game_data *game, word machine_index);
 boolean network_game_add_player(struct network_game_data *game, struct network_player *player);

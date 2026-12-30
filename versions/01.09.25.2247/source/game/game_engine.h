@@ -111,7 +111,7 @@ struct game_engine
 	void (*prespawn_player_update)(long player_index);
 	boolean (*postspawn_player_update)(long player_index);
 	long (*player_get_team_index)(long player_index);
-	boolean (*goal_matches_player)(long goal_index, long player_index);
+	boolean (*goal_matches_player)(long player_index, long goal_index);
 	boolean (*test_flag)(long flag);
 	boolean (*test_trait)(long player_index, long trait);
 	long (*did_player_win)(long player_index);

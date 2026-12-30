@@ -36,7 +36,7 @@ struct sound_preferences
 
 /* ---------- globals */
 
-extern unsigned short sound_channel_type_flags[NUMBER_OF_SOUND_CHANNEL_TYPES];
+extern short sound_channel_type_flags[NUMBER_OF_SOUND_CHANNEL_TYPES];
 
 /* ---------- prototypes */
 

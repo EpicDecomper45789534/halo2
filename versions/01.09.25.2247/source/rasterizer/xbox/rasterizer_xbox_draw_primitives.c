@@ -14,6 +14,11 @@
 
 #define THIS_FILE "c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_draw_primitives.c"
 
+#ifdef DEBUG
+#define RASTERIZER_MAXIMUM_DYNAMIC_DEBUG_VERTICES 0x6000
+#else
+#define RASTERIZER_MAXIMUM_DYNAMIC_DEBUG_VERTICES 0
+#endif
 #define RASTERIZER_DYNAMIC_BUFFER_USAGE (D3DUSAGE_DYNAMIC|D3DUSAGE_WRITEONLY)
 #define RASTERIZER_DYNAMIC_BUFFER_POOL 0
 
@@ -103,16 +108,14 @@ void rasterizer_dynamic_geometry_begin(void)
 
 		for (type = 0; type < NUMBER_OF_RASTERIZER_VERTEX_TYPES; type++)
 		{
-			struct dynamic_vertex_group *group = &dynamic_vertices.groups[type];
-
 			if (global_window_parameters.window_index == 0)
 			{
-				group->vertex_count = 0;
-				group->discard = TRUE;
+				dynamic_vertices.groups[type].vertex_count = 0;
+				dynamic_vertices.groups[type].discard = TRUE;
 			}
 			else
 			{
-				group->vertex_count_limit = (global_window_parameters.window_index + 1) * group->maximum_vertex_count / (short)main_get_window_count();
+				dynamic_vertices.groups[type].vertex_count_limit = (global_window_parameters.window_index + 1) * dynamic_vertices.groups[type].maximum_vertex_count / main_get_window_count();
 			}
 		}
 
@@ -122,8 +125,8 @@ void rasterizer_dynamic_geometry_begin(void)
 		if (global_window_parameters.window_index == 0)
 		{
 			dynamic_vertices.buffer_count = 0;
-			dynamic_triangles.buffer_count = 0;
 		}
+		dynamic_triangles.buffer_count = 0;
 	}
 	else
 	{
@@ -189,21 +192,21 @@ void _rasterizer_dynamic_triangles_delete(long dynamic_triangle_buffer_index)
 long _rasterizer_dynamic_vertices_new(short type, long count)
 {
 	long dynamic_vertex_buffer_index = NONE;
-	struct dynamic_vertex_group *group;
 
 	match_assert(THIS_FILE, 426, count>=0);
 	match_assert(THIS_FILE, 427, type>=0 && type<NUMBER_OF_RASTERIZER_VERTEX_TYPES);
-	group = &dynamic_vertices.groups[type];
 	match_assert(THIS_FILE, 429, dynamic_vertices.groups[type].d3d_vertex_buffer);
 	match_assert(THIS_FILE, 430, global_d3d_device);
 
 	if (count > 0)
 	{
+		struct dynamic_vertex_group *group = &dynamic_vertices.groups[type];
+
 		if (group->vertex_count < group->vertex_count_limit - count &&
 			dynamic_vertices.buffer_count < RASTERIZER_MAXIMUM_DYNAMIC_BUFFERS - 1)
 		{
-			long vertex_size = rasterizer_geometry_get_vertex_size(type);
 			struct dynamic_vertex_buffer *dynamic_vertex_buffer;
+			long vertex_size = rasterizer_geometry_get_vertex_size(type);
 
 			dynamic_vertex_buffer_index = dynamic_vertices.buffer_count;
 			dynamic_vertex_buffer = &dynamic_vertices.buffers[dynamic_vertex_buffer_index];
@@ -625,7 +628,7 @@ boolean rasterizer_dynamic_geometry_initialize(void)
 			count = RASTERIZER_MAXIMUM_DYNAMIC_UNLIT_VERTICES;
 			break;
 		case _rasterizer_vertex_type_debug:
-			count = 0x6000;
+			count = RASTERIZER_MAXIMUM_DYNAMIC_DEBUG_VERTICES;
 			break;
 		case _rasterizer_vertex_type_model_compressed:
 			count = 0x800;
@@ -673,11 +676,15 @@ boolean rasterizer_dynamic_geometry_initialize(void)
 		{
 			success = FALSE;
 		}
+
+		if (!success)
+		{
+			aux_dynamic_unlit_vb = NULL;
+		}
 	}
 
 	if (!success)
 	{
-		aux_dynamic_unlit_vb = NULL;
 		error(_error_silent, "### ERROR failed to initialize rasterizer dynamic geometry");
 	}
 
@@ -769,10 +776,12 @@ void *_rasterizer_dynamic_vertices_lock(long dynamic_vertex_buffer_index)
 
 	match_assert(THIS_FILE, 519, global_d3d_device);
 
+#ifdef DEBUG
 	if (!rasterizer_globals.current_lock_operation)
 	{
 		error(_error_silent, "### WARNING: tried to lock dynamic vertices without specifying a lock operation");
 	}
+#endif
 
 	if (dynamic_vertex_buffer_index != NONE)
 	{
@@ -800,7 +809,7 @@ void *_rasterizer_dynamic_vertices_lock(long dynamic_vertex_buffer_index)
 			dynamic_vertex_buffer->vertex_start_index * vertex_size,
 			dynamic_vertex_buffer->vertex_count * vertex_size,
 			(byte **)&dynamic_vertex_buffer->vertices,
-			group->discard ? 0 : D3DLOCK_NOOVERWRITE);
+			group->discard ? 0 : D3DLOCK_READONLY);
 		group->discard = FALSE;
 		vertices = dynamic_vertex_buffer->vertices;
 	}

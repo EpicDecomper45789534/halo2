@@ -138,10 +138,9 @@ void rasterizer_lights_begin_for_new_frame(
 
 			if (lens_flare->internal__occlusion_pixels > 0)
 			{
-				long fraction = (rasterizer_widget_get_occlusion_test_result(lens_flare_index) * 255 +
-					(lens_flare->internal__occlusion_pixels >> 1)) / lens_flare->internal__occlusion_pixels;
+				long pixels = rasterizer_widget_get_occlusion_test_result(lens_flare_index);
 
-				value = (byte)(fraction < 255 ? fraction : 255);
+				value = (byte)MIN(255, (pixels * 255 + (lens_flare->internal__occlusion_pixels >> 1)) / lens_flare->internal__occlusion_pixels);
 			}
 
 			if (value == 0)
@@ -207,12 +206,12 @@ static real lens_flare_evaluate_corona_rotation_function(
 	struct rasterizer_lens_flare_submit_parameters const *lens_flare_parameters,
 	short function)
 {
+	real_vector3d direction;
+	real_vector3d local_vector;
+	real_vector3d vector;
 	real y = 1.0f;
 	real x = 0.0f;
 	real angle = 0.0f;
-	real_vector3d direction;
-	real_vector3d vector;
-	real_vector3d local_vector;
 
 	match_assert(THIS_FILE, 118, lens_flare_parameters);
 
@@ -226,27 +225,25 @@ static real lens_flare_evaluate_corona_rotation_function(
 		cross_product3d(&direction, &global_window_parameters.frustum.view_to_world.forward, &vector);
 		cross_product3d(&vector, &direction, &vector);
 		local_vector = global_window_parameters.camera.forward;
-		x = dot_product3d(&vector, &local_vector);
-		y = -dot_product3d(&direction, &local_vector);
+		x = dot_product3d(&local_vector, &vector);
+		y = -dot_product3d(&local_vector, &direction);
 		break;
 	case _corona_rotation_function_marker_direction:
-		local_vector.i = -direction.i;
-		local_vector.j = -direction.j;
-		local_vector.k = -direction.k;
-		x = dot_product3d(&global_window_parameters.frustum.view_to_world.forward, &local_vector);
-		y = -dot_product3d(&global_window_parameters.frustum.view_to_world.up, &local_vector);
+		negate_vector3d(&direction, &local_vector);
+		x = dot_product3d(&local_vector, &global_window_parameters.frustum.view_to_world.forward);
+		y = -dot_product3d(&local_vector, &global_window_parameters.frustum.view_to_world.up);
 		break;
 	case _corona_rotation_function_marker_and_position:
 		cross_product3d(&direction, &global_window_parameters.frustum.view_to_world.forward, &vector);
 		cross_product3d(&vector, &direction, &vector);
 		vector_from_points3d(&global_window_parameters.camera.position, &lens_flare_parameters->position, &local_vector);
-		x = dot_product3d(&vector, &local_vector);
-		y = -dot_product3d(&direction, &local_vector);
+		x = dot_product3d(&local_vector, &vector);
+		y = -dot_product3d(&local_vector, &direction);
 		break;
 	case _corona_rotation_function_position:
 		vector_from_points3d(&global_window_parameters.camera.position, &lens_flare_parameters->position, &local_vector);
-		x = dot_product3d(&global_window_parameters.frustum.view_to_world.forward, &local_vector);
-		y = -dot_product3d(&global_window_parameters.frustum.view_to_world.up, &local_vector);
+		x = dot_product3d(&local_vector, &global_window_parameters.frustum.view_to_world.forward);
+		y = -dot_product3d(&local_vector, &global_window_parameters.frustum.view_to_world.up);
 		break;
 	default:
 		match_vassert(THIS_FILE, 151, FALSE, "### ERROR unsupported lens flare corona rotation function");
@@ -255,7 +252,7 @@ static real lens_flare_evaluate_corona_rotation_function(
 
 	if (function != _corona_rotation_function_none && x != 0.0f)
 	{
-		angle = (real)atan2(x, y) * (1.0f / (2.0f * _pi));
+		angle = arctangent(x, y) / (2.0f * _pi);
 	}
 
 	return angle;
@@ -348,9 +345,7 @@ void rasterizer_lens_flare_submit_for_cluster(
 			real_vector3d forward;
 			real_vector3d up;
 
-			forward.i = marker->direction[0] * (1.0f / 127.0f);
-			forward.j = marker->direction[1] * (1.0f / 127.0f);
-			forward.k = marker->direction[2] * (1.0f / 127.0f);
+			set_real_vector3d(&forward, marker->direction[0] * (1.0f / 127.0f), marker->direction[1] * (1.0f / 127.0f), marker->direction[2] * (1.0f / 127.0f));
 
 			perpendicular3d(&forward, &up);
 			normalize3d(&forward);
@@ -361,11 +356,11 @@ void rasterizer_lens_flare_submit_for_cluster(
 			parameters.definition = (struct lens_flare_definition *)tag_get(LENS_FLARE_DEFINITION_TAG, lens_flare->lens_flare.index);
 			parameters.position = marker->position;
 			parameters.compressed_light_color = 0xFFFFFFFF;
+			parameters.compressed_light_scale = 0;
 			parameters.light_identifier = NONE;
 			parameters.light_index = (short)(marker_index >> 16);
 			parameters.lens_flare_index = (short)marker_index;
 			parameters.compressed_window_index = (byte)render.window_index;
-			parameters.compressed_light_scale = 0;
 
 			rasterizer_lens_flare_submit(&parameters);
 		}
@@ -443,16 +438,15 @@ void rasterizer_lens_flares_draw(
 				struct lens_flare_definition const *definition = lens_flare->definition;
 
 				if (lens_flare->internal__occlusion_pixels > 0 &&
-					(byte)(lens_flare->compressed_light_color >> 24) > 0 &&
+					(lens_flare->compressed_light_color >> 24) > 0 &&
 					definition->reflections.count > 0)
 				{
-					real_point3d position = lens_flare->position;
-					real_vector3d to_lens_flare;
-					real_vector3d reflection_vector;
-					real occlusion;
-					real depth;
 					real intensity;
-					real distance_fade;
+					real_point3d position = lens_flare->position;
+					real_vector3d reflection_vector;
+					real_vector3d to_lens_flare;
+					real depth;
+					real occlusion;
 					real rotation;
 					real screen_angle;
 					real scale;
@@ -460,38 +454,36 @@ void rasterizer_lens_flares_draw(
 					real brightness_factors[4];
 
 					vector_from_points3d(&global_window_parameters.camera.position, &position, &to_lens_flare);
+					depth = dot_product3d(&global_window_parameters.camera.forward, &to_lens_flare);
+					scale_vector3d(&global_window_parameters.camera.forward, depth, &reflection_vector);
+					subtract_vectors3d(&reflection_vector, &to_lens_flare, &reflection_vector);
+					scale_vector3d(&reflection_vector, 2.0f, &reflection_vector);
 					occlusion = *results * (1.0f / 255.0f);
-					depth = dot_product3d(&to_lens_flare, &global_window_parameters.camera.forward);
-					reflection_vector.i = global_window_parameters.camera.forward.i * depth - to_lens_flare.i;
-					reflection_vector.j = global_window_parameters.camera.forward.j * depth - to_lens_flare.j;
-					reflection_vector.k = global_window_parameters.camera.forward.k * depth - to_lens_flare.k;
-					reflection_vector.i += reflection_vector.i;
-					reflection_vector.j += reflection_vector.j;
-					reflection_vector.k += reflection_vector.k;
 
 					if (definition->far_fade_distance > 0.0f)
 					{
-						distance_fade = PIN((depth - definition->far_fade_distance) / (definition->near_fade_distance - definition->far_fade_distance), 0.0f, 1.0f);
+						intensity = PIN((depth - definition->far_fade_distance) / (definition->near_fade_distance - definition->far_fade_distance), 0.0f, 1.0f);
 					}
 					else
 					{
-						distance_fade = 1.0f;
+						intensity = 1.0f;
 					}
 
-					intensity = uncompress_int8_to_real((byte)(lens_flare->compressed_light_color >> 24)) * occlusion * distance_fade;
+					intensity *= occlusion;
+					intensity *= uncompress_int8_to_real((byte)(lens_flare->compressed_light_color >> 24));
 					rotation = lens_flare_evaluate_corona_rotation_function(lens_flare, definition->corona_rotation_function) *
 						definition->corona_rotation_function_scale;
-					screen_angle = (real)atan2(
+					screen_angle = arctangent(
 						dot_product3d(&to_lens_flare, &global_window_parameters.frustum.view_to_world.forward),
-						dot_product3d(&to_lens_flare, &global_window_parameters.frustum.view_to_world.left)) * (180.0f / _pi);
+						dot_product3d(&to_lens_flare, &global_window_parameters.frustum.view_to_world.left)) / (_pi / 180.0f);
 					scale = 1.0f / (definition->runtime_cosine_falloff_angle - definition->runtime_cosine_cutoff_angle);
-					offset = -(scale * definition->runtime_cosine_cutoff_angle);
+					offset = -scale * definition->runtime_cosine_cutoff_angle;
 					normalize3d(&to_lens_flare);
 
 					brightness_factors[0] = 1.0f;
-					brightness_factors[1] = PIN(offset - scale * dot_product3d(&global_window_parameters.camera.forward, &direction), 0.0f, 1.0f);
-					brightness_factors[2] = PIN(offset - scale * dot_product3d(&to_lens_flare, &direction), 0.0f, 1.0f);
-					brightness_factors[3] = PIN(scale * dot_product3d(&global_window_parameters.camera.forward, &to_lens_flare) + offset, 0.0f, 1.0f);
+					brightness_factors[1] = PIN(-dot_product3d(&direction, &global_window_parameters.camera.forward) * scale + offset, 0.0f, 1.0f);
+					brightness_factors[2] = PIN(-dot_product3d(&direction, &to_lens_flare) * scale + offset, 0.0f, 1.0f);
+					brightness_factors[3] = PIN(dot_product3d(&global_window_parameters.camera.forward, &to_lens_flare) * scale + offset, 0.0f, 1.0f);
 
 					if (intensity > 0.0f)
 					{
@@ -501,10 +493,12 @@ void rasterizer_lens_flares_draw(
 						for (reflection_index = 0; reflection_index < definition->reflections.count; reflection_index++)
 						{
 							struct lens_flare_reflection const *reflection = TAG_BLOCK_GET_ELEMENT(&definition->reflections, reflection_index, struct lens_flare_reflection);
-							real brightness;
+							real brightness_lower_bound = reflection->brightness_lower_bound;
+							real brightness_upper_bound = reflection->brightness_upper_bound;
+							real brightness = (brightness_upper_bound - brightness_lower_bound) * light_scale + brightness_lower_bound;
 
-							brightness = ((reflection->brightness_upper_bound - reflection->brightness_lower_bound) * light_scale + reflection->brightness_lower_bound) *
-								brightness_factors[reflection->brightness_scaled_by] * intensity;
+							brightness *= brightness_factors[reflection->brightness_scaled_by];
+							brightness *= intensity;
 
 							if (reflection_index == 0)
 							{
@@ -513,7 +507,9 @@ void rasterizer_lens_flares_draw(
 
 							if (brightness > 0.0f)
 							{
-								real radius = (reflection->radius_upper_bound - reflection->radius_lower_bound) * light_scale + reflection->radius_lower_bound;
+								real radius_lower_bound = reflection->radius_lower_bound;
+								real radius_upper_bound = reflection->radius_upper_bound;
+								real radius = (radius_upper_bound - radius_lower_bound) * light_scale + radius_lower_bound;
 								pixel32 color;
 								real tint_factor;
 								real sprite_rotation;
@@ -530,8 +526,8 @@ void rasterizer_lens_flares_draw(
 								{
 									real_argb_color tint;
 
-									tint.alpha = brightness;
 									tint.rgb = reflection->tint_color.rgb;
+									tint.alpha = brightness;
 
 									if (reflection->animation_function > 1)
 									{
@@ -570,9 +566,8 @@ void rasterizer_lens_flares_draw(
 								}
 								else
 								{
+									sprite_scale.i = sprite_scale.j = 1.0f;
 									sprite_rotation = reflection->rotation_offset;
-									sprite_scale.i = 1.0f;
-									sprite_scale.j = 1.0f;
 								}
 
 								if (TEST_FLAG(reflection->flags, _lens_flare_reflection_align_rotation_with_screen_center_bit))
@@ -588,9 +583,7 @@ void rasterizer_lens_flares_draw(
 									radius *= depth;
 								}
 
-								sprite_position.x = reflection_vector.i * reflection->position + position.x;
-								sprite_position.y = reflection_vector.j * reflection->position + position.y;
-								sprite_position.z = reflection_vector.k * reflection->position + position.z;
+								point_from_line3d(&position, &reflection_vector, reflection->position, &sprite_position);
 
 								if (rasterizer_widget_set_texture(0, definition->bitmap.index, reflection->bitmap_index))
 								{
@@ -598,9 +591,15 @@ void rasterizer_lens_flares_draw(
 								}
 
 								rasterizer_widget_set_tint_factor(tint_factor);
-								rasterizer_set_stencil_mode(
-									TEST_FLAG(reflection->flags, _lens_flare_reflection_occluded_by_solid_objects_bit) &&
-									lens_flare->compressed_window_index & _lens_flare_first_person_bit ? 2 : 0);
+								if (TEST_FLAG(reflection->flags, _lens_flare_reflection_occluded_by_solid_objects_bit) &&
+									lens_flare->compressed_window_index & _lens_flare_first_person_bit)
+								{
+									rasterizer_set_stencil_mode(2);
+								}
+								else
+								{
+									rasterizer_set_stencil_mode(0);
+								}
 								rasterizer_widget_draw_sprite3d(&sprite_position, radius, &sprite_scale,
 									sprite_rotation * (_pi / 180.0f), color);
 							}

@@ -103,7 +103,7 @@ void _rasterizer_detail_objects_begin(
 {
 	rasterizer_profile_begin(21);
 
-	if (rasterizer_debug_options.draw_detail_objects && (short)main_get_window_count()<=1)
+	if (rasterizer_debug_options.draw_detail_objects && main_get_window_count()<=1)
 	{
 		match_assert(THIS_FILE, 136, local_d3d_vertex_buffer);
 		match_assert(THIS_FILE, 137, global_d3d_device);
@@ -152,7 +152,7 @@ void _rasterizer_detail_objects_begin(
 void _rasterizer_detail_objects_rebuild_vertices(
 	struct detail_object_view_data const *detail_object_view_data)
 {
-	if (rasterizer_debug_options.draw_detail_objects && (short)main_get_window_count()<=1)
+	if (rasterizer_debug_options.draw_detail_objects && main_get_window_count()<=1)
 	{
 		struct scenario *scenario= global_scenario_get();
 		struct detail_object_vertex *vertices= NULL;
@@ -216,7 +216,7 @@ void _rasterizer_detail_objects_draw(
 {
 	boolean success= TRUE;
 
-	if (rasterizer_debug_options.draw_detail_objects && (short)main_get_window_count()<=1)
+	if (rasterizer_debug_options.draw_detail_objects && main_get_window_count()<=1)
 	{
 		struct scenario *scenario= global_scenario_get();
 		short layer_index;

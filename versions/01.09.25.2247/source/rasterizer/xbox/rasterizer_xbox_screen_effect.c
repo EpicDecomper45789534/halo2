@@ -150,7 +150,7 @@ static void rasterizer_screen_effect_set_texture_transforms(
 				real radius = parameters->convolution_radius;
 
 				match_assert(THIS_FILE, 176, !parameters->video_on);
-				match_vassert(THIS_FILE, 177, (short)main_get_window_count()<=1, "main_get_window_count()<=1");
+				match_vassert(THIS_FILE, 177, main_get_window_count()<=1, "main_get_window_count()<=1");
 
 				vsh_constants__texanim[0][3] += parameters->convolution_mask ? 0.0f : stage0_scale.i * radius;
 				vsh_constants__texanim[1][3] += parameters->convolution_mask ? 0.0f : stage0_scale.j * radius;
@@ -170,7 +170,7 @@ static void rasterizer_screen_effect_set_texture_transforms(
 				real radius3 = parameters->convolution_mask ? -radius : 2.0f * radius;
 
 				match_assert(THIS_FILE, 198, !parameters->video_on);
-				match_vassert(THIS_FILE, 199, (short)main_get_window_count()<=1, "main_get_window_count()<=1");
+				match_vassert(THIS_FILE, 199, main_get_window_count()<=1, "main_get_window_count()<=1");
 
 				vsh_constants__texanim[0][0] *= 1.0f - radius0 / stage0_size.i;
 				vsh_constants__texanim[1][1] *= 1.0f - radius0 / stage0_size.j;
@@ -191,7 +191,7 @@ static void rasterizer_screen_effect_set_texture_transforms(
 			}
 			else if (pass == 1 && parameters->video_on)
 			{
-				match_vassert(THIS_FILE, 223, (short)main_get_window_count()<=1, "main_get_window_count()<=1");
+				match_vassert(THIS_FILE, 223, main_get_window_count()<=1, "main_get_window_count()<=1");
 
 				{
 					real random = real_local_random();
@@ -268,11 +268,11 @@ void _rasterizer_screen_effect(
 			else if ((pass & 1) == 0)
 			{
 				source_target = _rasterizer_target_render_primary;
-				destination_target = _rasterizer_target_water;
+				destination_target = _rasterizer_target_render_primary_z;
 			}
 			else
 			{
-				source_target = _rasterizer_target_water;
+				source_target = _rasterizer_target_render_primary_z;
 				destination_target = _rasterizer_target_render_primary;
 			}
 
@@ -656,7 +656,7 @@ void _rasterizer_screen_effect(
 				short viewport_width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
 				short viewport_height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
 
-				if (pass == 0 && (short)main_get_window_count() > 1 && pass_count != 1)
+				if (pass == 0 && main_get_window_count() > 1 && pass_count != 1)
 				{
 					vertex_bounds.x0 = (real)(2 * global_window_parameters.camera.viewport_bounds.x0) / 640.0f - 1.0f;
 					vertex_bounds.x1 = (real)(2 * global_window_parameters.camera.viewport_bounds.x1) / 640.0f - 1.0f;
@@ -698,6 +698,8 @@ void _rasterizer_screen_effect(
 void _rasterizer_screen_flash(
 	void)
 {
+	boolean success = TRUE;
+
 	match_assert(THIS_FILE, 786, global_d3d_device);
 
 	rasterizer_profile_begin(28);
@@ -708,14 +710,15 @@ void _rasterizer_screen_flash(
 		real_argb_color inverse;
 		pixel32 color_pixel;
 		pixel32 inverse_pixel;
+		pixel32 constant_color;
 		unsigned long final_combiner_abcd;
 		unsigned long final_combiner_color;
 
-		color.alpha = global_window_parameters.screen_flash.color.alpha * global_window_parameters.screen_flash.intensity;
-		color.red = global_window_parameters.screen_flash.color.red * global_window_parameters.screen_flash.intensity;
-		color.green = global_window_parameters.screen_flash.color.green * global_window_parameters.screen_flash.intensity;
-		color.blue = global_window_parameters.screen_flash.color.blue * global_window_parameters.screen_flash.intensity;
-		inverse.alpha = global_window_parameters.screen_flash.color.alpha * global_window_parameters.screen_flash.intensity;
+		color.alpha = global_window_parameters.screen_flash.intensity * global_window_parameters.screen_flash.color.alpha;
+		color.red = global_window_parameters.screen_flash.intensity * global_window_parameters.screen_flash.color.red;
+		color.green = global_window_parameters.screen_flash.intensity * global_window_parameters.screen_flash.color.green;
+		color.blue = global_window_parameters.screen_flash.intensity * global_window_parameters.screen_flash.color.blue;
+		inverse.alpha = global_window_parameters.screen_flash.intensity * global_window_parameters.screen_flash.color.alpha;
 		inverse.red = (1.0f - global_window_parameters.screen_flash.color.red) * global_window_parameters.screen_flash.intensity;
 		inverse.green = (1.0f - global_window_parameters.screen_flash.color.green) * global_window_parameters.screen_flash.intensity;
 		inverse.blue = (1.0f - global_window_parameters.screen_flash.color.blue) * global_window_parameters.screen_flash.intensity;
@@ -738,6 +741,7 @@ void _rasterizer_screen_flash(
 			SetRenderStateSmart(D3DRS_BLENDOP, D3DBLENDOP_ADD);
 			final_combiner_abcd = 0x1200000;
 			final_combiner_color = 0x11200000;
+			constant_color = color_pixel;
 			break;
 		case 2:
 			SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_ONE);
@@ -745,6 +749,7 @@ void _rasterizer_screen_flash(
 			SetRenderStateSmart(D3DRS_BLENDOP, D3DBLENDOP_REVSUBTRACT);
 			final_combiner_abcd = 0x1200000;
 			final_combiner_color = 0x11200000;
+			constant_color = color_pixel;
 			break;
 		case 3:
 			SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
@@ -753,6 +758,7 @@ void _rasterizer_screen_flash(
 			SetRenderStateSmart(D3DRS_BLENDCOLOR, color_pixel);
 			final_combiner_abcd = 0x1201140;
 			final_combiner_color = 0;
+			constant_color = color_pixel;
 			break;
 		case 4:
 			SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
@@ -761,6 +767,7 @@ void _rasterizer_screen_flash(
 			SetRenderStateSmart(D3DRS_BLENDCOLOR, color_pixel);
 			final_combiner_abcd = 0x1201120;
 			final_combiner_color = 0;
+			constant_color = color_pixel;
 			break;
 		case 5:
 			SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
@@ -769,12 +776,14 @@ void _rasterizer_screen_flash(
 			SetRenderStateSmart(D3DRS_BLENDCOLOR, color_pixel);
 			final_combiner_abcd = 0x1411120;
 			final_combiner_color = 0;
+			constant_color = color_pixel;
 			break;
 		case 6:
 			SetRenderStateSmart(D3DRS_SRCBLEND, D3DBLEND_ONE);
 			SetRenderStateSmart(D3DRS_DESTBLEND, D3DBLEND_INVCONSTANTCOLOR);
 			SetRenderStateSmart(D3DRS_BLENDOP, D3DBLENDOP_ADD);
 			SetRenderStateSmart(D3DRS_BLENDCOLOR, inverse_pixel);
+			constant_color = inverse_pixel;
 			final_combiner_abcd = 0x11200000;
 			final_combiner_color = 0;
 			break;
@@ -801,12 +810,12 @@ void _rasterizer_screen_flash(
 				{ 0.0f, 0.0f, 0.0f, 1.0f }
 			};
 
-			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -68, vsh_constants__screenproj, 5);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -68, vsh_constants__screenproj, 5));
 		}
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, 0);
-		pixel_shader.definition.PSConstant0[0] = color_pixel;
+		pixel_shader.definition.PSConstant0[0] = constant_color;
 		pixel_shader.definition.PSAlphaInputs[0] = final_combiner_color;
 		pixel_shader.definition.PSAlphaOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY | PS_COMBINEROUTPUT_AB_MULTIPLY | PS_COMBINEROUTPUT_AB_CD_SUM);
 		pixel_shader.definition.PSRGBInputs[0] = final_combiner_abcd;
@@ -819,16 +828,21 @@ void _rasterizer_screen_flash(
 			short width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
 			short height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
 
-			IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 0, 0);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, width, 0);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, width, height);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 0, height);
-			IDirect3DDevice8_End(global_d3d_device);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 0, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, width, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, width, height));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, 0, 0, height));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 		}
 	}
 
 	rasterizer_profile_end(28);
 
 	return;
+
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_screen_flash failed");
+	}
 }

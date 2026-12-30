@@ -28,15 +28,9 @@ void rasterizer_plasma_energy_draw(
 	if (rasterizer_debug_options.plasma_energy_enabled)
 	{
 		struct _shader_transparent_plasma const *plasma = &((struct shader_transparent_plasma const *)shader_get_and_verify_type(group->shader, _shader_type_transparent_plasma))->plasma;
+		real_rgb_color const *tint_color = global_real_rgb_white;
 		real intensity = 1.0f;
 		real offset = 0.0f;
-		real_rgb_color const *tint_color = global_real_rgb_white;
-		real_vector4d texture_transforms[6];
-		real_vector4d color_constants[3];
-		real primary_scale;
-		real secondary_scale;
-		real primary_time;
-		real secondary_time;
 
 		if (group->animation)
 		{
@@ -99,49 +93,40 @@ void rasterizer_plasma_energy_draw(
 			offset = 0.0f;
 		}
 
-		primary_time = global_frame_parameters.game_time_sec / plasma->primary_noise_map_animation_period;
-		texture_transforms[0].j = 0.0f;
-		texture_transforms[0].k = offset;
-		texture_transforms[1].i = 0.0f;
-		texture_transforms[1].k = 0.0f;
-		texture_transforms[2].i = 0.0f;
-		texture_transforms[2].j = 0.0f;
-		texture_transforms[3].j = 0.0f;
-		texture_transforms[3].k = 0.0f;
-		texture_transforms[4].i = 0.0f;
-		texture_transforms[4].k = 0.0f;
-		texture_transforms[5].i = 0.0f;
-		texture_transforms[5].j = 0.0f;
-		color_constants[0].i = 1.0f;
-		color_constants[0].j = 1.0f;
-		color_constants[0].k = 1.0f;
-		color_constants[0].l = 1.0f;
-		secondary_time = global_frame_parameters.game_time_sec / plasma->secondary_noise_map_animation_period;
-		primary_scale = plasma->primary_noise_map_scale;
-		secondary_scale = plasma->secondary_noise_map_scale;
-		texture_transforms[0].i = primary_scale;
-		texture_transforms[0].l = primary_time * plasma->primary_noise_map_animation_direction.i;
-		texture_transforms[1].j = primary_scale;
-		texture_transforms[1].l = primary_time * plasma->primary_noise_map_animation_direction.j;
-		texture_transforms[2].k = primary_scale;
-		texture_transforms[2].l = primary_time * plasma->primary_noise_map_animation_direction.k;
-		texture_transforms[3].i = secondary_scale;
-		texture_transforms[3].l = secondary_time * plasma->secondary_noise_map_animation_direction.i;
-		texture_transforms[4].j = secondary_scale;
-		texture_transforms[4].l = secondary_time * plasma->secondary_noise_map_animation_direction.j;
-		texture_transforms[5].k = secondary_scale;
-		texture_transforms[5].l = secondary_time * plasma->secondary_noise_map_animation_direction.k;
-		color_constants[1].i = (plasma->view_perpendicular_color.red - plasma->view_parallel_color.red) * tint_color->red;
-		color_constants[1].j = (plasma->view_perpendicular_color.green - plasma->view_parallel_color.green) * tint_color->green;
-		color_constants[1].k = (plasma->view_perpendicular_color.blue - plasma->view_parallel_color.blue) * tint_color->blue;
-		color_constants[1].l = (plasma->view_perpendicular_color.alpha - plasma->view_parallel_color.alpha) * intensity;
-		color_constants[2].i = plasma->view_parallel_color.red * tint_color->red;
-		color_constants[2].j = plasma->view_parallel_color.green * tint_color->green;
-		color_constants[2].k = plasma->view_parallel_color.blue * tint_color->blue;
-		color_constants[2].l = intensity * plasma->view_parallel_color.alpha;
+		{
+			real primary_time = global_frame_parameters.game_time_sec / plasma->primary_noise_map_animation_period;
+			real secondary_time = global_frame_parameters.game_time_sec / plasma->secondary_noise_map_animation_period;
+			real primary_scale = plasma->primary_noise_map_scale;
+			real secondary_scale = plasma->secondary_noise_map_scale;
+			real vsh_constants__texture_transforms[6][4] =
+			{
+				{ primary_scale, 0.0f, offset, plasma->primary_noise_map_animation_direction.i * primary_time },
+				{ 0.0f, primary_scale, 0.0f, plasma->primary_noise_map_animation_direction.j * primary_time },
+				{ 0.0f, 0.0f, primary_scale, plasma->primary_noise_map_animation_direction.k * primary_time },
+				{ secondary_scale, 0.0f, 0.0f, plasma->secondary_noise_map_animation_direction.i * secondary_time },
+				{ 0.0f, secondary_scale, 0.0f, plasma->secondary_noise_map_animation_direction.j * secondary_time },
+				{ 0.0f, 0.0f, secondary_scale, plasma->secondary_noise_map_animation_direction.k * secondary_time }
+			};
+			real vsh_constants__colors[3][4] =
+			{
+				{ 1.0f, 1.0f, 1.0f, 1.0f },
+				{
+					(plasma->view_perpendicular_color.red - plasma->view_parallel_color.red) * tint_color->red,
+					(plasma->view_perpendicular_color.green - plasma->view_parallel_color.green) * tint_color->green,
+					(plasma->view_perpendicular_color.blue - plasma->view_parallel_color.blue) * tint_color->blue,
+					(plasma->view_perpendicular_color.alpha - plasma->view_parallel_color.alpha) * intensity
+				},
+				{
+					plasma->view_parallel_color.red * tint_color->red,
+					plasma->view_parallel_color.green * tint_color->green,
+					plasma->view_parallel_color.blue * tint_color->blue,
+					plasma->view_parallel_color.alpha * intensity
+				}
+			};
 
-		IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, texture_transforms, 6);
-		IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, color_constants, 3);
+			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, vsh_constants__texture_transforms, 6);
+			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, vsh_constants__colors, 3);
+		}
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT3D, PS_TEXTUREMODES_PROJECT3D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
@@ -151,7 +136,7 @@ void rasterizer_plasma_energy_draw(
 		pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T1 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE, PS_REGISTER_T0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_HALFBIAS_NEGATE, PS_REGISTER_ONE);
 		pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY | PS_COMBINEROUTPUT_AB_MULTIPLY | PS_COMBINEROUTPUT_AB_CD_SUM);
 		pixel_shader.definition.PSAlphaInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0, PS_REGISTER_R0);
-		pixel_shader.definition.PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY | PS_COMBINEROUTPUT_AB_MULTIPLY | PS_COMBINEROUTPUT_AB_CD_SUM);
+		pixel_shader.definition.PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTLEFT_2 | PS_COMBINEROUTPUT_AB_MULTIPLY | PS_COMBINEROUTPUT_AB_CD_MUX);
 		pixel_shader.definition.PSRGBInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader.definition.PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY | PS_COMBINEROUTPUT_AB_MULTIPLY | PS_COMBINEROUTPUT_AB_CD_SUM);
 		pixel_shader.definition.PSAlphaInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_R0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_EXPAND_NORMAL);

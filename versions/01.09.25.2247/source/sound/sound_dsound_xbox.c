@@ -67,7 +67,7 @@ struct dsound_channel
 	boolean stopping;
 	short packet_count;
 	struct sound_location location;
-	unsigned short type_flags;
+	short type_flags;
 	real gain;
 	real pitch;
 	real obstruction;
@@ -155,6 +155,8 @@ static long interrupt_result;
 
 /* ---------- code */
 
+#ifdef DEBUG
+
 static struct dsound_channel *channel_get(
 	short index)
 {
@@ -172,6 +174,13 @@ static struct dsound_virtual_channel *virtual_channel_get(
 
 	return &dsound_globals.virtual_channels[index];
 }
+
+#else
+
+#define channel_get(index) (&dsound_globals.channels[index])
+#define virtual_channel_get(index) (&dsound_globals.virtual_channels[index])
+
+#endif
 
 static void interrupt_time_error(
 	long const *result,
@@ -296,9 +305,9 @@ static void dsound_channel_stop(
 	{
 		DirectSoundStopStream(channel->stream);
 		channel->stopping = TRUE;
+		channel->state = _sound_channel_idle;
 	}
 
-	channel->state = _sound_channel_idle;
 	channel->playing_permutation = NULL;
 	channel->queued_permutation = NULL;
 
@@ -617,7 +626,14 @@ static void dsound_end_scene(
 	{
 		match_assert(THIS_FILE, 634, dsound_globals.pause_gain>=0 && dsound_globals.pause_gain<=1.f);
 
-		dsound_globals.pause_gain = dsound_globals.paused ? MAX(0.0, dsound_globals.pause_gain - 0.15) : MIN(1.0, dsound_globals.pause_gain + 0.15);
+		if (dsound_globals.paused)
+		{
+			dsound_globals.pause_gain = MAX(0.0, dsound_globals.pause_gain - 0.15);
+		}
+		else
+		{
+			dsound_globals.pause_gain = MIN(1.0, dsound_globals.pause_gain + 0.15);
+		}
 
 		match_assert(THIS_FILE, 645, dsound_globals.pause_gain>=0 && dsound_globals.pause_gain<=1.f);
 
@@ -810,7 +826,7 @@ static void dsound_channel_set_properties(
 		if (!(fabs(properties->pitch - channel->pitch)<0.001f &&
 			dsound_globals.initialized))
 		{
-			long samples_per_second = sound_samples_per_second((channel->type_flags>>_sound_channel_44k_bit)&1);
+			long samples_per_second = sound_samples_per_second(TEST_FLAG(channel->type_flags, _sound_channel_44k_bit));
 
 			hr = IDirectSoundStream_SetFrequency(channel->stream, dsound_frequency_from_pitch(samples_per_second, properties->pitch));
 			if (FAILED(hr))
@@ -1105,9 +1121,9 @@ static void dsound_channel_set_location(
 		!changed &&
 		dsound_globals.initialized))
 	{
-		channel->underwater = underwater;
 		channel->obstruction = obstruction;
 		channel->occlusion = occlusion;
+		channel->underwater = underwater;
 		dsound_channel_set_I3DL2_properties(channel_index);
 	}
 
@@ -1145,6 +1161,8 @@ static void dsound_channel_queue_sound(
 		}
 		case _sound_channel_playing:
 			channel->state = _sound_channel_playing_and_queued;
+			channel->queued_permutation = sound;
+			break;
 		case _sound_channel_playing_and_queued:
 			channel->queued_permutation = sound;
 			break;
@@ -1336,8 +1354,6 @@ static boolean dsound_initialize(
 				if (SUCCEEDED(hr))
 				{
 					struct platform_sound_listener_properties listener;
-					DSEFFECTIMAGELOC location;
-					LPDSEFFECTIMAGEDESC image_description;
 					short virtual_channel_index;
 					short channel_index;
 					short type_index;
@@ -1347,13 +1363,18 @@ static boolean dsound_initialize(
 					listener.up = *global_up3d;
 					listener.environment = &default_sound_environment;
 
-					location.dwI3DL2ReverbIndex = 0;
-					location.dwCrosstalkIndex = 1;
-
-					hr = IDirectSound_DownloadEffectsImage(dsound_globals.dsound, dsound_effects_image, DSOUND_EFFECTS_IMAGE_SIZE, &location, &image_description);
-					if (FAILED(hr))
 					{
-						dsound_error(hr, "could not download effects image.");
+						DSEFFECTIMAGELOC location;
+						LPDSEFFECTIMAGEDESC image_description;
+
+						location.dwI3DL2ReverbIndex = 0;
+						location.dwCrosstalkIndex = 1;
+
+						hr = IDirectSound_DownloadEffectsImage(dsound_globals.dsound, dsound_effects_image, DSOUND_EFFECTS_IMAGE_SIZE, &location, &image_description);
+						if (FAILED(hr))
+						{
+							dsound_error(hr, "could not download effects image.");
+						}
 					}
 
 					IDirectSound_SetMixBinHeadroom(dsound_globals.dsound, 0x7fffffff, 0);

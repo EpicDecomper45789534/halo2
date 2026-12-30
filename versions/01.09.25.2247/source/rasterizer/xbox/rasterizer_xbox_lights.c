@@ -243,7 +243,6 @@ static boolean rasterizer_project_billboard(
 	{
 		short viewport_width= global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
 		short viewport_height= global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
-		real (*projection)[4]= global_window_parameters.frustum.projection_matrix;
 		real_point3d p_view;
 		real y;
 		real z;
@@ -252,16 +251,16 @@ static boolean rasterizer_project_billboard(
 
 		matrix4x3_transform_point(&global_window_parameters.frustum.world_to_view, point, &p_view);
 
-		y= projection[0][1]*p_view.x + projection[1][1]*p_view.y + projection[2][1]*p_view.z + projection[3][1];
-		z= projection[0][2]*p_view.x + projection[1][2]*p_view.y + projection[2][2]*p_view.z + projection[3][2];
-		dx= projection[0][0]*radius;
-		dy= projection[1][1]*radius;
+		y= global_window_parameters.frustum.projection_matrix[0][1]*p_view.x + global_window_parameters.frustum.projection_matrix[1][1]*p_view.y + global_window_parameters.frustum.projection_matrix[2][1]*p_view.z + global_window_parameters.frustum.projection_matrix[3][1];
+		z= global_window_parameters.frustum.projection_matrix[0][2]*p_view.x + global_window_parameters.frustum.projection_matrix[1][2]*p_view.y + global_window_parameters.frustum.projection_matrix[2][2]*p_view.z + global_window_parameters.frustum.projection_matrix[3][2];
+		dx= global_window_parameters.frustum.projection_matrix[0][0]*radius;
+		dy= global_window_parameters.frustum.projection_matrix[1][1]*radius;
 
 		if (z>0.0f)
 		{
-			real inverse_w= 1.0f/(projection[0][3]*p_view.x + projection[1][3]*p_view.y + projection[2][3]*p_view.z + projection[3][3]);
+			real inverse_w= 1.0f/(global_window_parameters.frustum.projection_matrix[0][3]*p_view.x + global_window_parameters.frustum.projection_matrix[1][3]*p_view.y + global_window_parameters.frustum.projection_matrix[2][3]*p_view.z + global_window_parameters.frustum.projection_matrix[3][3]);
 
-			projected_center->x= (((projection[0][0]*p_view.x + projection[1][0]*p_view.y + projection[2][0]*p_view.z + projection[3][0])*inverse_w + 1.0f)*viewport_width - 1.0f)*0.5f;
+			projected_center->x= (((global_window_parameters.frustum.projection_matrix[0][0]*p_view.x + global_window_parameters.frustum.projection_matrix[1][0]*p_view.y + global_window_parameters.frustum.projection_matrix[2][0]*p_view.z + global_window_parameters.frustum.projection_matrix[3][0])*inverse_w + 1.0f)*viewport_width - 1.0f)*0.5f;
 			projected_center->y= ((1.0f - inverse_w*y)*viewport_height - 1.0f)*0.5f;
 			projected_center->z= (1.0f>inverse_w*z ? inverse_w*z : 1.0f);
 			projected_axes->i= viewport_width*inverse_w*dx*0.5f;

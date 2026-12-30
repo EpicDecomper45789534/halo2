@@ -277,6 +277,7 @@ void editor_camera_set_position_and_roll(real_point3d const *point, real_euler_a
 	{
 		real_matrix4x3 matrix;
 		real_vector3d forward;
+		real_vector3d left;
 		real_vector3d up;
 		real_vector3d diff;
 		real_euler_angles2d hack_angles;
@@ -291,6 +292,7 @@ void editor_camera_set_position_and_roll(real_point3d const *point, real_euler_a
 		vector3d_from_euler_angles2d(&up, &hack_angles);
 		normalize3d(&forward);
 		normalize3d(&up);
+		cross_product3d(&up, &forward, &left);
 		cross_product3d(&up, &matrix.up, &diff);
 		normalize3d(&diff);
 		editor_camera->roll = angle_between_vectors3d(&up, &matrix.up) * dot_product3d(&diff, &forward);

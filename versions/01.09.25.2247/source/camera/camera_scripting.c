@@ -222,14 +222,9 @@ void scripted_camera_update(void *camera_data, struct camera_control const *cont
 			result->position_timer = 0.0f;
 			result->position_flags = FLAG(_observer_time_valid_bit);
 			result->flags |= FLAG(_observer_command_valid_bit);
-			{
-				real sine_facing = sine(facing);
-				real cosine_facing = cosine(facing);
-
-				result->focus_offset.i = offset.i * cosine_facing + sine_facing * offset.j;
-				result->focus_offset.j = cosine_facing * offset.j - sine_facing * offset.i;
-				result->focus_offset.k = offset.k;
-			}
+			result->focus_offset.i = cosine(facing) * offset.i + sine(facing) * offset.j;
+			result->focus_offset.j = sine(facing) * offset.i - cosine(facing) * offset.j;
+			result->focus_offset.k = offset.k;
 		}
 		else
 		{
@@ -246,12 +241,12 @@ void scripted_camera_update(void *camera_data, struct camera_control const *cont
 			real_matrix4x3 matrix;
 
 			animation_get_root_matrix(NULL, animation, (short)PIN(frame_index, 0, animation->frame_count - 1), &matrix);
+			result->field_of_view = 70.0f * _pi / 180.0f;
 			result->forward = matrix.forward;
 			result->up = matrix.up;
 			result->focus_position = matrix.position;
 			result->focus_distance = 0.0f;
 			result->timer = 0.0f;
-			result->field_of_view = 70.0f * _pi / 180.0f;
 			result->flags |= FLAG(_observer_command_valid_bit);
 		}
 		break;

@@ -213,9 +213,8 @@ boolean rasterizer_preinitialize__fill_you_up_with_the_devils_cock(void)
 		}
 		else
 		{
-			IDirect3DDevice8_GetDeviceCaps(global_d3d_device, &global_d3d_caps);
-			IDirect3DDevice8_Present(global_d3d_device, NULL, NULL, NULL, NULL);
-			success = TRUE;
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_GetDeviceCaps(global_d3d_device, &global_d3d_caps));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Present(global_d3d_device, NULL, NULL, NULL, NULL));
 
 			if (global_d3d_device)
 			{
@@ -625,17 +624,16 @@ void *rasterizer_get_target(short target, short mipmap_index)
 
 void rasterizer_set_vertex_shader(short vertex_shader_index)
 {
+	boolean success = TRUE;
+
 	match_assert(THIS_FILE, 2610, vertex_shader_index>=0);
 	match_assert(THIS_FILE, 2611, vertex_shader_index<NUMBER_OF_VERTEX_SHADERS);
 
 	if (vertex_shader_index != current_vertex_shader_index)
 	{
-		boolean success;
-
 		if (vertex_shader_table[vertex_shader_index].handle != NONE)
 		{
-			IDirect3DDevice8_SetVertexShader(global_d3d_device, vertex_shader_table[vertex_shader_index].handle);
-			success = TRUE;
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShader(global_d3d_device, vertex_shader_table[vertex_shader_index].handle));
 			if (rasterizer_debug_options.statistics_mode)
 			{
 				rasterizer_frame_statistics.unknown_158 += vertex_shader_table[vertex_shader_index].code_size;
@@ -724,22 +722,22 @@ void rasterizer_set_model_skinning(struct render_skinning const *skinning)
 
 	for (node_index = 0; node_index < skinning->node_matrix_count; node_index++)
 	{
-		real (*constants)[4] = &vsh_constants__nodes[node_index * 3];
-		real_matrix4x3 const *matrix = &skinning->node_matrices[node_index];
-		real scale = matrix->scale;
+		real scale = skinning->node_matrices[node_index].scale;
+		real const *matrix = (real const *)&skinning->node_matrices[node_index].forward;
+		real *constants = vsh_constants__nodes[node_index * 3];
 
-		constants[0][0] = scale * matrix->forward.i;
-		constants[0][1] = scale * matrix->left.i;
-		constants[0][2] = scale * matrix->up.i;
-		constants[0][3] = matrix->position.x;
-		constants[1][0] = scale * matrix->forward.j;
-		constants[1][1] = scale * matrix->left.j;
-		constants[1][2] = scale * matrix->up.j;
-		constants[1][3] = matrix->position.y;
-		constants[2][0] = scale * matrix->forward.k;
-		constants[2][1] = scale * matrix->left.k;
-		constants[2][2] = scale * matrix->up.k;
-		constants[2][3] = matrix->position.z;
+		constants[0] = matrix[0] * scale;
+		constants[1] = matrix[3] * scale;
+		constants[2] = matrix[6] * scale;
+		constants[3] = matrix[9];
+		constants[4] = matrix[1] * scale;
+		constants[5] = matrix[4] * scale;
+		constants[6] = matrix[7] * scale;
+		constants[7] = matrix[10];
+		constants[8] = matrix[2] * scale;
+		constants[9] = matrix[5] * scale;
+		constants[10] = matrix[8] * scale;
+		constants[11] = matrix[11];
 	}
 
 	IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -36, vsh_constants__nodes, skinning->node_matrix_count * 3);
@@ -844,6 +842,7 @@ void rasterizer_set_model_lighting(struct render_lighting const *lighting)
 
 void rasterizer_set_frustum_z(real z_near, real z_far)
 {
+	boolean success = TRUE;
 	real constants[VSH_CONSTANTS__FRUSTUM_COUNT][4];
 	struct render_frustum const *frustum = &global_window_parameters.frustum;
 	short row;
@@ -854,17 +853,17 @@ void rasterizer_set_frustum_z(real z_near, real z_far)
 	render_camera_hack_frustum_z(&global_window_parameters.frustum, z_near, z_far);
 
 	{
-		real const (*view)[3] = frustum->world_to_view.n;
-		real const (*projection)[4] = frustum->projection_matrix;
+		real const (*view)[3] = global_window_parameters.frustum.world_to_view.n;
+		real const (*projection)[4] = global_window_parameters.frustum.projection_matrix;
 
 		for (row = 0; row < 4; row++)
 		{
 			for (column = 0; column < 4; column++)
 			{
 				constants[row][column] =
-					view[column][0] * projection[0][row] +
-					view[column][1] * projection[1][row] +
-					view[column][2] * projection[2][row];
+					projection[0][row] * view[column][0] +
+					projection[1][row] * view[column][1] +
+					projection[2][row] * view[column][2];
 			}
 
 			constants[row][3] += projection[3][row];
@@ -888,7 +887,7 @@ void rasterizer_set_frustum_z(real z_near, real z_far)
 	constants[7][2] = frustum->view_to_world.left.k;
 	constants[7][3] = 255.9375f;
 
-	IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__FRUSTUM_OFFSET, constants, VSH_CONSTANTS__FRUSTUM_COUNT);
+	RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__FRUSTUM_OFFSET, constants, VSH_CONSTANTS__FRUSTUM_COUNT));
 }
 
 short rasterizer_get_stencil_mode(void)
@@ -1068,7 +1067,7 @@ boolean _rasterizer_initialize(void)
 			D3DCOLOR *palette_data;
 			short index;
 
-			IDirect3DDevice8_GetDeviceCaps(global_d3d_device, &global_d3d_caps);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_GetDeviceCaps(global_d3d_device, &global_d3d_caps));
 			SetupSmartStates();
 
 			palette_data = NULL;
@@ -1083,7 +1082,7 @@ boolean _rasterizer_initialize(void)
 
 			if (success)
 			{
-				IDirect3DDevice8_GetBackBuffer(global_d3d_device, 0, D3DBACKBUFFER_TYPE_MONO, &global_d3d_surface_render_primary);
+				RASTERIZER_XBOX_CALL(IDirect3DDevice8_GetBackBuffer(global_d3d_device, 0, D3DBACKBUFFER_TYPE_MONO, &global_d3d_surface_render_primary));
 				RASTERIZER_XBOX_CALL(IDirect3DDevice8_GetDepthStencilSurface(global_d3d_device, &global_d3d_surface_render_primary_z));
 
 				global_d3d_texture_render_primary[0] = (IDirect3DBaseTexture8 *)match_malloc(THIS_FILE, 562, sizeof(IDirect3DBaseTexture8));
@@ -1185,7 +1184,6 @@ boolean _rasterizer_initialize(void)
 				RASTERIZER_XBOX_CALL(IDirect3DTexture8_GetSurfaceLevel(global_d3d_texture_sun_glow_secondary, 0, &global_d3d_surface_sun_glow_secondary));
 				if (!global_d3d_texture_sun_glow_secondary || !global_d3d_surface_sun_glow_secondary)
 				{
-					error(_error_silent, "### ERROR failed to create offscreen surface(s)");
 					success = FALSE;
 				}
 
@@ -1195,7 +1193,7 @@ boolean _rasterizer_initialize(void)
 				}
 				else
 				{
-					IDirect3DDevice8_SetShaderConstantMode(global_d3d_device, D3DSCM_192CONSTANTS);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetShaderConstantMode(global_d3d_device, D3DSCM_192CONSTANTS));
 					SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
 					SetRenderStateSmart(D3DRS_ZWRITEENABLE, TRUE);
 					SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
@@ -1367,7 +1365,7 @@ void _rasterizer_present(struct bitmap_data *screenshot_bitmap, long unknown)
 		if (tile)
 		{
 			short width = rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
-			short height = bounds.y1 - bounds.y0;
+			short height = rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
 
 			bounds.x0 = tile->x * width;
 			bounds.y0 = tile->y * height;
@@ -1385,14 +1383,14 @@ void _rasterizer_present(struct bitmap_data *screenshot_bitmap, long unknown)
 			IDirect3DSurface8 *d3d_backbuffer = NULL;
 			D3DSURFACE_DESC d3d_surface_desc;
 
-			IDirect3DDevice8_GetBackBuffer(global_d3d_device, 0, D3DBACKBUFFER_TYPE_MONO, &d3d_backbuffer);
-			IDirect3DSurface8_GetDesc(d3d_backbuffer, &d3d_surface_desc);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_GetBackBuffer(global_d3d_device, 0, D3DBACKBUFFER_TYPE_MONO, &d3d_backbuffer));
+			RASTERIZER_XBOX_CALL(IDirect3DSurface8_GetDesc(d3d_backbuffer, &d3d_surface_desc));
 
-			if (d3d_surface_desc.Size == d3d_surface_desc.Height * d3d_surface_desc.Width * 4)
+			if (d3d_surface_desc.Size == 4 * d3d_surface_desc.Width * d3d_surface_desc.Height)
 			{
 				D3DLOCKED_RECT d3d_locked_rect;
 
-				IDirect3DSurface8_LockRect(d3d_backbuffer, &d3d_locked_rect, NULL, D3DLOCK_TILED | D3DLOCK_READONLY);
+				RASTERIZER_XBOX_CALL(IDirect3DSurface8_LockRect(d3d_backbuffer, &d3d_locked_rect, NULL, D3DLOCK_TILED | D3DLOCK_READONLY));
 
 				if (d3d_locked_rect.pBits)
 				{
@@ -1405,11 +1403,12 @@ void _rasterizer_present(struct bitmap_data *screenshot_bitmap, long unknown)
 					for (y = 0; y < screen_height; y++)
 					{
 						void *destination = bitmap_2d_address(screenshot_bitmap, bounds.x0, (short)(bounds.y0 + y), 0);
+						void const *source = (byte const *)d3d_locked_rect.pBits + y * d3d_locked_rect.Pitch;
 
-						csmemcpy(destination, (byte *)d3d_locked_rect.pBits + y * d3d_locked_rect.Pitch, d3d_locked_rect.Pitch);
+						csmemcpy(destination, source, d3d_locked_rect.Pitch);
 					}
 
-					IDirect3DSurface8_UnlockRect(d3d_backbuffer);
+					RASTERIZER_XBOX_CALL(IDirect3DSurface8_UnlockRect(d3d_backbuffer));
 				}
 				else
 				{
@@ -1648,12 +1647,6 @@ void rasterizer_secondary_render_target_debug(rectangle2d const *bounds)
 
 	if (rasterizer_debug_options.secondary_render_target_debug_enabled && global_window_parameters.rasterizer_target == _rasterizer_target_render_primary)
 	{
-		real constants[VSH_CONSTANTS__SCREENPROJ_COUNT][4];
-		short width;
-		short height;
-		real inverse_width;
-		real inverse_height;
-
 		rasterizer_set_target_as_texture(0, _rasterizer_target_render_secondary, 0);
 
 		SetTextureStageStateSmart(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
@@ -1671,32 +1664,20 @@ void rasterizer_secondary_render_target_debug(rectangle2d const *bounds)
 
 		rasterizer_set_vertex_shader_permutation(4, 8, 0);
 
-		width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
-		height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
-		inverse_width = 1.0f / width;
-		constants[0][0] = inverse_width + inverse_width;
-		constants[0][1] = 0.0f;
-		constants[0][2] = 0.0f;
-		constants[0][3] = -1.0f - inverse_width;
-		inverse_height = 1.0f / height;
-		constants[1][0] = 0.0f;
-		constants[1][1] = -2.0f * inverse_height;
-		constants[1][2] = 0.0f;
-		constants[1][3] = inverse_height + 1.0f;
-		constants[2][0] = 0.0f;
-		constants[2][1] = 0.0f;
-		constants[2][2] = 0.0f;
-		constants[2][3] = 0.5f;
-		constants[3][0] = 0.0f;
-		constants[3][1] = 0.0f;
-		constants[3][2] = 0.0f;
-		constants[3][3] = 1.0f;
-		constants[4][0] = 320.0f;
-		constants[4][1] = 240.0f;
-		constants[4][2] = 0.0f;
-		constants[4][3] = 1.0f;
+		{
+			short width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
+			short height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
+			real vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT][4] =
+			{
+				{ 2.0f / width, 0.0f, 0.0f, -1.0f - 1.0f / width },
+				{ 0.0f, -2.0f / height, 0.0f, 1.0f + 1.0f / height },
+				{ 0.0f, 0.0f, 0.0f, 0.5f },
+				{ 0.0f, 0.0f, 0.0f, 1.0f },
+				{ 320.0f, 240.0f, 0.0f, 1.0f }
+			};
 
-		IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENPROJ_OFFSET, constants, VSH_CONSTANTS__SCREENPROJ_COUNT);
+			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENPROJ_OFFSET, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT);
+		}
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 		pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
@@ -1847,7 +1828,7 @@ void _rasterizer_window_end(void)
 {
 	match_assert(THIS_FILE, 1564, global_d3d_device);
 
-	if ((short)main_get_window_count() > 1 && !rasterizer_debug_options.pad3)
+	if (main_get_window_count() > 1 && !rasterizer_debug_options.pad3)
 	{
 		IDirect3DDevice8_Clear(global_d3d_device, 0, NULL, D3DCLEAR_TARGET_A, 0, 1.0f, 0);
 	}

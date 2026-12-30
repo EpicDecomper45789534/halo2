@@ -582,10 +582,14 @@ boolean actor_has_ranged_weapon(
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = actor_get_weapon(actor_index) != NONE;
 
-	if (result && actor->meta.unit_index != NONE &&
-		TEST_FLAG(unit_get(actor->meta.unit_index)->object.damage_flags, 8))
+	if (result && actor->meta.unit_index != NONE)
 	{
-		result = FALSE;
+		struct unit_datum *unit = unit_get(actor->meta.unit_index);
+
+		if (TEST_FLAG(unit->object.damage_flags, 8))
+		{
+			result = FALSE;
+		}
 	}
 
 	return result;

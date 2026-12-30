@@ -58,12 +58,12 @@ boolean scenery_new(
 	if (definition->object.animation_graph.index != NONE &&
 		((struct animation_graph *)tag_get('antr', definition->object.animation_graph.index))->animations.count > 0)
 	{
-		short animation_index = animation_choose_random_permutation_internal(1, definition->object.animation_graph.index, 0);
+		short animation_index = animation_choose_random_permutation(definition->object.animation_graph.index, 0);
 
 		if (animation_index != NONE)
 		{
-			scenery->object.animation.animation_graph_index = definition->object.animation_graph.index;
 			scenery->object.animation.animation_index = animation_index;
+			scenery->object.animation.animation_graph_index = definition->object.animation_graph.index;
 			SET_FLAG(scenery->object.flags, _object_animates_automatically_bit, TRUE);
 		}
 	}
@@ -86,7 +86,7 @@ boolean scenery_update(
 
 	if (TEST_FLAG(scenery->scenery.flags, _scenery_self_animated_bit))
 	{
-		switch (animation_update_internal(1, scenery->object.animation.animation_graph_index,
+		switch (animation_update(scenery->object.animation.animation_graph_index,
 			(struct animation_state *)&scenery->object.animation.animation_index, NULL))
 		{
 		case 2:

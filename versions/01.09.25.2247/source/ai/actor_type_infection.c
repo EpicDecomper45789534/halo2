@@ -350,7 +350,14 @@ void infection_swarm_control(
 			{
 				animation_state = 0;
 				movement_prop_index = swarm_component->combat_target_prop_index;
-				movement_type = swarm_component->attack_delay_ticks > 0 ? _infection_movement_retreat : _infection_movement_attack;
+				if (swarm_component->attack_delay_ticks > 0)
+				{
+					movement_type = _infection_movement_retreat;
+				}
+				else
+				{
+					movement_type = _infection_movement_attack;
+				}
 			}
 			else
 			{
@@ -683,7 +690,14 @@ void infection_swarm_control(
 
 		if (TEST_FLAG(swarm_component->flags, 1))
 		{
-			unit->unit.melee_attack_state = TEST_FLAG(swarm_component->flags, 0) ? _unit_melee_attack_continuous : _unit_melee_attack_none;
+			if (TEST_FLAG(swarm_component->flags, 0))
+			{
+				unit->unit.melee_attack_state = _unit_melee_attack_continuous;
+			}
+			else
+			{
+				unit->unit.melee_attack_state = _unit_melee_attack_none;
+			}
 		}
 		else
 		{
@@ -694,7 +708,14 @@ void infection_swarm_control(
 				struct biped_datum *biped = (struct biped_datum *)unit;
 
 				biped->unit.melee_attack_state = _unit_melee_attack_impact;
-				biped->biped.impact_target_object_index = !combat_target_prop ? NONE : combat_target_prop->unit_index;
+				if (!combat_target_prop)
+				{
+					biped->biped.impact_target_object_index = NONE;
+				}
+				else
+				{
+					biped->biped.impact_target_object_index = combat_target_prop->unit_index;
+				}
 			}
 			else
 			{

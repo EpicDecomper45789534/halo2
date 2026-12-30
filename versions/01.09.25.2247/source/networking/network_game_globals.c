@@ -87,7 +87,7 @@ static unsigned long global_last_client_update_time;
 boolean network_game_is_active(
 	void)
 {
-	return global_network_game_server || global_network_game_client;
+	return global_network_game_client || global_network_game_server;
 }
 
 void network_game_set_number_of_games_played(
@@ -152,7 +152,7 @@ boolean network_game_player_is_local(
 	if (game_connection() == 3)
 	{
 		match_assert(THIS_FILE, 155, player);
-		return !player->machine_index;
+		return (boolean)(player->machine_index == 0);
 	}
 
 	return TRUE;
@@ -245,8 +245,9 @@ void dispose_global_network_game_client(
 	{
 		network_game_client_dispose(global_network_game_client);
 		global_network_game_client = NULL;
-		global_network_game_abort = FALSE;
 	}
+
+	global_network_game_abort = FALSE;
 }
 
 boolean network_game_client_start_frame(
@@ -267,71 +268,72 @@ boolean network_game_client_start_frame(
 		global_network_game_abort = FALSE;
 		dispose_global_network_game_server();
 		main_goto_main_menu();
-
-		return TRUE;
-	}
-
-	success = network_game_client_idle(global_network_game_client);
-	if (success)
-	{
-		if (!network_game_client_get_error(global_network_game_client))
-		{
-			unsigned short flags;
-			unsigned short state = network_game_client_get_state(global_network_game_client, &flags);
-
-			switch (state)
-			{
-			case 0:
-				if (last_state != state)
-				{
-					network_event("searching for a network game ...");
-				}
-				break;
-
-			case 1:
-				if (last_state != state)
-				{
-					network_event("joining a network game ...");
-				}
-				break;
-
-			case 2:
-				if (last_state != state)
-				{
-					network_event("waiting for game to start ...");
-				}
-				break;
-
-			case 3:
-				if (last_state != state)
-				{
-					network_event("client signalled to begin loading for network game");
-				}
-				break;
-
-			case 4:
-				if (last_state != state)
-				{
-					network_event("waiting for game to restart ...");
-				}
-				break;
-
-			default:
-				match_vassert(THIS_FILE, 352, FALSE, "client is in an unknown state");
-				break;
-			}
-
-			last_state = state;
-		}
-		else
-		{
-			network_event("internal networking error [network_game_client_get_error()!=0]");
-			success = FALSE;
-		}
+		success = TRUE;
 	}
 	else
 	{
-		network_event("internal networking error [network_game_client_idle() failed]");
+		success = network_game_client_idle(global_network_game_client);
+		if (success)
+		{
+			if (!network_game_client_get_error(global_network_game_client))
+			{
+				unsigned short flags;
+				unsigned short state = network_game_client_get_state(global_network_game_client, &flags);
+
+				switch (state)
+				{
+				case 0:
+					if (last_state != state)
+					{
+						network_event("searching for a network game ...");
+					}
+					break;
+
+				case 1:
+					if (last_state != state)
+					{
+						network_event("joining a network game ...");
+					}
+					break;
+
+				case 2:
+					if (last_state != state)
+					{
+						network_event("waiting for game to start ...");
+					}
+					break;
+
+				case 3:
+					if (last_state != state)
+					{
+						network_event("client signalled to begin loading for network game");
+					}
+					break;
+
+				case 4:
+					if (last_state != state)
+					{
+						network_event("waiting for game to restart ...");
+					}
+					break;
+
+				default:
+					match_vassert(THIS_FILE, 352, FALSE, "client is in an unknown state");
+					break;
+				}
+
+				last_state = state;
+			}
+			else
+			{
+				network_event("internal networking error [network_game_client_get_error()!=0]");
+				success = FALSE;
+			}
+		}
+		else
+		{
+			network_event("internal networking error [network_game_client_idle() failed]");
+		}
 	}
 
 	return success;

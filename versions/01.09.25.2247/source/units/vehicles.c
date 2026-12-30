@@ -812,8 +812,7 @@ static void update_alien_fighter_physics_old(
 			real forward_force = (vehicle->vehicle.speed - vehicle_speed) * physics->mass * 0.05f;
 			real upward_force = (real)fabs(vehicle_speed / vehicle_definition->vehicle.maximum_forward_speed) * physics->mass * global_gravity * 1.05f;
 
-			magic_force.i = forward_force * vehicle->object.forward.i + upward_force * vehicle->object.up.i;
-			magic_force.j = forward_force * vehicle->object.forward.j + upward_force * vehicle->object.up.j;
+			set_real_vector2d((real_vector2d *)&magic_force, forward_force * vehicle->object.forward.i + upward_force * vehicle->object.up.i, forward_force * vehicle->object.forward.j + upward_force * vehicle->object.up.j);
 			magic_force.k = forward_force * vehicle->object.forward.k + upward_force * vehicle->object.up.k;
 		}
 
@@ -1485,8 +1484,7 @@ static void update_human_plane_physics(
 			real forward_force = (vehicle->vehicle.speed - vehicle_speed) * forward_throttle * physics->mass * 0.05f;
 			real upward_force = ((real)fabs(vehicle_speed / vehicle_definition->vehicle.maximum_forward_speed) * 1.05f + vehicle->vehicle.hover * 1.3f) * global_gravity * physics->mass;
 
-			magic_force.i = forward_force * vehicle->object.forward.i + upward_force * vehicle->object.up.i;
-			magic_force.j = forward_force * vehicle->object.forward.j + upward_force * vehicle->object.up.j;
+			set_real_vector2d((real_vector2d *)&magic_force, forward_force * vehicle->object.forward.i + upward_force * vehicle->object.up.i, forward_force * vehicle->object.forward.j + upward_force * vehicle->object.up.j);
 			magic_force.k = forward_force * vehicle->object.forward.k + upward_force * vehicle->object.up.k;
 		}
 

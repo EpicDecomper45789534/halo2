@@ -315,6 +315,7 @@ static boolean action_vehicle_find_destination(
 #endif
 	real_point3d destination= *entrance_point;
 	boolean ignore;
+	boolean result = FALSE;
 
 	ignore= ignore_hint ? *ignore_hint : FALSE;
 
@@ -454,11 +455,11 @@ static boolean action_vehicle_find_destination(
 		{
 			*surface_index_out= collision.surface_index;
 			point_from_line3d(&start, &down, collision.t, destination_out);
-			return TRUE;
+			result = TRUE;
 		}
 	}
 
-	return FALSE;
+	return result;
 }
 
 /* ---------- public code */

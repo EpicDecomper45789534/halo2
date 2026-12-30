@@ -142,7 +142,7 @@ static void rasterizer_bitmap_2d_changed(struct bitmap_data *bitmap)
 					}
 				}
 
-				IDirect3DTexture8_UnlockRect((IDirect3DTexture8 *)bitmap->hardware_format, mipmap_index);
+				RASTERIZER_XBOX_CALL(IDirect3DTexture8_UnlockRect((IDirect3DTexture8 *)bitmap->hardware_format, mipmap_index));
 			}
 			else
 			{
@@ -214,7 +214,7 @@ static void rasterizer_bitmap_3d_changed(struct bitmap_data *bitmap)
 					}
 				}
 
-				IDirect3DVolumeTexture8_UnlockBox((IDirect3DVolumeTexture8 *)bitmap->hardware_format, mipmap_index);
+				RASTERIZER_XBOX_CALL(IDirect3DVolumeTexture8_UnlockBox((IDirect3DVolumeTexture8 *)bitmap->hardware_format, mipmap_index));
 			}
 			else
 			{
@@ -280,7 +280,7 @@ static void rasterizer_bitmap_cm_changed(struct bitmap_data *bitmap)
 						}
 					}
 
-					IDirect3DCubeTexture8_UnlockRect((IDirect3DCubeTexture8 *)bitmap->hardware_format, face_mapping_table[face_index], mipmap_index);
+					RASTERIZER_XBOX_CALL(IDirect3DCubeTexture8_UnlockRect((IDirect3DCubeTexture8 *)bitmap->hardware_format, face_mapping_table[face_index], mipmap_index));
 				}
 				else
 				{

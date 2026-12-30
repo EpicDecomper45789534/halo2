@@ -13,6 +13,7 @@
 #include "rasterizer/rasterizer_memory_pool.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "rasterizer/rasterizer_geometry.h"
+#include "rasterizer/xbox/rasterizer_xbox_errors.h"
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_active_camouflage.h"
 #include "rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
@@ -522,15 +523,15 @@ boolean _rasterizer_model_begin(
 		}
 		else
 		{
-			long count = rasterizer_frame_statistics.unknown_B8;
+			long count = rasterizer_frame_statistics.unknown_150;
 			long count2;
 
 			rasterizer_set_model_skinning(&parameters->skinning);
-			count = rasterizer_frame_statistics.unknown_B8 - count;
-			count2 = rasterizer_frame_statistics.unknown_BC;
+			count = rasterizer_frame_statistics.unknown_150 - count;
+			count2 = rasterizer_frame_statistics.unknown_154;
 			rasterizer_set_model_lighting(&parameters->lighting);
-			rasterizer_frame_statistics.unknown_C8 += count;
-			rasterizer_frame_statistics.unknown_CC += rasterizer_frame_statistics.unknown_BC - count2;
+			rasterizer_frame_statistics.unknown_160 += count;
+			rasterizer_frame_statistics.unknown_164 += rasterizer_frame_statistics.unknown_154 - count2;
 
 			local_model_mode = _rasterizer_model_mode_default;
 		}
@@ -557,7 +558,7 @@ boolean _rasterizer_model_begin(
 
 		if (rasterizer_debug_options.statistics_mode==2)
 		{
-			rasterizer_frame_statistics.unknown_3C++;
+			rasterizer_frame_statistics.unknown_D4++;
 		}
 	}
 }
@@ -752,6 +753,8 @@ void _rasterizer_model_draw(
 	struct vertex_buffer const *vertex_buffer,
 	long dynamic_vertex_buffer_index)
 {
+	boolean success = TRUE;
+
 	match_assert(THIS_FILE, 671, global_d3d_device);
 
 	if (rasterizer_debug_options.draw_models)
@@ -846,7 +849,11 @@ void _rasterizer_model_draw(
 					SetRenderStateSmart(D3DRS_ZENABLE, TRUE);
 					SetRenderStateSmart(D3DRS_ZWRITEENABLE, !alpha_blended);
 					SetRenderStateSmart(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+#ifdef DEBUG
 					SetRenderStateSmart(D3DRS_ZBIAS, alpha_blended ? rasterizer_debug_options.zbias : 0);
+#else
+					SetRenderStateSmart(D3DRS_ZBIAS, alpha_blended ? 8 : 0);
+#endif
 				}
 				SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CCW);
 				SetRenderStateSmart(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
@@ -988,8 +995,8 @@ void _rasterizer_model_draw(
 						(real_vector4d *)vsh_constants__texanim[1], (real_vector4d *)vsh_constants__texanim[2]);
 					vsh_constants__texanim[2][2] = shader_model->model.translucency;
 
-					IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, vsh_constants__texanim, 3);
-					IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, vsh_constants__eyelight, 2);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, vsh_constants__texanim, 3));
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, vsh_constants__eyelight, 2));
 
 					if (global_rasterizer_model_ambient_reflection_tint &&
 						(global_rasterizer_model_ambient_reflection_tint->alpha>0.0f ||
@@ -1003,7 +1010,7 @@ void _rasterizer_model_draw(
 						vsh_constants__eyelight[0][3] = 0.0f;
 						*(real_argb_color *)vsh_constants__eyelight[1] = *global_rasterizer_model_ambient_reflection_tint;
 
-						IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, vsh_constants__eyelight, 2);
+						RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -81, vsh_constants__eyelight, 2));
 					}
 				}
 
@@ -1091,7 +1098,7 @@ void _rasterizer_model_draw(
 						(real_vector4d *)vsh_constants__texanim[1], (real_vector4d *)vsh_constants__texanim[2]);
 					vsh_constants__texanim[2][2] = shader_model->model.translucency;
 
-					IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, vsh_constants__texanim, 3);
+					RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -84, vsh_constants__texanim, 3));
 
 					SetRenderStateSmart(D3DRS_CULLMODE, D3DCULL_CW);
 
@@ -1118,4 +1125,9 @@ void _rasterizer_model_draw(
 	}
 
 	return;
+
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_model_draw failed");
+	}
 }

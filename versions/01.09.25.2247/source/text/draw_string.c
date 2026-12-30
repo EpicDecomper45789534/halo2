@@ -371,9 +371,10 @@ static void bitmap_draw_character(
 
 				if (source_alpha)
 				{
+					unsigned char destination_alpha = *destination;
 					short value = (short)((source_alpha * (short)alpha) >> 8);
 
-					*destination = MIN(value, *destination);
+					*destination = MIN(value, destination_alpha);
 				}
 				source++;
 				destination++;
@@ -408,11 +409,10 @@ static void bitmap_draw_character(
 
 				if (source_alpha)
 				{
-					short value = (short)((source_alpha * (short)alpha) >> 8);
 					unsigned long destination_color = *(unsigned long *)destination;
+					short value = (short)((source_alpha * (short)alpha) >> 8);
 					short inverse = 0xff - value;
-					unsigned long destination_alpha = destination_color >> 24;
-					unsigned long new_alpha = MAX((unsigned long)value, destination_alpha);
+					unsigned long new_alpha = MAX((unsigned long)value, destination_color >> 24);
 
 					*(unsigned long *)destination = (new_alpha << 24) |
 						(((((color >> 16) & 0xff) * value & 0xffffff00) + (((destination_color >> 16) & 0xff) * inverse & 0xffffff00)) << 8) |
@@ -461,8 +461,8 @@ void draw_string(
 		short word_wrap_length = 0;
 		short word_wrap_width;
 		short last_parse_state_result = NONE;
-		short string_index = parse_state.string_index;
 		short justification = parse_state.justification;
+		short string_index = parse_state.string_index;
 		boolean done = FALSE;
 		rectangle2d local_bounds = *bounds;
 

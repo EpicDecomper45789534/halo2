@@ -238,7 +238,7 @@ static void cache_requests_flush(
 /* ---------- public code */
 
 void cache_files_precache_set_priority(
-	long priority)
+	boolean priority)
 {
 	cache_copy_set_priority(priority);
 
@@ -655,7 +655,6 @@ short cache_files_precache_map_status(
 
 	default:
 		match_halt(THIS_FILE, 962);
-		break;
 	}
 
 	return result;

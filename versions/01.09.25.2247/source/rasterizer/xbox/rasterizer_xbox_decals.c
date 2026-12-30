@@ -279,7 +279,11 @@ void _rasterizer_decals_begin(
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, D3DZB_TRUE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZWRITEENABLE, FALSE);
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+#ifdef DEBUG
 		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, *(DWORD *)&rasterizer_debug_options.zbias);
+#else
+		IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 8);
+#endif
 
 		if (layer==_decal_layer_alpha_tested)
 		{

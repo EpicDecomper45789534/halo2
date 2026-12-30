@@ -240,7 +240,7 @@ static long item_collection_get_total(struct item_collection_definition *item_co
 static boolean game_engine_player_is_odd_man_out(long player_index);
 void game_engine_press_start_to_begin(void);
 static boolean nearby_vehicle(long player_index, struct scenario_player *starting_location);
-static boolean goal_matches_player(struct player_datum *player, long player_index, long goal_index);
+static boolean goal_matches_player(long player_index, long goal_index, struct player_datum *player);
 static boolean game_engine_infinite_grenades_internal(void);
 static void netgame_flag_verify_no_team_duplicates(short type, char const *string);
 static void netgame_flag_verify_team_range(short type, short minimum_team, short maximum_team, char const *string);
@@ -773,7 +773,7 @@ static long item_collection_get_total(struct item_collection_definition *item_co
 	return total;
 }
 
-void game_engine_load_stage(char const *map_name)
+void game_engine_load_stage(char const *map_name, long unused)
 {
 	if (!map_name || csstrcmp(global_stage, map_name))
 	{
@@ -900,42 +900,59 @@ boolean game_engine_should_spawn_player(long player_index)
 	{
 		struct player_datum *player = player_get(player_index);
 
-		if (player->quit_out_of_game != TRUE &&
-			(player->statistics.deaths == 0 || (!game_engine_player_is_out_of_lives(player_index) && !game_engine_player_is_odd_man_out(player_index))) &&
-			game_engine_globals.mode != _game_engine_mode_postgame_rasterize &&
-			game_engine_globals.mode != _game_engine_mode_postgame_rasterize_delay)
+		if (player->quit_out_of_game == TRUE)
+		{
+			result = FALSE;
+		}
+		else if (player->statistics.deaths == 0)
 		{
 			result = TRUE;
-
-			if (player->respawn_timer > 0)
+		}
+		else if (game_engine_player_is_out_of_lives(player_index))
+		{
+			result = FALSE;
+		}
+		else if (game_engine_player_is_odd_man_out(player_index))
+		{
+			result = FALSE;
+		}
+		else if (game_engine_globals.mode == _game_engine_mode_postgame_rasterize || game_engine_globals.mode == _game_engine_mode_postgame_rasterize_delay)
+		{
+			result = FALSE;
+		}
+		else if (player->respawn_timer > 0)
+		{
+			if (player->local_player_index != NONE)
 			{
-				if (player->local_player_index != NONE)
+				if (player->respawn_timer == 3 * TICKS_PER_SECOND)
 				{
-					if (player->respawn_timer == 3 * TICKS_PER_SECOND)
-					{
-						game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_for_respawn);
-					}
-					else if (player->respawn_timer == 2 * TICKS_PER_SECOND)
-					{
-						game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_for_respawn);
-					}
-					else if (player->respawn_timer == TICKS_PER_SECOND)
-					{
-						game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_for_respawn);
-					}
-					else if (player->respawn_timer == 1)
-					{
-						game_engine_play_multiplayer_sound(_multiplayer_sound_respawn);
-					}
+					game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_for_respawn);
 				}
-
-				result = --player->respawn_timer == 0;
+				else if (player->respawn_timer == 2 * TICKS_PER_SECOND)
+				{
+					game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_for_respawn);
+				}
+				else if (player->respawn_timer == TICKS_PER_SECOND)
+				{
+					game_engine_play_multiplayer_sound(_multiplayer_sound_countdown_for_respawn);
+				}
+				else if (player->respawn_timer == 1)
+				{
+					game_engine_play_multiplayer_sound(_multiplayer_sound_respawn);
+				}
 			}
 
-			if (result && game_time_get() > 3 && game_time_get() % 32 != DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) % 32)
-			{
-				result = FALSE;
-			}
+			player->respawn_timer--;
+			result = player->respawn_timer == 0;
+		}
+		else
+		{
+			result = TRUE;
+		}
+
+		if (result && game_time_get() > 3 && game_time_get() % 32 != DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) % 32)
+		{
+			result = FALSE;
 		}
 	}
 
@@ -1112,7 +1129,7 @@ boolean game_engine_picking_up(long unit_index, long weapon_index)
 	return allow_pick_up;
 }
 
-static boolean goal_matches_player(struct player_datum *player, long player_index, long goal_index)
+static boolean goal_matches_player(long player_index, long goal_index, struct player_datum *player)
 {
 	boolean result = FALSE;
 
@@ -1124,7 +1141,7 @@ static boolean goal_matches_player(struct player_datum *player, long player_inde
 		{
 			if (goal->in_use)
 			{
-				result = game_engine->goal_matches_player(goal_index, player_index);
+				result = game_engine->goal_matches_player(player_index, goal_index);
 			}
 		}
 		else if (goal->in_use &&
@@ -1150,7 +1167,7 @@ short game_engine_player_get_custom_motion_sensor_positions(long player_index, r
 
 		for (goal_index = 0; goal_index < MAXIMUM_NETGAME_GOALS; goal_index++)
 		{
-			if (goal_matches_player(player, player_index, goal_index) && count < maximum_count)
+			if (goal_matches_player(player_index, goal_index, player) && count < maximum_count)
 			{
 				goal_indices[count] = (char)goal_index;
 				positions[count] = *(real_point2d *)&global_goal[goal_index].position;
@@ -1248,7 +1265,7 @@ void game_engine_render_nav_points(short local_player_index)
 
 				for (goal_index = 0; goal_index < MAXIMUM_NETGAME_GOALS; goal_index++)
 				{
-					if (goal_matches_player(player, player_index, goal_index))
+					if (goal_matches_player(player_index, goal_index, player))
 					{
 						custom_render_nav_point(local_player_index, &global_goal[goal_index].position, global_goal[goal_index].nav_index, hud_get_nav_point_render_type(local_player_index, &head_position, &global_goal[goal_index].position, NONE));
 					}
@@ -1320,12 +1337,12 @@ boolean game_engine_has_shield(long player_index)
 
 long weapon_definition_index_to_list_index(long definition_index)
 {
-	struct tag_block *weapons = &scenario_get_game_globals()->weapon_list;
-	struct tag_reference *references = weapons->count ? TAG_BLOCK_GET_ELEMENT(weapons, 0, struct tag_reference) : NULL;
+	struct game_globals *game_globals = scenario_get_game_globals();
+	struct tag_reference *references = game_globals->weapon_list.count ? TAG_BLOCK_GET_ELEMENT(&game_globals->weapon_list, 0, struct tag_reference) : NULL;
 	long result = NONE;
 	long index;
 
-	for (index = 0; index < weapons->count; index++)
+	for (index = 0; index < game_globals->weapon_list.count; index++)
 	{
 		if (definition_index == references[index].index)
 		{
@@ -1562,10 +1579,12 @@ real_rgb_color game_engine_player_get_change_color(long player_index)
 	{
 		long color_index = player->network_player_data.primary_color_index;
 
+#ifdef DEBUG
 		if (debug_player_color != NONE)
 		{
 			color_index = debug_player_color;
 		}
+#endif
 
 		color = player_profile_get_rgb_color(color_index);
 	}
@@ -2201,22 +2220,22 @@ struct game_variant build_game_variant_team_oddball(void)
 	SET_FLAG(variant.universal_variant.flags, 0, TRUE);
 	SET_FLAG(variant.universal_variant.flags, 4, FALSE);
 	SET_FLAG(variant.universal_variant.flags, 2, FALSE);
-	variant.game_engine_variant.oddball.trait_without_ball = 0;
-	variant.universal_variant.odd_man_out = FALSE;
-	variant.game_engine_variant.oddball.ball_spawn_count = 1;
 	variant.universal_variant.lives = 0;
+	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.goal_radar = 1;
 	variant.universal_variant.teams = TRUE;
 	variant.universal_variant.respawn_time_growth = 0;
-	variant.game_engine_variant.oddball.random_start = FALSE;
 	variant.universal_variant.weapon_set = 0;
 	variant.game_engine_variant.oddball.ball_spawn_delay = FALSE;
-	variant.game_engine_variant.oddball.trait_with_ball = 0;
+	variant.game_engine_variant.oddball.random_start = FALSE;
 	variant.game_engine_variant.oddball.oddball_ball_type = 0;
+	variant.game_engine_variant.oddball.trait_with_ball = 0;
+	variant.game_engine_variant.oddball.trait_without_ball = 0;
 	variant.game_engine_variant.oddball.speed_with_ball = 0;
 	variant.game_engine_index = _game_engine_oddball;
 	variant.universal_variant.vehicle_set = 1;
+	variant.game_engine_variant.oddball.ball_spawn_count = 1;
 	variant.universal_variant.health = 1.0f;
-	variant.universal_variant.goal_radar = 1;
 	variant.universal_variant.respawn_time = 300;
 	variant.universal_variant.score_to_win = 2;
 	variant.flags = 1;
@@ -2341,13 +2360,13 @@ struct game_variant build_game_variant_stalker(void)
 	variant.universal_variant.respawn_time = 150;
 	variant.universal_variant.lives = 0;
 	variant.universal_variant.suicide_penalty = 150;
-	variant.universal_variant.teams = FALSE;
+	variant.universal_variant.odd_man_out = FALSE;
 	variant.game_engine_variant.oddball.ball_spawn_count = 1;
 	variant.game_engine_index = _game_engine_oddball;
 	variant.game_engine_variant.oddball.trait_with_ball = 1;
 	variant.universal_variant.respawn_time_growth = 0;
 	variant.universal_variant.score_to_win = 10;
-	variant.universal_variant.odd_man_out = FALSE;
+	variant.universal_variant.teams = FALSE;
 	variant.flags = 1;
 	variant.universal_variant.weapon_set = 0;
 	variant.game_engine_variant.oddball.ball_spawn_delay = FALSE;
@@ -3186,39 +3205,42 @@ boolean multiple_teams_alive(void)
 boolean team_has_players(long team_index)
 {
 	boolean result = FALSE;
-	struct data_iterator iterator;
-	struct player_datum *player;
 
 	if (players_in_game() <= 1)
 	{
-		return TRUE;
+		result = TRUE;
 	}
-
-	data_iterator_new(&iterator, player_data);
-
-	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
+	else
 	{
-		boolean player_active;
+		struct data_iterator iterator;
+		struct player_datum *player;
 
-		if (player->quit_out_of_game)
-		{
-			player_active = FALSE;
-		}
-		else
-		{
-			player_active = player->unit_index != NONE || (!game_engine_player_is_odd_man_out(iterator.index) && !game_engine_player_is_out_of_lives(iterator.index));
-		}
+		data_iterator_new(&iterator, player_data);
 
-		if (player_active)
+		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			match_assert(THIS_FILE, 502, player->team_index != NONE);
+			boolean player_active;
 
-			if (player->team_index == team_index)
+			if (player->quit_out_of_game)
 			{
-				return TRUE;
+				player_active = FALSE;
+			}
+			else
+			{
+				player_active = player->unit_index != NONE || (!game_engine_player_is_odd_man_out(iterator.index) && !game_engine_player_is_out_of_lives(iterator.index));
 			}
 
-			break;
+			if (player_active)
+			{
+				match_assert(THIS_FILE, 502, player->team_index != NONE);
+
+				if (player->team_index == team_index)
+				{
+					result = TRUE;
+				}
+
+				break;
+			}
 		}
 	}
 
@@ -3773,9 +3795,10 @@ static boolean internal_rasterize_score(long player_index, long message, long me
 
 static long random_item(long item_collection_index)
 {
+	long result = NONE;
 	struct item_collection_definition *collection_definition = item_collection_definition_get(item_collection_index);
 	long item_count = collection_definition->permutations.count;
-	long remaining = seed_random_range(get_global_random_seed_address(), 0, (short)item_collection_get_total(collection_definition));
+	long remaining = random_range(0, (short)item_collection_get_total(collection_definition));
 	struct item_permutation_definition *item_permutations = (struct item_permutation_definition *)collection_definition->permutations.address;
 	long index;
 
@@ -3785,11 +3808,12 @@ static long random_item(long item_collection_index)
 
 		if (remaining < 0)
 		{
-			return item_permutations[index].item.index;
+			result = item_permutations[index].item.index;
+			break;
 		}
 	}
 
-	return NONE;
+	return result;
 }
 
 static long game_engine_get_type(void)
@@ -4095,18 +4119,30 @@ long find_netgame_flags(real_point3d const *position, real minimum_distance, rea
 	{
 		struct scenario_netgame_flag *flag = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_flags, flag_index, struct scenario_netgame_flag);
 
-		if ((type == NONE || type == flag->type) && (team_index == NONE || team_index == flag->team_index))
+		if (type != NONE && type != flag->type)
 		{
-			if (position == NULL ||
-				((!(minimum_distance >= 0.0f) || !(distance_squared3d(&flag->position, position) > minimum_distance_squared)) &&
-				(!(maximum_distance > 0.0f) || maximum_distance >= (real)fabs(flag->position.z - position->z))))
-			{
-				if (count < maximum_count)
-				{
-					flag_indices[count] = flag_index;
-					count++;
-				}
-			}
+			continue;
+		}
+
+		if (team_index != NONE && team_index != flag->team_index)
+		{
+			continue;
+		}
+
+		if (position && minimum_distance >= 0.0f && distance_squared3d(&flag->position, position) > minimum_distance_squared)
+		{
+			continue;
+		}
+
+		if (position && maximum_distance > 0.0f && fabs(flag->position.z - position->z) > maximum_distance)
+		{
+			continue;
+		}
+
+		if (count < maximum_count)
+		{
+			flag_indices[count] = flag_index;
+			count++;
 		}
 	}
 
@@ -4556,22 +4592,17 @@ static real default_starting_location_rate_function(long player_index, struct sc
 
 real game_engine_get_starting_location_rating(long player_index, struct scenario_player *starting_location)
 {
-	real rating;
-
 	if (!match_game_type(game_engine_get_type(), NUMBEROF(starting_location->game_type), starting_location->game_type))
 	{
-		rating = 0.0f;
-	}
-	else if (nearby_vehicle(player_index, starting_location))
-	{
-		rating = 0.0f;
-	}
-	else
-	{
-		rating = default_starting_location_rate_function(player_index, starting_location);
+		return 0.0f;
 	}
 
-	return rating;
+	if (nearby_vehicle(player_index, starting_location))
+	{
+		return 0.0f;
+	}
+
+	return default_starting_location_rate_function(player_index, starting_location);
 }
 
 struct game_variant game_engine_get_variant_by_name(char const *name)
@@ -4710,25 +4741,27 @@ long game_engine_remap_equipment(long definition_index)
 
 long game_engine_remap_object_definition(long definition_index)
 {
+	long result = definition_index;
+
 	if (game_engine && definition_index != NONE)
 	{
 		struct object_definition *definition = (struct object_definition *)tag_get('obje', definition_index);
 
 		if (definition->object.type == _object_type_vehicle)
 		{
-			return game_engine_remap_vehicle(definition_index);
+			result = game_engine_remap_vehicle(definition_index);
 		}
 		else if (definition->object.type == _object_type_weapon)
 		{
-			return game_engine_remap_weapon(definition_index);
+			result = game_engine_remap_weapon(definition_index);
 		}
 		else if (definition->object.type == _object_type_equipment)
 		{
-			return game_engine_remap_equipment(definition_index);
+			result = game_engine_remap_equipment(definition_index);
 		}
 	}
 
-	return definition_index;
+	return result;
 }
 
 boolean game_engine_get_state_message(long player_index, unsigned short *buffer, long buffer_length)
@@ -5428,27 +5461,33 @@ static void game_engine_post_rasterize_in_game(void)
 
 	if (game_engine && player)
 	{
-		struct gamepad_state const *gamepad;
-		real alpha;
-
 		internal_rasterize_target_name(player_index);
-		gamepad = input_get_gamepad_state(local_player_index);
-		alpha = game_engine_globals.score_alpha[local_player_index];
+	}
 
-		if (!(gamepad && gamepad->button_frames[_gamepad_binary_button_back]) && game_engine_globals.mode != _game_engine_mode_postgame_delay)
+	{
+		real fade_time_in_seconds = 0.5f;
+		real alpha_delta = 1.0f / (fade_time_in_seconds * TICKS_PER_SECOND);
+		struct gamepad_state const *gamepad = input_get_gamepad_state(local_player_index);
+		real alpha = game_engine_globals.score_alpha[local_player_index];
+		boolean back_button_pressed = gamepad && gamepad->button_frames[_gamepad_binary_button_back];
+		boolean postgame_delay = game_engine_globals.mode == _game_engine_mode_postgame_delay;
+
+		if (back_button_pressed || postgame_delay)
 		{
-			alpha -= 1.0f / 15.0f;
+			alpha += alpha_delta;
 		}
 		else
 		{
-			alpha += 1.0f / 15.0f;
+			alpha -= alpha_delta;
 		}
 
 		alpha = PIN(alpha, 0.0f, 1.0f);
 
 		if (alpha > 0.0f)
 		{
-			game_engine_rasterize_in_game_score(player_index, (real)pow(alpha, 1.9f));
+			real non_linear_alpha = (real)pow(alpha, 1.9f);
+
+			game_engine_rasterize_in_game_score(player_index, non_linear_alpha);
 		}
 
 		game_engine_globals.score_alpha[local_player_index] = alpha;

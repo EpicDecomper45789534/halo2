@@ -292,7 +292,13 @@ struct object_marker
 
 #ifndef DEBUG
 #define object_get_and_verify_type(object_index, valid_type_flags) ((void *)DATUM_GET(object_header_data, object_index, struct object_header_datum)->datum)
-#define object_header_block_get(object_index, reference) ((void *)((byte *)object_get(object_index) + (reference)->offset))
+#endif
+
+/* a block stored after an object's datum; the function that checks it is only in builds with asserts */
+#ifdef DEBUG
+#define object_block_get(object_index, datum, block) object_header_block_get(object_index, &(datum)->object.block)
+#else
+#define object_block_get(object_index, datum, block) ((void *)((byte *)(datum) + (datum)->object.block.offset))
 #endif
 
 #define object_get(index) ((struct object_datum *)object_get_and_verify_type(index, _object_mask_all))
@@ -403,6 +409,7 @@ void *object_header_block_get(long object_index, struct object_header_block_refe
 /* ---------- globals */
 
 extern struct data_array *object_header_data;
+extern long global_object_marker;
 
 /* ---------- inline code */
 
@@ -423,6 +430,23 @@ __inline short object_get_type(long object_index)
 {
 	return object_header_get(object_index)->type;
 }
+
+#ifdef DEBUG
+#define object_mark(object_index) object_mark_function(object_index)
+#else
+__inline boolean object_mark(long object_index)
+{
+	struct object_datum *object = object_get(object_index);
+
+	if (object->object.magic_number != global_object_marker)
+	{
+		object->object.magic_number = global_object_marker;
+		return TRUE;
+	}
+
+	return FALSE;
+}
+#endif
 
 void object_set_automatic_deactivation(long object_index, boolean automatic_deactivation);
 

@@ -279,7 +279,7 @@ void interface_draw_screen(void)
 
 			if (zoomed || !TEST_FLAG(definition->mask_flags, 0))
 			{
-				long bitmap_index = (short)main_get_window_count() <= 1 ? definition->mask_fullscreen.index : definition->mask_splitscreen.index;
+				long bitmap_index = main_get_window_count() <= 1 ? definition->mask_fullscreen.index : definition->mask_splitscreen.index;
 
 				if (bitmap_index != NONE)
 				{
@@ -289,7 +289,7 @@ void interface_draw_screen(void)
 				}
 			}
 
-			if ((short)main_get_window_count() <= 1)
+			if (main_get_window_count() <= 1)
 			{
 				if (zoomed || !TEST_FLAG(definition->convolution_flags, 0))
 				{

@@ -38,6 +38,7 @@ boolean object_build_shadow(
 	void *matrix,
 	struct object_shadow *shadow)
 {
+	boolean result = FALSE;
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *definition = object_definition_get(object->definition_index);
 
@@ -56,8 +57,8 @@ boolean object_build_shadow(
 
 	if (shadow->model_count > 0)
 	{
-		return TRUE;
+		result = TRUE;
 	}
 
-	return FALSE;
+	return result;
 }

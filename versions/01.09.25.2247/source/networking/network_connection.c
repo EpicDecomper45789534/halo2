@@ -106,28 +106,6 @@ static void network_connection_log_traffic_event(struct network_connection *conn
 
 boolean global_connection_dont_timeout = FALSE;
 
-/* ---------- private code */
-
-static __forceinline void get_listen_address(
-	struct transport_address *address,
-	unsigned short port)
-{
-	address->address_length = IPV4_ADDRESS_LENGTH;
-	address->address.ipv4_address = 0;
-	address->port = port;
-}
-
-static __forceinline void get_connection_address(
-	struct transport_endpoint *endpoint,
-	struct transport_address *address)
-{
-	if (get_endpoint_address(endpoint, address))
-	{
-		csmemset(address, 0, sizeof(*address));
-		address->address_length = IPV4_ADDRESS_LENGTH;
-	}
-}
-
 /* ---------- public code */
 
 void network_connection_initialize(
@@ -192,7 +170,8 @@ struct network_connection *network_connection_new(
 			{
 				struct transport_address address = { 0 };
 
-				get_listen_address(&address, well_known_port);
+				address.address_length = IPV4_ADDRESS_LENGTH;
+				address.port = well_known_port;
 
 				success = !bind_endpoint(connection->reliable_endpoint, &address) &&
 					!set_endpoint_blocking(connection->reliable_endpoint, FALSE) &&
@@ -207,7 +186,9 @@ struct network_connection *network_connection_new(
 				{
 					struct transport_address address;
 
-					get_listen_address(&address, well_known_port);
+					address.address_length = IPV4_ADDRESS_LENGTH;
+					address.address.ipv4_address = 0;
+					address.port = well_known_port;
 					connection->well_known_port = well_known_port;
 
 					success = !bind_endpoint(connection->unreliable_endpoint, &address) &&
@@ -555,7 +536,11 @@ boolean network_connection_idle(
 					bytes_read = read_endpoint(connection->unreliable_endpoint, buffer, DATAGRAM_MAXIMUM_SIZE);
 					if (bytes_read > 0)
 					{
-						get_connection_address(connection->unreliable_endpoint, &source_address);
+						if (get_endpoint_address(connection->unreliable_endpoint, &source_address))
+						{
+							csmemset(&source_address, 0, sizeof(source_address));
+							source_address.address_length = IPV4_ADDRESS_LENGTH;
+						}
 						network_connection_log_traffic_event(connection, _network_connection_traffic_event_datagram_received, bytes_read);
 					}
 				}
@@ -606,7 +591,15 @@ void network_connection_get_address(
 
 	if (reliable_address)
 	{
-		if (!connection->reliable_endpoint || get_endpoint_address(connection->reliable_endpoint, reliable_address))
+		if (connection->reliable_endpoint)
+		{
+			if (get_endpoint_address(connection->reliable_endpoint, reliable_address))
+			{
+				csmemset(reliable_address, 0, sizeof(*reliable_address));
+				reliable_address->address_length = IPV4_ADDRESS_LENGTH;
+			}
+		}
+		else
 		{
 			csmemset(reliable_address, 0, sizeof(*reliable_address));
 			reliable_address->address_length = IPV4_ADDRESS_LENGTH;
@@ -615,7 +608,15 @@ void network_connection_get_address(
 
 	if (unreliable_address)
 	{
-		if (!connection->unreliable_endpoint || get_endpoint_address(connection->unreliable_endpoint, unreliable_address))
+		if (connection->unreliable_endpoint)
+		{
+			if (get_endpoint_address(connection->unreliable_endpoint, unreliable_address))
+			{
+				csmemset(unreliable_address, 0, sizeof(*unreliable_address));
+				unreliable_address->address_length = IPV4_ADDRESS_LENGTH;
+			}
+		}
+		else
 		{
 			csmemset(unreliable_address, 0, sizeof(*unreliable_address));
 			unreliable_address->address_length = IPV4_ADDRESS_LENGTH;
@@ -658,7 +659,11 @@ boolean network_connection_connect(
 			{
 				short error_code = connect_endpoint_async(connection->reliable_endpoint, remote_address, process_ref_ptr);
 
-				if (error_code && error_code != _transport_result_connect_in_progress)
+				if (!error_code || error_code == _transport_result_connect_in_progress)
+				{
+					success = TRUE;
+				}
+				else
 				{
 					error(_error_silent, "connect_endpoint_async() returned error '%s'", transport_error_to_string(error_code));
 					success = FALSE;
@@ -698,7 +703,9 @@ boolean network_connection_disconnect(
 	{
 		struct transport_address address;
 
-		get_listen_address(&address, connection->well_known_port);
+		address.address_length = IPV4_ADDRESS_LENGTH;
+		address.address.ipv4_address = 0;
+		address.port = connection->well_known_port;
 		delete_transport_endpoint(connection->unreliable_endpoint);
 		connection->unreliable_endpoint = create_transport_endpoint(_transport_type_udp);
 		success = connection->unreliable_endpoint &&
@@ -821,7 +828,11 @@ static boolean network_client_reliable_connection_read(
 
 			if (source_address)
 			{
-				get_connection_address(connection->reliable_endpoint, source_address);
+				if (get_endpoint_address(connection->reliable_endpoint, source_address))
+				{
+					csmemset(source_address, 0, sizeof(*source_address));
+					source_address->address_length = IPV4_ADDRESS_LENGTH;
+				}
 			}
 
 			*buffer_size = length;
@@ -1029,9 +1040,9 @@ static boolean network_connection_idle_client_reliable_endpoint(
 		byte buffer[RELIABLE_MESSAGE_MAXIMUM_SIZE];
 		long free_space = circular_queue_free_space(connection->reliable_incoming_queue);
 
-		while (success && endpoint_readable(connection->reliable_endpoint, 0) && free_space >= 0)
+		while (success && endpoint_readable(connection->reliable_endpoint, 0) && free_space > 0)
 		{
-			long bytes_read = read_endpoint(connection->reliable_endpoint, buffer, MIN(free_space, RELIABLE_MESSAGE_MAXIMUM_SIZE));
+			long bytes_read = read_endpoint(connection->reliable_endpoint, buffer, MIN(RELIABLE_MESSAGE_MAXIMUM_SIZE, free_space));
 
 			if (bytes_read > 0)
 			{
@@ -1094,7 +1105,11 @@ static void network_connection_log_traffic_event(
 
 			if (get_endpoint_address(connection->reliable_endpoint, &address))
 			{
-				get_connection_address(connection->unreliable_endpoint, &address);
+				if (get_endpoint_address(connection->unreliable_endpoint, &address))
+				{
+					csmemset(&address, 0, sizeof(address));
+					address.address_length = IPV4_ADDRESS_LENGTH;
+				}
 			}
 
 			{

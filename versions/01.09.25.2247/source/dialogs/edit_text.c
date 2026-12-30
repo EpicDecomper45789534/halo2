@@ -49,7 +49,6 @@ void edit_text_handle_key(
 			csmemmove(&edit->buffer[selection_start], &edit->buffer[selection_end], csstrlen(&edit->buffer[selection_end]) + 1);
 			edit->insertion_point_index = selection_start;
 			edit->selection_start_index = NONE;
-			align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 		}
 		else if (key->key_code == _key_backspace && edit->insertion_point_index > 0)
 		{
@@ -57,7 +56,6 @@ void edit_text_handle_key(
 
 			get_previous_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 			csmemmove(&edit->buffer[edit->insertion_point_index], &edit->buffer[old_insertion_point_index], csstrlen(&edit->buffer[old_insertion_point_index]) + 1);
-			align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 		}
 		else if (key->key_code == _key_delete && edit->insertion_point_index < csstrlen(edit->buffer))
 		{
@@ -65,7 +63,6 @@ void edit_text_handle_key(
 
 			get_next_character((unsigned char *)edit->buffer, &deletion_point_index);
 			csmemmove(&edit->buffer[edit->insertion_point_index], &edit->buffer[deletion_point_index], csstrlen(&edit->buffer[deletion_point_index]) + 1);
-			align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 		}
 	}
 	else if (key->key_code == _key_left_arrow || key->key_code == _key_right_arrow)
@@ -79,13 +76,11 @@ void edit_text_handle_key(
 			{
 				edit->insertion_point_index = selection_start;
 				edit->selection_start_index = NONE;
-				align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 			}
 			else
 			{
 				edit->insertion_point_index = selection_end;
 				edit->selection_start_index = NONE;
-				align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 			}
 		}
 		else
@@ -107,11 +102,10 @@ void edit_text_handle_key(
 			if (edit->selection_start_index == edit->insertion_point_index)
 			{
 				edit->selection_start_index = NONE;
-				align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 			}
 		}
 	}
-	else if (key->ascii_code && (byte)key->ascii_code != UNSIGNED_CHAR_MAX)
+	else if (key->ascii_code != 0 && key->ascii_code != (char)UNSIGNED_CHAR_MAX)
 	{
 		short selection_start;
 		short selection_end;
@@ -123,16 +117,16 @@ void edit_text_handle_key(
 			edit->selection_start_index = NONE;
 			edit->buffer[edit->insertion_point_index] = key->ascii_code;
 			edit->insertion_point_index++;
-			align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 		}
 		else if (csstrlen(edit->buffer) < edit->maximum_length)
 		{
 			csmemmove(&edit->buffer[edit->insertion_point_index] + 1, &edit->buffer[edit->insertion_point_index], csstrlen(&edit->buffer[edit->insertion_point_index]) + 1);
 			edit->buffer[edit->insertion_point_index] = key->ascii_code;
 			edit->insertion_point_index++;
-			align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 		}
 	}
+
+	align_to_character((unsigned char *)edit->buffer, &edit->insertion_point_index);
 }
 
 void edit_text_selection_reset(

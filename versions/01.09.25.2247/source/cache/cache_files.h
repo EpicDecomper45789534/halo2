@@ -82,6 +82,7 @@ boolean scenario_structure_bsp_load(struct scenario_structure_bsp_reference *ref
 void scenario_structure_bsp_unload(struct scenario_structure_bsp_reference *reference);
 void tag_files_open(void);
 void tag_files_close(void);
+unsigned long tag_groups_checksum(void);
 unsigned long cache_files_get_checksum(void);
 void cache_files_enable_writes(void);
 void cache_files_disable_writes(void);

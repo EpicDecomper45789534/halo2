@@ -32,7 +32,12 @@ struct model;
 /* ---------- prototypes */
 
 boolean animation_is_compressed(struct animation const *animation);
+#ifdef DEBUG
 short build_damage_animation_index(short damage_type, short damage_direction, short damage_part);
+#else
+#define build_damage_animation_index(damage_type, damage_direction, damage_part) \
+	(((damage_type) * NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS + (damage_direction)) * NUMBER_OF_DAMAGE_PARTS + (damage_part))
+#endif
 void animation_get_x_offsets(struct animation const *animation, real *key_frame_offset_reference, real *last_frame_offset_reference);
 void animation_frame_get_xy_translation(struct animation const *animation, short frame_index, real_vector2d *offset);
 void animation_set_frame_size(struct animation *animation);
@@ -51,6 +56,10 @@ __inline short animation_choose_random_permutation(long animation_graph_index, s
 }
 void inverse_kinematics_adjust_matrices(real_matrix4x3 *desired_hand_matrix, real_matrix4x3 *shoulder_matrix, real_matrix4x3 *elbow_matrix, real_matrix4x3 *hand_matrix);
 short animation_update_internal(long update_kind, long animation_graph_index, struct animation_state *state, long *triggered_sound_index);
+__inline short animation_update(long animation_graph_index, struct animation_state *state, long *triggered_sound_index)
+{
+	return animation_update_internal(animation_update_kind_affects_game_state, animation_graph_index, state, triggered_sound_index);
+}
 void animation_get_node_orientations(struct model const *model, struct animation const *animation, short frame_index, real_orientation *node_orientations);
 void replacement_animation_apply(struct animation const *animation, short frame_index, real_orientation *node_orientations);
 void overlay_animation_apply(struct animation const *animation, short frame_index, real_orientation *node_orientations);

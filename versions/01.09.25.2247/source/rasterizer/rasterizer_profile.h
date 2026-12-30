@@ -4,21 +4,18 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-
-/* ---------- globals */
-
-extern short global_rasterizer_lock;
+#include "rasterizer/rasterizer.h"
 
 /* ---------- inlines */
 
 static __inline void rasterizer_profile_lock_begin(short lock)
 {
-	global_rasterizer_lock = lock;
+	rasterizer_globals.current_lock_operation = lock;
 }
 
 static __inline void rasterizer_profile_lock_end(void)
 {
-	global_rasterizer_lock = 0;
+	rasterizer_globals.current_lock_operation = 0;
 }
 
 #endif

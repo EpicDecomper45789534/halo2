@@ -25,6 +25,7 @@ enum
 
 void rasterizer_debug_drawing_begin(boolean opaque, long unused)
 {
+#ifdef DEBUG
 	match_assert(THIS_FILE, 19, global_d3d_device);
 
 	if (rasterizer_debug_options.draw_debug_geometry)
@@ -60,6 +61,7 @@ void rasterizer_debug_drawing_begin(boolean opaque, long unused)
 
 		rasterizer_set_pixel_shader(&pixel_shader);
 	}
+#endif
 }
 
 void rasterizer_debug_drawing_end(void)
@@ -76,7 +78,11 @@ void _rasterizer_debug_immediate_begin(void)
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, D3DZB_TRUE);
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZWRITEENABLE, TRUE);
+#ifdef DEBUG
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, rasterizer_debug_options.zbias);
+#else
+	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 8);
+#endif
 
 	rasterizer_set_vertex_shader_permutation(0, _rasterizer_vertex_type_debug, 0);
 
@@ -130,12 +136,6 @@ void _rasterizer_debug_immediate_end(void)
 
 void _rasterizer_debug_immediate_begin_screenspace(void)
 {
-	real screenspace_constants[5][4];
-	short width;
-	short height;
-	real scale_x;
-	real scale_y;
-
 	match_assert(THIS_FILE, 167, global_d3d_device);
 
 	IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_NONE);
@@ -146,33 +146,20 @@ void _rasterizer_debug_immediate_begin_screenspace(void)
 
 	rasterizer_set_vertex_shader_permutation(4, _rasterizer_vertex_type_dynamic_screen, 0);
 
-	width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
-	height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
-	scale_x = 1.0f / width;
-	scale_y = 1.0f / height;
+	{
+		short viewport_width = global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
+		short viewport_height = global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
+		real vsh_constants__screenproj[5][4] =
+		{
+			{ 2.0f / viewport_width, 0.0f, 0.0f, -1.0f - 1.0f / viewport_width },
+			{ 0.0f, -2.0f / viewport_height, 0.0f, 1.0f / viewport_height + 1.0f },
+			{ 0.0f, 0.0f, 0.0f, 0.5f },
+			{ 0.0f, 0.0f, 0.0f, 1.0f },
+			{ 1.0f, 1.0f, 0.0f, 1.0f }
+		};
 
-	screenspace_constants[0][0] = scale_x + scale_x;
-	screenspace_constants[0][1] = 0.0f;
-	screenspace_constants[0][2] = 0.0f;
-	screenspace_constants[0][3] = -1.0f - scale_x;
-	screenspace_constants[1][0] = 0.0f;
-	screenspace_constants[1][1] = -2.0f * scale_y;
-	screenspace_constants[1][2] = 0.0f;
-	screenspace_constants[1][3] = scale_y + 1.0f;
-	screenspace_constants[2][0] = 0.0f;
-	screenspace_constants[2][1] = 0.0f;
-	screenspace_constants[2][2] = 0.0f;
-	screenspace_constants[2][3] = 0.5f;
-	screenspace_constants[3][0] = 0.0f;
-	screenspace_constants[3][1] = 0.0f;
-	screenspace_constants[3][2] = 0.0f;
-	screenspace_constants[3][3] = 1.0f;
-	screenspace_constants[4][0] = 1.0f;
-	screenspace_constants[4][1] = 1.0f;
-	screenspace_constants[4][2] = 0.0f;
-	screenspace_constants[4][3] = 1.0f;
-
-	IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -68, screenspace_constants, 5);
+		IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, -68, vsh_constants__screenproj, 5);
+	}
 
 	csmemset(&pixel_shader, 0, sizeof(struct pixel_shader));
 	pixel_shader.definition.PSTextureModes = 0;

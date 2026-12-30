@@ -106,10 +106,14 @@ void rasterizer_frame_statistics_get_fps(
 	{
 		unsigned long time = system_milliseconds();
 
-		if (number_of_frame_times)
+		if (number_of_frame_times == 0)
+		{
+			frame_times[0] = time;
+		}
+		else
 		{
 			unsigned long minimum = time - frame_times[0];
-			unsigned long maximum = minimum;
+			unsigned long maximum = time - frame_times[0];
 			short i;
 
 			for (i = number_of_frame_times - 1; i > 0; i--)
@@ -130,9 +134,9 @@ void rasterizer_frame_statistics_get_fps(
 			statistics->average_frames_per_second = number_of_frame_times * 1000.0f / (real)MAX(time - frame_times[number_of_frame_times - 1], 1);
 			statistics->maximum_frames_per_second = 1000.0f / (real)MAX(minimum, 1);
 			statistics->minimum_frames_per_second = 1000.0f / (real)MAX(maximum, 1);
+			frame_times[0] = time;
 		}
 
-		frame_times[0] = time;
 		number_of_frame_times = MIN(number_of_frame_times + 1, MAXIMUM_FRAME_TIMES);
 	}
 	else
@@ -157,6 +161,10 @@ boolean eat_my_shorts(
 	{
 		return TRUE;
 	}
+	else if (a < b)
+	{
+		return FALSE;
+	}
 
 	return FALSE;
 }
@@ -167,8 +175,10 @@ long rasterizer_frame_statistics_count_static_vertices(
 {
 	long vertex_count = 0;
 
-	if (triangle_buffer && vertex_buffer)
+	do
 	{
+		if (!triangle_buffer) break;
+		if (!vertex_buffer) break;
 		if (triangle_buffer->type == 1)
 		{
 			vertex_count = triangle_buffer->count + 2;
@@ -177,7 +187,7 @@ long rasterizer_frame_statistics_count_static_vertices(
 		{
 			vertex_count = vertex_buffer->count;
 		}
-	}
+	} while (0);
 
 	return vertex_count;
 }
@@ -195,9 +205,9 @@ long rasterizer_frame_statistics_count_dynamic_vertices(
 
 		if (triangles)
 		{
-			long last_index = 0xFFFF;
 			long index_count = triangle_count * 3;
 			long i;
+			word last_index = 0xFFFF;
 
 			match_assert(THIS_FILE, 217, triangle_count<RASTERIZER_MAXIMUM_TRIANGLES_PER_TRIANGLE_BUFFER);
 			match_assert(THIS_FILE, 218, rasterizer_frame_statistics_temp_buffer);
@@ -223,10 +233,12 @@ long rasterizer_frame_statistics_count_dynamic_vertices(
 
 		if (type == 3 || type == 4)
 		{
-			return triangle_count / (type - 2);
+			vertex_count = triangle_count / (type - 2);
 		}
-
-		return type;
+		else
+		{
+			vertex_count = type;
+		}
 	}
 
 	return vertex_count;
@@ -237,6 +249,16 @@ void rasterizer_frame_statistics_draw(
 {
 	if (rasterizer_debug_options.statistics_mode != _statistics_mode_none)
 	{
+		short tab_stops[6] = { 100, 200, 300, 400, 500, 600 };
+		short tab_stop_count = 6;
+		point2d cursor = { 0, 0 };
+		rectangle2d bounds;
+		real_argb_color highlight_color = { 1.0f, 0.66f, 1.0f, 0.66f };
+		real_argb_color header_color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		real_argb_color default_color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		short text_flags = -4;
+		short line_spacing = -1;
+		short x0 = rasterizer_globals.frame_bounds.x0;
 		long environment_vertices =
 			rasterizer_frame_statistics.unknown_24 + rasterizer_frame_statistics.unknown_34 + rasterizer_frame_statistics.unknown_40 +
 			rasterizer_frame_statistics.unknown_60 + rasterizer_frame_statistics.unknown_6C + rasterizer_frame_statistics.unknown_78 +
@@ -255,20 +277,13 @@ void rasterizer_frame_statistics_draw(
 		long model_vertices = rasterizer_frame_statistics.unknown_D8 + rasterizer_frame_statistics.unknown_E4;
 		long model_triangles = rasterizer_frame_statistics.unknown_DC + rasterizer_frame_statistics.unknown_E8;
 		long model_primitives = rasterizer_frame_statistics.unknown_E0 + rasterizer_frame_statistics.unknown_F0;
-		long total_vertices = model_vertices + rasterizer_frame_statistics.unknown_F8 + environment_vertices;
-		long total_triangles = rasterizer_frame_statistics.unknown_FC + model_triangles + environment_triangles;
-		long total_primitives = rasterizer_frame_statistics.unknown_100 + model_primitives + environment_primitives;
-		short tab_stops[6] = { 100, 200, 300, 400, 500, 600 };
-		real_argb_color highlight_color = { 1.0f, 0.66f, 1.0f, 0.66f };
-		real_argb_color header_color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		real_argb_color default_color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		point2d cursor = { 0, 0 };
-		rectangle2d bounds;
-		short x0 = rasterizer_globals.frame_bounds.x0;
+		long total_vertices = environment_vertices + model_vertices + rasterizer_frame_statistics.unknown_F8;
+		long total_triangles = environment_triangles + model_triangles + rasterizer_frame_statistics.unknown_FC;
+		long total_primitives = environment_primitives + model_primitives + rasterizer_frame_statistics.unknown_100;
 		char buffer[0x3000];
 		short i;
 
-		for (i = 0; i < 6; i++)
+		for (i = 0; i < tab_stop_count; i++)
 		{
 			tab_stops[i] += x0;
 		}
@@ -279,10 +294,10 @@ void rasterizer_frame_statistics_draw(
 
 		sprintf(buffer, "|n|tframerate|taverage (of %d)|tmin|tmax", rasterizer_frame_statistics.frame_count);
 		tab_stops[0] = x0;
-		draw_string_set_tab_stops(tab_stops, 6);
+		draw_string_set_tab_stops(tab_stops, tab_stop_count);
 		draw_string_set_color(&header_color);
-		rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-		bounds.y0 = cursor.y - 1;
+		rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+		bounds.y0 = cursor.y + line_spacing;
 
 		if (rasterizer_debug_options.fps_accumulation)
 		{
@@ -306,15 +321,15 @@ void rasterizer_frame_statistics_draw(
 		}
 
 		tab_stops[0] = x0;
-		draw_string_set_tab_stops(tab_stops, 6);
+		draw_string_set_tab_stops(tab_stops, tab_stop_count);
 		draw_string_set_color(&highlight_color);
-		rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-		bounds.y0 = cursor.y - 1;
+		rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+		bounds.y0 = cursor.y + line_spacing;
 
 		if (rasterizer_debug_options.statistics_mode == _statistics_mode_general)
 		{
 			tab_stops[0] = x0;
-			draw_string_set_tab_stops(tab_stops, 6);
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
 			draw_string_set_color(&highlight_color);
 
 			sprintf(buffer, "|tfogged|t%d|n|tnormal|t%d|n|tfast|t%d|n|tscenery|t%d|n",
@@ -322,43 +337,43 @@ void rasterizer_frame_statistics_draw(
 				rasterizer_frame_statistics.unknown_14[1],
 				rasterizer_frame_statistics.unknown_14[2],
 				rasterizer_frame_statistics.unknown_14[3]);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tskinning|t%d|n|tlighting|t%d|n|tvertex shaders|t%d|n",
 				rasterizer_frame_statistics.unknown_160,
 				rasterizer_frame_statistics.unknown_164,
 				rasterizer_frame_statistics.unknown_168);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tlocal_player_count|t%d|n|tmain_get_window_count|t%d|n",
 				local_player_count(),
-				(short)main_get_window_count());
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+				main_get_window_count());
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 		}
 		else if (rasterizer_debug_options.statistics_mode == _statistics_mode_geometry)
 		{
 			sprintf(buffer, "|t|tvertices|ttriangles|tprimitives");
 			tab_stops[0] = x0;
-			draw_string_set_tab_stops(tab_stops, 6);
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
 			draw_string_set_color(&header_color);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|ttotal|t%d|t%d|t%d|n", total_vertices, total_triangles, total_primitives);
 			tab_stops[0] = x0;
-			draw_string_set_tab_stops(tab_stops, 6);
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
 			draw_string_set_color(&highlight_color);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tenvironment|t%d|t%d|t%d", environment_vertices, environment_triangles, environment_primitives);
 			tab_stops[0] = x0 + 25;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tlightmaps|t%d|t%d|t%d|n|tshadows (%d)|t%d|t%d|t%d|n|tlights|t%d|t%d|t%d|n|ttextures|t%d|t%d|t%d|n|tlights specular|t%d|t%d|t%d|n|tlightmaps specular|t%d|t%d|t%d|n|tlightmaps ref.mask|t%d|t%d|t%d|n|treflections|t%d|t%d|t%d|n|ttransparent|t%d|t%d/%d|t%d|n|tfog|t%d|t%d|t%d|n",
 				rasterizer_frame_statistics.unknown_24, rasterizer_frame_statistics.unknown_28, rasterizer_frame_statistics.unknown_2C,
@@ -373,24 +388,24 @@ void rasterizer_frame_statistics_draw(
 				rasterizer_frame_statistics.unknown_A4, rasterizer_frame_statistics.unknown_A8, rasterizer_frame_statistics.unknown_AC,
 				rasterizer_frame_statistics.unknown_B0, rasterizer_frame_statistics.unknown_B4);
 			tab_stops[0] = x0 + 50;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tmodel shadows (%d)|t%d|t%d|t%d",
 				rasterizer_frame_statistics.unknown_F4, rasterizer_frame_statistics.unknown_F8,
 				rasterizer_frame_statistics.unknown_FC, rasterizer_frame_statistics.unknown_100);
 			tab_stops[0] = x0 + 25;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tmodels (%d)|t%d|t%d|t%d",
 				rasterizer_frame_statistics.unknown_D4, model_vertices, model_triangles, model_primitives);
 			tab_stops[0] = x0 + 25;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tsolid|t%d|t%d|t%d|n|ttransparent|t%d|t%d/%d|t%d|n",
 				rasterizer_frame_statistics.unknown_D8, rasterizer_frame_statistics.unknown_DC,
@@ -398,32 +413,32 @@ void rasterizer_frame_statistics_draw(
 				rasterizer_frame_statistics.unknown_E8, rasterizer_frame_statistics.unknown_EC,
 				rasterizer_frame_statistics.unknown_F0);
 			tab_stops[0] = x0 + 50;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tdecals|t%d|t%d|t%d|n",
 				rasterizer_frame_statistics.unknown_4C, rasterizer_frame_statistics.unknown_50,
 				rasterizer_frame_statistics.unknown_54);
 			tab_stops[0] = x0;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|tdynamic geometry|t%d/%d|t%d/%d|n",
 				rasterizer_frame_statistics.dynamic_vertex_count, rasterizer_frame_statistics.dynamic_vertex_buffer_count,
 				rasterizer_frame_statistics.dynamic_triangle_count, rasterizer_frame_statistics.dynamic_triangle_buffer_count);
 			tab_stops[0] = x0;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			sprintf(buffer, "|t%d dynamic lights|n|t%d lens flares|n",
 				rasterizer_frame_statistics.light_count, rasterizer_frame_statistics.lens_flare_count);
 			tab_stops[0] = x0;
-			draw_string_set_tab_stops(tab_stops, 6);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			draw_string_set_tab_stops(tab_stops, tab_stop_count);
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 		}
 		else if (rasterizer_debug_options.statistics_mode == _statistics_mode_profile)
 		{
@@ -437,8 +452,8 @@ void rasterizer_frame_statistics_draw(
 			draw_string_set_tab_stops(tab_stops, 4);
 			draw_string_set_color(&header_color);
 			cursor.y -= 30;
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 			draw_string_set_color(&highlight_color);
 
 			for (element_index = 0; element_index < NUMBER_OF_PROFILE_ELEMENTS; element_index++)
@@ -455,8 +470,8 @@ void rasterizer_frame_statistics_draw(
 					sprintf(buffer, "|t%s|t----|t0", rasterizer_profile_get_string(element_index));
 				}
 
-				rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-				bounds.y0 = cursor.y - 1;
+				rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+				bounds.y0 = cursor.y + line_spacing;
 			}
 
 			sprintf(buffer, "|ttotal|t%.2f|t%d|n",
@@ -464,11 +479,13 @@ void rasterizer_frame_statistics_draw(
 				rasterizer_profile_query_pushbuffer(NUMBER_OF_PROFILE_ELEMENTS));
 			draw_string_set_color(global_real_argb_yellow);
 			bounds.y0 += 4;
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 		}
 		else if (rasterizer_debug_options.statistics_mode == _statistics_mode_memory)
 		{
+			long total_size = 0;
+			long total_used_size = 0;
 			struct rasterizer_allocation allocations[NUMBER_OF_ALLOCATIONS] =
 			{
 				{ "memory pool", 0x18000, 0 },
@@ -488,8 +505,6 @@ void rasterizer_frame_statistics_draw(
 				{ "debug geometry*", 0x1B0000, 0x1B0000 },
 				{ "vertex shaders|t~35k last i checked", 0x8C00, 0x3000 }
 			};
-			long total_size = 0;
-			long total_used_size = 0;
 			MEMORYSTATUS memory_status;
 			long allocation_index;
 
@@ -499,31 +514,31 @@ void rasterizer_frame_statistics_draw(
 			sprintf(buffer, "|tallocation|tmemory usage (bytes)");
 			draw_string_set_tab_stops(tab_stops, 3);
 			draw_string_set_color(&header_color);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 			draw_string_set_color(&highlight_color);
 
 			for (allocation_index = 0; allocation_index < NUMBER_OF_ALLOCATIONS; allocation_index++)
 			{
 				sprintf(buffer, "|t%s|t%d", allocations[allocation_index].name, allocations[allocation_index].size);
-				rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-				bounds.y0 = cursor.y - 1;
+				rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+				bounds.y0 = cursor.y + line_spacing;
 				total_size += allocations[allocation_index].size;
 				total_used_size += allocations[allocation_index].size - allocations[allocation_index].size_not_used;
 			}
 
 			sprintf(buffer, "|n|ttotal|t%d (%d)", total_size, total_used_size);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 
 			GlobalMemoryStatus(&memory_status);
 			draw_string_set_color(&header_color);
 			sprintf(buffer, "|n|tsystem total|t%dKb", memory_status.dwTotalPhys >> 10);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 			sprintf(buffer, "|tsystem available|t%dKb", memory_status.dwAvailPhys >> 10);
-			rasterizer_draw_string(&bounds, NULL, &cursor, -4, buffer);
-			bounds.y0 = cursor.y - 1;
+			rasterizer_draw_string(&bounds, NULL, &cursor, text_flags, buffer);
+			bounds.y0 = cursor.y + line_spacing;
 			draw_string_set_color(&highlight_color);
 		}
 

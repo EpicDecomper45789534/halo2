@@ -829,12 +829,11 @@ static void create_race_vehicles(void)
 	for (vehicle_number = 0; vehicle_number < flag_count; vehicle_number++)
 	{
 		struct scenario_netgame_flag *flag = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_flags, vehicles[vehicle_number], struct scenario_netgame_flag);
+		struct object_placement_data placement_data;
 		long definition_index = race_get_vehicle_to_spawn(vehicle_number);
 
 		if (definition_index != NONE)
 		{
-			struct object_placement_data placement_data;
-
 			object_placement_data_new(&placement_data, definition_index, NONE);
 			placement_data.position = flag->position;
 			vector3d_from_angle(&placement_data.forward, flag->facing);

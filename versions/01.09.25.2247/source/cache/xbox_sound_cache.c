@@ -133,9 +133,9 @@ void sound_cache_sound_delete(
 				DATUM_GET(xbox_sound_cache_globals.cache_sounds, sound->cache_block_index, struct cached_sound_datum)->sound));
 
 		lruv_block_delete(xbox_sound_cache_globals.cache, sound->cache_block_index);
-		sound->cache_block_index = NONE;
-		sound->cache_base_address = NULL;
 	}
+	sound->cache_block_index = NONE;
+	sound->cache_base_address = NULL;
 
 	return;
 }

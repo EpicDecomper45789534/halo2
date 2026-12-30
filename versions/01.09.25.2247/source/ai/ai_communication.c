@@ -5001,12 +5001,14 @@ void ai_communication_event(short communication_type, long subject_unit_index, l
 						}
 						else
 						{
+#ifdef DEBUG
 							error(
 								_error_silent,
 								"ai_communication_event: type %d (%s) overflowed MAXIMUM_COMMUNICATION_POSSIBILITIES (%d)",
 								communication_type,
 								global_communication_type_names[communication_type],
 								MAXIMUM_COMMUNICATION_POSSIBILITIES);
+#endif
 							break;
 						}
 					}

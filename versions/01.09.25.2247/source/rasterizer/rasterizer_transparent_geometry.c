@@ -320,9 +320,7 @@ static void rasterizer_sort_external(void)
 
 void rasterizer_transparent_geometry_draw(boolean water)
 {
-	short profile_element_index = water ? 19 : 22;
-
-	rasterizer_profile_begin(profile_element_index);
+	rasterizer_profile_begin(water ? 19 : 22);
 
 	if (transparent_geometry_group_count > 0)
 	{
@@ -333,12 +331,16 @@ void rasterizer_transparent_geometry_draw(boolean water)
 			rasterizer_sort_external();
 			current_group_index = 0;
 		}
+#ifdef DEBUG
 		if (water && global_window_parameters.window_index != NONE)
 		{
 			rasterizer_debug_options.unknown_88 = TRUE;
 		}
+#endif
 		rasterizer_transparent_geometry_groups_begin();
+#ifdef DEBUG
 		rasterizer_debug_options.unknown_88 = FALSE;
+#endif
 
 		for (; current_group_index < transparent_geometry_group_count; current_group_index++)
 		{
@@ -368,12 +370,16 @@ void rasterizer_transparent_geometry_draw(boolean water)
 			rasterizer_transparent_geometry_group_draw(group, FALSE);
 		}
 
+#ifdef DEBUG
 		if (!water && global_window_parameters.window_index != NONE)
 		{
 			rasterizer_debug_options.unknown_88 = TRUE;
 		}
+#endif
 		rasterizer_transparent_geometry_groups_end();
+#ifdef DEBUG
 		rasterizer_debug_options.unknown_88 = FALSE;
+#endif
 
 		if (first_person_flag)
 		{
@@ -381,5 +387,5 @@ void rasterizer_transparent_geometry_draw(boolean water)
 		}
 	}
 
-	rasterizer_profile_end(profile_element_index);
+	rasterizer_profile_end(water ? 19 : 22);
 }

@@ -12,7 +12,7 @@ static struct sound_preferences default_sound_preferences =
 	{ 9, 46, 9, 9 }
 };
 
-unsigned short sound_channel_type_flags[NUMBER_OF_SOUND_CHANNEL_TYPES] =
+short sound_channel_type_flags[NUMBER_OF_SOUND_CHANNEL_TYPES] =
 {
 	FLAG(_sound_channel_compressed_bit),
 	FLAG(_sound_channel_compressed_bit) | FLAG(_sound_channel_3d_bit),

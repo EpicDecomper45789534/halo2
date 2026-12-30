@@ -79,6 +79,11 @@ enum
 		collision_log_end_time(function, collision_start_time); \
 	}
 #else
+#define collision_log_initialize()
+#define collision_log_enable(enable)
+#define collision_log_begin_period(time_period)
+#define collision_log_continue_period(period)
+#define collision_log_end_period()
 #define collision_log_begin_user(file, line, user)
 #define collision_log_end_user(file, line)
 #define collision_log_begin_function(function) \
@@ -89,11 +94,13 @@ enum
 
 /* ---------- prototypes */
 
+#ifdef DEBUG
 void collision_log_initialize(void);
 void collision_log_enable(boolean enable);
 void collision_log_begin_period(short time_period);
 void collision_log_continue_period(short time_period);
 void collision_log_end_period(void);
+#endif
 void collision_log_render(void);
 void collision_log_start_time(__int64 *start_time);
 void collision_log_end_time(short collision_function, __int64 start_time);

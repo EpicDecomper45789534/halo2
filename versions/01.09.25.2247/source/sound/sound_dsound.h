@@ -8,7 +8,7 @@
 
 /* ---------- inline code */
 
-__inline long dsound_volume_from_gain(real gain, long maximum)
+static __inline long dsound_volume_from_gain(real gain, long maximum)
 {
 	long volume;
 
@@ -34,17 +34,17 @@ __inline long dsound_frequency_from_pitch(long samples_per_second, real pitch)
 	return (long)PIN(samples_per_second*pitch, DSSTREAMFREQUENCY_MIN, DSSTREAMFREQUENCY_MAX);
 }
 
-__inline long dsound_angle_from_angle(real angle)
+static __inline long dsound_angle_from_angle(real angle)
 {
 	return (long)(angle*57.29578f);
 }
 
-__inline long dsound_occlusion_from_occlusion(real occlusion)
+static __inline long dsound_occlusion_from_occlusion(real occlusion)
 {
 	return dsound_volume_from_gain(1.f - occlusion, 0);
 }
 
-__inline long dsound_obstruction_from_obstruction(real obstruction)
+static __inline long dsound_obstruction_from_obstruction(real obstruction)
 {
 	return dsound_volume_from_gain(1.f - obstruction, 0);
 }

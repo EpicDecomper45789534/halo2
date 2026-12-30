@@ -148,11 +148,11 @@ void item_get_position_even_if_in_inventory(long item_index, real_point3d *posit
 
 			if (player_index != NONE)
 			{
-				long unit_index = player_get(player_index)->unit_index;
+				struct player_datum *player = player_get(player_index);
 
-				if (unit_index != NONE)
+				if (player->unit_index != NONE)
 				{
-					struct unit_datum *unit = unit_get(unit_index);
+					struct unit_datum *unit = unit_get(player->unit_index);
 
 					*position = unit->object.bounding_sphere_center;
 				}
@@ -177,21 +177,22 @@ void item_detonate(long item_index)
 	}
 }
 
-static void item_adjust_for_angular_velocity_change(long item_index)
+static void item_adjust_for_angular_velocity_change(long object_index)
 {
-	struct item_datum *item = item_get(item_index);
-	real magnitude = magnitude3d(&item->object.angular_velocity);
+	struct item_datum *item = item_get(object_index);
+	real angular_speed = magnitude3d(&item->object.angular_velocity);
 
-	if (magnitude != 0.0f)
+	if (angular_speed != 0.0f)
 	{
 		SET_FLAG(item->item.flags, _item_has_nonzero_angular_velocity_bit, TRUE);
 
 		if (!TEST_FLAG(item->object.flags, _object_at_rest_bit))
 		{
-			scale_vector3d(&item->object.angular_velocity, 1.0f / magnitude, &item->item.rotation_axis);
-			item->item.rotation_sine = sine(magnitude);
-			item->item.rotation_cosine = cosine(magnitude);
+			scale_vector3d(&item->object.angular_velocity, 1.0f / angular_speed, &item->item.rotation_axis);
 		}
+
+		item->item.rotation_sine = sine(angular_speed);
+		item->item.rotation_cosine = cosine(angular_speed);
 	}
 	else
 	{

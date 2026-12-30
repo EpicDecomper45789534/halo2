@@ -102,9 +102,9 @@ void telnet_console_dispose(
 				delete_transport_endpoint(telnet_console_globals.clients[i].endpoint);
 			}
 		}
-
-		csmemset(&telnet_console_globals, 0, sizeof(telnet_console_globals));
 	}
+
+	csmemset(&telnet_console_globals, 0, sizeof(telnet_console_globals));
 }
 
 void telnet_console_print(
@@ -121,9 +121,17 @@ void telnet_console_print(
 
 			if (client->endpoint)
 			{
-				if (write_endpoint(client->endpoint, "\r\n", 2) <= 0
-					|| write_endpoint(client->endpoint, string, length) <= 0
-					|| (client->buffer[0] && write_endpoint(client->endpoint, client->buffer, csstrlen(client->buffer)) <= 0))
+				long result = write_endpoint(client->endpoint, "\r\n", 2);
+
+				if (result > 0)
+				{
+					result = write_endpoint(client->endpoint, string, length);
+				}
+				if (result > 0 && client->buffer[0])
+				{
+					result = write_endpoint(client->endpoint, client->buffer, csstrlen(client->buffer));
+				}
+				if (result <= 0)
 				{
 					error(_error_silent, "connection lost to telnet client");
 					delete_transport_endpoint(client->endpoint);

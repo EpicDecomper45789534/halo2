@@ -7,6 +7,7 @@
 #include "bungie_net/network/transport_address.h"
 #include "bungie_net/network/transport_endpoint_set_winsock.h"
 #include "bungie_net/network/transport_endpoint_winsock.h"
+#include "cache/cache_files.h"
 #include "cache/cache_files_windows.h"
 #include "game/game_engine.h"
 #include "game/game_time.h"
@@ -28,6 +29,7 @@
 /* ---------- constants */
 
 #define THIS_FILE "c:\\halo\\SOURCE\\networking\\network_server_manager.c"
+#define BUILD_TIME "Sep 25 200112:28:56"
 
 enum
 {
@@ -955,7 +957,7 @@ boolean server_has_enough_machines(
 		}
 	}
 
-	return machine_count >= required_machines;
+	return (boolean)(machine_count >= required_machines);
 }
 
 boolean server_ok_to_countdown(
@@ -990,6 +992,37 @@ void network_game_generate_join_game_token(
 
 	csmemset(join_token, 0, sizeof(join_token));
 	csmemcpy(join_token, join_token_seed, 16);
+
+#ifndef DEBUG
+	{
+		char const *build_time = BUILD_TIME;
+		long build_time_length = csstrlen(build_time);
+		unsigned long checksum = tag_groups_checksum();
+		unsigned long i;
+		long j;
+
+		for (i = 0; i < sizeof(join_token); i++)
+		{
+			for (j = 0; j < build_time_length; j++)
+			{
+				join_token[i] ^= build_time[j];
+			}
+		}
+
+		j = 0;
+		i = 0;
+		do
+		{
+			join_token[i] ^= ((byte *)&checksum)[j];
+			if (++j == sizeof(checksum))
+			{
+				j = 0;
+			}
+			i++;
+		}
+		while (i < sizeof(join_token));
+	}
+#endif
 }
 
 struct network_machine *network_game_server_get_client_machine(
@@ -1256,7 +1289,7 @@ static boolean network_game_server_handle_public_endpoint(
 
 	while (success && network_connection_read(server->connection, (message_header *)datagram_buffer, (unsigned short *)&datagram_size, &source_address))
 	{
-		success = network_game_server_handle_datagram(server, (message_header *)datagram_buffer, (unsigned short)datagram_size, &source_address);
+		success = network_game_server_handle_datagram(server, (message_header *)datagram_buffer, (short)datagram_size, &source_address);
 
 		if (!success)
 		{
@@ -1430,6 +1463,7 @@ static void dump_network_game_data(
 static void network_game_server_dump(
 	struct network_game_server *server)
 {
+#ifdef DEBUG
 	long i;
 
 	network_event("*************BEGIN*************");
@@ -1461,6 +1495,7 @@ static void network_game_server_dump(
 	network_event("\ttime_of_last_keep_alive %d", server->time_of_last_keep_alive);
 	network_event("\ttime_of_first_client_loading_completion %d", server->time_of_first_client_loading_completion);
 	network_event("*************END*************");
+#endif
 }
 
 boolean network_game_server_remove_client_machine_from_game(
@@ -1683,22 +1718,27 @@ void network_game_server_update_countdown(
 					}
 				}
 			}
-			else if (countdown_event == _game_start_request_start_now)
+			else
 			{
-				countdown_timer_set_time_remaining(&server->countdown.timer, 0);
-				server->countdown.adjusted_this_tick = FALSE;
-				server->countdown.active = TRUE;
-			}
-			else if (!network_game_should_accept_remote_connections() ||
-				network_game_server_number_of_machines_connected(server) > 1)
-			{
-				long countdown_time = network_game_is_splitscreen_local() ?
-					SPLITSCREEN_GAME_START_COUNTDOWN_MILLISECONDS : GAME_START_COUNTDOWN_MILLISECONDS;
+				unsigned long time = system_milliseconds();
 
-				server->countdown.active = TRUE;
-				countdown_timer_set_time_remaining(&server->countdown.timer, countdown_time);
-				server->countdown.last_message_time = 0;
-				server->countdown.adjusted_this_tick = FALSE;
+				if (countdown_event == _game_start_request_start_now)
+				{
+					countdown_timer_set_time_remaining(&server->countdown.timer, 0);
+					server->countdown.adjusted_this_tick = FALSE;
+					server->countdown.active = TRUE;
+				}
+				else if (!network_game_should_accept_remote_connections() ||
+					network_game_server_number_of_machines_connected(server) > 1)
+				{
+					long countdown_time = network_game_is_splitscreen_local() ?
+						SPLITSCREEN_GAME_START_COUNTDOWN_MILLISECONDS : GAME_START_COUNTDOWN_MILLISECONDS;
+
+					server->countdown.active = TRUE;
+					countdown_timer_set_time_remaining(&server->countdown.timer, countdown_time);
+					server->countdown.last_message_time = 0;
+					server->countdown.adjusted_this_tick = FALSE;
+				}
 			}
 		}
 	}
@@ -1712,24 +1752,24 @@ static boolean network_game_server_handle_client_machines(
 
 	match_assert(THIS_FILE, 0x827, server);
 
-	for (i = 0; i < MAXIMUM_NETWORK_MACHINE_COUNT; i++)
+	for (i = 0; success && i < MAXIMUM_NETWORK_MACHINE_COUNT; i++)
 	{
-		struct network_client_machine *client_machine = &server->client_machines[i];
-
-		if (client_machine->machine_index != NONE)
+		if (server->client_machines[i].machine_index != NONE)
 		{
+			struct network_client_machine *client_machine = &server->client_machines[i];
+
 			if (!network_connection_active(client_machine->connection))
 			{
 				if (network_game_server_remove_machine_from_game(server, &server->game.machines[client_machine->machine_index]))
 				{
 					network_event("client machine %x removed from game", client_machine->machine_index);
+					network_game_server_dump(server);
 				}
 				else
 				{
 					network_event("failed to remove client machine %x from game", client_machine->machine_index);
+					network_game_server_dump(server);
 				}
-
-				network_game_server_dump(server);
 				continue;
 			}
 
@@ -1739,20 +1779,21 @@ static boolean network_game_server_handle_client_machines(
 				byte message_buffer[MAXIMUM_CLIENT_MESSAGE_SIZE];
 				long message_size = sizeof(message_buffer);
 
-				while (network_connection_read(client_machine->connection, (message_header *)message_buffer, (unsigned short *)&message_size, NULL))
+				while (success && network_connection_read(client_machine->connection, (message_header *)message_buffer, (unsigned short *)&message_size, NULL))
 				{
-					if (!network_game_server_handle_client_message(server, client_machine, (message_header *)message_buffer, (unsigned short)message_size))
+					if (!network_game_server_handle_client_message(server, client_machine, (message_header *)message_buffer, (short)message_size))
 					{
 						network_event("network_game_server_handle_client_message() failed in network_game_server_handle_client_machines()");
 
-						if (network_game_server_remove_machine_from_game(server, &server->game.machines[client_machine->machine_index]))
+						if (network_game_server_remove_machine_from_game(server, &server->game.machines[server->client_machines[i].machine_index]))
 						{
-							network_event("client machine removed from game", client_machine->machine_index);
+							network_event("client machine removed from game", server->client_machines[i].machine_index);
 						}
 						else if (!network_game_server_remove_client_machine_from_game(server, client_machine))
 						{
-							network_event("failed to remove client machine from game", client_machine->machine_index);
+							network_event("failed to remove client machine from game", server->client_machines[i].machine_index);
 						}
+						break;
 					}
 
 					message_size = sizeof(message_buffer);

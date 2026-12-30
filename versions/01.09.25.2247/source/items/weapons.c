@@ -314,11 +314,6 @@ static void weapon_trigger_overcharged(long weapon_index, short trigger_index);
 
 /* ---------- code */
 
-__inline short animation_update(long animation_graph_index, struct animation_state *state, long *triggered_sound_index)
-{
-	return animation_update_internal(animation_update_kind_affects_game_state, animation_graph_index, state, triggered_sound_index);
-}
-
 static __forceinline struct animation_graph_weapon_animations *weapon_animations_get(struct animation_graph *animation_graph)
 {
 	return animation_graph->weapon_animations.count == 0 ? NULL :

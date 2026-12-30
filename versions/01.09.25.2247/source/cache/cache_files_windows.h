@@ -14,7 +14,7 @@ struct cache_file_structure_bsp_header;
 void cache_files_initialize(void);
 void cache_files_dispose(void);
 
-void cache_files_precache_set_priority(long priority);
+void cache_files_precache_set_priority(boolean priority);
 boolean cache_files_precache_in_progress(void);
 boolean cache_files_precache_is_copying_map(char const *name);
 void cache_files_precache_map_queue_end(void);

@@ -101,7 +101,6 @@ boolean actor_type_flood_desire_shamble(long actor_index);
 
 /* ---------- globals */
 
-extern long global_object_marker;
 short const global_combat_status_table[NUMBER_OF_ACTOR_TARGET_TYPES] =
 {
 	0, 0, 0, 1, 2, 2, 3, 4, 5, 5, 7, 7
@@ -116,23 +115,6 @@ short const global_acknowledgement_speeds[NUMBER_OF_ACTOR_KNOWLEDGE_TYPES][NUMBE
 };
 
 /* ---------- code */
-
-#ifdef DEBUG
-#define object_mark(object_index) object_mark_function(object_index)
-#else
-__inline boolean object_mark(long object_index)
-{
-	struct object_datum *object = object_get(object_index);
-
-	if (object->object.magic_number != global_object_marker)
-	{
-		object->object.magic_number = global_object_marker;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-#endif
 
 void actor_perception_acknowledge(
 	long actor_index,
@@ -292,25 +274,27 @@ static boolean actor_perception_assess_suicide_danger(
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
 
-	if (distance < suicide_radius + 10.0f
-		&& (actor->danger_zone.danger_type < _actor_danger_zone_suicide
+	if (distance < suicide_radius + 10.0f)
+	{
+		if (actor->danger_zone.danger_type < _actor_danger_zone_suicide
 			|| (actor->danger_zone.danger_type == _actor_danger_zone_suicide
 				&& actor->danger_zone.object_index != unit_index
-				&& distance < actor->danger_zone.current_distance_from_actor)))
-	{
-		struct unit_datum *unit = object_get_and_verify_type(unit_index, _object_mask_unit);
+				&& distance < actor->danger_zone.current_distance_from_actor))
+		{
+			struct unit_datum *unit = object_get_and_verify_type(unit_index, _object_mask_unit);
 
-		csmemset(&actor->danger_zone, 0, sizeof(actor->danger_zone));
-		actor->danger_zone.danger_type = _actor_danger_zone_suicide;
-		actor->danger_zone.object_index = unit_index;
-		actor->danger_zone.danger_radius = suicide_radius;
-		object_get_origin(unit_index, &actor->danger_zone.initial_position);
-		actor->danger_zone.initial_velocity = unit->object.translational_velocity;
-		actor->danger_zone.acknowledgement_timer = 6;
-		actor->danger_zone.currently_perceived = currently_perceived;
-		actor->danger_zone.hostility = !enemy;
+			csmemset(&actor->danger_zone, 0, sizeof(actor->danger_zone));
+			actor->danger_zone.danger_type = _actor_danger_zone_suicide;
+			actor->danger_zone.object_index = unit_index;
+			actor->danger_zone.danger_radius = suicide_radius;
+			object_get_origin(unit_index, &actor->danger_zone.initial_position);
+			actor->danger_zone.initial_velocity = unit->object.translational_velocity;
+			actor->danger_zone.acknowledgement_timer = 6;
+			actor->danger_zone.currently_perceived = currently_perceived;
+			actor->danger_zone.hostility = !enemy;
 
-		result = TRUE;
+			result = TRUE;
+		}
 	}
 
 	return result;
@@ -1133,6 +1117,7 @@ boolean actor_situation_try_new_target(
 	long actor_index,
 	long prop_index)
 {
+	boolean result = FALSE;
 	struct actor_datum *actor = actor_get(actor_index);
 	struct prop_datum *new_prop = prop_get(prop_index);
 	struct prop_datum *old_prop = actor->target.target_prop_index == NONE ? NULL : prop_get(actor->target.target_prop_index);
@@ -1151,11 +1136,11 @@ boolean actor_situation_try_new_target(
 			actor_situation_update_target_status(actor_index);
 			actor_situation_combat_status_update(actor_index);
 
-			return TRUE;
+			result = TRUE;
 		}
 	}
 
-	return FALSE;
+	return result;
 }
 
 boolean actor_perception_friend_prop_is_attacking(
@@ -1359,9 +1344,9 @@ static short actor_emotion_get_unopposable_enemy(
 	{
 		struct actor_unopposable_enemy *enemy;
 
+		(*enemy_count)++;
 		result = count;
 		enemy = &enemies[count];
-		(*enemy_count)++;
 		enemy->unopposable_type = 0;
 		enemy->prop_index = NONE;
 		enemy->unit_index = NONE;

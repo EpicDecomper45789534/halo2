@@ -67,20 +67,20 @@ static LARGE_INTEGER frame_times[NUMBER_OF_PROFILE_FRAMES];
 static LARGE_INTEGER frame_end_times[NUMBER_OF_PROFILE_FRAMES];
 static LARGE_INTEGER frame_start_times[NUMBER_OF_PROFILE_FRAMES];
 static __int64 profile_pushbuffer_sizes[NUMBER_OF_RASTERIZER_PROFILES];
-static LARGE_INTEGER profile_times[NUMBER_OF_RASTERIZER_PROFILES];
-static LARGE_INTEGER profile_start_times[NUMBER_OF_RASTERIZER_PROFILES];
+static volatile LARGE_INTEGER profile_times[NUMBER_OF_RASTERIZER_PROFILES];
+static volatile LARGE_INTEGER profile_start_times[NUMBER_OF_RASTERIZER_PROFILES];
 static __int64 profile_pushbuffer_total;
 static __int64 profile_pushbuffer_size;
 static short profile_frame_index;
 static short profile_completed_frame_index;
 static short local_profile_enable;
 static unsigned long profile_completed_mask;
-static volatile unsigned short profile_callback_flags;
+static volatile short profile_callback_flags;
 static short profile_error_count;
 
 /* ---------- private code */
 
-static void profile_assert(boolean condition, char const *message, short profile)
+static void profile_assert(boolean condition, short profile, char const *message)
 {
 	match_assert(THIS_FILE, 60, message);
 
@@ -92,7 +92,7 @@ static void profile_assert(boolean condition, char const *message, short profile
 		}
 		else
 		{
-			error(_error_silent, "### PROFILE: %s -- tell Bernie!", message);
+			error(_error_silent, "### PROFILE: %s -- tell Bernie!", profile, message);
 		}
 
 		profile_error_count++;
@@ -112,14 +112,12 @@ static void __cdecl callback_function(DWORD context)
 
 		if (begin)
 		{
-			if (!profile_start_times[profile].QuadPart)
+			if (profile_start_times[profile].QuadPart)
 			{
-				profile_start_times[profile] = counter;
+				SET_FLAG(profile_callback_flags, _profile_callback_begin_out_of_synch_bit, TRUE);
 			}
-			else
-			{
-				profile_callback_flags |= FLAG(_profile_callback_begin_out_of_synch_bit);
-			}
+
+			profile_start_times[profile] = counter;
 		}
 		else
 		{
@@ -130,13 +128,13 @@ static void __cdecl callback_function(DWORD context)
 			}
 			else
 			{
-				profile_callback_flags |= FLAG(_profile_callback_end_out_of_synch_bit);
+				SET_FLAG(profile_callback_flags, _profile_callback_end_out_of_synch_bit, TRUE);
 			}
 		}
 	}
 	else
 	{
-		profile_callback_flags |= FLAG(_profile_callback_invalid_context_bit);
+		SET_FLAG(profile_callback_flags, _profile_callback_invalid_context_bit, TRUE);
 	}
 }
 
@@ -172,14 +170,12 @@ static boolean rasterizer_profile_enabled(void)
 
 boolean rasterizer_profile_initialize(void)
 {
-	long profile;
+	short profile;
 
 	for (profile = 0; profile < NUMBER_OF_RASTERIZER_PROFILES; profile++)
 	{
-		profile_start_times[profile].LowPart = 0;
-		profile_start_times[profile].HighPart = 0;
-		profile_times[profile].LowPart = 0;
-		profile_times[profile].HighPart = 0;
+		profile_start_times[profile].QuadPart = 0;
+		profile_times[profile].QuadPart = 0;
 	}
 
 	csmemset(frame_start_times, 0, sizeof(frame_start_times));
@@ -194,9 +190,9 @@ void rasterizer_profile_frame_begin(void)
 {
 	match_assert(THIS_FILE, 194, global_d3d_device);
 
-	profile_assert(!TEST_FLAG(profile_callback_flags, _profile_callback_invalid_context_bit), "callback recieved invalid context", NONE);
-	profile_assert(!TEST_FLAG(profile_callback_flags, _profile_callback_begin_out_of_synch_bit), "begin out of synch", NONE);
-	profile_assert(!TEST_FLAG(profile_callback_flags, _profile_callback_end_out_of_synch_bit), "end out of synch", NONE);
+	profile_assert(!TEST_FLAG(profile_callback_flags, _profile_callback_invalid_context_bit), NONE, "callback recieved invalid context");
+	profile_assert(!TEST_FLAG(profile_callback_flags, _profile_callback_begin_out_of_synch_bit), NONE, "begin out-of-synch");
+	profile_assert(!TEST_FLAG(profile_callback_flags, _profile_callback_end_out_of_synch_bit), NONE, "end out-of-synch");
 	profile_callback_flags = 0;
 
 	if (rasterizer_profile_enabled())
@@ -239,8 +235,8 @@ void rasterizer_profile_begin(short profile)
 		match_assert(THIS_FILE, 265, profile>=0 && profile<NUMBER_OF_RASTERIZER_PROFILES);
 		match_assert(THIS_FILE, 266, global_d3d_device);
 
-		profile_assert(!(profile_completed_mask & FLAG(profile)), "profile duplication within frame (begin)", profile);
-		profile_assert(current_profile == NONE, "profile begin/end pairing incorrect (begin)", profile);
+		profile_assert(!(profile_completed_mask & FLAG(profile)), profile, "profile duplication within frame (begin)");
+		profile_assert(current_profile == NONE, profile, "profile begin/end pairing incorrect (begin)");
 		D3DDevice_InsertCallback(D3DCALLBACK_READ, callback_function, profile | 0x80000000);
 		current_profile = profile;
 		profile_pushbuffer_sizes[profile] = 0;
@@ -253,18 +249,15 @@ void rasterizer_profile_end(short profile)
 
 	if (rasterizer_profile_enabled() && profile_window_index == 0 && local_profile_enable == 0)
 	{
-		unsigned long mask;
-
 		match_assert(THIS_FILE, 300, profile>=0 && profile<NUMBER_OF_RASTERIZER_PROFILES);
 		match_assert(THIS_FILE, 301, global_d3d_device);
 
-		mask = FLAG(profile);
-		profile_assert(!(profile_completed_mask & mask), "profile duplication within frame (end)", profile);
-		profile_assert(current_profile == profile, "profile begin/end pairing incorrect (end)", profile);
+		profile_assert(!(profile_completed_mask & FLAG(profile)), profile, "profile duplication within frame (end)");
+		profile_assert(current_profile == profile, profile, "profile begin/end pairing incorrect (end)");
 		D3DDevice_InsertCallback(D3DCALLBACK_WRITE, callback_function, profile);
 		profile_pushbuffer_sizes[profile] = 0;
 		current_profile = NONE;
-		profile_completed_mask |= mask;
+		profile_completed_mask |= FLAG(profile);
 	}
 }
 
@@ -289,9 +282,7 @@ real rasterizer_profile_query(short profile)
 
 			for (i = 0; i < NUMBER_OF_RASTERIZER_PROFILES; i++)
 			{
-				LARGE_INTEGER time = profile_times[i];
-
-				result += (real)time.QuadPart;
+				result += (real)profile_times[i].QuadPart;
 			}
 
 			result /= (real)profile_frequency.QuadPart;
@@ -300,13 +291,11 @@ real rasterizer_profile_query(short profile)
 		{
 			match_assert(THIS_FILE, 391, profile>=0 && profile<NUMBER_OF_RASTERIZER_PROFILES);
 
-			profile_assert(current_profile == NONE, "profile not completed (query)", profile);
+			profile_assert(current_profile == NONE, profile, "profile not completed (query)");
 
 			if (profile_completed_mask & FLAG(profile))
 			{
-				LARGE_INTEGER time = profile_times[profile];
-
-				result = (real)time.QuadPart / (real)profile_frequency.QuadPart;
+				result = (real)profile_times[profile].QuadPart / (real)profile_frequency.QuadPart;
 			}
 			else
 			{
@@ -334,7 +323,7 @@ long rasterizer_profile_query_pushbuffer(short profile)
 		{
 			match_assert(THIS_FILE, 430, profile>=0 && profile<NUMBER_OF_RASTERIZER_PROFILES);
 
-			profile_assert(current_profile == NONE, "profile not completed (query)", profile);
+			profile_assert(current_profile == NONE, profile, "profile not completed (query)");
 
 			if (profile_completed_mask & FLAG(profile))
 			{
@@ -361,7 +350,7 @@ void rasterizer_profile_frame_end(void)
 		pushbuffer_size = -profile_pushbuffer_total;
 		profile_pushbuffer_size = (long)MIN(pushbuffer_size, 0x7fffffff);
 		D3DDevice_InsertCallback(D3DCALLBACK_WRITE, frame_callback_function, (profile_frame_index << 1) + 1);
-		profile_rasterizer_stats((real)frame_times[profile_completed_frame_index].QuadPart * 1000.0f / (real)profile_frequency.QuadPart, (unsigned long)profile_pushbuffer_size);
+		profile_rasterizer_stats((real)frame_times[profile_completed_frame_index].QuadPart * 1000.0f / (real)profile_frequency.QuadPart, profile_pushbuffer_size);
 	}
 }
 

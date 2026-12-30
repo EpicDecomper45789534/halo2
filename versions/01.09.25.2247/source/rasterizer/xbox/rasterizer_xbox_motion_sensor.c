@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/errors.h"
 #include "bitmaps/bitmap_group.h"
 #include "cache/xbox_texture_cache.h"
 #include "game/players.h"
@@ -8,6 +9,7 @@
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "rasterizer/rasterizer.h"
+#include "rasterizer/xbox/rasterizer_xbox_errors.h"
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
@@ -143,6 +145,7 @@ void _rasterizer_hud_motion_sensor_blip_end(
 	real_point2d const *center_point,
 	real theta)
 {
+	boolean success = TRUE;
 	struct bitmap_data *sweep_texture = bitmap_group_try_and_get_bitmap(interface_get_tag_index(_interface_bitmap_motion_sweep), 0);
 	struct bitmap_data *sweep_mask_texture = bitmap_group_try_and_get_bitmap(interface_get_tag_index(_interface_bitmap_motion_sweep_mask), 0);
 
@@ -183,7 +186,7 @@ void _rasterizer_hud_motion_sensor_blip_end(
 				{ 1.0f, 1.0f, 0.0f, 1.0f }
 			};
 
-			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENPROJ_OFFSET, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENPROJ_OFFSET, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT));
 		}
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
@@ -201,17 +204,17 @@ void _rasterizer_hud_motion_sensor_blip_end(
 			real const scale = 1.0f / 64.0f;
 			real const scale2 = 1.0f / 32.0f;
 
-			IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
-			IDirect3DDevice8_SetVertexData4f(global_d3d_device, _rasterizer_vertex_register_color, 0.4588f, 0.7294f, 1.0f, 1.0f);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(1.0f), SCALE_TCOORD(0.0f));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale + (1+scale2));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(0.0f), SCALE_TCOORD(0.0f));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale + (1+scale2));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(0.0f), SCALE_TCOORD(1.0f));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale - (1+scale2));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(1.0f), SCALE_TCOORD(1.0f));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale - (1+scale2));
-			IDirect3DDevice8_End(global_d3d_device);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData4f(global_d3d_device, _rasterizer_vertex_register_color, 0.4588f, 0.7294f, 1.0f, 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(1.0f), SCALE_TCOORD(0.0f)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale + (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(0.0f), SCALE_TCOORD(0.0f)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale + (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(0.0f), SCALE_TCOORD(1.0f)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale - (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, SCALE_TCOORD(1.0f), SCALE_TCOORD(1.0f)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale - (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 		}
 
 		rasterizer_set_texture_bitmap_data(0, sweep_mask_texture);
@@ -230,17 +233,17 @@ void _rasterizer_hud_motion_sensor_blip_end(
 			real const scale = 1.0f / 64.0f;
 			real const scale2 = 1.0f / 32.0f;
 
-			IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
-			IDirect3DDevice8_SetVertexData4f(global_d3d_device, _rasterizer_vertex_register_color, 0.4f, 0.8f, 0.4f, 1.0f);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 1.0f, 0.0f);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale + (1+scale2));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 0.0f, 0.0f);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale + (1+scale2));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 0.0f, 1.0f);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale - (1+scale2));
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 1.0f, 1.0f);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale - (1+scale2));
-			IDirect3DDevice8_End(global_d3d_device);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData4f(global_d3d_device, _rasterizer_vertex_register_color, 0.4f, 0.8f, 0.4f, 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 1.0f, 0.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale + (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 0.0f, 0.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale + (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 0.0f, 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale + (1+scale2), scale - (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, _rasterizer_vertex_register_texcoord, 1.0f, 1.0f));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, scale - (1+scale2), scale - (1+scale2)));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 		}
 
 		rasterizer_set_target(global_window_parameters.rasterizer_target, 0, 0, 0, TRUE);
@@ -276,7 +279,7 @@ void _rasterizer_hud_motion_sensor_blip_end(
 				{ 1.0f, 1.0f, 0.0f, 1.0f }
 			};
 
-			IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENPROJ_OFFSET, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__SCREENPROJ_OFFSET, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT));
 		}
 
 		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
@@ -289,16 +292,16 @@ void _rasterizer_hud_motion_sensor_blip_end(
 		{
 			real radius = local_player_count() > 1 ? 32.0f : 42.0f;
 
-			IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 0, 0);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x - radius, center_point->y - radius);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 1, 0);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x + radius, center_point->y - radius);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 1, 1);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x + radius, center_point->y + radius);
-			IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 0, 1);
-			IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x - radius, center_point->y + radius);
-			IDirect3DDevice8_End(global_d3d_device);
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 0, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x - radius, center_point->y - radius));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 1, 0));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x + radius, center_point->y - radius));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 1, 1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x + radius, center_point->y + radius));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 0, 1));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_SetVertexData2f(global_d3d_device, 0, center_point->x - radius, center_point->y + radius));
+			RASTERIZER_XBOX_CALL(IDirect3DDevice8_End(global_d3d_device));
 		}
 	}
 	else if (rasterizer_debug_options.draw_hud_motion_sensor && rasterizer_motion_sensor_begin_said_to_draw)
@@ -307,4 +310,9 @@ void _rasterizer_hud_motion_sensor_blip_end(
 	}
 
 	return;
+
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_hud_motion_sensor_blip_end failed");
+	}
 }

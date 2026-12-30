@@ -100,14 +100,7 @@ static void control_toggle(long control_index)
 
 		if (device_group_set_desired_value(control->device.position_group_index, value))
 		{
-			if (value > 0.5f)
-			{
-				device_effect_new(control_index, definition->control.on_effect.index);
-			}
-			else
-			{
-				device_effect_new(control_index, definition->control.off_effect.index);
-			}
+			device_effect_new(control_index, value > 0.5f ? definition->control.on_effect.index : definition->control.off_effect.index);
 		}
 		else
 		{

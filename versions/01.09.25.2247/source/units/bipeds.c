@@ -165,7 +165,11 @@ static void biped_vehicle_speech(long biped_index);
 static void biped_apply_rotation(long biped_index);
 static void biped_find_nearby_support_surface(long biped_index);
 static void biped_snap_facing(long biped_index);
+#ifdef DEBUG
 static void biped_verify_object_vectors(long biped_index, char const *debug_string);
+#else
+#define biped_verify_object_vectors(biped_index, debug_string)
+#endif
 static void biped_update_turning(long biped_index, struct unit_animation_update_data *animation);
 static void biped_update_moving(long biped_index, struct unit_animation_update_data *animation);
 static void biped_update_physics(struct biped_physics *physics);
@@ -1143,17 +1147,18 @@ static void biped_apply_rotation(
 	real angle = normalize3d(&axis);
 	real cosine_angle = cosine(angle);
 	real sine_angle = sine(angle);
-	real_vector3d up;
-	real_vector3d left;
 
 	rotate_vector_about_axis(&biped->object.forward, &axis, sine_angle, cosine_angle);
 	normalize3d(&biped->object.forward);
+	{
+		real_vector3d new_up;
+		real_vector3d new_right;
 
-	up = biped->object.up;
-	rotate_vector_about_axis(&up, &axis, sine_angle, cosine_angle);
-	cross_product3d(&biped->object.forward, &up, &left);
-	cross_product3d(&left, &biped->object.forward, &biped->object.up);
-
+		new_up = biped->object.up;
+		rotate_vector_about_axis(&new_up, &axis, sine_angle, cosine_angle);
+		cross_product3d(&biped->object.forward, &new_up, &new_right);
+		cross_product3d(&new_right, &biped->object.forward, &biped->object.up);
+	}
 	if (normalize3d(&biped->object.up) == 0.0f)
 	{
 		biped->object.forward = *global_forward3d;
@@ -2958,6 +2963,7 @@ static void biped_find_nearby_support_surface(
 	collision_log_end_user(THIS_FILE, 3988);
 }
 
+#ifdef DEBUG
 static void biped_verify_object_vectors(
 	long biped_index,
 	char const *debug_string)
@@ -2984,6 +2990,7 @@ static void biped_verify_object_vectors(
 			biped->object.up.i, biped->object.up.j, biped->object.up.k));
 	}
 }
+#endif
 
 static void biped_try_to_make_footsteps(
 	long biped_index)

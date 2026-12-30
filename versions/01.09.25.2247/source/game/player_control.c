@@ -1124,13 +1124,10 @@ static void handle_one_player_input(short local_player_index, real seconds_elaps
 
 boolean player_control_update(real seconds_elapsed)
 {
-	static struct profile_section profile_section_player_control_update = { "player_control_update", NONE, TRUE };
 	short local_player_index;
 
-	profile_enter(profile_section_player_control_update);
-#ifdef DEBUG
+	profile_function_enter(player_control_update);
 	collision_log_begin_period(_collision_period_player_input);
-#endif
 	update_client_queue_push();
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
@@ -1138,10 +1135,8 @@ boolean player_control_update(real seconds_elapsed)
 		handle_one_player_input(local_player_index, seconds_elapsed);
 	}
 
-#ifdef DEBUG
 	collision_log_end_period();
-#endif
-	profile_exit(profile_section_player_control_update);
+	profile_function_exit(player_control_update);
 
 	return FALSE;
 }

@@ -295,7 +295,9 @@ boolean gamepad_button_is_down(
 
 	if (gamepad_index < MAXIMUM_GAMEPADS)
 	{
-		result = input_get_gamepad_state(gamepad_index)->button_frames[button_index] > 0;
+		struct gamepad_state const *state = input_get_gamepad_state(gamepad_index);
+
+		result = state->button_frames[button_index] > 0;
 	}
 
 	return result;
@@ -322,11 +324,12 @@ void main_set_map_name(
 	csstrncpy(main_globals.map_name, name, MAXIMUM_MAP_NAME_LENGTH);
 	main_globals.map_name[MAXIMUM_MAP_NAME_LENGTH] = 0;
 
-	if (game_in_editor() || (game_in_progress() && game_connection() == _game_connection_local))
+	if ((game_in_editor() || game_in_progress()) && game_connection() == _game_connection_local)
 	{
 		main_globals.change_map = TRUE;
-		game_precache_new_map(main_globals.map_name, FALSE);
 	}
+
+	game_precache_new_map(main_globals.map_name, FALSE);
 
 	return;
 }
@@ -779,10 +782,11 @@ void main_set_game_connection_to_film_playback(
 	return;
 }
 
-long main_get_solo_level_from_name(
+short main_get_solo_level_from_name(
 	char const *name)
 {
 	char current_map[128] = "";
+	short level;
 
 	csstrncpy(current_map, name, sizeof(current_map) - 1);
 	current_map[sizeof(current_map) - 1] = 0;
@@ -790,42 +794,50 @@ long main_get_solo_level_from_name(
 
 	if (strstr(current_map, "a10"))
 	{
-		return 0;
+		level = 0;
 	}
-	if (strstr(current_map, "a30"))
+	else if (strstr(current_map, "a30"))
 	{
-		return 1;
+		level = 1;
 	}
-	if (strstr(current_map, "a50"))
+	else if (strstr(current_map, "a50"))
 	{
-		return 2;
+		level = 2;
 	}
-	if (strstr(current_map, "b30"))
+	else if (strstr(current_map, "b30"))
 	{
-		return 3;
+		level = 3;
 	}
-	if (strstr(current_map, "b40"))
+	else if (strstr(current_map, "b40"))
 	{
-		return 4;
+		level = 4;
 	}
-	if (strstr(current_map, "c10"))
+	else if (strstr(current_map, "c10"))
 	{
-		return 5;
+		level = 5;
 	}
-	if (strstr(current_map, "c20"))
+	else if (strstr(current_map, "c20"))
 	{
-		return 6;
+		level = 6;
 	}
-	if (strstr(current_map, "c40"))
+	else if (strstr(current_map, "c40"))
 	{
-		return 7;
+		level = 7;
 	}
-	if (strstr(current_map, "d20"))
+	else if (strstr(current_map, "d20"))
 	{
-		return 8;
+		level = 8;
+	}
+	else if (strstr(current_map, "d40"))
+	{
+		level = 9;
+	}
+	else
+	{
+		level = NONE;
 	}
 
-	return strstr(current_map, "d40") ? 9 : NONE;
+	return level;
 }
 
 short main_get_current_solo_level(
@@ -965,10 +977,25 @@ void compute_window_bounds(
 	return;
 }
 
-long main_get_window_count(
+short main_get_window_count(
 	void)
 {
-	return (game_engine_force_single_screen() || cinematic_in_progress()) ? 1 : PIN(local_player_count(), 1, MAXIMUM_LOCAL_PLAYERS);
+	long window_count;
+
+	if (game_engine_force_single_screen())
+	{
+		window_count = 1;
+	}
+	else if (cinematic_in_progress())
+	{
+		window_count = 1;
+	}
+	else
+	{
+		window_count = PIN(local_player_count(), 1, MAXIMUM_LOCAL_PLAYERS);
+	}
+
+	return (short)window_count;
 }
 
 static void main_new_map(
@@ -1234,7 +1261,7 @@ static void main_won_map_private(
 	main_globals.want_to_be_at_main_menu = TRUE;
 	main_globals.won_map = FALSE;
 
-	level = (word)main_get_solo_level_from_name(main_globals.map_name) + 1;
+	level = main_get_solo_level_from_name(main_globals.map_name) + 1;
 
 	if (level >= NUMBER_OF_SOLO_LEVELS)
 	{
@@ -1309,6 +1336,7 @@ static void main_frame_rate_debug(
 
 	if (initialized && !debug_frame_rate)
 	{
+		initialized = FALSE;
 		csmemset(frame_times, 0, sizeof(frame_times));
 		slow_frame_flags = 0;
 		frame_time_index = 0;
@@ -1346,7 +1374,7 @@ static void main_frame_rate_debug(
 		{
 			char const *map_name = tag_name_strip_path(tag_get_name(global_scenario_index));
 			char core_name[256];
-			char file_name[256];
+			char file_name[MAX_PATH];
 			SYSTEMTIME time;
 			FILE *file;
 
@@ -1365,9 +1393,9 @@ static void main_frame_rate_debug(
 			else
 			{
 				fclose(file);
+				file = fopen(file_name, "a+t");
 			}
 
-			file = fopen(file_name, "a+t");
 			fprintf(file, ";core_load_name_at_startup %s\n", core_name);
 			fflush(file);
 			fclose(file);
@@ -1427,13 +1455,14 @@ static void main_update_time(
 
 		if (global_frame_rate_throttle && rasterizer_globals.refresh_rate >= 0)
 		{
+			short best;
+
 			main_globals.target_frame_rate = 60 / (rasterizer_globals.refresh_rate ? rasterizer_globals.refresh_rate : DEFAULT_REFRESH_RATE);
 
 			if (rasterizer_globals.use_rasterizer_frame_rate_stabilization)
 			{
 				short elapsed = game_time_get_elapsed();
 				__int64 now;
-				short best;
 				short i;
 
 #ifdef DEBUG
@@ -1443,42 +1472,34 @@ static void main_update_time(
 					elapsed, main_globals.current_frame_rate);
 #endif
 
-				now = (short)last_clocks;
 				best = NUMBER_OF_THROTTLE_HISTORY_ENTRIES - 1;
+				now = (short)last_clocks;
 
 				for (i = NUMBER_OF_THROTTLE_HISTORY_ENTRIES - 1; i > 0; i--)
 				{
-					long failures = main_globals.throttle_failures[i];
-					long shown = MIN(failures, 99);
 					boolean ignore = FALSE;
-					long age = MIN(now - main_globals.throttle_failure_clocks[i], 99);
+					short shown = MIN(99, main_globals.throttle_failures[i]);
+					long age = MIN(99, now - main_globals.throttle_failure_clocks[i]);
 					short half = (i + 1) / 2;
 
 					if ((short)((main_globals.current_frame_rate + 1) / 2) > half
 						&& (short)(main_globals.current_frame_rate / 2) <= half
-						&& elapsed <= half)
+						&& elapsed > half)
 					{
 						ignore = TRUE;
 					}
 
 					if (main_globals.achieved_render_clocks > main_globals.initial_render_clocks + i)
 					{
-						char const *string;
-
 						if (!ignore)
 						{
 							main_globals.throttle_failures[i]++;
 							main_globals.throttle_failure_clocks[i] = last_clocks;
-							string = "fail ";
-						}
-						else
-						{
-							string = "ignor";
 						}
 
 #ifdef DEBUG
 						_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-							"(%s%2d) ", string, (short)shown);
+							"(%s%2d) ", ignore ? "ignor" : "fail ", (short)shown);
 #endif
 					}
 					else if (last_clocks >= main_globals.throttle_failure_clocks[i] + 15)
@@ -1505,11 +1526,20 @@ static void main_update_time(
 
 #ifdef DEBUG
 				{
-					short rate = best ? 60 / best : 999;
+					short rate = !best ? 999 : 60 / best;
 
-					_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string),
-						best > main_globals.current_frame_rate ? " FAILDOWN %d" : (best < main_globals.current_frame_rate ? " RESTORE  %d" : " MAINTAIN %d"),
-						rate);
+					if (best > main_globals.current_frame_rate)
+					{
+						_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string), " FAILDOWN %d", rate);
+					}
+					else if (best < main_globals.current_frame_rate)
+					{
+						_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string), " RESTORE  %d", rate);
+					}
+					else
+					{
+						_snprintf(main_globals.timing_string + csstrlen(main_globals.timing_string), TIMING_STRING_LENGTH - csstrlen(main_globals.timing_string), " MAINTAIN %d", rate);
+					}
 				}
 #endif
 
@@ -1518,14 +1548,14 @@ static void main_update_time(
 					" des %d targ%6I64d", best, last_clocks + best);
 #endif
 
-				main_globals.current_frame_rate = best;
-				clocks = last_clocks + best;
 			}
 			else
 			{
-				main_globals.current_frame_rate = main_globals.target_frame_rate;
-				clocks = last_clocks + main_globals.target_frame_rate;
+				best = main_globals.target_frame_rate;
 			}
+
+			main_globals.current_frame_rate = best;
+			clocks = last_clocks + best;
 		}
 	}
 	else
@@ -1654,13 +1684,13 @@ void main_rasterizer_throttle(
 #ifdef DEBUG
 	if (waited)
 	{
-		message = "THROTTLE";
 		value = rasterizer_globals.frame_index - start;
+		message = "THROTTLE";
 	}
 	else
 	{
-		message = lapsed ? "LAPSED  " : "SYNCED  ";
 		value = lapsed;
+		message = !lapsed ? "SYNCED  " : "LAPSED  ";
 	}
 
 #ifdef DEBUG
@@ -1861,8 +1891,9 @@ void main_save_map_no_timeout(
 		main_globals.ticks_until_next_save_check = 0;
 		main_globals.ticks_unable_to_save = 0;
 		main_globals.safe_intervals = 0;
-		main_globals.save_map_timeout = FALSE;
 	}
+
+	main_globals.save_map_timeout = FALSE;
 
 	return;
 }
@@ -1944,9 +1975,18 @@ void main_pregame_render(
 
 	window.local_player_index = NONE;
 	window.console_window = TRUE;
-	window.rasterizer_camera.position = *set_real_point3d(&camera_position, 0.0f, 0.0f, 0.0f);
-	window.rasterizer_camera.forward = *set_real_vector3d(&forward, 0.0f, 0.0f, 1.0f);
-	window.rasterizer_camera.up = *set_real_vector3d(&up, 0.0f, 1.0f, 0.0f);
+	camera_position.x = 0.0f;
+	camera_position.y = 0.0f;
+	camera_position.z = 0.0f;
+	forward.i = 0.0f;
+	forward.j = 0.0f;
+	forward.k = 1.0f;
+	up.i = 0.0f;
+	up.j = 1.0f;
+	up.k = 0.0f;
+	window.rasterizer_camera.position = camera_position;
+	window.rasterizer_camera.forward = forward;
+	window.rasterizer_camera.up = up;
 
 	window.rasterizer_camera.mirrored = FALSE;
 	window.rasterizer_camera.vertical_field_of_view = (real)atan2(render_camera_get_adjusted_field_of_view_tangent(1.3962634f) * 0.75f, 1.0) * 2.0f;
@@ -2140,7 +2180,7 @@ void main_framerate_render(
 
 		if (font_index != NONE)
 		{
-			rectangle2d bounds = global_window_parameters.camera.window_bounds;
+			rectangle2d bounds = render.camera.window_bounds;
 			short frame_rate = fast_ftol(1.0f / MAX(main_globals.seconds_elapsed, 0.01f));
 			char string[4];
 
@@ -2168,7 +2208,7 @@ void main_framerate_render(
 
 		if (font_index != NONE)
 		{
-			rectangle2d bounds = global_window_parameters.camera.window_bounds;
+			rectangle2d bounds = render.camera.window_bounds;
 			short i;
 
 			bounds.x0 = bounds.x1 - 50;
@@ -2204,7 +2244,7 @@ void main_framerate_render(
 
 			if (cache_files_precache_map_status(&progress) == 0)
 			{
-				rectangle2d bounds = global_window_parameters.camera.window_bounds;
+				rectangle2d bounds = render.camera.window_bounds;
 				char string[4];
 
 				_snprintf(string, 3, "%d", (short)fast_ftol(progress * 100.0f));
@@ -2282,7 +2322,7 @@ void halt_and_catch_fire(
 			parameters.fog.atmospheric_minimum_distance = 0.0f;
 			parameters.fog.planar_mode = 0;
 
-			global_window_parameters.camera = parameters.camera;
+			render.camera = parameters.camera;
 			rasterizer_window_begin(&parameters);
 
 			if (font_index != NONE)
@@ -2335,7 +2375,7 @@ static void main_game_render(
 {
 	static struct render_window windows[MAXIMUM_LOCAL_PLAYERS + 1];
 	boolean force_single_screen;
-	long local_player_index;
+	short local_player_index;
 	long player_window_count;
 	long window_count;
 	long i;
@@ -2364,7 +2404,7 @@ static void main_game_render(
 
 		if (!force_single_screen && i < player_window_count)
 		{
-			if (!rasterizer_debug_options.force_all_player_views_to_default_player || (short)local_player_index == NONE)
+			if (!rasterizer_debug_options.force_all_player_views_to_default_player || local_player_index == NONE)
 			{
 				if (game_connection() == _game_connection_film_playback)
 				{
@@ -2372,12 +2412,12 @@ static void main_game_render(
 				}
 				else
 				{
-					local_player_index = local_player_get_next((short)local_player_index);
+					local_player_index = local_player_get_next(local_player_index);
 				}
 			}
 
-			window->local_player_index = (short)local_player_index;
-			observer = observer_get_camera((short)local_player_index);
+			window->local_player_index = local_player_index;
+			observer = observer_get_camera(local_player_index);
 		}
 		else
 		{
@@ -2560,7 +2600,9 @@ void main_loop(
 			if ((!game_in_editor() && (input_key_is_down(_key_end) || input_key_is_down(_key_escape)))
 				|| editor_should_exit())
 			{
+#ifdef DEBUG
 				main_movie_stop();
+#endif
 
 				if (!game_engine_running())
 				{
@@ -2578,13 +2620,16 @@ void main_loop(
 					cheats_update();
 					player_control_update(main_globals.time_running * main_globals.seconds_elapsed);
 
-					if ((long)main_globals.connection > _game_connection_local && (long)main_globals.connection <= _game_connection_network_server)
+					switch (main_globals.connection)
 					{
+					case _game_connection_network_client:
+					case _game_connection_network_server:
 						if (!network_game_client_end_frame())
 						{
 							display_error_when_main_menu_loaded(1);
 							network_game_abort();
 						}
+						break;
 					}
 
 					game_time_update(main_globals.time_running * main_globals.seconds_elapsed);

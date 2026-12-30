@@ -29,12 +29,14 @@ void *animation_get_frame_data(struct animation const *animation, short frame_in
 	return data;
 }
 
+#ifdef DEBUG
 void *animation_get_frame_info(struct animation const *animation, short frame_index, short size)
 {
 	match_assert(THIS_FILE, 1166, frame_index>=0 && frame_index<animation->frame_count);
 
 	return TAG_DATA_GET_POINTER(&animation->frame_info, frame_index * size, size, void);
 }
+#endif
 
 char const *animation_list_get_string(struct animation_list const *list, short index)
 {

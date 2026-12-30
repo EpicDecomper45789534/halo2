@@ -60,7 +60,7 @@ static void player_profile_write(long profile_index, struct player_profile *prof
 
 struct player_profile_globals player_profile_globals;
 
-static long const player_profile_colors[NUMBER_OF_PLAYER_PROFILE_COLORS] =
+long player_profile_colors[NUMBER_OF_PLAYER_PROFILE_COLORS] =
 {
 	0xffffff, 0x000000, 0xfe0000, 0x0201e3, 0x707e71, 0xffff01,
 	0x00ff01, 0xff56b9, 0xab10f4, 0x01ffff, 0x6493ed, 0xff7f00,
@@ -250,18 +250,22 @@ static void build_default_profile(
 	csmemset(profile, 0, sizeof(struct player_profile));
 	profile->primary_color_index = NONE;
 	profile->controller_settings.look_sensitivity = 3;
+	profile->flags |= (i << 8) | FLAG(0);
 	profile->controller_settings.invert_look = 0;
 	profile->controller_settings.flight_stick_aircraft_controls = 0;
 	profile->controller_settings.unknown_07 = 0;
-	profile->flags |= (i << 8) | FLAG(0);
 	profile->controller_settings.vibration_disabled = 0;
 	profile->last_single_player_map_played = 0;
 
 	switch (i)
 	{
+	case 0:
+		profile->controller_settings.button_preset = 0;
+		profile->controller_settings.joystick_preset = 0;
+		break;
+
 	case 1:
 		profile->controller_settings.invert_look = 1;
-	case 0:
 		profile->controller_settings.button_preset = 0;
 		profile->controller_settings.joystick_preset = 0;
 		break;

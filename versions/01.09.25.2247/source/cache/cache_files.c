@@ -297,7 +297,11 @@ boolean cache_files_give_time_to_precache(
 			real progress;
 			short status = cache_files_precache_map_status(&progress);
 
-			if (status == 2 || status == 1)
+			if (status == 2)
+			{
+				display_error_damaged_media();
+			}
+			else if (status == 1)
 			{
 				cache_files_precache_map_end();
 			}

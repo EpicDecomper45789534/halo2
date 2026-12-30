@@ -191,16 +191,16 @@ static void profile_internal_step(void)
 				section->interval_count++;
 			}
 		}
-
-		profile_globals.history_index = (profile_globals.history_index + 1) % k_profile_history_count;
-		profile_globals.stack_reset = FALSE;
 	}
+
+	profile_globals.history_index = (profile_globals.history_index + 1) % k_profile_history_count;
+	profile_globals.stack_reset = FALSE;
 }
 
-void profile_rasterizer_stats(real gpu_msec, unsigned long pushbuffer_size)
+void profile_rasterizer_stats(real gpu_msec, __int64 pushbuffer_size)
 {
 	profile_globals.current_frame.gpu_msec = gpu_msec;
-	profile_globals.current_frame.pushbuffer_size = pushbuffer_size;
+	profile_globals.current_frame.pushbuffer_size = (unsigned long)pushbuffer_size;
 }
 
 static void profile_timesection_inherit(struct profile_timesection *parent_timesection, struct profile_timesection const *child_timesection)
@@ -568,8 +568,8 @@ void profile_dump_to_file(char const *name)
 	{
 		profile_dump(name, sort_mode, _profile_dump_format_text, MAXIMUM_PROFILE_SECTIONS, buffer);
 		fprintf(file, "%s\r\n", buffer);
-		fclose(file);
 	}
+	fclose(file);
 }
 
 static void profile_dump_frame(struct profile_frame *frame)
@@ -587,8 +587,8 @@ static void profile_dump_frame(struct profile_frame *frame)
 		profile_describe_frame(frame, buffer, sizeof(buffer));
 		fprintf(profile_globals.framedump_file, "%s\r\n", buffer);
 		frame->dumped = TRUE;
-		profile_globals.framedump_written = TRUE;
 	}
+	profile_globals.framedump_written = TRUE;
 }
 
 static void profile_dump_frame_stop(void)
@@ -986,8 +986,8 @@ void profile_frame_start(void)
 	}
 
 	csmemset(&profile_globals.current_frame, 0, sizeof(profile_globals.current_frame));
-	profile_globals.current_frame.vblank_index = rasterizer_globals.frame_index;
 	profile_globals.current_frame.frame_index = render.frame_index;
+	profile_globals.current_frame.vblank_index = rasterizer_globals.frame_index;
 	profile_globals.current_frame.game_tick_count = 0;
 	profile_timesection_begin_now(&profile_globals.current_frame.frame);
 }

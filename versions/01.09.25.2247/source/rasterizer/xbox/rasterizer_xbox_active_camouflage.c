@@ -132,8 +132,8 @@ void rasterizer_active_camouflage_cache_primary_render_target(
 		if (!rasterizer_debug_options.active_camouflage_multipass_enabled)
 		{
 			local_active_camouflage_visibility_flag = FALSE;
-			local_active_camouflage_debug_cached_flag = TRUE;
 		}
+		local_active_camouflage_debug_cached_flag = TRUE;
 	}
 
 	return;

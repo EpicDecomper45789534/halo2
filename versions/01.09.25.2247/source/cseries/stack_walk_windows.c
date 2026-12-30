@@ -102,22 +102,22 @@ char const *symbol_name_from_address(
 	struct debug_symbol_table const *symbol_table)
 {
 	static char symbol_description[MAXIMUM_SYMBOL_DESCRIPTION_LENGTH];
+	unsigned long rva = global_function_offset + address;
 	long i;
 
-	address = global_function_offset + address;
 	csstrcpy(symbol_description, "<unknown>");
 
 	if (symbol_table->number_of_symbols > 0 &&
-		address >= symbol_table->symbols[0].rva_base &&
-		address < symbol_table->symbols[symbol_table->number_of_symbols - 1].rva_base + MAXIMUM_SYMBOL_SIZE)
+		rva >= symbol_table->symbols[0].rva_base &&
+		rva < symbol_table->symbols[symbol_table->number_of_symbols - 1].rva_base + MAXIMUM_SYMBOL_SIZE)
 	{
 		for (i = 1; i < symbol_table->number_of_symbols; i++)
 		{
-			if (symbol_table->symbols[i - 1].rva_base <= address && address < symbol_table->symbols[i].rva_base)
+			if (symbol_table->symbols[i - 1].rva_base <= rva && rva < symbol_table->symbols[i].rva_base)
 			{
 				_snprintf(symbol_description, MAXIMUM_SYMBOL_DESCRIPTION_LENGTH - 1, "%s + %04lX : %s",
 					symbol_table->string_storage + symbol_table->symbols[i - 1].name_string_offset,
-					address - symbol_table->symbols[i - 1].rva_base,
+					rva - symbol_table->symbols[i - 1].rva_base,
 					symbol_table->string_storage + symbol_table->symbols[i - 1].library_object_string_offset);
 				break;
 			}
@@ -136,7 +136,9 @@ unsigned long base_address_from_symbol_name(
 
 	for (i = 1; i < symbol_table->number_of_symbols; i++)
 	{
-		if (!csstrcmp(name, symbol_table->string_storage + symbol_table->symbols[i].name_string_offset))
+		char const *symbol_name = symbol_table->string_storage + symbol_table->symbols[i].name_string_offset;
+
+		if (!csstrcmp(name, symbol_name))
 		{
 			result = symbol_table->symbols[i].rva_base;
 		}
@@ -566,15 +568,15 @@ boolean load_symbol_table(
 		}
 
 		fclose(file);
+	}
 
-		if (symbol_table->number_of_symbols > 0)
+	if (symbol_table->number_of_symbols > 0)
+	{
+		qsort(symbol_table->symbols, symbol_table->number_of_symbols, sizeof(struct debug_symbol), symbol_sort_proc);
+
+		while (!symbol_table->symbols[symbol_table->number_of_symbols - 1].rva_base)
 		{
-			qsort(symbol_table->symbols, symbol_table->number_of_symbols, sizeof(struct debug_symbol), symbol_sort_proc);
-
-			while (!symbol_table->symbols[symbol_table->number_of_symbols - 1].rva_base)
-			{
-				symbol_table->number_of_symbols--;
-			}
+			symbol_table->number_of_symbols--;
 		}
 	}
 

@@ -117,6 +117,7 @@ void debug_sound_classes_set_wet(char const *substring, real wet);
 
 /* ---------- inline code */
 
+#ifdef DEBUG
 __inline struct sound_class_definition *sound_class_get(short class_index)
 {
 	struct sound_class_definition const *definition = &sound_classes[class_index];
@@ -128,5 +129,8 @@ __inline struct sound_class_definition *sound_class_get(short class_index)
 
 	return &sound_classes[class_index];
 }
+#else
+#define sound_class_get(class_index) (&sound_classes[class_index])
+#endif
 
 #endif

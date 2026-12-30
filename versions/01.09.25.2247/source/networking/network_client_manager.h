@@ -24,11 +24,11 @@ struct advertised_game_data
 	unsigned short name[16];
 	struct network_game_map map;
 	short game_engine;
-	short machine_count;
-	short player_count;
-	short maximum_player_count;
+	unsigned short machine_count;
+	unsigned short player_count;
+	unsigned short maximum_player_count;
 	short score_to_win;
-	short platform;
+	unsigned short platform;
 	boolean open;
 	boolean valid;
 	boolean teams_enabled;

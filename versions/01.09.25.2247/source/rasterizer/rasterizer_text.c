@@ -171,8 +171,8 @@ static void flush_hardware_character(struct hardware_character *hardware_charact
 		{
 			error(_error_log, "font cache overwrote character in use");
 		}
+		hardware_character->character = NULL;
 	}
-	hardware_character->character = NULL;
 }
 
 static void cache_hardware_format_character(struct font_header *font_header, struct font_character *font_character)
@@ -255,8 +255,8 @@ static void cache_hardware_format_character(struct font_header *font_header, str
 			unsigned char const *pixels;
 			short y;
 
-			font_character->hardware_character_index = hardware_character_cache.write_index;
 			hardware_character = &hardware_character_cache.characters[hardware_character_cache.write_index];
+			font_character->hardware_character_index = hardware_character_cache.write_index;
 			hardware_character->character = font_character;
 			hardware_character->x0 = hardware_character_cache.x0;
 			hardware_character->y0 = hardware_character_cache.y0;
@@ -310,17 +310,13 @@ static void rasterizer_draw_character_with_dropshadow(struct parse_string_state 
 	cache_hardware_format_character(font_header, font_character);
 	if (font_character->hardware_character_index != NONE)
 	{
-		struct dynamic_screen_vertex vertices[4];
+		real shadow_offset_x = 1.0f;
+		real shadow_offset_y = 1.0f;
+		unsigned long shadow_color = global_shadow_color ? global_shadow_color : color & 0xFF000000;
+		boolean shadow = TRUE;
 		short cache_bitmap_x0;
 		short cache_bitmap_y0;
-		real_vector2d shadow_offset;
-		unsigned long shadow_color;
-		boolean shadow;
-
-		shadow_offset.i = 1.0f;
-		shadow_offset.j = 1.0f;
-		shadow_color = global_shadow_color ? global_shadow_color : color & 0xFF000000;
-		shadow = TRUE;
+		struct dynamic_screen_vertex vertices[4];
 
 		for (;;)
 		{
@@ -329,10 +325,10 @@ static void rasterizer_draw_character_with_dropshadow(struct parse_string_state 
 			cache_bitmap_y0 += y;
 
 			vertices[0].color = vertices[1].color = vertices[2].color = vertices[3].color = shadow ? shadow_color : color;
-			vertices[0].position.x = vertices[3].position.x = x0 + shadow_offset.i;
-			vertices[1].position.x = vertices[2].position.x = x0 + dx + shadow_offset.i;
-			vertices[0].position.y = vertices[1].position.y = y0 + shadow_offset.j;
-			vertices[2].position.y = vertices[3].position.y = y0 + dy + shadow_offset.j;
+			vertices[0].position.x = vertices[3].position.x = x0 + shadow_offset_x;
+			vertices[1].position.x = vertices[2].position.x = x0 + dx + shadow_offset_x;
+			vertices[0].position.y = vertices[1].position.y = y0 + shadow_offset_y;
+			vertices[2].position.y = vertices[3].position.y = y0 + dy + shadow_offset_y;
 			vertices[0].texcoord.x = vertices[3].texcoord.x = cache_bitmap_x0;
 			vertices[1].texcoord.x = vertices[2].texcoord.x = cache_bitmap_x0 + dx;
 			vertices[0].texcoord.y = vertices[1].texcoord.y = cache_bitmap_y0;
@@ -344,7 +340,7 @@ static void rasterizer_draw_character_with_dropshadow(struct parse_string_state 
 				break;
 			}
 			shadow = FALSE;
-			shadow_offset.i = shadow_offset.j = 0.0f;
+			shadow_offset_x = shadow_offset_y = 0.0f;
 		}
 	}
 }
@@ -356,6 +352,7 @@ void rasterizer_draw_string(rectangle2d const *bounds, rectangle2d const *clip, 
 	lock_rasterizer_text_data();
 	if (rasterizer_debug_options.draw_dynamic_screen_geometry && global_window_parameters.rasterizer_target == _rasterizer_target_render_primary)
 	{
+		struct rasterizer_dynamic_screen_geometry_parameters parameters;
 		struct bitmap_data *bitmap;
 
 		magic_number++;
@@ -364,7 +361,6 @@ void rasterizer_draw_string(rectangle2d const *bounds, rectangle2d const *clip, 
 		bitmap = hardware_character_cache_get_bitmap();
 		if (bitmap && string[0])
 		{
-			struct rasterizer_dynamic_screen_geometry_parameters parameters;
 			rectangle2d adjusted_bounds;
 			rectangle2d clipped_bounds;
 			long length = csstrlen(string);
@@ -416,6 +412,7 @@ void rasterizer_draw_unicode_string(rectangle2d const *bounds, rectangle2d const
 	lock_rasterizer_text_data();
 	if (rasterizer_debug_options.draw_dynamic_screen_geometry && global_window_parameters.rasterizer_target == _rasterizer_target_render_primary)
 	{
+		struct rasterizer_dynamic_screen_geometry_parameters parameters;
 		struct bitmap_data *bitmap;
 
 		magic_number++;
@@ -424,7 +421,6 @@ void rasterizer_draw_unicode_string(rectangle2d const *bounds, rectangle2d const
 		bitmap = hardware_character_cache_get_bitmap();
 		if (bitmap && string[0])
 		{
-			struct rasterizer_dynamic_screen_geometry_parameters parameters;
 			rectangle2d adjusted_bounds;
 			rectangle2d clipped_bounds;
 			long length = ustrlen(string);

@@ -45,6 +45,7 @@ static boolean animation_is_compressed(struct animation const *animation)
 
 /* ---------- public code */
 
+#ifdef DEBUG
 short build_damage_animation_index(short damage_type, short damage_direction, short damage_part)
 {
 	match_assert(THIS_FILE, 55, damage_type>=0 && damage_type<NUMBER_OF_ANIMATION_DAMAGE_TYPES);
@@ -53,6 +54,7 @@ short build_damage_animation_index(short damage_type, short damage_direction, sh
 
 	return (damage_type * NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS + damage_direction) * NUMBER_OF_DAMAGE_PARTS + damage_part;
 }
+#endif
 
 void animation_get_x_offsets(struct animation const *animation, real *key_frame_offset_reference, real *last_frame_offset_reference)
 {
@@ -497,8 +499,8 @@ static void animation_get_keyframe_rotation(struct animation const *animation, r
 static void animation_get_keyframe_translation(struct animation const *animation, real real_frame_index, short adjusted_node_index, short node_index, real_point3d *result)
 {
 	struct animation_compression_table_of_contents *compressed_data_header = TAG_DATA_GET_POINTER(&animation->data, animation->compressed_data_offset, 0, struct animation_compression_table_of_contents);
-	unsigned long node_count_and_index = ((unsigned long *)((byte *)compressed_data_header + compressed_data_header->translation_keyframe_node_info_offset))[adjusted_node_index];
 	real_point3d *default_translations = (real_point3d *)((byte *)compressed_data_header + compressed_data_header->translation_first_frame_data_offset);
+	unsigned long node_count_and_index = ((unsigned long *)((byte *)compressed_data_header + compressed_data_header->translation_keyframe_node_info_offset))[adjusted_node_index];
 	short first_keyframe_index = (short)(node_count_and_index >> 12);
 	short keyframe_count = (short)(node_count_and_index & 0xFFF);
 
@@ -1207,7 +1209,9 @@ void overlay_animation_apply_continuous_scaled(struct animation const *animation
 
 	if (real_frame_index < 0.0f || real_frame_index > animation->frame_count)
 	{
+#ifdef DEBUG
 		error(_error_silent, "### ERROR animation frame index out of bounds B(%f,%x) -- tell Bernie!!", real_frame_index, *(long *)&real_frame_index);
+#endif
 	}
 
 	if (frame_index >= animation->frame_count)
@@ -1405,8 +1409,8 @@ void aiming_screen_apply(struct animation const *animation, struct animation_aim
 			byte *data10 = (byte *)animation_get_frame_data(animation, frame_index10);
 			byte *data11 = (byte *)animation_get_frame_data(animation, frame_index11);
 			short node_index;
-			long rotation_index = 0;
-			long translation_index = 0;
+			short rotation_index = 0;
+			short translation_index = 0;
 			unsigned long translation_flags;
 			unsigned long rotation_flags;
 

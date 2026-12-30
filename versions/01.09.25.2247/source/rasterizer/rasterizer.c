@@ -844,12 +844,14 @@ void rasterizer_debug_model_vertices(long object_index, struct render_skinning c
 				matrix4x3_transform_vector(&skinning->node_matrices[node_index1], &compressed_normal, &normal1);
 			}
 
-			point.x = point0.x * node_weight0 + point1.x * node_weight1;
-			point.y = point0.y * node_weight0 + point1.y * node_weight1;
-			point.z = point0.z * node_weight0 + point1.z * node_weight1;
-			normal.i = normal0.i * node_weight0 + normal1.i * node_weight1;
-			normal.j = normal0.j * node_weight0 + normal1.j * node_weight1;
-			normal.k = normal0.k * node_weight0 + normal1.k * node_weight1;
+			set_real_point3d(&point,
+				node_weight0 * point0.x + node_weight1 * point1.x,
+				node_weight0 * point0.y + node_weight1 * point1.y,
+				node_weight0 * point0.z + node_weight1 * point1.z);
+			set_real_vector3d(&normal,
+				node_weight0 * normal0.i + node_weight1 * normal1.i,
+				node_weight0 * normal0.j + node_weight1 * normal1.j,
+				node_weight0 * normal0.k + node_weight1 * normal1.k);
 			normalize3d(&normal);
 
 			for (index = 0; index < vertex_count; index++)
@@ -906,7 +908,7 @@ void rasterizer_debug_model_vertices(long object_index, struct render_skinning c
 				debug_vertex->vertex_index_count = 1;
 				normalize3d(&direction);
 				distance = dot_product3d(&global_window_parameters.camera.forward, &direction);
-				if (dot_product3d(&direction, &normal) < 0.0f && (nearest_distance < distance || nearest_distance == -1.0f))
+				if (dot_product3d(&direction, &normal) < 0.0f && nearest_distance < distance || nearest_distance == -1.0f)
 				{
 					nearest_index = index;
 					nearest_distance = distance;

@@ -116,7 +116,7 @@ boolean transport_nonce_is_equal(
 	match_assert(THIS_FILE, 163, src != NULL);
 	match_assert(THIS_FILE, 164, dst != NULL);
 
-	return (boolean)!csmemcmp(src, dst, sizeof(global_nonce));
+	return (boolean)(0 == csmemcmp(src, dst, sizeof(global_nonce)));
 }
 
 boolean transport_is_nonce(
@@ -164,12 +164,13 @@ XNKEY transport_get_key(
 long transport_initialize(
 	void)
 {
+	long err = _transport_error_none;
+
 	if (!transport_initialized)
 	{
 		WSADATA wsa_data = { 0 };
 		XNetStartupParams params = { 0 };
 		unsigned long link_status;
-		FILE *file;
 		short error_code;
 		unsigned long timeout;
 		unsigned long address_status;
@@ -197,17 +198,23 @@ long transport_initialize(
 		params.cfgSizeOfStruct = sizeof(params);
 		params.cfgFlags = 0;
 
-		file = fopen("d:\\bypass_security.txt", "r");
-		if (file)
+#ifdef DEBUG
 		{
-			error(_error_silent, "XNET_STARTUP_BYPASS_SECURITY [ON]");
-			params.cfgFlags |= XNET_STARTUP_BYPASS_SECURITY;
-			fclose(file);
+			FILE *file = fopen("d:\\bypass_security.txt", "r");
+
+			if (file)
+			{
+				error(_error_silent, "XNET_STARTUP_BYPASS_SECURITY [ON]");
+				params.cfgFlags |= XNET_STARTUP_BYPASS_SECURITY;
+				fclose(file);
+			}
 		}
+#endif
 
 		if (XNetStartup(&params))
 		{
-			return _transport_error_not_initialized;
+			err = _transport_error_not_initialized;
+			goto done;
 		}
 
 		error_code = (short)WSAStartup(MAKEWORD(2, 0), &wsa_data);
@@ -215,27 +222,37 @@ long transport_initialize(
 		{
 			XNetCleanup();
 			winsock_error_to_string(error_code);
-			return _transport_error_not_initialized;
+			err = _transport_error_not_initialized;
+			goto done;
 		}
 
 		timeout = system_milliseconds() + TITLE_ADDRESS_TIMEOUT_MILLISECONDS;
 		do
 		{
 			address_status = XNetGetTitleXnAddr(&global_address);
-		} while (system_milliseconds() <= timeout && address_status == XNET_GET_XNADDR_PENDING);
+			if (system_milliseconds() > timeout)
+			{
+				address_status = XNET_GET_XNADDR_NONE;
+				break;
+			}
+		}
+		while (address_status == XNET_GET_XNADDR_PENDING);
 
 		if (address_status == XNET_GET_XNADDR_NONE)
 		{
 			WSACleanup();
 			XNetCleanup();
-			return _transport_error_not_initialized;
+			err = _transport_error_not_initialized;
+			goto done;
 		}
 
 		XNetRandom(global_nonce, sizeof(global_nonce));
+		err = _transport_error_none;
 		transport_initialized = TRUE;
 	}
 
-	return _transport_error_none;
+done:
+	return err;
 }
 
 short transport_dispose(
@@ -357,7 +374,7 @@ long poll_endpoint_set(
 		}
 
 		FD_ZERO(&set->read_fds);
-		for (i = 0; i <= set->max_index; i++)
+		for (; i <= set->max_index; i++)
 		{
 			FD_SET(set->ep_array[i]->socket, &set->read_fds);
 			SET_FLAG(set->ep_array[i]->flags, _endpoint_readable_bit, FALSE);
@@ -366,7 +383,7 @@ long poll_endpoint_set(
 	}
 	else
 	{
-		for (i = 0; i <= set->max_index; i++)
+		for (; i <= set->max_index; i++)
 		{
 			SET_FLAG(set->ep_array[i]->flags, _endpoint_readable_bit, FALSE);
 		}
@@ -391,7 +408,12 @@ long poll_endpoint_set(
 
 		return _transport_error_none;
 	}
-	else if (result < 0 || result == SOCKET_ERROR)
+	else if (result < 0)
+	{
+		winsock_error_to_string(WSAGetLastError());
+		return _transport_error_poll_error;
+	}
+	else if (result == SOCKET_ERROR)
 	{
 		winsock_error_to_string(WSAGetLastError());
 		return _transport_error_poll_error;
@@ -434,12 +456,13 @@ long remove_endpoint_from_set(
 	struct transport_endpoint *ep,
 	struct transport_endpoint_set *set)
 {
+	long err = _transport_error_endpoint_not_in_set;
 	long i = 0;
 
 	match_assert(THIS_FILE, 597, ep && set);
 	match_assert(THIS_FILE, 598, transport_initialized);
 
-	for (i = 0; i <= set->max_index; i++)
+	for (; i <= set->max_index; i++)
 	{
 		if (set->ep_array[i] == ep)
 		{
@@ -448,11 +471,12 @@ long remove_endpoint_from_set(
 			set->ep_array[i] = NULL;
 			set->needs_compaction = TRUE;
 
-			return _transport_error_none;
+			err = _transport_error_none;
+			break;
 		}
 	}
 
-	return _transport_error_endpoint_not_in_set;
+	return err;
 }
 
 void rewind_endpoint_set(
@@ -480,13 +504,13 @@ struct transport_endpoint *get_next_endpoint_from_set(
 	return ep;
 }
 
-short count_endpoints_in_set(
+long count_endpoints_in_set(
 	struct transport_endpoint_set *set)
 {
 	match_assert(THIS_FILE, 649, set);
 	match_assert(THIS_FILE, 650, transport_initialized);
 
-	return (short)(set->max_index + 1);
+	return set->max_index + 1;
 }
 
 short transport_server_initialize(

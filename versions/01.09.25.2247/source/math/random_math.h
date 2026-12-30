@@ -90,12 +90,16 @@ __inline short local_random_range(short lower_bound, short upper_bound)
 
 __inline real real_local_random(void)
 {
-	return real_seed_random(get_global_local_random_seed_address());
+	real result = real_seed_random(get_global_local_random_seed_address());
+
+	return result;
 }
 
 __inline real real_local_random_range(real lower_bound, real upper_bound)
 {
-	return real_seed_random_range(get_global_local_random_seed_address(), lower_bound, upper_bound);
+	real result = real_seed_random_range(get_global_local_random_seed_address(), lower_bound, upper_bound);
+
+	return result;
 }
 
 __inline real_vector3d *local_random_direction3d(real_vector3d *direction)
