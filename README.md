@@ -18,7 +18,7 @@
 
 ### Halo 1
 
-Four Xbox builds of Halo 1 are [set up and open to work on](docs/halo1.md). Almost all of their source is still to be written.
+Four Xbox builds of Halo 1 and two of its mod tools for the MCC are [set up and open to work on](docs/halo1.md). Much of their source is still to be written.
 
 | Version | Source | Executable | Main flags | |
 |---|---|---|---|---|
@@ -26,8 +26,10 @@ Four Xbox builds of Halo 1 are [set up and open to work on](docs/halo1.md). Almo
 | **h1_2247_cachebeta** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cachebeta.xbe` of Sep 25 2001 | `/O2 /Oy-` | optimized, with asserts |
 | **h1_2247_cache** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cache.xbe` of Sep 25 2001 | `/O2 /Gr` | optimized, without asserts, from the same source |
 | **h1_2342_cachebeta** | [`01.01.14.2342`](versions/01.01.14.2342/source) | `cachebeta.exe` of Jan 14 2002 | `/O2 /Oy-` | optimized, with asserts |
+| **h1_0621_halo_cache** | [`01.00.10.0621`](versions/01.00.10.0621/source) | `halo_cache_symbols.exe` of Nov 23 2020 | `/Od /RTC1`, for Windows | the game, unoptimized, with asserts |
+| **h1_0621_sapien** | [`01.00.10.0621`](versions/01.00.10.0621/source) | `sapien_symbols.exe` of Nov 23 2020 | as above, with `/ZI` | the level editor, from the same source |
 
-Their compiler is `cl` 13.00.9254 from Xbox SDK 3823.
+The compiler of the Xbox builds is `cl` 13.00.9254 from Xbox SDK 3823, that of the two others `cl` 19.00 (Visual C++ 2015).
 
 ## Progress
 

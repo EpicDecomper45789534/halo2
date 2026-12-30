@@ -247,6 +247,22 @@ class SupplementalFunctionsTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "does not fit"):
                 check_sections("known.obj", entries, obj)
 
+    def test_long_table_of_jumps_is_read_to_its_end(self):
+        """The programs of Halo 1 for the MCC have more jumps than fit into 0x4000 bytes."""
+        count = 0x4000 // 5 + 50
+        function = 5 + 5 * count + 11 & ~15
+        jumps = b"".join(b"\xe9" + struct.pack("<i", function - (5 + 5 * i + 5)) for i in range(count))
+        text = (b"\xcc" * 5 + jumps).ljust(function, b"\xcc") + PUBLIC
+        path = self.xbe_path.with_name("jumps.xbe")
+        write_xbe(path, text=text)
+        rebuilt = path.with_suffix(".txt")
+        rebuilt.write_text(f"# Rebuilt by tools/rebuild_map.py\ntimestamp {TIMESTAMP:08x}\nbase {PE_BASE:08x}\n"
+                           f"{TEXT + function:08x} f code executable:known.obj target\n", encoding="latin1")
+        # .rdata and .data keep their addresses inside this longer .text: only the jumps matter here.
+        splitter = Splitter(Xbe(path), LinkerMap(rebuilt), {}, LIBRARIES)
+        self.assertEqual(len(splitter.jumps), count)
+        self.assertEqual(splitter.names[TEXT + 5 + 5 * (count - 1)], "target")
+
     def test_addresses_are_xbe_virtual_addresses_when_map_is_relocated(self):
         map_base = PE_BASE + 0x800
         linker_map = self.linker_map(base=map_base)

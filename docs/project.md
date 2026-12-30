@@ -108,6 +108,7 @@ same files, with the same notices and terms.
 | `guerilla/PropTree.*`, `PropTreeList`, `PropTreeInfo`, `PropTreeItem`, `PropTreeItemColor`, `PropTreeItemCombo`, `PropTreeItemEdit`, `PropTreeItemStatic` | `CPropTree` 1.0 by Scott Ramsay, 1998-2001, with the notice in the files; changed by Bungie | [CodeProject](https://www.codeproject.com/articles/1703), compared with the copy in the [Doom 3 source](https://github.com/id-Software/DOOM-3) (`neo/tools/common/PropTree`) |
 
 Halo 1's folders have zlib 1.1.3 and libtiff from the same sources, with the same notices: see [halo1.md](halo1.md#zlib-and-libtiff).
+`versions/01.00.10.0621/source/memory/zlib` is zlib 1.2.11, unchanged: [madler/zlib, tag v1.2.11](https://github.com/madler/zlib/tree/v1.2.11).
 
 In Halo 2's libtiff, the calls to Halo 1's `match_malloc`, `match_realloc` and `match_free` are changed back to the plain `malloc`,
 `realloc` and `free` that Halo 2 uses. `tiffcompat.h` has a block that was added for Halo 1, marked `halo decomp add`.

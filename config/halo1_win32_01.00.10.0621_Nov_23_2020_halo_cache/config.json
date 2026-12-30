@@ -1,0 +1,63 @@
+{
+    // Halo 1 01.00.10.0621, Nov 23 2020: halo_cache_symbols.exe of the mod tools of the MCC. The game for Windows, not optimized, with asserts.
+    // It came without a map or a .pdb: map.txt was rebuilt, see docs/halo1.md.
+    // Compiler: cl 19.00.24234 (Visual C++ 2015 Update 3), by the Rich header. It is not available: 19.00.24245 is the nearest one that is.
+    //
+    // Known from the binary:
+    //   /Od /RTC1  locals are filled with 0xCC and calls checked with __RTC_CheckEsp
+    //   /GS        there are security cookies
+    //   /Gy        every function is aligned to 16 bytes, and those of an object are in the order of their names
+    //   /INCREMENTAL  the program begins with a table of 7,746 jumps
+    //   /MDd       malloc and free are imports from ucrtbased.dll
+    //   /GF        equal string literals have one address
+    //   _USE_32BIT_TIME_T  the runtime's functions with a time are those for 32 bits
+    //   no /DNDEBUG  libtiff has its asserts, unlike in the Xbox builds
+    //   no LTCG    by the Rich header
+    //   cdecl      names are _name, without @N
+    // Not proven: /Z7 and the names of the defines.
+    // Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    "name": "h1_0621_halo_cache",
+    "title": "Halo 1 01.00.10.0621, Nov 23 2020, halo_cache_symbols.exe (MCC mod tools, unoptimized, with asserts)",
+    "compiler": "19.00.24245",
+    "headers": ["19.00.24245", "xdk"],
+    "executable": "halo_cache_symbols",
+    "sha256": {
+        "exe": "740869688354defd295e28adf94bd4ea41385e9d4a98dc08764515285cf05b55"
+    },
+    // The game was linked from its objects: none of its own code is in a library.
+    "libraries": [
+        "executable"
+    ],
+    "progress_categories": {
+        "halo": "halo",
+        "libtiff": "libtiff",
+        "zlib": "zlib"
+    },
+    "extracted_data": {
+        // libtiff's state tables for CCITT decoding
+        "g3states_2dmode.inl": {"symbol": "_TIFFFax2DMode", "size": "0x1400"},
+        "g3states_2dnextstate.inl": {"symbol": "_TIFFFax2DNextState", "size": "0x1400"},
+        "g3states_uncompaction.inl": {"symbol": "_TIFFFaxUncompAction", "size": "0x1400"},
+        "g3states_uncompnextstate.inl": {"symbol": "_TIFFFaxUncompNextState", "size": "0x1400"},
+        "g3states_1daction.inl": {"symbol": "_TIFFFax1DAction", "size": "0xE600"},
+        "g3states_1dnextstate.inl": {"symbol": "_TIFFFax1DNextState", "size": "0xE600"}
+    },
+    "source_cflags": {},
+    "cflags": {
+        "common": {
+            "flags": ["/nologo", "/Od", "/RTC1", "/GS", "/Gy", "/GF", "/MDd", "/D_USE_32BIT_TIME_T", "/DWIN32", "/DDEBUG", "/D_CRT_SECURE_NO_WARNINGS", "/D_CRT_NONSTDC_NO_DEPRECATE", "/D_CRT_NON_CONFORMING_WCSTOK", "/D_CRT_NON_CONFORMING_SWPRINTFS", "/I..\\..\\source"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/Z7"]
+        },
+        "library": {
+            "base": "common",
+            "flags": ["/TC"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek", "/Dfstat=_fstat"]
+        }
+    }
+}

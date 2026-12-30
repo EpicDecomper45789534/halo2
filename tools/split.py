@@ -635,7 +635,7 @@ class Splitter:
         # An incrementally linked build begins with a table of jumps, through which functions without a library are called.
         # A jump gets the name of its function.
         self.jumps = {}
-        table = self.xbe.read(self.text.va, min(0x4000, self.text.end - self.text.va))
+        table = self.xbe.read(self.text.va, self.text.end - self.text.va)
         at = len(table) - len(table.lstrip(FILL))
         while table[at:at + 1] == b"\xE9":
             target = self.text.va + at + 5 + int.from_bytes(table[at + 1:at + 5], "little", signed=True)

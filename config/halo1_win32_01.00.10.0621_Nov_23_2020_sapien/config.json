@@ -1,0 +1,49 @@
+{
+    // Halo 1 01.00.10.0621, Nov 23 2020: sapien_symbols.exe of the mod tools of the MCC. The level editor, not optimized, with asserts.
+    // It has the source of h1_0621_halo_cache, and came without a map or a .pdb as that did: map.txt was rebuilt, see docs/halo1.md.
+    // Compiler: cl 19.00.24234 (Visual C++ 2015 Update 3), and 24245 for 10 objects, by the Rich header. Only 24245 is available.
+    //
+    // Known from the binary, besides what the other program shows:
+    //   /ZI        every function has 0xC0 bytes more of locals, and __LINE__ is a variable. The compiler cannot write its .pdb under wibo:
+    //              /d1ZI /d2ZI give the same code without one, see tools/cl.py
+    //   /FC        __FILE__ is the full path, d:\p4\halo1\source\...
+    //   /INCREMENTAL  the program begins with a table of 25,262 jumps
+    // Not proven: the names of the defines. Paths are relative to build/cl, where tools/cl.py runs the compiler.
+    "name": "h1_0621_sapien",
+    "title": "Halo 1 01.00.10.0621, Nov 23 2020, sapien_symbols.exe (MCC mod tools, unoptimized, with asserts)",
+    "compiler": "19.00.24245",
+    "headers": ["19.00.24245", "xdk"],
+    "executable": "sapien_symbols",
+    "sha256": {
+        "exe": "b1f0b207f5f49cb0ce90f5be7957197d3be612593ff52e7a50fc17e2b88a4828"
+    },
+    // The game was linked from its objects: none of its own code is in a library.
+    "libraries": [
+        "executable"
+    ],
+    "progress_categories": {
+        "halo": "halo",
+        "libtiff": "libtiff",
+        "sapien": "sapien",
+        "zlib": "zlib"
+    },
+    "extracted_data": {},
+    "source_cflags": {},
+    "cflags": {
+        "common": {
+            "flags": ["/nologo", "/Od", "/RTC1", "/GS", "/Gy", "/GF", "/MDd", "/D_USE_32BIT_TIME_T", "/DWIN32", "/DDEBUG", "/D_CRT_SECURE_NO_WARNINGS", "/D_CRT_NONSTDC_NO_DEPRECATE", "/D_CRT_NON_CONFORMING_WCSTOK", "/D_CRT_NON_CONFORMING_SWPRINTFS", "/I..\\..\\source"]
+        },
+        "game": {
+            "base": "common",
+            "flags": ["/Z7", "/FC", "/d1ZI", "/d2ZI"]
+        },
+        "library": {
+            "base": "common",
+            "flags": ["/Z7", "/FC", "/d1ZI", "/d2ZI", "/TC"]
+        },
+        "libtiff": {
+            "base": "library",
+            "flags": ["/DMSDOS", "/Dopen=_open", "/Dclose=_close", "/Dread=_read", "/Dwrite=_write", "/Dlseek=_lseek", "/Dfstat=_fstat"]
+        }
+    }
+}
