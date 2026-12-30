@@ -267,10 +267,6 @@ void actor_combat_update(long actor_index)
 							break;
 					}
 				}
-				else
-				{
-					actor->control.special_fire_deny_attempts++;
-				}
 			}
 		}
 
@@ -768,11 +764,12 @@ void actor_combat_update(long actor_index)
 			if (shoot_primary)
 			{
 				rate_of_fire = firing_variant_definition->ranged_combat.rate_of_fire;
-			}
 
-			if (shoot_primary && !actor->control.overcharging_weapon)
-			{
-				if (rate_of_fire == 0.0f)
+				if (actor->control.overcharging_weapon)
+				{
+					actor->control.overcharging_weapon = FALSE;
+				}
+				else if (rate_of_fire == 0.0f)
 				{
 					primary_trigger = TRUE;
 					analog_trigger = 1.0f;

@@ -1294,7 +1294,7 @@ static void ai_debug_render_spatial_effects(void)
 			};
 			real_point3d point;
 
-			if (effect->type >= 0 && effect->type < NUMBEROF(colors))
+			if (effect->type >= 0 && effect->type < NUMBER_OF_AI_SPATIAL_EFFECTS)
 			{
 				color = *colors[effect->type];
 			}
@@ -2073,15 +2073,13 @@ static void ai_debug_render_vehicles_enterable(void)
 					"unused8",
 					"unused9"
 				};
-				short team_index;
-
 				sprintf(temporary, "teams:");
-				for (team_index = 0; team_index < NUMBEROF(team_names); team_index++)
+				for (index = 0; index < NUMBEROF(team_names); index++)
 				{
-					if (TEST_FLAG(enterable->team_bitmask, team_index))
+					if (TEST_FLAG(enterable->team_bitmask, index))
 					{
 						csstrcat(temporary, " ");
-						csstrcat(temporary, team_names[team_index]);
+						csstrcat(temporary, team_names[index]);
 					}
 				}
 				render_debug_string_at_point(TRUE, ai_debug_drawstack(), temporary, global_real_argb_pink);
@@ -2108,15 +2106,13 @@ static void ai_debug_render_vehicles_enterable(void)
 					"none",
 					"mounted weapon"
 				};
-				short type_index;
-
 				sprintf(temporary, "actor types:");
-				for (type_index = 0; type_index < NUMBEROF(actor_type_names); type_index++)
+				for (index = 0; index < NUMBEROF(actor_type_names); index++)
 				{
-					if (TEST_FLAG(enterable->actor_type_bitmask, type_index))
+					if (TEST_FLAG(enterable->actor_type_bitmask, index))
 					{
 						csstrcat(temporary, " ");
-						csstrcat(temporary, actor_type_names[type_index]);
+						csstrcat(temporary, actor_type_names[index]);
 					}
 				}
 				render_debug_string_at_point(TRUE, ai_debug_drawstack(), temporary, global_real_argb_pink);
@@ -2124,14 +2120,12 @@ static void ai_debug_render_vehicles_enterable(void)
 
 			if (enterable->ai_indices_count > 0)
 			{
-				short ai_index;
-
 				sprintf(temporary, "actors:");
-				for (ai_index = 0; ai_index < enterable->ai_indices_count; ai_index++)
+				for (index = 0; index < enterable->ai_indices_count; index++)
 				{
 					char string[256];
 
-					ai_index_to_string(enterable->ai_indices[ai_index], global_scenario_get(), string, sizeof(string));
+					ai_index_to_string(enterable->ai_indices[index], global_scenario_get(), string, sizeof(string));
 					csstrcat(temporary, " ");
 					csstrcat(temporary, string);
 				}
@@ -2369,12 +2363,11 @@ static void ai_debug_render_path_storage(struct path_debug_storage *path)
 			ai_debug_render_path_line(&path->path_state.input.start_point, path->avoided_step_count, path->avoided_steps, global_real_argb_blue);
 		}
 
-		segment_index = ai_debug.render_paths_avoidance_segment;
-		if (segment_index >= 0 && segment_index < path->stored_obstacle_step_count)
+		if (ai_debug.render_paths_avoidance_segment >= 0 && ai_debug.render_paths_avoidance_segment < path->stored_obstacle_step_count)
 		{
 			if (ai_debug.render_paths_avoidance_obstacles)
 			{
-				render_debug_obstacles(&path->path_obstacles[segment_index], path->path_obstacle_paths[segment_index].radius);
+				render_debug_obstacles(&path->path_obstacles[ai_debug.render_paths_avoidance_segment], path->path_obstacle_paths[ai_debug.render_paths_avoidance_segment].radius);
 			}
 			if (ai_debug.render_paths_avoidance_search)
 			{
@@ -2480,7 +2473,7 @@ static void ai_debug_render_actor(
 			ai_debug_highlight_unit(actor->meta.unit_index, render_exclusive, actor_action_debug_color(actor_index));
 		}
 
-		if (ai_debug.render_lineoffire_crouching && TEST_FLAG(actor_definition->flags, 30) | TEST_FLAG(actor_definition->flags, 31))
+		if (ai_debug.render_lineoffire_crouching && (actor_definition->flags & (FLAG(30) | FLAG(31))))
 		{
 			if (actor->emotions.crouch_blocking_line_of_fire || actor->emotions.crouch_friends_in_line_of_fire || actor->emotions.crouch_blocking_player_line_of_fire)
 			{
@@ -2697,7 +2690,7 @@ static void ai_debug_render_actor(
 					show_emergency = TRUE;
 					break;
 				case 2:
-					sprintf(temporary, "sign no-danger %f < %f", actor_debug->avoidance_weight_difference, 2.5f);
+					sprintf(temporary, "sign no-danger %f < %f", actor_debug->avoidance_weight_difference, 1.3f);
 					break;
 				case 3:
 					sprintf(temporary, "sign too-far cosangle %f < %f", actor_debug->direction_cosangle, 0.5);
@@ -3346,17 +3339,17 @@ static void ai_debug_render_actor(
 					real_vector3d left_vector, up_vector;
 
 					biped_build_flying_axes(&facing_vector, &left_vector, &up_vector);
-					scale_vector3d(&facing_vector, actor->output.throttle.i, &throttle_vector);
-					point_from_line3d((real_point3d *)&throttle_vector, &left_vector, actor->output.throttle.j, (real_point3d *)&throttle_vector);
-					point_from_line3d((real_point3d *)&throttle_vector, &up_vector, actor->output.throttle.k, (real_point3d *)&throttle_vector);
+					scale_vector3d(&facing_vector, (actor->output.throttle.i), &throttle_vector);
+					point_from_line3d((real_point3d *)&throttle_vector, &left_vector, (actor->output.throttle.j), (real_point3d *)&throttle_vector);
+					point_from_line3d((real_point3d *)&throttle_vector, &up_vector, (actor->output.throttle.k), (real_point3d *)&throttle_vector);
 				}
 				else
 				{
 					real_vector3d planar_left;
 
 					set_real_vector3d(&planar_left, -facing_vector.j, facing_vector.i, 0.0f);
-					scale_vector3d(&facing_vector, actor->output.throttle.i, &throttle_vector);
-					point_from_line3d((real_point3d *)&throttle_vector, &planar_left, actor->output.throttle.j, (real_point3d *)&throttle_vector);
+					scale_vector3d(&facing_vector, (actor->output.throttle.i), &throttle_vector);
+					point_from_line3d((real_point3d *)&throttle_vector, &planar_left, (actor->output.throttle.j), (real_point3d *)&throttle_vector);
 				}
 
 				point_from_line3d(&actor->input.position.body_position, global_up3d, 0.1f, &p0);
@@ -3565,7 +3558,8 @@ static void ai_debug_render_actor(
 					}
 					else if (actor->state.action == _actor_action_search)
 					{
-						delay = MIN(actor->state.action_data.search.search_remaining_time, 120 - actor->state.action_data.search.search_failure_timer);
+						delay = actor->state.action_data.search.search_remaining_time;
+						delay = MIN(delay, 120 - actor->state.action_data.search.search_failure_timer);
 					}
 					render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "delay %d", delay), actor_action_debug_color(actor_index));
 				}
@@ -3844,7 +3838,7 @@ static void ai_debug_render_actor(
 				render_debug_string_at_point(TRUE, ai_debug_drawstack(),
 					csprintf(temporary, "trying: %sbusy dmg %.1f",
 						(actor->meta.unit_index != NONE && unit_is_busy(actor->meta.unit_index)) ? "" : "not-",
-						unit ? unit->object.current_body_damage : 0.0f),
+						!unit ? 0.0f : unit->object.current_body_damage),
 					global_real_argb_pink);
 			}
 		}
@@ -3967,7 +3961,7 @@ static void ai_debug_render_actor(
 					{
 						csstrcat(temporary, " ");
 					}
-					if (i < NUMBEROF(control_flag_names))
+					if (i < NUMBER_OF_UNIT_CONTROL_FLAGS)
 					{
 						csstrcat(temporary, control_flag_names[i]);
 					}
@@ -3996,7 +3990,7 @@ static void ai_debug_render_actor(
 					{
 						csstrcat(temporary, " ");
 					}
-					if (i < NUMBEROF(control_flag_names))
+					if (i < NUMBER_OF_UNIT_CONTROL_FLAGS)
 					{
 						csstrcat(temporary, control_flag_names[i]);
 					}
@@ -4211,7 +4205,7 @@ static void ai_debug_render_actor(
 			real maximum_distance;
 			real perception_factor;
 			real_point3d last_points[2][2][2];
-			real const angle_step = DEGREES_TO_RADIANS(5.0f);
+			real const angle_step = 5.0f * _pi / 180.0f;
 			real_argb_color const *const *colors[2] = { &global_real_argb_red, &global_real_argb_blue };
 			real angle;
 
@@ -4236,10 +4230,10 @@ static void ai_debug_render_actor(
 					real sine_horizontal_angle = sine(actual_angle);
 					real sine_vertical_angle[2];
 
-					cosine_vertical_angle[0] = cosine(DEGREES_TO_RADIANS(30.0f));
-					sine_vertical_angle[0] = sine(DEGREES_TO_RADIANS(30.0f));
-					cosine_vertical_angle[1] = cosine(DEGREES_TO_RADIANS(45.0f));
-					sine_vertical_angle[1] = -sine(DEGREES_TO_RADIANS(45.0f));
+					cosine_vertical_angle[0] = cosine(30.0f * _pi / 180.0f);
+					sine_vertical_angle[0] = sine(30.0f * _pi / 180.0f);
+					cosine_vertical_angle[1] = cosine(45.0f * _pi / 180.0f);
+					sine_vertical_angle[1] = -sine(45.0f * _pi / 180.0f);
 
 					for (side_index = 0; side_index < 2; side_index++)
 					{
@@ -4593,7 +4587,7 @@ static void ai_debug_render_encounter(long encounter_index)
 
 			if (ai_debug.selected_actor_index != NONE)
 			{
-				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "%3.2f", debug_position->last_evaluation.evaluation), debug_position->last_evaluation.valid ? global_real_argb_white : global_real_argb_red);
+				render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "%3.2f", ai_debug.firing_positions[position_index].last_evaluation.evaluation), ai_debug.firing_positions[position_index].last_evaluation.valid ? global_real_argb_white : global_real_argb_red);
 				if (ai_debug.selected_actor_index != NONE)
 				{
 					struct pursuit_location *location = actor_get_pursuit_location(ai_debug.selected_actor_index);
@@ -4624,10 +4618,10 @@ static void ai_debug_render_encounter(long encounter_index)
 			render_debug_string_at_point(TRUE, ai_debug_drawstack(), csprintf(temporary, "%d", actor_count), color);
 
 			if (ai_debug.firing_position_context_valid &&
+				ai_debug.firing_position_context.has_target &&
 				ai_debug.firing_position_context.find_path_direction_from_target &&
-				ai_debug.firing_position_context.specific_target_enable &&
-				debug_position->evaluated &&
-				debug_position->last_evaluation.valid)
+				ai_debug.firing_positions[position_index].evaluated &&
+				ai_debug.firing_positions[position_index].last_evaluation.valid)
 			{
 				real_point3d end_point;
 
@@ -4647,7 +4641,7 @@ static void ai_debug_render_encounter(long encounter_index)
 				real_argb_color const *pre_color = NULL;
 				real_argb_color const *color;
 
-				if (!debug_position->last_evaluation.valid)
+				if (!ai_debug.firing_positions[position_index].last_evaluation.valid)
 				{
 					color = global_real_argb_red;
 				}

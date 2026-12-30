@@ -2438,7 +2438,7 @@ void actor_input_update(long actor_index)
 		short unit_index;
 		real_point3d *center = &swarm->swarm_center;
 
-		*center = *global_origin3d;
+		swarm->swarm_center = *global_origin3d;
 
 		for (unit_index = 0; unit_index < swarm->unit_count; unit_index++)
 		{

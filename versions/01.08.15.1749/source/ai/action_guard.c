@@ -129,7 +129,7 @@ void action_guard_update(
 		if (state_data->cower_from_retreat)
 		{
 			state_data->cower_from_retreat = actor->emotions.unopposable_retreat_timer > 0;
-			cower_expired = state_data->cower_from_retreat;
+			cower_expired = !state_data->cower_from_retreat;
 		}
 		else if (state_data->cower_ticks > 0)
 		{

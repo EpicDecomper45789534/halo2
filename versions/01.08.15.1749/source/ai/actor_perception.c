@@ -2760,9 +2760,9 @@ void prop_status_refresh(
 				}
 			}
 
-			prop->fighting = fighting;
 			prop->noncombat = noncombat;
 			prop->in_combat = in_combat;
+			prop->fighting = fighting;
 
 			if (surprised)
 			{
@@ -2793,7 +2793,12 @@ void prop_status_refresh(
 					cannot_see = TRUE;
 				}
 
-				if (prop->active_camouflage ? prop->enemy || (prop->player && prop->distance > 4.0f) : cannot_see)
+				if (prop->active_camouflage)
+				{
+					cannot_see = prop->enemy || (prop->player && prop->distance > 4.0f);
+				}
+
+				if (cannot_see)
 				{
 					prop->visibility = 0;
 					prop->just_became_visible = FALSE;
@@ -2821,12 +2826,11 @@ void prop_status_refresh(
 
 					prop->just_became_visible = prop->visibility == 0 && visibility > 0;
 					prop->visibility = visibility;
-				}
-
-				if (prop->visibility)
-				{
-					prop->last_visible_head_position = prop->head_position;
-					prop->last_visible_time = time;
+					if (prop->visibility)
+					{
+						prop->last_visible_head_position = prop->head_position;
+						prop->last_visible_time = time;
+					}
 				}
 
 				if (AI_BEHAVIOR(deaf) || (encounter && encounter->deaf))
@@ -3459,19 +3463,19 @@ static void actor_perception_refresh(
 				{
 					environment->existing_count++;
 				}
-
-				continue;
 			}
-
-			if (!prop_orphaned(prop) && prop->orphan_prop_index != NONE)
+			else
 			{
-				actor_switch_props(actor_index, prop->orphan_prop_index, NONE);
-				prop_delete(actor_index, prop->orphan_prop_index);
+				if (!prop_orphaned(prop) && prop->orphan_prop_index != NONE)
+				{
+					actor_switch_props(actor_index, prop->orphan_prop_index, NONE);
+					prop_delete(actor_index, prop->orphan_prop_index);
+				}
+
+				actor_switch_props(actor_index, iterator.index, NONE);
+				prop_delete(actor_index, iterator.index);
 			}
 		}
-
-		actor_switch_props(actor_index, iterator.index, NONE);
-		prop_delete(actor_index, iterator.index);
 	}
 
 	if (pvs)
@@ -3513,10 +3517,12 @@ static void actor_perception_refresh(
 				{
 					long prop_index = prop_new_unacknowledged(actor_index, enemies.optional_props[index].unit_index, TRUE);
 
-					if (prop_index != NONE)
+					if (prop_index == NONE)
 					{
-						prop_position_refresh(actor_index, prop_index, &sense_position, FALSE, FALSE);
+						continue;
 					}
+
+					prop_position_refresh(actor_index, prop_index, &sense_position, FALSE, FALSE);
 				}
 
 				if (++enemies.existing_count >= 4)
@@ -3560,10 +3566,12 @@ static void actor_perception_refresh(
 				{
 					long prop_index = prop_new_unacknowledged(actor_index, friends.optional_props[index].unit_index, FALSE);
 
-					if (prop_index != NONE)
+					if (prop_index == NONE)
 					{
-						prop_position_refresh(actor_index, prop_index, &sense_position, FALSE, FALSE);
+						continue;
 					}
+
+					prop_position_refresh(actor_index, prop_index, &sense_position, FALSE, FALSE);
 				}
 
 				friends.existing_count++;

@@ -1370,7 +1370,7 @@ boolean actor_action_handle_vehicle_entry(
 						distance_squared = distance_squared3d(&actor->input.position.body_position, &origin);
 						if (distance_squared < 25.0f && distance_squared < best_distance_squared)
 						{
-							best_distance_squared = prop->distance * prop->distance;
+							best_distance_squared = SQR(prop->distance);
 							best_vehicle_index = prop->vehicle_index;
 							best_attempt_distance = 3.0f;
 							best_continue_distance = 6.0f;
@@ -1721,6 +1721,7 @@ boolean actor_action_handle_combat_selection(
 				actor->emotions.last_melee_attack_time == NONE ||
 				!(actor_definition->berserk.melee_attack_delay_timer * 30.0f + actor->emotions.last_melee_attack_time >= time)))
 			{
+				actor_has_ranged_weapon(actor_index);
 				actor->emotions.last_melee_check_time = time;
 				if (action_charge_setup(actor_index, 2, &action_data.charge))
 				{

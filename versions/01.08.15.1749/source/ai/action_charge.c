@@ -358,10 +358,10 @@ boolean action_charge_perform(
 		(state_data->goal == _charge_goal_melee || state_data->goal == _charge_goal_leap) &&
 		prop)
 	{
+		boolean attack= FALSE;
 #ifdef DEBUG
 		struct actor_debug_info *debug_info= &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 #endif
-		boolean attack= FALSE;
 		real_vector3d vector;
 		real distance;
 
