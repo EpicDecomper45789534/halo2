@@ -76,21 +76,22 @@ void periodic_functions_dispose(void)
 	if (function_tables_initialized)
 	{
 		short function_type;
+		short transition_type;
 
 		for (function_type = 0; function_type < NUMBER_OF_PERIODIC_FUNCTIONS; function_type++)
 		{
 			match_free(THIS_FILE, 124, periodic_function_tables[function_type]);
 		}
-		for (function_type = 0; function_type < NUMBER_OF_TRANSITION_FUNCTIONS; function_type++)
+		for (transition_type = 0; transition_type < NUMBER_OF_TRANSITION_FUNCTIONS; transition_type++)
 		{
-			match_free(THIS_FILE, 134, transition_function_tables[function_type]);
+			match_free(THIS_FILE, 134, transition_function_tables[transition_type]);
 		}
 
 		function_tables_initialized = FALSE;
 	}
 }
 
-real periodic_function_evaluate(short function_type, real time)
+real periodic_function_evaluate(short function_type, double time)
 {
 	real result;
 
@@ -107,9 +108,11 @@ real periodic_function_evaluate(short function_type, real time)
 			long integer_time;
 			real fractional_time;
 
-			time *= (real)FUNCTION_TABLE_SIZE / PERIODIC_FUNCTION_PERIODS_PER_TABLE_EVALUATED;
+			real const table_scale = (real)FUNCTION_TABLE_SIZE / PERIODIC_FUNCTION_PERIODS_PER_TABLE_EVALUATED;
+
+			time *= table_scale;
 			fractional_time = fmod(time, 1.0f);
-			integer_time = fast_ftol(time - fractional_time) & (FUNCTION_TABLE_SIZE - 1);
+			integer_time = fast_ftol((real)(time - fractional_time)) & (FUNCTION_TABLE_SIZE - 1);
 			{
 				real const one_over_255 = 1.0f / UNSIGNED_CHAR_MAX;
 				unsigned char const *table = periodic_function_tables[function_type];
@@ -197,23 +200,21 @@ real transition_function_evaluate(short function_type, real value)
 
 static void periodic_function_build_variable_period_x_table(real *x_table)
 {
-	short i;
 	real x = 0.0f;
-	real scale;
+	short i;
 
 	for (i = 0; i < FUNCTION_TABLE_SIZE; i++)
 	{
 		x_table[i] = x;
 		x += real_random() * 0.25f + 0.25f
-			+ (cosine(i * (4.1f * (2.0f * _pi) / FUNCTION_TABLE_SIZE)) + 1.0f) * real_random()
-			+ (cosine(i * (5.1f * (2.0f * _pi) / FUNCTION_TABLE_SIZE)) + 1.0f) * real_random()
-			+ (cosine(i * (7.3f * (2.0f * _pi) / FUNCTION_TABLE_SIZE)) + 1.0f) * real_random();
+			+ (cosine(i * (4.1f * (2.0f * _pi)) / FUNCTION_TABLE_SIZE) + 1.0f) * real_random()
+			+ (cosine(i * (5.1f * (2.0f * _pi)) / FUNCTION_TABLE_SIZE) + 1.0f) * real_random()
+			+ (cosine(i * (7.3f * (2.0f * _pi)) / FUNCTION_TABLE_SIZE) + 1.0f) * real_random();
 	}
 
-	scale = 1.0f / x;
 	for (i = 0; i < FUNCTION_TABLE_SIZE; i++)
 	{
-		x_table[i] *= scale;
+		x_table[i] /= x;
 	}
 }
 
@@ -223,46 +224,53 @@ static void transition_function_build_table(short function_type, unsigned char *
 
 	for (i = 0; i < FUNCTION_TABLE_SIZE; i++)
 	{
-		real x = i * (1.0f / (FUNCTION_TABLE_SIZE - 1));
-		real value;
+		real x = i / (real)(FUNCTION_TABLE_SIZE - 1);
+		real v;
 		long byte_value;
 
 		switch (function_type)
 		{
 		case _transition_function_linear:
-			value = x;
+			v = x;
 			break;
 		case _transition_function_early:
-			value = (real)pow(x, 0.5);
+			v = pow(x, 0.5f);
 			break;
 		case _transition_function_very_early:
-			value = (real)pow(x, 0.25);
+			v = pow(x, 0.25f);
 			break;
 		case _transition_function_late:
-			value = (real)pow(x, 2.0);
+			v = pow(x, 2.0f);
 			break;
 		case _transition_function_very_late:
-			value = (real)pow(x, 4.0);
+			v = pow(x, 4.0f);
 			break;
 		case _transition_function_cosine:
-			value = (sine(x * _pi - 0.5f * _pi) + 1.0f) * 0.5f;
+			v = (sine(_pi * x - 0.5f * _pi) + 1.0f) * 0.5f;
 			break;
 		default:
 			match_halt(THIS_FILE, 413);
 		}
 
-		byte_value = (long)(value * UNSIGNED_CHAR_MAX);
-		table[i] = (unsigned char)PIN(byte_value, 0, UNSIGNED_CHAR_MAX);
+		byte_value = (long)(UNSIGNED_CHAR_MAX * v);
+		if (byte_value < 0)
+		{
+			byte_value = 0;
+		}
+		if (byte_value > UNSIGNED_CHAR_MAX)
+		{
+			byte_value = UNSIGNED_CHAR_MAX;
+		}
+		table[i] = (unsigned char)byte_value;
 	}
 }
 
 static void periodic_function_build_table(short function_type, unsigned char *table)
 {
-	real values[FUNCTION_TABLE_SIZE];
 	real x_table[FUNCTION_TABLE_SIZE];
+	real real_table[FUNCTION_TABLE_SIZE];
 	real minimum = REAL_MAX;
 	real maximum = REAL_MIN;
-	real range;
 	short i;
 
 	periodic_function_build_variable_period_x_table(x_table);
@@ -282,10 +290,10 @@ static void periodic_function_build_table(short function_type, unsigned char *ta
 			value = 0.0f;
 			break;
 		case _periodic_function_cosine:
-			value = cosine(t * (2.0f * _pi));
+			value = cosine(2.0f * _pi * t);
 			break;
 		case _periodic_function_cosine_with_random_period:
-			value = cosine(u * (2.0f * _pi));
+			value = cosine(2.0f * _pi * u);
 			break;
 		case _periodic_function_slide:
 			value = fmod(t, 1.0f);
@@ -295,20 +303,24 @@ static void periodic_function_build_table(short function_type, unsigned char *ta
 			break;
 		case _periodic_function_diagonal_wave:
 			value = fmod(t, 1.0f);
-			value = value < 0.5f ? value * 2.0f : 1.0f - (value - 0.5f) * 2.0f;
+			value = value < 0.5f ? 2.0f * value : 1.0f - (value - 0.5f) * 2.0f;
 			break;
 		case _periodic_function_diagonal_wave_with_random_period:
 			value = fmod(u, 1.0f);
-			value = value < 0.5f ? value * 2.0f : 1.0f - (value - 0.5f) * 2.0f;
+			value = value < 0.5f ? 2.0f * value : 1.0f - (value - 0.5f) * 2.0f;
 			break;
 		case _periodic_function_noise:
 			value = real_random();
 			break;
 		case _periodic_function_jitter:
+			value = cosine(2.0f * _pi * t / 4.0f) * sine(2.0f * _pi * t / 2.0f)
+				+ cosine(2.0f * _pi * t / 7.0f) * cosine(8.0f * _pi * t)
+				+ sine(2.0f * _pi * t / 4.0f) * cosine(14.0f * _pi * t);
+			// the original has no break here
 		case _periodic_function_wander:
-			value = (sine(t * (0.5f * _pi)) * cosine(t * (14.0f * _pi))
-					+ cosine(t * (8.0f * _pi)) * cosine(t * (2.0f * _pi / 7.0f))) * 0.5f
-				+ cosine(t * (2.0f * _pi)) * sine(t * _pi);
+			value = cosine(2.0f * _pi * t) * sine(2.0f * _pi * t / 2.0f)
+				+ cosine(2.0f * _pi * t / 7.0f) * 0.5f * cosine(8.0f * _pi * t)
+				+ sine(2.0f * _pi * t / 4.0f) * 0.5f * cosine(14.0f * _pi * t);
 			break;
 		case _periodic_function_spark:
 			value = fmod(u, 1.0f);
@@ -327,22 +339,32 @@ static void periodic_function_build_table(short function_type, unsigned char *ta
 		{
 			minimum = value;
 		}
-		values[i] = value;
+		real_table[i] = value;
 	}
 
-	range = TEST_FLAG(WRAPPING_FUNCTION_FLAGS, function_type) ? 0.0f : maximum - minimum;
+	real range = TEST_FLAG(WRAPPING_FUNCTION_FLAGS, function_type) ? 0.0f : maximum - minimum;
 
 	for (i = 0; i < FUNCTION_TABLE_SIZE; i++)
 	{
-		long byte_value = (long)((range != 0.0f ? (values[i] - minimum) / range : values[i]) * UNSIGNED_CHAR_MAX);
+		real value = range == 0.0f ? real_table[i] : (real_table[i] - minimum) / range;
+		long byte_value = (long)(UNSIGNED_CHAR_MAX * value);
 
-		table[i] = (unsigned char)PIN(byte_value, 0, UNSIGNED_CHAR_MAX);
+		if (byte_value < 0)
+		{
+			byte_value = 0;
+		}
+		if (byte_value > UNSIGNED_CHAR_MAX)
+		{
+			byte_value = UNSIGNED_CHAR_MAX;
+		}
+		table[i] = (unsigned char)byte_value;
 	}
 }
 
 void periodic_functions_initialize(void)
 {
 	short function_type;
+	short transition_function_type;
 
 	match_assert(THIS_FILE, 69, !function_tables_initialized);
 	function_tables_initialized = TRUE;
@@ -361,12 +383,12 @@ void periodic_functions_initialize(void)
 			function_tables_initialized = FALSE;
 		}
 	}
-	for (function_type = 0; function_type < NUMBER_OF_TRANSITION_FUNCTIONS; function_type++)
+	for (transition_function_type = 0; transition_function_type < NUMBER_OF_TRANSITION_FUNCTIONS; transition_function_type++)
 	{
-		transition_function_tables[function_type] = (unsigned char *)match_malloc(THIS_FILE, 98, FUNCTION_TABLE_SIZE);
-		if (transition_function_tables[function_type])
+		transition_function_tables[transition_function_type] = (unsigned char *)match_malloc(THIS_FILE, 98, FUNCTION_TABLE_SIZE);
+		if (transition_function_tables[transition_function_type])
 		{
-			transition_function_build_table(function_type, transition_function_tables[function_type]);
+			transition_function_build_table(transition_function_type, transition_function_tables[transition_function_type]);
 		}
 		else
 		{

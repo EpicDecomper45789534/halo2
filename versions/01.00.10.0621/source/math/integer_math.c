@@ -40,8 +40,8 @@ rectangle2d *set_rectangle2d(rectangle2d *rectangle, short x0, short y0, short x
 
 point2d *set_point2d(point2d *point, short x, short y)
 {
-	point->n[0] = x;
-	point->n[1] = y;
+	point->x = x;
+	point->y = y;
 	return point;
 }
 
@@ -82,12 +82,11 @@ rectangle2d *offset_rectangle2d(rectangle2d *rectangle, short dx, short dy)
 
 rectangle2d *adjust_rectangle2d(rectangle2d const *bounds, rectangle2d const *source, rectangle2d *destination, short mode)
 {
-	rectangle2d new_rectangle;
-
 	short bounds_width = rectangle2d_width(bounds);
 	short bounds_height = rectangle2d_height(bounds);
 	short source_width = rectangle2d_width(source);
 	short source_height = rectangle2d_height(source);
+	rectangle2d new_rectangle;
 
 	new_rectangle = *source;
 	switch (mode)
@@ -108,7 +107,7 @@ rectangle2d *adjust_rectangle2d(rectangle2d const *bounds, rectangle2d const *so
 	break;
 	default:
 	{
-		match_vwarn(THIS_FILE, 176, FALSE,
+		match_vwarn_always(THIS_FILE, 176,
 			csprintf(temporary, "adjust_rectangle2d() can't handle mode #%d", mode));
 	}
 	break;
@@ -238,8 +237,8 @@ long ceiling_power2(unsigned short x)
 unsigned long integer_square_root(unsigned long k)
 {
 	unsigned long r = 0;
-	unsigned long m = 0x40000000;
 	unsigned long nr;
+	unsigned long m = 0x40000000;
 
 	do
 	{
@@ -265,8 +264,8 @@ unsigned long integer_square_root(unsigned long k)
 
 boolean bit_vector_and(short count, unsigned long const *v0, unsigned long const *v1, unsigned long *result)
 {
-	short index;
 	boolean non_zero_intersection = FALSE;
+	short index;
 
 	match_assert(THIS_FILE, 351, v0 && v1);
 
@@ -315,11 +314,11 @@ void bit_vector_not(short count, unsigned long const *vector, unsigned long *res
 
 rectangle2d *scale_rectangle2d(rectangle2d const *bounds, rectangle2d const *source, rectangle2d *destination, short scale)
 {
-	rectangle2d new_rectangle;
 	short bounds_width = rectangle2d_width(bounds);
 	short bounds_height = rectangle2d_height(bounds);
 	short source_width = rectangle2d_width(source);
 	short source_height = rectangle2d_height(source);
+	rectangle2d new_rectangle;
 	short new_width;
 	short new_height;
 

@@ -120,8 +120,8 @@ void build_torus(real_matrix4x3 const *matrix, short *vertex_count_reference, sh
 		real ring_angle = 2.0f * _pi * v;
 
 		real_point3d cylinder_center;
-		real_vector3d cylinder_rotation_axis;
 		real_point3d cylinder_first_point;
+		real_vector3d cylinder_rotation_axis;
 		short cylinder_segment_index;
 		set_real_point3d(&cylinder_center, ring_radius * cosine(ring_angle), ring_radius * sine(ring_angle), 0.0f);
 
@@ -132,7 +132,7 @@ void build_torus(real_matrix4x3 const *matrix, short *vertex_count_reference, sh
 
 		for (cylinder_segment_index = 0; cylinder_segment_index <= cylinder_segment_count; cylinder_segment_index++)
 		{
-			texture_uvs->y = 2.0f * v;
+			texture_uvs[0].y = 2.0f * v;
 
 			if (ring_segment_index > 0)
 			{
@@ -148,24 +148,24 @@ void build_torus(real_matrix4x3 const *matrix, short *vertex_count_reference, sh
 
 			if (ring_segment_index == ring_segment_count)
 			{
-				*points = points[-ring_segment_count * (cylinder_segment_count + 1)];
-				texture_uvs->x = texture_uvs[-ring_segment_count * (cylinder_segment_count + 1)].x;
+				points[0] = points[-ring_segment_count * (cylinder_segment_count + 1)];
+				texture_uvs[0].x = texture_uvs[-ring_segment_count * (cylinder_segment_count + 1)].x;
 			}
 			else
 			{
 				real u = (real)cylinder_segment_index / (real)cylinder_segment_count;
 
-				texture_uvs->x = 2.0f * u;
+				texture_uvs[0].x = 2.0f * u;
 
 				if (cylinder_segment_index == cylinder_segment_count)
 				{
-					*points = points[-cylinder_segment_count];
+					points[0] = points[-cylinder_segment_count];
 				}
 				else
 				{
 					real cylinder_angle = 2.0f * _pi * u;
 
-					*points = cylinder_first_point;
+					points[0] = cylinder_first_point;
 					rotate_vector_about_axis((real_vector3d *)points, &cylinder_rotation_axis, sine(cylinder_angle), cosine(cylinder_angle));
 					add_vectors3d((real_vector3d const *)&cylinder_center, (real_vector3d const *)points, (real_vector3d *)points);
 					matrix4x3_transform_point(matrix, points, points);
@@ -185,9 +185,9 @@ void build_torus(real_matrix4x3 const *matrix, short *vertex_count_reference, sh
 static short points_dimension2d(short count, real_point2d const *points)
 {
 	short dimension = NONE;
-	short point_index;
 	real_point2d dimension0_point;
 	real_plane2d dimension1_plane;
+	short point_index;
 
 	for (point_index = 0; dimension < 2 && point_index < count; point_index++)
 	{
@@ -246,6 +246,7 @@ short convex_hull2d(short vertex_count, real_point2d const *points, short *hull_
 		do
 		{
 			real best_angle_difference = REAL_MAX;
+			short minimum_angle_vertex;
 
 			if (hull_vertex_count >= vertex_count)
 			{
@@ -256,6 +257,8 @@ short convex_hull2d(short vertex_count, real_point2d const *points, short *hull_
 				{
 					if (hull_vertex_indices[start_vertex_index] == hull_vertex_indices[end_vertex_index])
 					{
+						short vertex_index;
+
 						hull_vertex_count = end_vertex_index - start_vertex_index;
 						for (vertex_index = 0; vertex_index < hull_vertex_count; vertex_index++)
 						{
@@ -272,40 +275,35 @@ short convex_hull2d(short vertex_count, real_point2d const *points, short *hull_
 
 				break;
 			}
-			else
+
+			hull_vertex_indices[hull_vertex_count++] = last_vertex_index;
+
+			for (vertex_index = 0; vertex_index < vertex_count; vertex_index++)
 			{
-				short best_vertex_index;
-
-				hull_vertex_indices[hull_vertex_count++] = last_vertex_index;
-
-
-				for (vertex_index = 0; vertex_index < vertex_count; vertex_index++)
+				if (points[vertex_index].x != points[last_vertex_index].x || points[vertex_index].y != points[last_vertex_index].y)
 				{
-					if (points[vertex_index].x != points[last_vertex_index].x || points[vertex_index].y != points[last_vertex_index].y)
+					real angle_difference = arctangent(points[vertex_index].y - points[last_vertex_index].y, points[vertex_index].x - points[last_vertex_index].x) - last_angle;
+
+					while (angle_difference < -_real_epsilon)
 					{
-						real angle_difference = arctangent(points[vertex_index].y - points[last_vertex_index].y, points[vertex_index].x - points[last_vertex_index].x) - last_angle;
+						angle_difference += 2.0f * _pi;
+					}
 
-						while (angle_difference < -_real_epsilon)
-						{
-							angle_difference += 2.0f * _pi;
-						}
-
-						if (angle_difference < best_angle_difference)
-						{
-							best_angle_difference = angle_difference;
-							best_vertex_index = vertex_index;
-						}
+					if (angle_difference < best_angle_difference)
+					{
+						best_angle_difference = angle_difference;
+						minimum_angle_vertex = vertex_index;
 					}
 				}
+			}
 
-				last_vertex_index = best_vertex_index;
-				last_angle += best_angle_difference;
+			last_vertex_index = minimum_angle_vertex;
+			last_angle += best_angle_difference;
 
-				if (!outside)
-				{
-					outside = !(realcmp(points[last_vertex_index].x, points[hull_vertex_indices[0]].x)
-						&& realcmp(points[last_vertex_index].y, points[hull_vertex_indices[0]].y));
-				}
+			if (!outside)
+			{
+				outside = !(realcmp(points[minimum_angle_vertex].x, points[hull_vertex_indices[0]].x)
+					&& realcmp(points[minimum_angle_vertex].y, points[hull_vertex_indices[0]].y));
 			}
 		}
 		while (last_vertex_index != hull_vertex_indices[0]
@@ -355,8 +353,8 @@ boolean convex_hull2d_test_circle(short count, real_point2d const *points, real_
 	{
 		real_point2d const *p0 = &points[point_index];
 		real_point2d const *p1 = &points[(point_index + 1 < count) ? point_index + 1 : 0];
-		real_vector2d p0p;
 		real_vector2d p0p1;
+		real_vector2d p0p;
 		real magnitude_squared;
 
 		vector_from_points2d(p0, p1, &p0p1);
@@ -388,8 +386,8 @@ boolean convex_hull2d_test_point(short count, real_point2d const *points, real_p
 	{
 		real_point2d const *point0 = &points[point_index];
 		real_point2d const *point1 = &points[(point_index + 1 < count) ? point_index + 1 : 0];
-		real_vector2d test_vector;
 		real_vector2d edge_vector;
+		real_vector2d test_vector;
 
 		vector_from_points2d(point0, point1, &edge_vector);
 		vector_from_points2d(point0, point, &test_vector);
@@ -413,8 +411,8 @@ boolean convex_hull2d_test_point_indexed(short count, short const *indices, real
 	{
 		real_point2d const *point0 = &points[indices[point_index]];
 		real_point2d const *point1 = &points[indices[(point_index + 1 < count) ? point_index + 1 : 0]];
-		real_vector2d test_vector;
 		real_vector2d edge_vector;
+		real_vector2d test_vector;
 
 		vector_from_points2d(point0, point1, &edge_vector);
 		vector_from_points2d(point0, point, &test_vector);
@@ -436,12 +434,12 @@ real convex_hull2d_area(short count, real_point2d const *points)
 
 	for (point_index = 2; point_index < count; point_index++)
 	{
-		real_vector2d edge0;
-		real_vector2d edge1;
+		real_vector2d v0;
+		real_vector2d v1;
 
-		vector_from_points2d(&points[0], &points[point_index - 1], &edge0);
-		vector_from_points2d(&points[0], &points[point_index], &edge1);
-		area += cross_product2d(&edge0, &edge1) * 0.5f;
+		vector_from_points2d(&points[0], &points[point_index - 1], &v0);
+		vector_from_points2d(&points[0], &points[point_index], &v1);
+		area += cross_product2d(&v0, &v1) * 0.5f;
 	}
 
 	return fabs(area);
@@ -472,8 +470,8 @@ boolean convex_hull2d_test_vector(short count, real_point2d const *points, real_
 		real_point2d const *point0 = &points[point_index];
 		real_point2d const *point1 = &points[point_index + 1 < count ? point_index + 1 : 0];
 
-		real_vector2d test_vector;
 		real_vector2d edge_vector;
+		real_vector2d test_vector;
 		real vector_cross_edge;
 		real edge_cross_test;
 
@@ -530,14 +528,14 @@ boolean convex_hull2d_test_vector(short count, real_point2d const *points, real_
 
 short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, real_plane2d const *plane, short maximum_count, real_point2d *result, unsigned long *clip_flags, boolean *clipped, real epsilon)
 {
-	short vertex_index;
 	short result_count = 0;
 	boolean found_in_vertex = FALSE;
-	real_point2d storage[CLIP_BUFFER_SIZE];
 	boolean found_out_vertex = FALSE;
-	unsigned long clip_flags_out = 0;
+	real_point2d storage[CLIP_BUFFER_SIZE];
 	real_point2d const *last_vertex;
 	boolean last_in;
+	unsigned long clip_flags_out = 0;
+	short vertex_index;
 
 	match_assert(THIS_FILE, 1377, count>=NUMBER_OF_VERTICES_PER_TRIANGLE);
 
@@ -575,6 +573,9 @@ short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, re
 		{
 			real_vector2d v;
 			real t;
+			real distance;
+			real denominator;
+
 			if (result_count == maximum_count)
 			{
 				result_count = NONE;
@@ -586,10 +587,18 @@ short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, re
 				*clipped = TRUE;
 			}
 
-
 			vector_from_points2d(vertex, last_vertex, &v);
 
-			t = vector_intersect_plane2d(vertex, &v, plane);
+			distance = plane2d_distance_to_point(plane, vertex);
+			denominator = dot_product2d(&plane->n, &v);
+			if (denominator == 0.0f)
+			{
+				t = 0.0f;
+			}
+			else
+			{
+				t = -distance / denominator;
+			}
 
 			point_from_line2d(vertex, &v, PIN(t, 0.0f, 1.0f), &result[result_count]);
 			SET_FLAG(clip_flags_out, result_count++, TRUE);
@@ -597,7 +606,7 @@ short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, re
 			if (result_count != 1)
 			{
 				if ((fabs(result[result_count - 1].x - result[0].x) < epsilon && fabs(result[result_count - 1].y - result[0].y) < epsilon)
-					|| (fabs(result[result_count - 2].x - result[result_count - 1].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon))
+					|| (fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon))
 				{
 					result_count--;
 				}
@@ -618,7 +627,7 @@ short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, re
 			if (result_count != 1)
 			{
 				if ((fabs(result[result_count - 1].x - result[0].x) < epsilon && fabs(result[result_count - 1].y - result[0].y) < epsilon)
-					|| (fabs(result[result_count - 2].x - result[result_count - 1].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon))
+					|| (fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon))
 				{
 					result_count--;
 				}
@@ -677,13 +686,13 @@ boolean convex_polygon2d_verify(short count, real_point2d const *points)
 
 short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, real_plane3d const *plane, short maximum_count, real_point3d *result, boolean *clipped, real epsilon, boolean keep_coplanar)
 {
-	short vertex_index;
 	short result_count = 0;
 	boolean found_in_vertex = FALSE;
-	real_point3d storage[CLIP_BUFFER_SIZE];
 	boolean found_out_vertex = FALSE;
+	real_point3d storage[CLIP_BUFFER_SIZE];
 	real_point3d const *last_vertex;
 	boolean last_in;
+	short vertex_index;
 
 	match_assert(THIS_FILE, 1537, count>=NUMBER_OF_VERTICES_PER_TRIANGLE);
 
@@ -742,7 +751,7 @@ short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, re
 			if (result_count != 1)
 			{
 				if ((fabs(result[result_count - 1].x - result[0].x) < epsilon && fabs(result[result_count - 1].y - result[0].y) < epsilon && fabs(result[result_count - 1].z - result[0].z) < epsilon)
-					|| (fabs(result[result_count - 2].x - result[result_count - 1].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon && fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon))
+					|| (fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon && fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon))
 				{
 					result_count--;
 				}
@@ -762,7 +771,7 @@ short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, re
 			if (result_count != 1)
 			{
 				if ((fabs(result[result_count - 1].x - result[0].x) < epsilon && fabs(result[result_count - 1].y - result[0].y) < epsilon && fabs(result[result_count - 1].z - result[0].z) < epsilon)
-					|| (fabs(result[result_count - 2].x - result[result_count - 1].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon && fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon))
+					|| (fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon && fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon && fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon))
 				{
 					result_count--;
 				}
@@ -802,13 +811,13 @@ short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, re
 
 boolean convex_polygon3d_verify(short count, real_point3d const *points)
 {
+	short vertex_index;
 	real_vector3d v1v0;
 	real_vector3d v1v2;
 	real_vector3d cross;
-	short vertex_index;
 
-	vector_from_points3d(&points[1], &points[0], &v1v0);
-	vector_from_points3d(&points[1], &points[2], &v1v2);
+	vector_from_points3d(points + 1, points, &v1v0);
+	vector_from_points3d(points + 1, points + 2, &v1v2);
 	cross_product3d(&v1v0, &v1v2, &cross);
 
 	for (vertex_index = 0; vertex_index < count; vertex_index++)
@@ -845,9 +854,6 @@ boolean convex_hull3d_begin(short point_count, real_point3d const *points, short
 	short point1_index = NONE;
 	short point2_index = NONE;
 	short point3_index = NONE;
-	short vertex_index;
-	short edge_index;
-	short surface_index;
 
 	match_assert(THIS_FILE, 1754, points);
 	match_assert(THIS_FILE, 1755, vertices);
@@ -860,8 +866,8 @@ boolean convex_hull3d_begin(short point_count, real_point3d const *points, short
 	}
 
 	{
-		short point_index;
 		real x = REAL_MAX;
+		short point_index;
 
 		for (point_index = 0; point_index < point_count; point_index++)
 		{
@@ -898,9 +904,9 @@ boolean convex_hull3d_begin(short point_count, real_point3d const *points, short
 	}
 
 	{
+		real_vector3d v;
 		real d = 0.0f;
 		short point_index;
-		real_vector3d v;
 
 		vector_from_points3d(&points[point0_index], &points[point1_index], &v);
 
@@ -928,9 +934,9 @@ boolean convex_hull3d_begin(short point_count, real_point3d const *points, short
 	}
 
 	{
+		real_plane3d p;
 		real d = 0.0f;
 		short point_index;
-		real_plane3d p;
 
 		plane3d_from_points(&p, &points[point0_index], &points[point1_index], &points[point2_index]);
 
@@ -1027,6 +1033,10 @@ boolean convex_hull3d_begin(short point_count, real_point3d const *points, short
 	plane3d_from_points(&surfaces[3].plane, &points[point0_index], &points[point2_index], &points[point3_index]);
 	surfaces[3].edge_index = 2;
 
+	short vertex_index;
+	short edge_index;
+	short surface_index;
+
 	for (vertex_index = 4; vertex_index < vertex_count; vertex_index++)
 	{
 		vertices[vertex_index].extant = FALSE;
@@ -1047,11 +1057,6 @@ boolean convex_hull3d_begin(short point_count, real_point3d const *points, short
 
 boolean convex_hull3d_expand(short point_count, real_point3d const *points, short vertex_count, struct vertex3d *vertices, short edge_count, struct edge3d *edges, short surface_count, struct surface3d *surfaces, short point_index)
 {
-	real_point3d const *point;
-	short first_boundary_edge_index;
-	short surface_index;
-	short edge_index;
-	short vertex_index;
 	match_assert(THIS_FILE, 2017, points);
 	match_assert(THIS_FILE, 2018, vertices);
 	match_assert(THIS_FILE, 2019, edges);
@@ -1061,246 +1066,263 @@ boolean convex_hull3d_expand(short point_count, real_point3d const *points, shor
 	{
 		return FALSE;
 	}
-
-	point = &points[point_index];
-	first_boundary_edge_index = NONE;
-
+	else
 	{
-		boolean inside = TRUE;
+		real_point3d const *point = &points[point_index];
+		short first_boundary_edge_index = NONE;
+		short surface_index = NONE;
+		short edge_index = NONE;
+		short vertex_index = NONE;
 
-		short surface_index;
-		for (surface_index = 0; surface_index < surface_count; surface_index++)
 		{
-			struct surface3d const *surface = &surfaces[surface_index];
+			boolean inside = TRUE;
 
-			if (surface->extant && plane3d_distance_to_point(&surface->plane, point) > global_convex_hull3d_delta)
+			short surface_index;
+			for (surface_index = 0; surface_index < surface_count; surface_index++)
 			{
-				inside = FALSE;
-				break;
+				struct surface3d const *surface = &surfaces[surface_index];
+
+				if (surface->extant && plane3d_distance_to_point(&surface->plane, point) > global_convex_hull3d_delta)
+				{
+					inside = FALSE;
+					break;
+				}
+			}
+
+			if (inside)
+			{
+				return TRUE;
 			}
 		}
 
-		if (inside)
 		{
-			return TRUE;
-		}
-	}
+			short surface_index;
 
-	for (surface_index = 0; surface_index < surface_count; surface_index++)
-	{
-		struct surface3d *surface = &surfaces[surface_index];
-
-		if (surface->extant)
-		{
-			surface->extant = !(plane3d_distance_to_point(&surface->plane, point) > -global_convex_hull3d_epsilon);
-		}
-	}
-
-	for (edge_index = 0; edge_index < edge_count; edge_index++)
-	{
-		struct edge3d *edge = &edges[edge_index];
-
-		if (edge->extant)
-		{
-			struct surface3d const *surface0 = &surfaces[edge->surface_indices[0]];
-			struct surface3d const *surface1 = &surfaces[edge->surface_indices[1]];
-
-			if (edge->surface_indices[0] < 0 || edge->surface_indices[0] >= surface_count || edge->surface_indices[1] < 0 || edge->surface_indices[1] >= surface_count)
+			for (surface_index = 0; surface_index < surface_count; surface_index++)
 			{
-				return FALSE;
-			}
+				struct surface3d *surface = &surfaces[surface_index];
 
-			edge->extant = surface0->extant || surface1->extant;
-
-			if (edge->extant && surface0->extant != surface1->extant)
-			{
-				if (!surface0->extant)
+				if (surface->extant)
 				{
-					edge->surface_indices[0] = NONE;
-				}
-				else
-				{
-					edge->surface_indices[1] = NONE;
-				}
-
-				if (first_boundary_edge_index == NONE)
-				{
-					first_boundary_edge_index = edge_index;
+					surface->extant = !(plane3d_distance_to_point(&surface->plane, point) > -global_convex_hull3d_epsilon);
 				}
 			}
 		}
-	}
 
-	match_assert(THIS_FILE, 2120, first_boundary_edge_index!=NONE);
-
-	for (vertex_index = 0; vertex_index < vertex_count; vertex_index++)
-	{
-		struct vertex3d *vertex = &vertices[vertex_index];
-
-		if (vertex->extant)
 		{
-			short first_good_edge_index = NONE;
-			short last_good_edge_index = NONE;
-			short edge_index = (short)vertex->edge_index;
+			short edge_index;
 
-			do
+			for (edge_index = 0; edge_index < edge_count; edge_index++)
 			{
-				struct edge3d const *edge = &edges[edge_index];
-
-				match_assert(THIS_FILE, 2142, edge_index>=0 && edge_index<edge_count);
-				match_assert(THIS_FILE, 2143, edge->vertex_indices[0]==vertex_index || edge->vertex_indices[1]==vertex_index);
+				struct edge3d *edge = &edges[edge_index];
 
 				if (edge->extant)
 				{
+					struct surface3d const *surface0 = &surfaces[edge->surface_indices[0]];
+					struct surface3d const *surface1 = &surfaces[edge->surface_indices[1]];
+
+					if (edge->surface_indices[0] < 0 || edge->surface_indices[0] >= surface_count || edge->surface_indices[1] < 0 || edge->surface_indices[1] >= surface_count)
+					{
+						return FALSE;
+					}
+
+					edge->extant = surface0->extant || surface1->extant;
+
+					if (edge->extant && surface0->extant != surface1->extant)
+					{
+						if (!surface0->extant)
+						{
+							edge->surface_indices[0] = NONE;
+						}
+						else
+						{
+							edge->surface_indices[1] = NONE;
+						}
+
+						if (first_boundary_edge_index == NONE)
+						{
+							first_boundary_edge_index = edge_index;
+						}
+					}
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 2120, first_boundary_edge_index!=NONE);
+
+		{
+			short vertex_index;
+
+			for (vertex_index = 0; vertex_index < vertex_count; vertex_index++)
+			{
+				struct vertex3d *vertex = &vertices[vertex_index];
+
+				if (vertex->extant)
+				{
+					short first_good_edge_index = NONE;
+					short last_good_edge_index = NONE;
+					short edge_index = (short)vertex->edge_index;
+
+					do
+					{
+						struct edge3d const *edge = &edges[edge_index];
+
+						match_assert(THIS_FILE, 2142, edge_index>=0 && edge_index<edge_count);
+						match_assert(THIS_FILE, 2143, edge->vertex_indices[0]==vertex_index || edge->vertex_indices[1]==vertex_index);
+
+						if (edge->extant)
+						{
+							if (last_good_edge_index == NONE)
+							{
+								first_good_edge_index = edge_index;
+							}
+							else
+							{
+								struct edge3d *last_good_edge = &edges[last_good_edge_index];
+
+								last_good_edge->edge_indices[last_good_edge->vertex_indices[0] == vertex_index] = edge_index;
+							}
+
+							last_good_edge_index = edge_index;
+						}
+
+						edge_index = (short)edge->edge_indices[edge->vertex_indices[0] == vertex_index];
+					}
+					while (edge_index != vertex->edge_index);
+
 					if (last_good_edge_index == NONE)
 					{
-						first_good_edge_index = edge_index;
+						vertex->extant = FALSE;
 					}
 					else
 					{
 						struct edge3d *last_good_edge = &edges[last_good_edge_index];
 
-						last_good_edge->edge_indices[last_good_edge->vertex_indices[0] == vertex_index] = edge_index;
+						vertex->edge_index = first_good_edge_index;
+						last_good_edge->edge_indices[last_good_edge->vertex_indices[0] == vertex_index] = first_good_edge_index;
 					}
-
-					last_good_edge_index = edge_index;
 				}
-
-				edge_index = (short)edge->edge_indices[edge->vertex_indices[0] == vertex_index];
-			}
-			while (edge_index != vertex->edge_index);
-
-			if (last_good_edge_index == NONE)
-			{
-				vertex->extant = FALSE;
-			}
-			else
-			{
-				struct edge3d *last_good_edge = &edges[last_good_edge_index];
-
-				vertex->edge_index = first_good_edge_index;
-				last_good_edge->edge_indices[last_good_edge->vertex_indices[0] == vertex_index] = first_good_edge_index;
-			}
-		}
-	}
-
-	{
-		short first_new_edge_index = NONE;
-		short last_new_edge_index = NONE;
-		short edge_index = first_boundary_edge_index;
-		short new_vertex_index;
-
-		for (new_vertex_index = 0; new_vertex_index < vertex_count; new_vertex_index++)
-		{
-			if (!vertices[new_vertex_index].extant)
-			{
-				break;
 			}
 		}
 
-		if (new_vertex_index >= vertex_count)
 		{
-			return FALSE;
-		}
+			short new_vertex_index;
+			short first_new_edge_index = NONE;
+			short last_new_edge_index = NONE;
+			short edge_index = first_boundary_edge_index;
 
-		do
-		{
-			short new_surface_index;
-			short new_edge_index;
-			struct edge3d *edge = &edges[edge_index];
-
-			match_assert(THIS_FILE, 2211, edge_index>=0 && edge_index<edge_count);
-			match_assert(THIS_FILE, 2212, edge->extant);
-			match_assert(THIS_FILE, 2213, edge->vertex_indices[0]>=0 && edge->vertex_indices[0]<vertex_count);
-			match_assert(THIS_FILE, 2214, edge->vertex_indices[1]>=0 && edge->vertex_indices[1]<vertex_count);
-			match_assert(THIS_FILE, 2215, (edge->surface_indices[0]==NONE)!=(edge->surface_indices[1]==NONE));
-
-			for (new_surface_index = 0; new_surface_index < surface_count; new_surface_index++)
+			for (new_vertex_index = 0; new_vertex_index < vertex_count; new_vertex_index++)
 			{
-				if (!surfaces[new_surface_index].extant)
+				if (!vertices[new_vertex_index].extant)
 				{
 					break;
 				}
 			}
 
-			if (new_surface_index >= surface_count)
+			if (new_vertex_index >= vertex_count)
 			{
 				return FALSE;
 			}
 
-			for (new_edge_index = 0; new_edge_index < edge_count; new_edge_index++)
+			do
 			{
-				if (!edges[new_edge_index].extant)
+				struct edge3d *edge = &edges[edge_index];
+				short new_surface_index;
+				short new_edge_index;
+
+				match_assert(THIS_FILE, 2211, edge_index>=0 && edge_index<edge_count);
+				match_assert(THIS_FILE, 2212, edge->extant);
+				match_assert(THIS_FILE, 2213, edge->vertex_indices[0]>=0 && edge->vertex_indices[0]<vertex_count);
+				match_assert(THIS_FILE, 2214, edge->vertex_indices[1]>=0 && edge->vertex_indices[1]<vertex_count);
+				match_assert(THIS_FILE, 2215, (edge->surface_indices[0]==NONE)!=(edge->surface_indices[1]==NONE));
+
+				for (new_surface_index = 0; new_surface_index < surface_count; new_surface_index++)
 				{
-					break;
+					if (!surfaces[new_surface_index].extant)
+					{
+						break;
+					}
+				}
+
+				if (new_surface_index >= surface_count)
+				{
+					return FALSE;
+				}
+
+				for (new_edge_index = 0; new_edge_index < edge_count; new_edge_index++)
+				{
+					if (!edges[new_edge_index].extant)
+					{
+						break;
+					}
+				}
+
+				if (new_edge_index >= edge_count)
+				{
+					return FALSE;
+				}
+
+				{
+					struct surface3d *new_surface = &surfaces[new_surface_index];
+					struct vertex3d const *vertex1 = &vertices[edge->vertex_indices[edge->surface_indices[0] != NONE]];
+					struct vertex3d const *vertex2 = &vertices[edge->vertex_indices[edge->surface_indices[1] != NONE]];
+
+					match_assert(THIS_FILE, 2250, vertex1->extant);
+					match_assert(THIS_FILE, 2251, vertex1->point_index>=0 && vertex1->point_index<point_count);
+					match_assert(THIS_FILE, 2253, vertex2->extant);
+					match_assert(THIS_FILE, 2254, vertex2->point_index>=0 && vertex2->point_index<point_count);
+
+					new_surface->extant = TRUE;
+					plane3d_from_points(&new_surface->plane, &points[point_index], &points[vertex1->point_index], &points[vertex2->point_index]);
+					new_surface->edge_index = edge_index;
+
+					{
+						struct edge3d *new_edge = &edges[new_edge_index];
+
+						new_edge->extant = TRUE;
+						new_edge->vertex_indices[0] = edge->vertex_indices[edge->surface_indices[1] != NONE];
+						new_edge->vertex_indices[1] = new_vertex_index;
+						new_edge->edge_indices[0] = last_new_edge_index;
+						new_edge->edge_indices[1] = edge->edge_indices[edge->surface_indices[0] != NONE];
+						new_edge->surface_indices[0] = new_surface_index;
+						new_edge->surface_indices[1] = NONE;
+
+						edge->edge_indices[edge->surface_indices[0] != NONE] = new_edge_index;
+						edge->surface_indices[edge->surface_indices[0] != NONE] = new_surface_index;
+
+						if (last_new_edge_index == NONE)
+						{
+							first_new_edge_index = new_edge_index;
+						}
+						else
+						{
+							struct edge3d *last_new_edge = &edges[last_new_edge_index];
+
+							last_new_edge->surface_indices[1] = new_surface_index;
+						}
+
+						last_new_edge_index = new_edge_index;
+						edge_index = (short)new_edge->edge_indices[1];
+					}
 				}
 			}
+			while (edge_index != first_boundary_edge_index);
 
-			if (new_edge_index >= edge_count)
 			{
-				return FALSE;
+				struct vertex3d *new_vertex = &vertices[new_vertex_index];
+
+				new_vertex->extant = TRUE;
+				new_vertex->point_index = point_index;
+				new_vertex->edge_index = first_new_edge_index;
 			}
 
 			{
-				struct surface3d *new_surface = &surfaces[new_surface_index];
-				struct vertex3d const *vertex1 = &vertices[edge->vertex_indices[edge->surface_indices[0] != NONE]];
-				struct vertex3d const *vertex2 = &vertices[edge->vertex_indices[edge->surface_indices[1] != NONE]];
+				struct edge3d *first_new_edge = &edges[first_new_edge_index];
+				struct edge3d *last_new_edge = &edges[last_new_edge_index];
 
-				match_assert(THIS_FILE, 2250, vertex1->extant);
-				match_assert(THIS_FILE, 2251, vertex1->point_index>=0 && vertex1->point_index<point_count);
-				match_assert(THIS_FILE, 2253, vertex2->extant);
-				match_assert(THIS_FILE, 2254, vertex2->point_index>=0 && vertex2->point_index<point_count);
-
-				new_surface->extant = TRUE;
-				plane3d_from_points(&new_surface->plane, &points[point_index], &points[vertex1->point_index], &points[vertex2->point_index]);
-				new_surface->edge_index = edge_index;
-
-				{
-					struct edge3d *new_edge = &edges[new_edge_index];
-
-					new_edge->extant = TRUE;
-					new_edge->vertex_indices[0] = edge->vertex_indices[edge->surface_indices[1] != NONE];
-					new_edge->vertex_indices[1] = new_vertex_index;
-					new_edge->edge_indices[0] = last_new_edge_index;
-					new_edge->edge_indices[1] = edge->edge_indices[edge->surface_indices[0] != NONE];
-					new_edge->surface_indices[0] = new_surface_index;
-					new_edge->surface_indices[1] = NONE;
-
-					edge->edge_indices[edge->surface_indices[0] != NONE] = new_edge_index;
-					edge->surface_indices[edge->surface_indices[0] != NONE] = new_surface_index;
-
-					if (last_new_edge_index == NONE)
-					{
-						first_new_edge_index = new_edge_index;
-					}
-					else
-					{
-						struct edge3d *last_new_edge = &edges[last_new_edge_index];
-
-						last_new_edge->surface_indices[1] = new_surface_index;
-					}
-
-					last_new_edge_index = new_edge_index;
-					edge_index = (short)new_edge->edge_indices[1];
-				}
+				first_new_edge->edge_indices[0] = last_new_edge_index;
+				last_new_edge->surface_indices[1] = first_new_edge->surface_indices[0];
 			}
-		}
-		while (edge_index != first_boundary_edge_index);
-
-		{
-			struct vertex3d *new_vertex = &vertices[new_vertex_index];
-
-			new_vertex->extant = TRUE;
-			new_vertex->point_index = point_index;
-			new_vertex->edge_index = first_new_edge_index;
-		}
-
-		{
-			struct edge3d *first_new_edge = &edges[first_new_edge_index];
-			struct edge3d *last_new_edge = &edges[last_new_edge_index];
-
-			first_new_edge->edge_indices[0] = last_new_edge_index;
-			last_new_edge->surface_indices[1] = first_new_edge->surface_indices[0];
 		}
 	}
 
@@ -1417,8 +1439,8 @@ static short get_edge_vertex(struct geosphere *sphere, short v1, short v2, short
 	short va = MIN(v1, v2);
 	short vb = MAX(v1, v2);
 	boolean invert = v1 > v2;
-	short new_segment_index;
 	short result;
+	short new_segment_index;
 
 	match_assert(THIS_FILE, 296, sphere);
 	match_assert(THIS_FILE, 297, va >= 0 && va < sphere->vertex_count);
@@ -1454,9 +1476,9 @@ static short get_edge_vertex(struct geosphere *sphere, short v1, short v2, short
 
 short convex_hull2d_intersect(short p_count, real_point2d const *p, short q_count, real_point2d const *q, short maximum_count, real_point2d *result, real epsilon)
 {
-	real_point2d storage[2][CLIP_BUFFER_SIZE];
 	short result_count;
 	real_point2d const *points;
+	real_point2d storage[2][CLIP_BUFFER_SIZE];
 	short vertex_index;
 	result_count = q_count;
 	points = q;
@@ -1472,9 +1494,8 @@ short convex_hull2d_intersect(short p_count, real_point2d const *p, short q_coun
 	for (vertex_index = 0; vertex_index < p_count && result_count > 0; vertex_index++)
 	{
 		short vertex_index1 = vertex_index != 0 ? vertex_index - 1 : p_count - 1;
-		real_point2d *out = vertex_index == p_count - 1 ? result : storage[vertex_index & 1];
-
 		real_plane2d edge;
+		real_point2d *out = vertex_index == p_count - 1 ? result : storage[vertex_index & 1];
 
 		if (plane2d_from_points(&edge, &p[vertex_index], &p[vertex_index1]) != NULL)
 		{
@@ -1535,12 +1556,13 @@ static short get_face_vertex(struct geosphere *sphere, short v1, short v2, short
 
 static void subdivide_triangle(struct geosphere *sphere, short v1, short v2, short v3, short *vertex_index, short *triangle_strip_vertex_indices_index, short *vertex_subdivision_indices)
 {
-	short face_area = (sphere->segment_count + 1) * (sphere->segment_count + 1);
 	short segment_index1;
 	short segment_index2;
-	short face_index;
 	short *face_vertices;
+	short face_index;
+	short face_area = (sphere->segment_count + 1) * (sphere->segment_count + 1);
 
+	match_assert(THIS_FILE, 172, sphere);
 	match_assert(THIS_FILE, 173, vertex_index);
 	match_assert(THIS_FILE, 174, triangle_strip_vertex_indices_index);
 	match_assert(THIS_FILE, 175, vertex_subdivision_indices);
@@ -1597,6 +1619,7 @@ static void subdivide_triangle(struct geosphere *sphere, short v1, short v2, sho
 struct geosphere *geosphere_new(short segment_count)
 {
 	struct geosphere *result = NULL;
+	boolean success = TRUE;
 
 	result = (struct geosphere *)match_malloc(THIS_FILE, 60, sizeof(struct geosphere));
 	if (result != NULL)
@@ -1649,20 +1672,35 @@ struct geosphere *geosphere_new(short segment_count)
 		}
 		else
 		{
-			if (result->vertices != NULL)
-			{
-				match_free(THIS_FILE, 103, result->vertices);
-			}
-
-			if (result->triangle_strip_vertex_indices != NULL)
-			{
-				match_free(THIS_FILE, 104, result->triangle_strip_vertex_indices);
-			}
+			success = FALSE;
 		}
 
 		if (vertex_subdivision_indices != NULL)
 		{
-			match_free(THIS_FILE, 107, vertex_subdivision_indices);
+			match_free(THIS_FILE, 110, vertex_subdivision_indices);
+		}
+	}
+	else
+	{
+		success = FALSE;
+	}
+
+	if (!success)
+	{
+		if (result != NULL)
+		{
+			if (result->vertices != NULL)
+			{
+				match_free(THIS_FILE, 124, result->vertices);
+			}
+
+			if (result->triangle_strip_vertex_indices != NULL)
+			{
+				match_free(THIS_FILE, 129, result->triangle_strip_vertex_indices);
+			}
+
+			match_free(THIS_FILE, 132, result);
+			result = NULL;
 		}
 	}
 

@@ -18,7 +18,7 @@ VECTOR_TREE.C
 /* ---------- prototypes */
 
 static boolean vectors_equal(struct vector_tree *tree, void const *vector0, void const *vector1, short component_index);
-static void vector_tree_add_node(struct vector_tree *tree, struct vector_tree_node **index_reference);
+static void vector_tree_add_node(struct vector_tree *tree, long **index_reference);
 
 /* ---------- public code */
 
@@ -36,10 +36,10 @@ void vector_tree_new(
 
 	dynamic_array_new(&tree->nodes, sizeof(struct vector_tree_node));
 	tree->root_node_index = NONE;
-	tree->component_count = component_count;
 	tree->user_data = user_data;
 	tree->get_vector = get_vector;
 	tree->compare_component = compare_component;
+	tree->component_count = component_count;
 }
 
 void vector_tree_delete(struct vector_tree *tree)
@@ -66,7 +66,7 @@ static boolean vectors_equal(
 	return TRUE;
 }
 
-static void vector_tree_add_node(struct vector_tree *tree, struct vector_tree_node **index_reference)
+static void vector_tree_add_node(struct vector_tree *tree, long **index_reference)
 {
 	long node_index = dynamic_array_add_element(&tree->nodes);
 
@@ -77,7 +77,7 @@ static void vector_tree_add_node(struct vector_tree *tree, struct vector_tree_no
 		node->small_child = NONE;
 		node->equal_child = NONE;
 		node->large_child = NONE;
-		*index_reference = node;
+		*index_reference = &node->vector_index;
 	}
 	else
 	{
@@ -85,7 +85,7 @@ static void vector_tree_add_node(struct vector_tree *tree, struct vector_tree_no
 	}
 }
 
-boolean vector_tree_find(struct vector_tree *tree, void const *vector, struct vector_tree_node **index_reference)
+boolean vector_tree_find(struct vector_tree *tree, void const *vector, long **index_reference)
 {
 	long *node_reference = &tree->root_node_index;
 	short component_index = 0;
@@ -113,12 +113,14 @@ boolean vector_tree_find(struct vector_tree *tree, void const *vector, struct ve
 			component_index++;
 			if (vectors_equal(tree, vector, node_vector, component_index))
 			{
-				*index_reference = node;
+				*index_reference = &node->vector_index;
 
 				return TRUE;
 			}
-
-			node_reference = &node->equal_child;
+			else
+			{
+				node_reference = &node->equal_child;
+			}
 		}
 	}
 

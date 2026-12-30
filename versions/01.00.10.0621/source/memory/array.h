@@ -24,6 +24,8 @@ struct dynamic_array
 
 void dynamic_array_new(struct dynamic_array *array, long element_size);
 boolean dynamic_array_resize(struct dynamic_array *array, long count);
+boolean dynamic_array_resize_with_value(struct dynamic_array *array, long count, long value);
+boolean dynamic_array_resize_uninitialized(struct dynamic_array *array, long count);
 void dynamic_array_delete(struct dynamic_array *array);
 long dynamic_array_add_element(struct dynamic_array *array);
 void *dynamic_array_get_element(struct dynamic_array *array, long index, long element_size);

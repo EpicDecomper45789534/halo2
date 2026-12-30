@@ -4,6 +4,7 @@
 /* ---------- headers */
 
 #include <limits.h>
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,7 +57,6 @@ typedef float real;
 
 #define FLAG(bit) (1 << (bit))
 #define MASK(count) (FLAG(count) - 1)
-#define offset_pointer(pointer, offset) ((void *)((char *)(pointer) + (offset)))
 #define TEST_FLAG(flags, bit) (((flags) & FLAG(bit)) != 0)
 #define SET_FLAG(flags, bit, value) ((value) ? ((flags) |= FLAG(bit)) : ((flags) &= ~FLAG(bit)))
 #define VALID_FLAGS(flags, count) (!((count) < SIZEOF_BITS(flags) && ((flags) >> (count)) != 0))
@@ -83,8 +83,12 @@ unsigned long string_hash(char const *string);
 int csstrcasecmp(char const *a, char const *b);
 
 char *csprintf(char *buffer, char const *format, ...);
+long cvsnzprintf(char *buffer, unsigned long size, char const *format, va_list arguments);
 void display_assert(char const *information, char const *file, long line, boolean fatal);
 void system_exit(long code);
+
+/* Writes to network.log. In errors.c; our name. */
+void write_to_network_log(char const *format, ...);
 
 void *debug_malloc(unsigned long size, boolean clear, char const *file, long line);
 void *debug_realloc(void *pointer, unsigned long size, char const *file, long line);
@@ -94,6 +98,9 @@ void *system_malloc(unsigned long size);
 void *system_calloc(unsigned long count, unsigned long size);
 void *system_realloc(void *pointer, long size);
 void system_free(void *pointer);
+
+/* Copies inside a buffer, whose address and size it gets as well. Our name. */
+void *memmove_in_buffer(void *destination, void const *source, unsigned long size, void *buffer, unsigned long buffer_size);
 
 #ifdef DEBUG
 void *csmemset(void *destination, int value, unsigned long size);
@@ -107,6 +114,7 @@ int csstrcmp(char const *a, char const *b);
 char *csstrncat(char *destination, char const *source, unsigned long size);
 int csstrncmp(char const *a, char const *b, unsigned long size);
 char *csstrncpy(char *destination, char const *source, unsigned long size);
+char *csstrnzcpy(char *destination, char const *source, unsigned long size);
 char *csstrtok(char *string, char const *delimiters);
 #else
 #define csmemset memset
@@ -122,6 +130,24 @@ char *csstrtok(char *string, char const *delimiters);
 #define csstrncpy strncpy
 #define csstrtok strtok
 #endif
+
+/* ---------- inline code */
+
+/* The names of the first two are ours. */
+__inline unsigned long address_from_pointer(void const *pointer)
+{
+	return (unsigned long)pointer;
+}
+
+__inline void *pointer_from_address(unsigned long address)
+{
+	return (void *)address;
+}
+
+__inline void *offset_pointer(void const *pointer, long offset)
+{
+	return pointer_from_address(address_from_pointer(pointer) + offset);
+}
 
 /* ---------- globals */
 
@@ -149,11 +175,23 @@ char temporary[256];
 	if (!(expression)) \
 	{ \
 		display_assert(string, file, line, FALSE); \
+		__debugbreak(); \
 	} \
 	else ((void)0)
 
+#define match_vwarn_always(file, line, string) \
+	{ \
+		display_assert(string, file, line, FALSE); \
+		__debugbreak(); \
+	}
+
 #define match_assert(file, line, expression) match_vassert(file, line, expression, #expression)
-#define match_unreachable(file, line) match_assert(file, line, !"unreachable")
+#define match_unreachable(file, line) \
+	do \
+	{ \
+		match_assert(file, line, !"unreachable"); \
+	} \
+	while (FALSE)
 #define match_vhalt(file, line, string) \
 	{ \
 		display_assert(string, file, line, TRUE); \
@@ -172,6 +210,7 @@ char temporary[256];
 #define match_halt(file, line) ((void)0)
 #define match_warn(file, line, expression) ((void)0)
 #define match_vwarn(file, line, expression, string) ((void)0)
+#define match_vwarn_always(file, line, string) ((void)0)
 
 #endif
 

@@ -18,6 +18,7 @@ enum
 	__pack_data,
 	__pack_array,
 	__pack_fixed_data,
+	__pack_fixed_array, /* our name: an array of always count elements, without a count in the packet */
 	__pack_end,
 	NUMBER_OF_PACKET_FIELD_TYPES,
 };

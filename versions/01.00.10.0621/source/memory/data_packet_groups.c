@@ -22,7 +22,7 @@ struct packet_header
 /* ---------- globals */
 
 static byte_swap_code packet_header_bs_codes[] = {_begin_bs_array, 1, _1byte, _end_bs_array};
-static struct byte_swap_definition packet_header_bs_definition = {"packet_header", sizeof(struct packet_header), packet_header_bs_codes, BYTE_SWAP_DEFINITION_SIGNATURE};
+static struct byte_swap_definition packet_header_bs_definition = {"packet_header", sizeof(struct packet_header), packet_header_bs_codes, THIS_FILE, 18, BYTE_SWAP_DEFINITION_SIGNATURE};
 static char *global_data_packet_groups_error_string;
 
 /* ---------- code */
@@ -85,21 +85,25 @@ boolean data_packet_group_decode_packet(struct data_packet_group_definition *gro
 				else
 				{
 					error_string = "got packet which wouldn't decode";
+					write_to_network_log("Bad Decode!!  Error String[%s]\n", error_string);
 				}
 			}
 			else
 			{
 				error_string = "got packet with mismatched class";
+				write_to_network_log("Bad Decode!!  Error String[%s]  packet->packet_class[%d]  expected_packet_class[%d]\n", error_string, packet->packet_class, expected_packet_class);
 			}
 		}
 		else
 		{
 			error_string = "got packet with bad type";
+			write_to_network_log("Bad Decode!!  Error String[%s]  header->type[%d]  group_definition->packet_type_count[%d]\n", error_string, header->type, group_definition->packet_type_count);
 		}
 	}
 	else
 	{
 		error_string = "got packet with no header";
+		write_to_network_log("Bad Decode!!  Error String[%s]  encoded_packet_size[%d]  sizeof(struct packet_header)[%d]\n", error_string, *encoded_packet_size, sizeof(struct packet_header));
 	}
 
 	global_data_packet_groups_error_string = error_string;

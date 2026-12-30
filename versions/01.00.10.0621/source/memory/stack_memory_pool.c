@@ -35,7 +35,7 @@ enum
 #define MEMORY_BLOCK_SIZE(block) ((block)->bits & MEMORY_BLOCK_SIZE_MASK)
 
 #define stack_memory_pool_statistics_add(pool, block) \
-	(pool)->statistics.current_size += MEMORY_BLOCK_SIZE(block); \
+	(pool)->statistics.current_size += memory_block_get_real_size(block); \
 	(pool)->statistics.current_count++; \
 	stack_memory_pool_statistics_update(pool, block)
 
@@ -48,9 +48,9 @@ enum
 	{ \
 		(pool)->statistics.maximum_count = (pool)->statistics.current_count; \
 	} \
-	if (MEMORY_BLOCK_SIZE(block) > (pool)->statistics.largest_block_size) \
+	if (memory_block_get_real_size(block) > (pool)->statistics.largest_block_size) \
 	{ \
-		(pool)->statistics.largest_block_size = MEMORY_BLOCK_SIZE(block); \
+		(pool)->statistics.largest_block_size = memory_block_get_real_size(block); \
 	}
 
 /* ---------- prototypes */
@@ -85,8 +85,8 @@ boolean pool_resize_handle(
 	struct memory_block **h,
 	unsigned long size MEMORY_DEBUG_PARAMETERS)
 {
-	struct memory_block *block;
 	boolean success;
+	struct memory_block *block;
 
 	match_assert(THIS_FILE, 193, h);
 
@@ -97,19 +97,19 @@ boolean pool_resize_handle(
 	if (success)
 	{
 		unsigned long old_size = memory_block_get_real_size(block);
-		struct memory_block *new_block = stack_memory_pool_resize_block(pool, block, size MEMORY_DEBUG_ARGUMENTS);
 
-		if (new_block)
+		block = stack_memory_pool_resize_block(pool, block, size MEMORY_DEBUG_ARGUMENTS);
+		if (block)
 		{
-			*h = new_block;
-			pool->statistics.current_size += MEMORY_BLOCK_SIZE(new_block) - old_size;
+			*h = block;
+			pool->statistics.current_size += memory_block_get_real_size(block) - old_size;
 			if (pool->statistics.current_size > pool->statistics.maximum_size)
 			{
 				pool->statistics.maximum_size = pool->statistics.current_size;
 			}
-			if (MEMORY_BLOCK_SIZE(new_block) > pool->statistics.largest_block_size)
+			if (memory_block_get_real_size(block) > pool->statistics.largest_block_size)
 			{
-				pool->statistics.largest_block_size = memory_block_get_real_size(new_block);
+				pool->statistics.largest_block_size = memory_block_get_real_size(block);
 			}
 		}
 		else
@@ -125,12 +125,13 @@ void dispose_handle(
 	struct stack_memory_pool *pool,
 	struct memory_block *reference)
 {
+	struct memory_block *block = reference;
 	unsigned long size;
 
-	match_vassert(THIS_FILE, 232, stack_memory_pool_valid_block(pool, reference), "not a valid handle, or handle is locked");
+	match_vassert(THIS_FILE, 232, stack_memory_pool_valid_block(pool, block), "not a valid handle, or handle is locked");
 
-	size = memory_block_get_real_size(reference);
-	stack_memory_pool_dispose_block(pool, reference);
+	size = memory_block_get_real_size(block);
+	stack_memory_pool_dispose_block(pool, block);
 	pool->statistics.current_size -= size;
 	pool->statistics.current_count--;
 }
@@ -181,7 +182,10 @@ void dispose_pointer(
 
 	match_assert(THIS_FILE, 407, p);
 
-	block = (struct memory_block *)p - 1;
+	block = (struct memory_block *)((byte *)p - MEMORY_BLOCK_FIELDS_SIZE);
+#ifdef DEBUG
+	block = (struct memory_block *)((byte *)block - sizeof(block->signature));
+#endif
 	match_vassert(THIS_FILE, 413, stack_memory_pool_valid_block(pool, block), "invalid pointer");
 
 	size = memory_block_get_real_size(block);
@@ -195,26 +199,26 @@ void stack_memory_pool_reset(
 {
 	char *name;
 	byte *base_address;
-	unsigned long pool_size;
+	struct memory_block **blocks_array;
 	long number_of_blocks;
-	struct memory_block **blocks;
+	unsigned long pool_size;
 
 	match_assert(THIS_FILE, 432, pool);
 
 	name = pool->name;
 	base_address = pool->base_address;
 	number_of_blocks = pool->number_of_blocks;
-	blocks = pool->blocks;
+	blocks_array = pool->blocks;
 	pool_size = pool->pool_size;
 
-	csmemset(pool->blocks, 0, number_of_blocks * sizeof(struct memory_block *));
+	csmemset(pool->blocks, 0, pool->number_of_blocks * sizeof(struct memory_block *));
 	csmemset(pool, 0, offsetof(struct stack_memory_pool, blocks));
 
 	pool->name = name;
 	pool->base_address = base_address;
 	pool->number_of_blocks = number_of_blocks;
 	pool->pool_size = pool_size;
-	csmemcpy(pool->blocks, &blocks, sizeof(blocks));
+	csmemcpy(pool->blocks, &blocks_array, sizeof(blocks_array));
 }
 
 struct memory_block *pool_new_handle(
@@ -306,8 +310,8 @@ void *pool_resize_pointer(
 			stack_memory_pool_lock_block(pool, block);
 		}
 		p = memory_block_get_user_address(block);
-		pool->statistics.current_size += MEMORY_BLOCK_SIZE(block) - old_size;
-		pool->statistics.current_count += old_size <= 0;
+		pool->statistics.current_size += memory_block_get_real_size(block) - old_size;
+		pool->statistics.current_count += old_size > 0 ? 0 : 1;
 		stack_memory_pool_statistics_update(pool, block);
 	}
 	else
@@ -321,29 +325,40 @@ void *pool_resize_pointer(
 static boolean memory_block_valid(
 	struct memory_block *block)
 {
-	if (block)
+	boolean valid;
+
+	if (!block)
 	{
-		if (MEMORY_BLOCK_SIZE(block) - MEMORY_BLOCK_OVERHEAD <= 0)
+		valid = FALSE;
+	}
+	else
+	{
+		unsigned long size = memory_block_get_real_size(block);
+
+		if (size - MEMORY_BLOCK_OVERHEAD <= 0)
 		{
 			match_assert(THIS_FILE, 484, !"pointer has invalid size");
+			valid = FALSE;
 		}
 #ifdef DEBUG
 		else if (block->signature != MEMORY_BLOCK_HEADER_SIGNATURE)
 		{
 			match_assert(THIS_FILE, 489, !"this memory has been corrupted");
+			valid = FALSE;
 		}
-		else if (*(unsigned long *)((byte *)block + MEMORY_BLOCK_SIZE(block) - sizeof(unsigned long)) != MEMORY_BLOCK_TRAILER_SIGNATURE)
+		else if (*(unsigned long *)((byte *)block + size - sizeof(unsigned long)) != MEMORY_BLOCK_TRAILER_SIGNATURE)
 		{
 			match_assert(THIS_FILE, 494, !"wrote beyond the valid address space for this block");
+			valid = FALSE;
 		}
 #endif
 		else
 		{
-			return TRUE;
+			valid = TRUE;
 		}
 	}
 
-	return FALSE;
+	return valid;
 }
 
 static void memory_block_lock(
@@ -367,7 +382,7 @@ static boolean memory_block_is_locked(
 {
 	match_assert(THIS_FILE, 533, memory_block_valid(block));
 
-	return TEST_FLAG(block->bits, 31);
+	return TEST_FLAG(block->bits, 31) ? TRUE : FALSE;
 }
 
 static void memory_block_set_size_and_index(
@@ -502,7 +517,7 @@ static void stack_memory_pool_dispose_block(
 	}
 
 	pool->blocks[index] = NULL;
-	pool->next_block_index = pool->first_block ? index : 0;
+	pool->next_block_index = !pool->first_block ? 0 : index;
 }
 
 static void *stack_memory_pool_lock_block(
@@ -528,14 +543,20 @@ static void stack_memory_pool_unlock_block(
 static unsigned long stack_memory_pool_free_space_at_end_of_pool(
 	struct stack_memory_pool *pool)
 {
+	unsigned long free_space;
+
 	match_assert(THIS_FILE, 764, pool && pool->base_address);
 
 	if (!pool->first_block)
 	{
-		return pool->pool_size;
+		free_space = pool->pool_size;
+	}
+	else
+	{
+		free_space = pool->pool_size - ((byte *)pool->last_block + memory_block_get_real_size(pool->last_block) - pool->base_address);
 	}
 
-	return pool->pool_size - memory_block_get_real_size(pool->last_block) + (unsigned long)pool->base_address - (unsigned long)pool->last_block;
+	return free_space;
 }
 
 static long stack_memory_pool_find_first_unused_memory_block(
@@ -591,15 +612,14 @@ static struct memory_block *stack_memory_pool_allocate(
 
 	if (size > 0 && size <= MEMORY_BLOCK_SIZE_MASK && size < pool->pool_size)
 	{
+		unsigned long free_space;
 		struct memory_block *free_space_in_pool_previous;
 		byte *free_space_in_pool;
-		unsigned long free_space;
 
 		free_space_in_pool_previous = NULL;
 		free_space_in_pool = NULL;
-		block = NULL;
 		size += MEMORY_BLOCK_OVERHEAD;
-		while (size & 3)
+		while (size % 4)
 		{
 			size++;
 		}
@@ -619,10 +639,9 @@ static struct memory_block *stack_memory_pool_allocate(
 		{
 			if (pool->next_block_index == NONE)
 			{
-				pool->next_block_index = stack_memory_pool_find_first_unused_memory_block(pool);
-				if (pool->next_block_index == NONE)
+				if ((pool->next_block_index = stack_memory_pool_find_first_unused_memory_block(pool)) == NONE)
 				{
-					match_vwarn(THIS_FILE, 863, FALSE, "the memory pool has no more unsused master pointers; you need to use a bigger pool");
+					match_vwarn_always(THIS_FILE, 863, "the memory pool has no more unsused master pointers; you need to use a bigger pool");
 				}
 			}
 
@@ -688,12 +707,12 @@ static struct memory_block *stack_memory_pool_allocate(
 		}
 		else
 		{
-			match_vwarn(THIS_FILE, 927, free_space_in_pool, "allocation from memory pool failed; unable to find sufficient space in the pool");
+			match_vwarn_always(THIS_FILE, 927, "allocation from memory pool failed; unable to find sufficient space in the pool");
 		}
 	}
 	else
 	{
-		match_vwarn(THIS_FILE, 932, FALSE, "invalid size");
+		match_vwarn_always(THIS_FILE, 932, "invalid size");
 	}
 
 	return block;
@@ -702,34 +721,35 @@ static struct memory_block *stack_memory_pool_allocate(
 static void stack_memory_pool_compact(
 	struct stack_memory_pool *pool)
 {
-	struct memory_block *block;
-
 	match_assert(THIS_FILE, 941, pool && pool->base_address && pool->blocks);
 
-	block = pool->first_block;
-
-	if (block && !pool->locked)
+	if (pool->first_block && !pool->locked)
 	{
 		byte *previous_address = pool->base_address;
+		struct memory_block *block = pool->first_block;
 		long previous_size = 0;
 
-		do
+		while (block)
 		{
-			if (!memory_block_is_locked(block) && (byte *)block - previous_address - previous_size > 0)
+			if (!memory_block_is_locked(block))
 			{
-				csmemmove(previous_address + previous_size, block, MEMORY_BLOCK_SIZE(block));
-				block = (struct memory_block *)(previous_address + previous_size);
-				if (block->previous_block)
+				long distance = (byte *)block - (previous_address + previous_size);
+
+				if (distance > 0)
 				{
-					block->previous_block->next_block = block;
+					csmemmove(previous_address + previous_size, block, memory_block_get_real_size(block));
+					block = (struct memory_block *)(previous_address + previous_size);
+					if (block->previous_block)
+					{
+						block->previous_block->next_block = block;
+					}
 				}
 			}
 
-			previous_size = MEMORY_BLOCK_SIZE(block);
+			previous_size = memory_block_get_real_size(block);
 			previous_address = (byte *)block;
 			block = block->next_block;
 		}
-		while (block);
 	}
 }
 
@@ -747,9 +767,7 @@ static boolean stack_memory_pool_valid_block(
 
 		if (index < (unsigned long)pool->number_of_blocks)
 		{
-			struct memory_block *block = pool->blocks[index];
-
-			if (block && block->bits == reference->bits && block->previous_block == reference->previous_block && block->next_block == reference->next_block)
+			if (pool->blocks[index] && pool->blocks[index]->bits == reference->bits && pool->blocks[index]->previous_block == reference->previous_block && pool->blocks[index]->next_block == reference->next_block)
 			{
 				result = TRUE;
 			}
@@ -777,9 +795,11 @@ static byte *stack_memory_pool_find_space_between_blocks(
 
 		while (next)
 		{
-			if ((unsigned long)((byte *)next - ((byte *)block + memory_block_get_real_size(block))) >= size)
+			unsigned long free_space = (byte *)next - ((byte *)block + memory_block_get_real_size(block));
+
+			if (free_space >= size)
 			{
-				result = (byte *)block + MEMORY_BLOCK_SIZE(block);
+				result = (byte *)block + memory_block_get_real_size(block);
 				*previous_block_reference = block;
 				break;
 			}

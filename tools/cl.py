@@ -71,7 +71,7 @@ def link_names(path, checks=False):
     With /Z7, the labels of goto and __asm are symbols, $cleanup$25724. objdiff would end the function there, so move
     them out of its section.
 
-    `checks`: Visual C++ 2005 with /RTC1 reports a variable without a value by its name, which stands behind the function too."""
+    `checks`: Visual C++ 2005 and 2015 with /RTC1 report a variable without a value by its name, which stands behind the function too."""
     with open(path, "rb") as f:
         data = bytearray(f.read())
     sections, _, symbols, count, optional = struct.unpack_from("<H3IH", data, 2)
@@ -334,7 +334,7 @@ def service_pack(command):
 
 def finish(obj, command):
     """What is done with each object before it is kept in the cache."""
-    link_names(obj, service_pack(command))
+    link_names(obj, service_pack(command) or any("vc140-" in part for part in command))
     if service_pack(command):
         mark_padding(obj)
         with open(obj, "rb") as f:

@@ -1,7 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_windows.h"
 #include "memory/byte_swapping.h"
+#include "memory/static_arrays.h"
 
 /* ---------- constants */
 
@@ -18,16 +20,16 @@ static void _byte_swap_data(struct byte_swap_definition *definition, void *data,
 /* ---------- globals */
 
 static byte_swap_code byte_bs_codes[] = { _begin_bs_array, 1, sizeof(byte), _end_bs_array };
-struct byte_swap_definition byte_bs_definition = { "byte", sizeof(byte), byte_bs_codes, BYTE_SWAP_DEFINITION_SIGNATURE };
+struct byte_swap_definition byte_bs_definition = { "byte", sizeof(byte), byte_bs_codes, THIS_FILE, 17, BYTE_SWAP_DEFINITION_SIGNATURE };
 
 static byte_swap_code word_bs_codes[] = { _begin_bs_array, 1, sizeof(word), _end_bs_array };
-struct byte_swap_definition word_bs_definition = { "word", sizeof(word), word_bs_codes, BYTE_SWAP_DEFINITION_SIGNATURE };
+struct byte_swap_definition word_bs_definition = { "word", sizeof(word), word_bs_codes, THIS_FILE, 18, BYTE_SWAP_DEFINITION_SIGNATURE };
 
 static byte_swap_code long_bs_codes[] = { _begin_bs_array, 1, sizeof(long), _end_bs_array };
-struct byte_swap_definition long_bs_definition = { "long", sizeof(long), long_bs_codes, BYTE_SWAP_DEFINITION_SIGNATURE };
+struct byte_swap_definition long_bs_definition = { "long", sizeof(long), long_bs_codes, THIS_FILE, 19, BYTE_SWAP_DEFINITION_SIGNATURE };
 
 static byte_swap_code int64_bs_codes[] = { _begin_bs_array, 1, sizeof(__int64), _end_bs_array };
-struct byte_swap_definition int64_bs_definition = { "int64", sizeof(__int64), int64_bs_codes, BYTE_SWAP_DEFINITION_SIGNATURE };
+struct byte_swap_definition int64_bs_definition = { "int64", sizeof(__int64), int64_bs_codes, THIS_FILE, 20, BYTE_SWAP_DEFINITION_SIGNATURE };
 
 /* ---------- code */
 
@@ -38,19 +40,21 @@ void byte_swap_data_explicit(
 	long data_count,
 	void *data)
 {
-	struct byte_swap_definition definition;
+	struct byte_swap_definition byte_swap_definition;
 
 	match_assert(THIS_FILE, 71, codes);
 	match_assert(THIS_FILE, 72, data_count>=0);
 	match_assert(THIS_FILE, 73, size>=0);
 
-	definition.name = name;
-	definition.size = size;
-	definition.codes = codes;
-	definition.signature = BYTE_SWAP_DEFINITION_SIGNATURE;
-	definition.verified = data != NULL;
+	byte_swap_definition.name = name;
+	byte_swap_definition.size = size;
+	byte_swap_definition.codes = codes;
+	byte_swap_definition.signature = BYTE_SWAP_DEFINITION_SIGNATURE;
+	byte_swap_definition.verified = data ? TRUE : FALSE;
+	byte_swap_definition.file = THIS_FILE;
+	byte_swap_definition.line = 83;
 
-	byte_swap_data(&definition, data, data_count);
+	byte_swap_data(&byte_swap_definition, data, data_count);
 }
 
 long byte_swap_codes_size(
@@ -65,6 +69,8 @@ long byte_swap_codes_size(
 	definition.size = 0;
 	definition.codes = codes;
 	definition.signature = BYTE_SWAP_DEFINITION_SIGNATURE;
+	definition.file = THIS_FILE;
+	definition.line = 105;
 
 	_byte_swap_data(&definition, NULL, codes, &size_in_bytes, &size_in_codes);
 
@@ -87,6 +93,13 @@ void byte_swap_data(
 		_byte_swap_data(definition, NULL, definition->codes, &size_in_bytes, &size_in_codes);
 
 		match_vassert(THIS_FILE, 128, size_in_bytes==definition->size, csprintf(temporary, "%s bs data @%p is #%d but should be #%d bytes", definition->name, definition, size_in_bytes, definition->size));
+
+		if (size_in_bytes != definition->size)
+		{
+			display_debug_string(c_static_string<256>("%s(%d): %s bs data @%p is #%d but should be #%d bytes",
+				definition->file ? definition->file : "<unknown>", definition->line, definition->name, definition, size_in_bytes, definition->size).get_string());
+			__debugbreak();
+		}
 
 		definition->verified = TRUE;
 	}
@@ -157,27 +170,24 @@ static void _byte_swap_data(
 	long *total_size_in_bytes,
 	long *total_size_in_codes)
 {
-	long size_in_bytes;
-	long codes_index;
+	long size_in_bytes = NONE;
+	long codes_index = NONE;
 	long array_size;
 	long array_index;
+	boolean done;
 
-	match_vwarn(THIS_FILE, 176, definition->signature==BYTE_SWAP_DEFINITION_SIGNATURE, csprintf(temporary, "got bs data with bad signature (assuming name is wrong)"));
+	match_vassert(THIS_FILE, 251, definition->signature==BYTE_SWAP_DEFINITION_SIGNATURE, c_static_string<256>("%s bs data has bad signature", definition->name).get_string());
 
-	match_vassert(THIS_FILE, 178, definition->signature==BYTE_SWAP_DEFINITION_SIGNATURE, csprintf(temporary, "%s bs data has bad signature", definition->name));
-
-	match_vassert(THIS_FILE, 183, codes[0]==_begin_bs_array, csprintf(temporary, "%s bs data @%p.#0 has bad start #%d", definition->name, codes, definition->codes[0]));
+	match_vassert(THIS_FILE, 256, codes[0]==_begin_bs_array, c_static_string<256>("%s bs data @%p.#0 has bad start #%d", definition->name, codes, definition->codes[0]).get_string());
 
 	array_size = codes[1];
 
-	match_vassert(THIS_FILE, 189, array_size>=0, csprintf(temporary, "%s bs data @%p.#1 has invalid array size #%d", definition->name, codes, array_size));
+	match_vassert(THIS_FILE, 264, array_size>=0, c_static_string<256>("%s bs data @%p.#1 has invalid array size #%d", definition->name, codes, array_size).get_string());
 
 	size_in_bytes = 0;
 
 	for (array_index = 0; array_index < array_size; array_index++)
 	{
-		boolean done;
-
 		codes_index = 2;
 		done = FALSE;
 
@@ -198,7 +208,7 @@ static void _byte_swap_data(
 						*p = q;
 					}
 
-					codes_index++;
+					codes_index += 1;
 					size_in_bytes += sizeof(unsigned short);
 				}
 				break;
@@ -213,7 +223,7 @@ static void _byte_swap_data(
 						*p = q;
 					}
 
-					codes_index++;
+					codes_index += 1;
 					size_in_bytes += sizeof(unsigned long);
 				}
 				break;
@@ -228,7 +238,7 @@ static void _byte_swap_data(
 						*p = q;
 					}
 
-					codes_index++;
+					codes_index += 1;
 					size_in_bytes += sizeof(unsigned __int64);
 				}
 				break;
@@ -244,7 +254,7 @@ static void _byte_swap_data(
 				break;
 			case _end_bs_array:
 				{
-					codes_index++;
+					codes_index += 1;
 					done = TRUE;
 				}
 				break;
@@ -262,13 +272,12 @@ static void _byte_swap_data(
 				{
 					if (code > 0)
 					{
-						codes_index++;
+						codes_index += 1;
 						size_in_bytes += code;
 					}
 					else
 					{
-
-						match_vassert(THIS_FILE, 297, FALSE, csprintf(temporary, "%s bs @%p.#%d has invalid code #%d", definition->name, codes, codes_index, code));
+						match_vhalt(THIS_FILE, 378, c_static_string<256>("%s bs @%p.#%d has invalid code #%d", definition->name, codes, codes_index, code).get_string());
 					}
 				}
 				break;

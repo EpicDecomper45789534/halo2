@@ -13,6 +13,10 @@
 #define THIS_FILE "memory\\array.c"
 #endif
 
+/* ---------- prototypes */
+
+static boolean dynamic_array_resize_internal(struct dynamic_array *array, long count, long value, boolean initialize);
+
 /* ---------- code */
 
 void dynamic_array_new(
@@ -27,11 +31,68 @@ void dynamic_array_new(
 	array->elements = NULL;
 }
 
+/* The names of the static functions here, of dynamic_array_resize_with_value and of dynamic_array_resize_uninitialized are ours. */
+static long array_capacity_from_count(
+	long count)
+{
+	long capacity;
+
+	for (capacity = 0; capacity < count; capacity |= 1)
+	{
+		capacity <<= 1;
+	}
+
+	return capacity;
+}
+
+static void *dynamic_array_reallocate(
+	struct dynamic_array *array,
+	long count)
+{
+	long new_capacity = array_capacity_from_count(count);
+	long capacity = array_capacity_from_count(array->count);
+	void *elements;
+
+	if (new_capacity != capacity)
+	{
+		elements = match_realloc(THIS_FILE, 72, array->elements, new_capacity * array->element_size);
+	}
+	else
+	{
+		elements = array->elements;
+	}
+
+	return elements;
+}
+
 boolean dynamic_array_resize(
 	struct dynamic_array *array,
 	long count)
 {
-	static struct profile_section resize_section = { "memory_dynamic_array_resize", NONE, TRUE };
+	return dynamic_array_resize_with_value(array, count, 0);
+}
+
+boolean dynamic_array_resize_with_value(
+	struct dynamic_array *array,
+	long count,
+	long value)
+{
+	return dynamic_array_resize_internal(array, count, value, TRUE);
+}
+
+boolean dynamic_array_resize_uninitialized(
+	struct dynamic_array *array,
+	long count)
+{
+	return dynamic_array_resize_internal(array, count, 0, FALSE);
+}
+
+static boolean dynamic_array_resize_internal(
+	struct dynamic_array *array,
+	long count,
+	long value,
+	boolean initialize)
+{
 	boolean success = FALSE;
 
 	match_assert(THIS_FILE, 122, array);
@@ -39,19 +100,17 @@ boolean dynamic_array_resize(
 	match_assert(THIS_FILE, 124, array->count>=0);
 	match_assert(THIS_FILE, 125, (array->count!=0)==(array->elements!=NULL));
 
-	profile_enter(resize_section);
-
 	if (count >= 0 && count <= LONG_MAX)
 	{
 		if (count != array->count)
 		{
-			void *elements = match_realloc(THIS_FILE, 44, array->elements, array->element_size * count);
+			void *elements = dynamic_array_reallocate(array, count);
 
 			if ((count != 0) == (elements != NULL))
 			{
-				if (count > array->count)
+				if (count > array->count && initialize)
 				{
-					csmemset((char *)elements + array->count * array->element_size, 0, (count - array->count) * array->element_size);
+					csmemset((char *)elements + array->count * array->element_size, value, (count - array->count) * array->element_size);
 				}
 				array->count = count;
 				array->elements = elements;
@@ -63,8 +122,6 @@ boolean dynamic_array_resize(
 			success = TRUE;
 		}
 	}
-
-	profile_exit(resize_section);
 
 	return success;
 }
@@ -100,7 +157,7 @@ long dynamic_array_add_element(
 	if (array->count < LONG_MAX)
 	{
 		long count = array->count + 1;
-		void *elements = match_realloc(THIS_FILE, 103, array->elements, array->element_size * count);
+		void *elements = dynamic_array_reallocate(array, count);
 
 		if (elements)
 		{
@@ -128,34 +185,33 @@ void *dynamic_array_get_element(
 	match_assert(THIS_FILE, 240, (array->count!=0)==(array->elements!=NULL));
 	match_assert(THIS_FILE, 241, index>=0 && index<array->count);
 
-	return (char *)array->elements + array->element_size * index;
+	return (char *)array->elements + index * array->element_size;
 }
 
 void dynamic_array_delete_element(
 	struct dynamic_array *array,
 	long index)
 {
-	static struct profile_section delete_element_section = { "memory_dynamic_array_delete_element", NONE, TRUE };
-
 	match_assert(THIS_FILE, 250, array);
 	match_assert(THIS_FILE, 251, array->element_size>0);
 	match_assert(THIS_FILE, 252, array->count>=0);
 	match_assert(THIS_FILE, 253, (array->count!=0)==(array->elements!=NULL));
 	match_assert(THIS_FILE, 254, index>=0 && index<array->count);
 
-	profile_enter(delete_element_section);
-
-	array->count--;
-	if (index < array->count)
+	if (array->count > 0)
 	{
-		void *element = (char *)array->elements + array->element_size * index;
+		long count = array->count - 1;
 
-		csmemmove(element, (char *)element + array->element_size, (array->count - index) * array->element_size);
+		if (index < count)
+		{
+			void *element = (char *)array->elements + index * array->element_size;
+
+			memmove_in_buffer(element, (char *)element + array->element_size, (count - index) * array->element_size, array->elements, array->count * array->element_size);
+		}
+		array->elements = dynamic_array_reallocate(array, count);
+		array->count = count;
+		match_assert(THIS_FILE, 270, (array->count!=0)==(array->elements!=NULL));
 	}
-	array->elements = match_realloc(THIS_FILE, 156, array->elements, array->element_size * array->count);
-	match_assert(THIS_FILE, 270, (array->count!=0)==(array->elements!=NULL));
-
-	profile_exit(delete_element_section);
 }
 
 void static_array_new(
@@ -170,7 +226,7 @@ void static_array_new(
 	match_assert(THIS_FILE, 320, maximum_count<=UNSIGNED_CHAR_MAX);
 
 	*count = 0;
-	csmemset(elements, NONE, element_size * maximum_count);
+	csmemset(elements, NONE, maximum_count * element_size);
 }
 
 boolean static_array_resize(
@@ -191,8 +247,8 @@ boolean static_array_resize(
 	{
 		if (*count != new_count)
 		{
-			char *end = (char *)elements + element_size * *count;
-			char *new_end = (char *)elements + element_size * new_count;
+			char *end = (char *)elements + *count * element_size;
+			char *new_end = (char *)elements + new_count * element_size;
 
 			if (new_end > end)
 			{
@@ -225,7 +281,8 @@ short static_array_add_element(
 
 	if (*count < maximum_count)
 	{
-		index = (*count)++;
+		index = *count;
+		*count += 1;
 		csmemset((char *)elements + index * element_size, 0, element_size);
 	}
 
@@ -243,7 +300,7 @@ void *static_array_get_element(
 	match_assert(THIS_FILE, 399, element_size>0);
 	match_assert(THIS_FILE, 400, index>=0 && index<count);
 
-	return (char *)elements + element_size * index;
+	return (char *)elements + index * element_size;
 }
 
 void static_array_delete_element(
@@ -257,10 +314,10 @@ void static_array_delete_element(
 	match_assert(THIS_FILE, 413, element_size>0);
 	match_assert(THIS_FILE, 414, index>=0 && index<*count);
 
-	(*count)--;
+	*count -= 1;
 	if (index < *count)
 	{
-		void *element = (char *)elements + element_size * index;
+		void *element = (char *)elements + index * element_size;
 
 		csmemmove(element, (char *)element + element_size, (*count - index) * element_size);
 	}

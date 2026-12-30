@@ -551,7 +551,7 @@ base 00400000
 008aace0 f none executable:errors.obj sub_008AACE0
 008aad50 f none executable:errors.obj sub_008AAD50
 008aae00 f none executable:errors.obj sub_008AAE00
-008aae60 f text executable:errors.obj _error
+008aae60 f text executable:errors.obj ?error@@YAXFPBDZZ
 008ab420 f code executable:errors.obj _error_get
 008ab460 f code executable:errors.obj _errors_clear
 008ab4b0 f code executable:errors.obj _errors_dispose
@@ -562,7 +562,7 @@ base 00400000
 008ab6b0 f none executable:errors.obj sub_008AB6B0  # 005519b0 of h1_0621_halo_cache
 008ab6f0 f none executable:errors.obj sub_008AB6F0
 008ab770 f code executable:errors.obj _localtime
-008ab7d0 f none executable:errors.obj sub_008AB7D0  # 005519f0 of h1_0621_halo_cache
+008ab7d0 f code executable:errors.obj ?write_to_network_log@@YAXPBDZZ
 008ab950 f none executable:errors.obj sub_008AB950
 008ab9d0 fs code executable:errors.obj _time
 008aba30 f none executable:errors.obj sub_008ABA30
@@ -803,7 +803,7 @@ base 00400000
 008b6ba0 f none executable:stack_walk_windows.obj sub_008B6BA0
 008b6c10 f none executable:stack_walk_windows.obj sub_008B6C10
 008b6c80 f none executable:stack_walk_windows.obj sub_008B6C80
-008b6cf0 f none executable:stack_walk_windows.obj sub_008B6CF0
+008b6cf0 f code executable:stack_walk_windows.obj ?pointer_from_address@@YAPAXK@Z
 008b6d30 f none executable:stack_walk_windows.obj sub_008B6D30
 008b6dc0 f none executable:stack_walk_windows.obj sub_008B6DC0
 008b6ed0 f none executable:tag_information.obj sub_008B6ED0
@@ -880,12 +880,12 @@ base 00400000
 008ba500 f none executable:tag_information.obj sub_008BA500
 008ba540 f none executable:tag_information.obj sub_008BA540
 008ba5e0 f none executable:tag_information.obj sub_008BA5E0
-008ba620 f none executable:tag_information.obj sub_008BA620
+008ba620 f code executable:tag_information.obj ?offset_pointer@@YAPAXPBXJ@Z
 008ba680 f none executable:tag_information.obj sub_008BA680
 008ba6c0 f none executable:tag_information.obj sub_008BA6C0
 008baef0 f none executable:tag_information.obj sub_008BAEF0
 008bb5f0 f none executable:tag_information.obj sub_008BB5F0
-008bbad0 f none executable:tag_information.obj sub_008BBAD0
+008bbad0 f code executable:tag_information.obj ?address_from_pointer@@YAKPBX@Z
 008bbb10 f none executable:tag_information.obj sub_008BBB10
 008bbd50 f none executable:tag_information.obj sub_008BBD50
 008bbf20 f none executable:tag_information.obj sub_008BBF20
@@ -952,8 +952,8 @@ base 00400000
 008c07f0 f code executable:sound_manager.obj _current_platform_definition
 008c0830 f place executable:sound_manager.obj _detail_sound_random_offset
 008c0a00 f none executable:sound_manager.obj sub_008C0A00
-008c0a60 f none executable:sound_manager.obj sub_008C0A60
-008c0b10 f none executable:sound_manager.obj sub_008C0B10
+008c0a60 f code executable:sound_manager.obj ?distance_squared3d@@YAMPBTreal_point3d@@0@Z
+008c0b10 f code executable:sound_manager.obj ?fabs@@YAMM@Z
 008c0b70 f none executable:sound_manager.obj sub_008C0B70  # 0088fce0 of h1_0621_halo_cache
 008c0d60 f none executable:sound_manager.obj sub_008C0D60
 008c0e40 f place executable:sound_manager.obj _limit_pitch
@@ -962,9 +962,9 @@ base 00400000
 008c1070 f code executable:sound_manager.obj _looping_sound_find
 008c1120 f place executable:sound_manager.obj _looping_sound_new
 008c1350 f place executable:sound_manager.obj _looping_sound_new_sound
-008c16a0 f none executable:sound_manager.obj sub_008C16A0
-008c1700 f none executable:sound_manager.obj sub_008C1700
-008c1790 f none executable:sound_manager.obj sub_008C1790
+008c16a0 f code executable:sound_manager.obj ?magnitude3d@@YAMPBTreal_vector3d@@@Z
+008c1700 f code executable:sound_manager.obj ?magnitude_squared3d@@YAMPBTreal_vector3d@@@Z
+008c1790 f code executable:sound_manager.obj ?pow@@YAMMM@Z
 008c1800 f text executable:sound_manager.obj _prioritize_sounds
 008c1cd0 f place executable:sound_manager.obj _process_looping_sounds
 008c2760 f code executable:sound_manager.obj _real_local_random
@@ -1028,17 +1028,17 @@ base 00400000
 008cb0e0 f text executable:sound_manager.obj _source_audible
 008cb470 f text executable:sound_manager.obj _source_distance
 008cb610 f text executable:sound_manager.obj _source_distance_squared
-008cb7c0 f none executable:sound_manager.obj sub_008CB7C0
-008cb820 f none executable:sound_manager.obj sub_008CB820
+008cb7c0 f code executable:sound_manager.obj ?sqrt@@YAMM@Z
+008cb820 f code executable:sound_manager.obj ?square_root@@YAMM@Z
 008cb880 f code executable:sound_manager.obj _track_loop_impulse_sound
 008cba50 f code executable:sound_manager.obj _track_loop_track_sound
 008cbad0 f text executable:sound_manager.obj _update_channel_for_impulse_sound
 008cc220 f text executable:sound_manager.obj _update_channel_for_looping_sound
 008cd400 f text executable:sound_manager.obj _update_channels
-008ce4d0 f none executable:sound_manager.obj sub_008CE4D0
-008ce560 f none executable:sound_manager.obj sub_008CE560
-008ce5d0 f none executable:sound_manager.obj sub_008CE5D0
-008ce6c0 f none executable:sound_manager.obj sub_008CE6C0
+008ce4d0 f code executable:sound_manager.obj ?valid_real@@YAEM@Z
+008ce560 f code executable:sound_manager.obj ?valid_real_normal3d@@YAEPBTreal_vector3d@@@Z
+008ce5d0 f code executable:sound_manager.obj ?valid_realcmp@@YAEMM@Z
+008ce6c0 f code executable:sound_manager.obj ?vector_from_points3d@@YAPATreal_vector3d@@PBTreal_point3d@@0PAT1@@Z
 008ce750 f none executable:sound_manager.obj sub_008CE750  # 0089bfd0 of h1_0621_halo_cache
 008ce8b0 f none executable:sound_manager.obj sub_008CE8B0
 008ce920 f none executable:sound_manager.obj sub_008CE920
@@ -1060,7 +1060,7 @@ base 00400000
 008ceff0 f none executable:blam_cpp_to_c_thunks.obj sub_008CEFF0
 008cf050 f none executable:blam_cpp_to_c_thunks.obj sub_008CF050
 008cf0d0 f none executable:blam_cpp_to_c_thunks.obj sub_008CF0D0
-008cf140 f none executable:blam_cpp_to_c_thunks.obj sub_008CF140
+008cf140 f code executable:blam_cpp_to_c_thunks.obj ?point_from_line3d@@YAPATreal_point3d@@PBT1@PBTreal_vector3d@@MPAT1@@Z
 008cf1e0 f none executable:blam_cpp_to_c_thunks.obj sub_008CF1E0
 008cf400 f none executable:blam_cpp_to_c_thunks.obj sub_008CF400
 008cf4d0 f none executable:blam_cpp_to_c_thunks.obj sub_008CF4D0
@@ -1972,7 +1972,7 @@ base 00400000
 008f4ca0 f none executable:clusterpaint_tool_handler.obj sub_008F4CA0
 008f4d00 f none executable:clusterpaint_tool_handler.obj sub_008F4D00
 008f4d60 f none executable:clusterpaint_tool_handler.obj sub_008F4D60
-008f4dc0 f none executable:clusterpaint_tool_handler.obj sub_008F4DC0
+008f4dc0 f code executable:clusterpaint_tool_handler.obj ?dot_product3d@@YAMPBTreal_vector3d@@0@Z
 008f4e50 f none executable:clusterpaint_tool_handler.obj sub_008F4E50
 008f4fa0 f none executable:clusterpaint_tool_handler.obj sub_008F4FA0
 008f50b0 f none executable:clusterpaint_tool_handler.obj sub_008F50B0
@@ -2060,7 +2060,7 @@ base 00400000
 008fa280 f none executable:create_tool_handler.obj sub_008FA280
 008fd350 f none executable:create_tool_handler.obj sub_008FD350
 008fd780 f none executable:create_tool_handler.obj sub_008FD780
-008fd7e0 f none executable:create_tool_handler.obj sub_008FD7E0
+008fd7e0 f code executable:create_tool_handler.obj ?cross_product3d@@YAPATreal_vector3d@@PBT1@0PAT1@@Z
 008fd8d0 f none executable:create_tool_handler.obj sub_008FD8D0
 008fda00 f none executable:create_tool_handler.obj sub_008FDA00
 008fda90 f none executable:create_tool_handler.obj sub_008FDA90
@@ -2069,24 +2069,24 @@ base 00400000
 008fdce0 f none executable:create_tool_handler.obj sub_008FDCE0
 008fdd40 f none executable:create_tool_handler.obj sub_008FDD40
 008fdda0 f none executable:create_tool_handler.obj sub_008FDDA0
-008fde30 f none executable:create_tool_handler.obj sub_008FDE30
+008fde30 f code executable:create_tool_handler.obj ?normalize3d@@YAMPATreal_vector3d@@@Z
 008fdf00 f none executable:create_tool_handler.obj sub_008FDF00
 008fdf40 f none executable:create_tool_handler.obj sub_008FDF40
-008fdf80 f none executable:create_tool_handler.obj sub_008FDF80
+008fdf80 f code executable:create_tool_handler.obj ?plane3d_distance_to_point@@YAMPBUreal_plane3d@@PBTreal_point3d@@@Z
 008fe000 f none executable:create_tool_handler.obj sub_008FE000
 008fe080 f none executable:create_tool_handler.obj sub_008FE080
 008fe0f0 f none executable:create_tool_handler.obj sub_008FE0F0
 008fe150 f none executable:create_tool_handler.obj sub_008FE150
 008fe1b0 f none executable:create_tool_handler.obj sub_008FE1B0
-008fe220 f none executable:create_tool_handler.obj sub_008FE220
+008fe220 f code executable:create_tool_handler.obj ?scale_vector3d@@YAPATreal_vector3d@@PBT1@MPAT1@@Z
 008fe2a0 f none executable:create_tool_handler.obj sub_008FE2A0
 008fe4c0 f none executable:create_tool_handler.obj sub_008FE4C0
 008fe5c0 f none executable:create_tool_handler.obj sub_008FE5C0
 008fe600 f none executable:create_tool_handler.obj sub_008FE600
 008fe640 f none executable:create_tool_handler.obj sub_008FE640
 008fe680 f none executable:create_tool_handler.obj sub_008FE680
-008fe740 f none executable:create_tool_handler.obj sub_008FE740
-008fe7b0 f none executable:create_tool_handler.obj sub_008FE7B0
+008fe740 f code executable:create_tool_handler.obj ?vector_from_points2d@@YAPATreal_vector2d@@PBTreal_point2d@@0PAT1@@Z
+008fe7b0 f code executable:create_tool_handler.obj ?vector_intersect_plane3d@@YAMPBTreal_point3d@@PBTreal_vector3d@@PBUreal_plane3d@@@Z
 008fe8d0 f none executable:create_tool_handler.obj sub_008FE8D0
 008fe980 f none executable:create_tool_handler.obj sub_008FE980
 008feb40 f none executable:create_tool_handler.obj sub_008FEB40
@@ -2712,7 +2712,7 @@ base 00400000
 00920100 f none executable:custom_field_dialogs.obj sub_00920100
 00920140 f none executable:custom_field_dialogs.obj sub_00920140
 009201a0 f none executable:custom_field_dialogs.obj sub_009201A0
-00920200 f none executable:custom_field_dialogs.obj sub_00920200
+00920200 f code executable:custom_field_dialogs.obj ?subtract_vectors3d@@YAPATreal_vector3d@@PBT1@0PAT1@@Z
 00920290 f none executable:custom_field_dialogs.obj sub_00920290
 009202f0 f none executable:custom_field_dialogs.obj sub_009202F0
 00920410 f none executable:custom_field_dialogs.obj sub_00920410
@@ -2729,7 +2729,7 @@ base 00400000
 00920c70 f none executable:custom_field_dialogs.obj sub_00920C70
 00920d00 f none executable:custom_field_dialogs.obj sub_00920D00
 00920d50 f none executable:custom_field_dialogs.obj sub_00920D50
-00920e20 f none executable:custom_field_dialogs.obj sub_00920E20
+00920e20 f code executable:custom_field_dialogs.obj ?add_vectors3d@@YAPATreal_vector3d@@PBT1@0PAT1@@Z
 00920eb0 f none executable:custom_field_dialogs.obj sub_00920EB0
 009211b0 f none executable:custom_field_dialogs.obj sub_009211B0
 00922410 f none executable:custom_field_dialogs.obj sub_00922410
@@ -2859,10 +2859,10 @@ base 00400000
 00926b60 f none executable:detail_object_math.obj sub_00926B60
 00926bb0 f none executable:detail_object_math.obj sub_00926BB0
 00926de0 f none executable:detail_object_math.obj sub_00926DE0
-00926e70 f none executable:detail_object_math.obj sub_00926E70
+00926e70 f code executable:detail_object_math.obj ?set_real_point3d@@YAPATreal_point3d@@PAT1@MMM@Z
 00926ee0 f none executable:detail_object_math.obj sub_00926EE0
 00926f50 f none executable:detail_object_math.obj sub_00926F50
-00927270 f none executable:detail_object_math.obj sub_00927270
+00927270 f code executable:detail_object_math.obj ?fast_ftol@@YAJM@Z
 009272c0 f none executable:detail_object_math.obj sub_009272C0
 00927340 f none executable:detail_object_math.obj sub_00927340
 009273a0 f none executable:detail_object_math.obj sub_009273A0
@@ -4637,20 +4637,20 @@ base 00400000
 00980bd0 f none executable:editor_registry.obj sub_00980BD0
 00980c90 f none executable:editor_registry.obj sub_00980C90
 00980d50 f none executable:editor_registry.obj sub_00980D50
-00980e50 f none executable:editor_registry.obj sub_00980E50
+00980e50 f code executable:editor_registry.obj ??0?$c_static_string@$0BAA@@@QAE@XZ
 00980ea0 f none executable:editor_registry.obj sub_00980EA0
 00980f00 f none executable:editor_registry.obj sub_00980F00
 00980f60 f none executable:editor_registry.obj sub_00980F60
 00980fc0 f none executable:editor_registry.obj sub_00980FC0
 00981020 f none executable:editor_registry.obj sub_00981020
-00981070 f none executable:editor_registry.obj sub_00981070
+00981070 f code executable:editor_registry.obj ??0?$c_static_string@$0BAA@@@QAA@PBDZZ
 009810f0 f none executable:editor_registry.obj sub_009810F0
 00981160 f none executable:editor_registry.obj sub_00981160
 00981220 f none executable:editor_registry.obj sub_00981220
 009812b0 f none executable:editor_registry.obj sub_009812B0
 00981340 f none executable:editor_registry.obj sub_00981340
 009813d0 f none executable:editor_registry.obj sub_009813D0
-00981460 f none executable:editor_registry.obj sub_00981460
+00981460 f code executable:editor_registry.obj ??1?$c_static_string@$0BAA@@@QAE@XZ
 009814a0 f none executable:editor_registry.obj sub_009814A0
 00981530 f none executable:editor_registry.obj sub_00981530
 009815a0 f none executable:editor_registry.obj sub_009815A0
@@ -4659,7 +4659,7 @@ base 00400000
 00981730 f none executable:editor_registry.obj sub_00981730
 009817c0 f none executable:editor_registry.obj sub_009817C0
 00981890 f none executable:editor_registry.obj sub_00981890
-00981920 f none executable:editor_registry.obj sub_00981920
+00981920 f code executable:editor_registry.obj ?get_string@?$c_static_string@$0BAA@@@QBEPBDXZ
 00981960 f none executable:editor_registry.obj sub_00981960
 009819c0 f none executable:editor_registry.obj sub_009819C0
 00981a20 f none executable:editor_registry.obj sub_00981A20
@@ -4670,8 +4670,8 @@ base 00400000
 00981ba0 f none executable:editor_registry.obj sub_00981BA0
 00981c00 f none executable:editor_registry.obj sub_00981C00
 00981f90 f none executable:editor_registry.obj sub_00981F90
-009844f0 f none executable:editor_registry.obj sub_009844F0
-00984550 f none executable:editor_registry.obj sub_00984550
+009844f0 f code executable:editor_registry.obj ?distance2d@@YAMPBTreal_point2d@@0@Z
+00984550 f code executable:editor_registry.obj ?distance_squared2d@@YAMPBTreal_point2d@@0@Z
 00984600 f none executable:editor_registry.obj sub_00984600
 009846b0 f none executable:editor_renderer.obj sub_009846B0
 00984d00 f none executable:editor_renderer.obj sub_00984D00
@@ -4701,10 +4701,10 @@ base 00400000
 009870f0 f none executable:editor_renderer.obj sub_009870F0
 009871f0 f none executable:editor_renderer.obj sub_009871F0
 009872c0 f none executable:editor_renderer.obj sub_009872C0
-00987340 f none executable:editor_renderer.obj sub_00987340
+00987340 f code executable:editor_renderer.obj ?magnitude_squared2d@@YAMPBTreal_vector2d@@@Z
 009873b0 f none executable:editor_renderer.obj sub_009873B0
 00987450 f none executable:editor_renderer.obj sub_00987450
-009874b0 f none executable:editor_renderer.obj sub_009874B0
+009874b0 f code executable:editor_renderer.obj ?print_va@?$c_static_string@$0BAA@@@QAEXPBDPAD@Z
 00987520 f none executable:editor_renderer.obj sub_00987520
 00987590 f none executable:editor_renderer.obj sub_00987590
 009875f0 f none executable:editor_renderer.obj sub_009875F0
@@ -6335,25 +6335,25 @@ base 00400000
 009edc60 f none executable:guerilla_view.obj sub_009EDC60
 009edd30 f none executable:hierarchy_encounter_item.obj sub_009EDD30
 009edf00 f none executable:hierarchy_encounter_item.obj sub_009EDF00
-009ee0a0 f none executable:hierarchy_encounter_item.obj sub_009EE0A0
-009ee110 f none executable:hierarchy_encounter_item.obj sub_009EE110
+009ee0a0 f code executable:hierarchy_encounter_item.obj ?arctangent@@YAMMM@Z
+009ee110 f code executable:hierarchy_encounter_item.obj ?atan2@@YAMMM@Z
 009ee180 f none executable:hierarchy_encounter_item.obj sub_009EE180
-009ee230 f none executable:hierarchy_encounter_item.obj sub_009EE230
-009ee290 f none executable:hierarchy_encounter_item.obj sub_009EE290
+009ee230 f code executable:hierarchy_encounter_item.obj ?cos@@YAMM@Z
+009ee290 f code executable:hierarchy_encounter_item.obj ?cosine@@YAMM@Z
 009ee2f0 f none executable:hierarchy_encounter_item.obj sub_009EE2F0
 009ee480 f none executable:hierarchy_encounter_item.obj sub_009EE480
 009ee5f0 f none executable:hierarchy_encounter_item.obj sub_009EE5F0
 009ee7c0 f none executable:hierarchy_encounter_item.obj sub_009EE7C0
 009ee960 f none executable:hierarchy_encounter_item.obj sub_009EE960
-009eeae0 f none executable:hierarchy_encounter_item.obj sub_009EEAE0
+009eeae0 f code executable:hierarchy_encounter_item.obj ?negate_vector3d@@YAPATreal_vector3d@@PBT1@PAT1@@Z
 009eeb70 f none executable:hierarchy_encounter_item.obj sub_009EEB70
 009eebf0 f none executable:hierarchy_encounter_item.obj sub_009EEBF0
 009eee00 f none executable:hierarchy_encounter_item.obj sub_009EEE00
 009eefe0 f none executable:hierarchy_encounter_item.obj sub_009EEFE0
 009ef0b0 f none executable:hierarchy_encounter_item.obj sub_009EF0B0
 009ef150 f none executable:hierarchy_encounter_item.obj sub_009EF150
-009ef3c0 f none executable:hierarchy_encounter_item.obj sub_009EF3C0
-009ef420 f none executable:hierarchy_encounter_item.obj sub_009EF420
+009ef3c0 f code executable:hierarchy_encounter_item.obj ?sin@@YAMM@Z
+009ef420 f code executable:hierarchy_encounter_item.obj ?sine@@YAMM@Z
 009ef480 f none executable:hierarchy_encounter_item.obj sub_009EF480
 009ef570 f none executable:hierarchy_encounter_item.obj sub_009EF570
 009ef660 f none executable:hierarchy_encounter_item.obj sub_009EF660
@@ -10334,7 +10334,7 @@ base 00400000
 00aa6600 f none executable:model_tool_handler.obj sub_00AA6600
 00aa7970 f none executable:model_tool_handler.obj sub_00AA7970
 00aa7a00 f none executable:model_tool_handler.obj sub_00AA7A00
-00aa7ad0 f none executable:model_tool_handler.obj sub_00AA7AD0
+00aa7ad0 f code executable:model_tool_handler.obj ?valid_real_point3d@@YAEPBTreal_point3d@@@Z
 00aa7ba0 f none executable:model_tool_handler.obj sub_00AA7BA0
 00aa7d00 f none executable:model_tool_handler.obj sub_00AA7D00
 00aa7ec0 f none executable:model_tool_handler.obj sub_00AA7EC0
@@ -11619,16 +11619,16 @@ base 00400000
 00af0ec0 f none executable:cseries.obj sub_00AF0EC0  # 0054c450 of h1_0621_halo_cache
 00af1040 f none executable:cseries.obj sub_00AF1040  # 0054c5a0 of h1_0621_halo_cache
 00af1190 f none executable:cseries.obj sub_00AF1190  # 0054c6d0 of h1_0621_halo_cache
-00af12b0 f none executable:cseries.obj sub_00AF12B0  # 0054c7e0 of h1_0621_halo_cache
+00af12b0 f code executable:cseries.obj ?csstrnzcpy@@YAPADPADPBDK@Z
 00af13b0 f place executable:cseries.obj _csstrtok
-00af1450 f none executable:cseries.obj sub_00AF1450  # 0054c930 of h1_0621_halo_cache
+00af1450 f code executable:cseries.obj ?cvsnzprintf@@YAJPADKPBD0@Z
 00af1570 f none executable:cseries.obj sub_00AF1570  # 0054ca30 of h1_0621_halo_cache
 00af1690 f none executable:cseries.obj sub_00AF1690
 00af16d0 f none executable:cseries.obj sub_00AF16D0  # 0054cb40 of h1_0621_halo_cache
 00af1730 f none executable:cseries.obj sub_00AF1730  # 0054cb80 of h1_0621_halo_cache
 00af1790 f text executable:cseries.obj ?display_assert@@YAXPBD0JE@Z
 00af1850 f none executable:cseries.obj sub_00AF1850  # 0054cc50 of h1_0621_halo_cache
-00af18c0 f none executable:cseries.obj sub_00AF18C0  # 0054cca0 of h1_0621_halo_cache
+00af18c0 f code executable:cseries.obj ?memmove_in_buffer@@YAPAXPAXPBXK0K@Z
 00af1ae0 f none executable:cseries.obj sub_00AF1AE0  # 0054ce90 of h1_0621_halo_cache
 00af1b80 f none executable:cseries.obj sub_00AF1B80  # 0054cf10 of h1_0621_halo_cache
 00af1c90 f none executable:cseries.obj sub_00AF1C90  # 0054d010 of h1_0621_halo_cache
@@ -11642,7 +11642,7 @@ base 00400000
 00af1f30 f place executable:cseries.obj _tag_to_string
 00af1fc0 f none executable:cseries.obj sub_00AF1FC0  # 0054d2e0 of h1_0621_halo_cache
 00af21b0 f none executable:cseries.obj sub_00AF21B0
-00af2220 f none executable:cseries.obj sub_00AF2220
+00af2220 f code executable:cseries.obj ?display_debug_string@@YAXPBD@Z
 00af2280 f text executable:cseries_windows.obj _exception_code_get_string
 00af24e0 f none executable:cseries_windows.obj sub_00AF24E0
 00af25c0 f none executable:cseries_windows.obj sub_00AF25C0  # 0054e670 of h1_0621_halo_cache
@@ -11668,7 +11668,7 @@ base 00400000
 00af31d0 f text executable:cseries_windows.obj _system_malloc  # maybe
 00af3270 f place executable:cseries_windows.obj _system_memory_information_get
 00af3360 f none executable:cseries_windows.obj sub_00AF3360
-00af3440 f none executable:cseries_windows.obj sub_00AF3440
+00af3440 f code executable:cseries_windows.obj ?system_milliseconds@@YAKXZ
 00af3520 f text executable:cseries_windows.obj _system_realloc
 00af3650 f none executable:cseries_windows.obj sub_00AF3650
 00af3720 f none executable:cseries_windows.obj sub_00AF3720  # 0054f4e0 of h1_0621_halo_cache
@@ -12169,25 +12169,25 @@ base 00400000
 00b1cf60 f none executable:cseries_strings.obj sub_00B1CF60  # 0054e1e0 of h1_0621_halo_cache
 00b1cfe0 f place executable:real_math.obj ?accelerate_to_position@@YAEPAM0MMMMME@Z
 00b1d400 f place executable:real_math.obj ?accelerate_to_velocity3d@@YAEPATreal_vector3d@@PBT1@M@Z
-00b1d520 f none executable:real_math.obj sub_00B1D520  # 006ca510 of h1_0621_halo_cache
+00b1d520 f code executable:real_math.obj ?accelerate_to_velocity@@YAXPAM0MMMME@Z
 00b1d770 f place executable:real_math.obj ?accerate_to_position3d@@YAEPATreal_point3d@@PATreal_vector3d@@0MM@Z
-00b1d940 f none executable:real_math.obj sub_00B1D940
+00b1d940 f code executable:real_math.obj ?acos@@YAMM@Z
 00b1d9a0 f code executable:real_math.obj ?angle_between_normals3d@@YAMPBTreal_vector3d@@0@Z
 00b1db10 f code executable:real_math.obj ?angle_between_vectors2d@@YAMPBTreal_vector2d@@0@Z
 00b1dd10 f code executable:real_math.obj ?angle_between_vectors3d@@YAMPBTreal_vector3d@@0@Z
 00b1df60 f place executable:real_math.obj ?angular_accelerate_to_position@@YAXPATreal_vector3d@@PBT1@0MM@Z
-00b1e3a0 f none executable:real_math.obj sub_00B1E3A0
-00b1e400 f none executable:real_math.obj sub_00B1E400
+00b1e3a0 f code executable:real_math.obj ?arccosine@@YAMM@Z
+00b1e400 f code executable:real_math.obj ?asin@@YAMM@Z
 00b1e460 f text executable:real_math.obj ?circle_intersects_cone2d@@YAEPBTreal_point2d@@M0PBTreal_vector2d@@MMM@Z
 00b1e6b0 f place executable:real_math.obj ?circle_intersects_rectangle2d@@YAEPBTreal_point2d@@MPBTreal_rectangle2d@@@Z
 00b1e8c0 f text executable:real_math.obj ?circle_intersects_sector2d@@YAEPBTreal_point2d@@M0PBTreal_vector2d@@MMM@Z
 00b1eb60 f place executable:real_math.obj ?circle_intersects_triangle2d@@YAEPBTreal_point2d@@M000@Z
 00b1ede0 f code executable:real_math.obj ?component_vectors_from_direction3d@@YAXPBTreal_vector3d@@0PAT1@1@Z
 00b1efb0 f place executable:real_math.obj ?component_vectors_from_normal3d@@YAXPBTreal_vector3d@@0PAT1@1@Z
-00b1f140 f none executable:real_math.obj sub_00B1F140
+00b1f140 f code executable:real_math.obj ?cross_product2d@@YAMPBTreal_vector2d@@0@Z
 00b1f1b0 f code executable:real_math.obj ?cross_product_magnitude3d@@YAMPBTreal_vector3d@@0@Z
 00b1f260 f code executable:real_math.obj ?dequantize_byte_to_real@@YAMMME@Z
-00b1f2f0 f none executable:real_math.obj sub_00B1F2F0
+00b1f2f0 f code executable:real_math.obj ?dot_product2d@@YAMPBTreal_vector2d@@0@Z
 00b1f360 f code executable:real_math.obj ?euler_angles2d_from_vector3d@@YAPATreal_euler_angles2d@@PAT1@PBTreal_vector3d@@@Z
 00b1f440 f code executable:real_math.obj ?fast_normalize2d@@YAPATreal_vector2d@@PAT1@@Z
 00b1f4e0 f code executable:real_math.obj ?fast_normalize3d@@YAPATreal_vector3d@@PAT1@@Z
@@ -12195,11 +12195,11 @@ base 00400000
 00b1f670 f text executable:real_math.obj ?fast_vector_intersection_with_sphere@@YAMPBTreal_point3d@@PBTreal_vector3d@@0M@Z
 00b1f950 f text executable:real_math.obj ?fast_vector_intersects_sphere@@YAEPBTreal_point3d@@PBTreal_vector3d@@0M@Z
 00b1fc20 f none executable:real_math.obj sub_00B1FC20  # 006cc7a0 of h1_0621_halo_cache
-00b1fdd0 f none executable:real_math.obj sub_00B1FDD0
-00b1fe40 f none executable:real_math.obj sub_00B1FE40
+00b1fdd0 f code executable:real_math.obj ?fmod@@YAMMM@Z
+00b1fe40 f code executable:real_math.obj ?limit3d@@YAEPATreal_vector3d@@M@Z
 00b1ff00 f place executable:real_math.obj ?line_from_planes3d@@YAEPBUreal_plane3d@@0PATreal_point3d@@PATreal_vector3d@@@Z
 00b200c0 f none executable:real_math.obj sub_00B200C0  # 006ccaf0 of h1_0621_halo_cache
-00b209a0 f place executable:real_math.obj ?normalize3d@@YAMPATreal_vector3d@@@Z
+00b209a0 f none executable:real_math.obj sub_00B209A0
 00b20a90 f place executable:real_math.obj ?normals_interpolate@@YAXPBTreal_vector3d@@0MPAT1@@Z
 00b20c60 f code executable:real_math.obj ?orientations_interpolate@@YAXPBUreal_orientation@@0MPAU1@@Z
 00b20dc0 f code executable:real_math.obj ?perpendicular2d@@YAPATreal_vector2d@@PBT1@PAT1@@Z
@@ -12212,7 +12212,7 @@ base 00400000
 00b21ba0 f place executable:real_math.obj ?pill_test_vector3d@@YAEPBTreal_point3d@@MM0PBTreal_vector3d@@PAMPAT2@@Z
 00b22000 f text executable:real_math.obj ?pin_normal_to_cone3d@@YAEPBTreal_vector3d@@0MMPAT1@@Z
 00b22380 f code executable:real_math.obj ?pitch_vectors@@YAXPATreal_vector3d@@0MM@Z
-00b22540 f none executable:real_math.obj sub_00B22540
+00b22540 f code executable:real_math.obj ?point_from_line2d@@YAPATreal_point2d@@PBT1@PBTreal_vector2d@@MPAT1@@Z
 00b225c0 f place executable:real_math.obj ?point_from_planes3d@@YAEPBUreal_plane3d@@00PATreal_point3d@@@Z
 00b227b0 f text executable:real_math.obj ?point_in_cone2d@@YAEPBTreal_point2d@@0PBTreal_vector2d@@MM@Z
 00b22910 f text executable:real_math.obj ?point_in_cone3d@@YAEPBTreal_point3d@@0PBTreal_vector3d@@MM@Z
@@ -12225,9 +12225,9 @@ base 00400000
 00b23280 f place executable:real_math.obj ?point_in_triangle3d@@YAEPBTreal_point3d@@000PAM1@Z
 00b23610 f place executable:real_math.obj ?point_to_line_distance_squared3d@@YAMPBTreal_point3d@@0PBTreal_vector3d@@@Z
 00b237c0 f code executable:real_math.obj ?points_interpolate@@YAXPBTreal_point3d@@0MPAT1@@Z
-00b23890 f none executable:real_math.obj sub_00B23890
-00b239e0 f none executable:real_math.obj sub_00B239E0
-00b23ac0 f none executable:real_math.obj sub_00B23AC0
+00b23890 f code executable:real_math.obj ?project_point3d@@YAPATreal_point2d@@PBTreal_point3d@@FEPAT1@@Z
+00b239e0 f code executable:real_math.obj ?projection_from_vector3d@@YAFPBTreal_vector3d@@@Z
+00b23ac0 f code executable:real_math.obj ?projection_sign_from_vector3d@@YAEPBTreal_vector3d@@F@Z
 00b23b80 f text executable:real_math.obj ?quantize_real_to_byte_lower_bound@@YAEMMM@Z
 00b23dd0 f text executable:real_math.obj ?quantize_real_to_byte_rectangle3d@@YAPATbyte_rectangle3d@@PBTreal_rectangle3d@@0PAT1@@Z
 00b240a0 f text executable:real_math.obj ?quantize_real_to_byte_upper_bound@@YAEMMM@Z
@@ -12250,7 +12250,7 @@ base 00400000
 00b259b0 f none executable:real_math.obj sub_00B259B0  # 006d1a80 of h1_0621_halo_cache
 00b25d10 f none executable:real_math.obj sub_00B25D10  # 006d1d80 of h1_0621_halo_cache
 00b25ed0 f none executable:real_math.obj sub_00B25ED0  # 006d1f20 of h1_0621_halo_cache
-00b25f60 f none executable:real_math.obj sub_00B25F60
+00b25f60 f code executable:real_math.obj ?reciprocal_square_root@@YAMM@Z
 00b25ff0 f none executable:real_math.obj sub_00B25FF0  # 006d1f90 of h1_0621_halo_cache
 00b261c0 f none executable:real_math.obj sub_00B261C0  # 006d2140 of h1_0621_halo_cache
 00b26390 f code executable:real_math.obj ?reflect_vector3d@@YAPATreal_vector3d@@PBT1@0PAT1@@Z
@@ -12258,17 +12258,17 @@ base 00400000
 00b266a0 f code executable:real_math.obj ?rotate_vector_about_axis@@YAPATreal_vector3d@@PAT1@PBT1@MM@Z
 00b26890 f code executable:real_math.obj ?scalars_interpolate@@YAXMMMPAM@Z
 00b268f0 f code executable:real_math.obj ?scalars_interpolate_and_clamp_0_to_1@@YAXMMMPAM@Z
-00b26a10 f none executable:real_math.obj sub_00B26A10
-00b26a80 f none executable:real_math.obj sub_00B26A80
-00b26ae0 f none executable:real_math.obj sub_00B26AE0
-00b26b40 f none executable:real_math.obj sub_00B26B40
+00b26a10 f code executable:real_math.obj ?scale_vector2d@@YAPATreal_vector2d@@PBT1@MPAT1@@Z
+00b26a80 f code executable:real_math.obj ?set_real_point2d@@YAPATreal_point2d@@PAT1@MM@Z
+00b26ae0 f code executable:real_math.obj ?set_real_vector2d@@YAPATreal_vector2d@@PAT1@MM@Z
+00b26b40 f code executable:real_math.obj ?set_real_vector3d@@YAPATreal_vector3d@@PAT1@MMM@Z
 00b26bb0 f code executable:real_math.obj ?signed_angle_between_vectors2d@@YAMPBTreal_vector2d@@0@Z
 00b26ce0 f text executable:real_math.obj ?sphere_intersects_cone3d@@YAEPBTreal_point3d@@M0PBTreal_vector3d@@MMM@Z
 00b26f30 f place executable:real_math.obj ?sphere_intersects_rectangle3d@@YAEPBTreal_point3d@@MPBTreal_rectangle3d@@@Z
 00b271e0 f text executable:real_math.obj ?sphere_intersects_sector3d@@YAEPBTreal_point3d@@M0PBTreal_vector3d@@MMM@Z
 00b27480 f place executable:real_math.obj ?sphere_intersects_triangle3d@@YAEPBTreal_point3d@@M000@Z
 00b277f0 f code executable:real_math.obj ?sphere_test_vector3d@@YAEPBTreal_point3d@@M0PBTreal_vector3d@@PAMPAT2@@Z
-00b27a30 f none executable:real_math.obj sub_00B27A30
+00b27a30 f code executable:real_math.obj ?triple_product3d@@YAMPBTreal_vector3d@@00@Z
 00b27af0 f code executable:real_math.obj ?valid_real_sine_cosine@@YAEMM@Z
 00b27b70 f code executable:real_math.obj ?vector3d_from_angle@@YAPATreal_vector3d@@PAT1@M@Z
 00b27c00 f code executable:real_math.obj ?vector3d_from_euler_angles2d@@YAPATreal_vector3d@@PAT1@PBTreal_euler_angles2d@@@Z
@@ -12339,7 +12339,7 @@ base 00400000
 00b2de10 f place executable:scenario.obj _scenario_trigger_volume_test_point
 00b2e0c0 f text executable:scenario.obj _scenario_unload
 00b2e1b0 f none executable:scenario.obj sub_00B2E1B0
-00b2e210 f place executable:rasterizer.obj ?magnitude3d@@YAMPBTreal_vector3d@@@Z  # maybe
+00b2e210 f none executable:rasterizer.obj sub_00B2E210
 00b2e270 f code executable:rasterizer.obj _rasterizer_debug_immediate_begin
 00b2e2c0 f code executable:rasterizer.obj _rasterizer_debug_immediate_begin_screenspace
 00b2e310 f code executable:rasterizer.obj _rasterizer_debug_immediate_end
@@ -12763,13 +12763,13 @@ base 00400000
 00b4d240 f place executable:main.obj _set_window_camera_values
 00b4d680 f text executable:main.obj _time_demo_thing
 00b4e4b0 f none executable:main.obj sub_00B4E4B0
-00b4e4e0 f none executable:main.obj sub_00B4E4E0
+00b4e4e0 f code executable:main.obj ?arcsine@@YAMM@Z
 00b4e540 f code executable:matrix_math.obj ?matrix3x3_determinant@@YAMPBUreal_matrix3x3@@@Z
 00b4e7b0 f place executable:matrix_math.obj ?matrix3x3_from_axis_and_angle@@YAPAUreal_matrix3x3@@PAU1@PBTreal_vector3d@@MM@Z
 00b4eca0 f code executable:matrix_math.obj ?matrix3x3_from_forward_and_up@@YAPAUreal_matrix3x3@@PAU1@PBTreal_vector3d@@1@Z
 00b4ed40 f text executable:matrix_math.obj ?matrix3x3_inverse@@YAPAUreal_matrix3x3@@PBU1@MPAU1@@Z
 00b4f020 f code executable:matrix_math.obj ?matrix3x3_multiply@@YAPAUreal_matrix3x3@@PBU1@0PAU1@@Z
-00b4f860 f place executable:matrix_math.obj ?matrix3x3_rotation_to_quaternion@@YAXPBUreal_matrix3x3@@PAUreal_quaternion@@@Z
+00b4f860 f place executable:matrix_math.obj ?matrix3x3_rotation_to_quaternion@@YAPAUreal_quaternion@@PBUreal_matrix3x3@@PAU1@@Z
 00b4fd10 f code executable:matrix_math.obj ?matrix3x3_transform_vector@@YAPATreal_vector3d@@PBUreal_matrix3x3@@PBT1@PAT1@@Z
 00b4ff60 f code executable:matrix_math.obj ?matrix3x3_transpose@@YAPAUreal_matrix3x3@@PBU1@PAU1@@Z
 00b50300 f code executable:matrix_math.obj ?matrix4x3_from_orientation@@YAXPAUreal_matrix4x3@@PBUreal_orientation@@@Z
@@ -12877,8 +12877,8 @@ base 00400000
 00b59020 f none executable:game_time.obj sub_00B59020
 00b59050 f none executable:game_time.obj sub_00B59050
 00b59080 f none executable:game_time.obj sub_00B59080
-00b59150 f none executable:game_time.obj sub_00B59150
-00b591b0 f none executable:game_time.obj sub_00B591B0
+00b59150 f code executable:game_time.obj ?magnitude2d@@YAMPBTreal_vector2d@@@Z
+00b591b0 f code executable:game_time.obj ?normalize2d@@YAMPATreal_vector2d@@@Z
 00b59280 f code executable:observer.obj _observer_apply_rotational_displacement
 00b59400 f place executable:observer.obj _observer_check_penetration
 00b59ca0 f place executable:observer.obj _observer_clear
@@ -13299,7 +13299,7 @@ base 00400000
 00b97400 f none executable:game_engine.obj sub_00B97400
 00b97470 f place executable:game_engine.obj _rasterize_in_game_score_draw_line
 00b97790 f none executable:game_engine.obj sub_00B97790
-00b97940 f none executable:game_engine.obj sub_00B97940
+00b97940 f code executable:game_engine.obj ?real_random@@YAMXZ
 00b97990 f text executable:game_engine.obj _select_players_to_display
 00b97e70 f none executable:game_engine.obj sub_00B97E70  # 005b6e00 of h1_0621_halo_cache
 00b97ef0 f place executable:game_engine.obj _sort_statistic_buffer_ranking  # maybe
@@ -13549,7 +13549,7 @@ base 00400000
 00bbd600 f code executable:rasterizer_debug.obj _rasterizer_debug_test
 00bbd630 f code executable:rasterizer_debug.obj _rasterizer_debug_triangle
 00bbd6a0 f text executable:rasterizer_debug.obj _rasterizer_debug_triangle_shaded
-00bbdcc0 f none executable:rasterizer_debug.obj sub_00BBDCC0
+00bbdcc0 f code executable:rasterizer_debug.obj ?array_capacity_from_count@@YAJJ@Z
 00bbdd20 f text executable:array.obj ?dynamic_array_add_element@@YAJPAUdynamic_array@@@Z
 00bbdf90 f text executable:array.obj ?dynamic_array_delete@@YAXPAUdynamic_array@@@Z
 00bbe130 f text executable:array.obj ?dynamic_array_delete_element@@YAXPAUdynamic_array@@J@Z
@@ -13557,7 +13557,7 @@ base 00400000
 00bbe660 f none executable:array.obj sub_00BBE660  # 006d6fd0 of h1_0621_halo_cache
 00bbe760 f none executable:array.obj sub_00BBE760  # 006d70a0 of h1_0621_halo_cache
 00bbeab0 f text executable:array.obj ?dynamic_array_new@@YAXPAUdynamic_array@@J@Z
-00bbeb90 f none executable:array.obj sub_00BBEB90  # 006d7420 of h1_0621_halo_cache
+00bbeb90 f code executable:array.obj ?dynamic_array_reallocate@@YAPAXPAUdynamic_array@@J@Z
 00bbec60 f none executable:array.obj sub_00BBEC60  # 006d74d0 of h1_0621_halo_cache
 00bbecc0 f none executable:array.obj sub_00BBECC0  # 006d7500 of h1_0621_halo_cache
 00bbed20 f text executable:array.obj ?dynamic_array_resize@@YAEPAUdynamic_array@@J@Z
@@ -14599,7 +14599,7 @@ base 00400000
 00c1b120 f none executable:hs.obj sub_00C1B120
 00c1b150 f none executable:hs.obj sub_00C1B150
 00c1b180 f none executable:hs.obj sub_00C1B180
-00c1b1b0 f place executable:camera_scripting.obj ?cosine@@YAMM@Z  # maybe
+00c1b1b0 f none executable:camera_scripting.obj sub_00C1B1B0
 00c1b220 f code executable:camera_scripting.obj _scripted_camera_enable
 00c1b270 f code executable:camera_scripting.obj _scripted_camera_next_camera_point
 00c1b2b0 f place executable:camera_scripting.obj _scripted_camera_object_is_first_person_camera
@@ -14771,7 +14771,7 @@ base 00400000
 00c3a8b0 f text executable:bitmaps.obj _palette_find_closest_match
 00c3abc0 f none executable:bitmaps.obj sub_00C3ABC0  # 004d73a0 of h1_0621_halo_cache
 00c3ac40 f none executable:bitmaps.obj sub_00C3AC40  # 004d73f0 of h1_0621_halo_cache
-00c3aca0 f none executable:bitmaps.obj sub_00C3ACA0
+00c3aca0 f code executable:bitmaps.obj ?valid_real_point2d@@YAEPBTreal_point2d@@@Z
 00c3ad50 f code executable:bitmap_utilities.obj _argb_color_to_real_argb_color
 00c3ae10 f text executable:bitmap_utilities.obj _bitmap_2d_alpha_bleed
 00c3b210 f text executable:bitmap_utilities.obj _bitmap_2d_compress_to_mipmap
@@ -16366,10 +16366,10 @@ base 00400000
 00d03190 f text executable:input_device_defaults.obj _input_device_defaults_create_builtin_profiles  # maybe
 00d033e0 f text executable:input_device_defaults.obj _input_device_defaults_find  # maybe
 00d03570 f text executable:input_device_defaults.obj _test_input_device_defaults_find
-00d036b0 fs place executable:periodic_functions.obj ?fast_ftol@@YAJM@Z  # maybe
+00d036b0 f none executable:periodic_functions.obj sub_00D036B0
 00d03720 f place executable:periodic_functions.obj ?periodic_function_build_table@@YAXFPAE@Z  # maybe
 00d04200 f place executable:periodic_functions.obj ?periodic_function_build_variable_period_x_table@@YAXPAM@Z
-00d044d0 f text executable:periodic_functions.obj ?periodic_function_evaluate@@YAMFM@Z
+00d044d0 f text executable:periodic_functions.obj ?periodic_function_evaluate@@YAMFN@Z
 00d04770 f place executable:periodic_functions.obj ?periodic_functions_dispose@@YAXXZ
 00d04870 f text executable:periodic_functions.obj ?periodic_functions_initialize@@YAXXZ
 00d04a30 f code executable:periodic_functions.obj ?set_random_seed@@YAXK@Z
@@ -17969,7 +17969,7 @@ base 00400000
 00df5910 f code executable:weapons.obj _weapons_dispose_from_old_map
 00df5940 f code executable:weapons.obj _weapons_initialize
 00df5970 f code executable:weapons.obj _weapons_initialize_for_new_map
-00df59a0 fs place executable:hud_nav_points.obj _check_stack_buffer  # maybe
+00df59a0 f code executable:hud_nav_points.obj ??$pow@MN@@YANMN@Z
 00df5a10 f text executable:hud_nav_points.obj _custom_render_nav_point
 00df6810 f code executable:hud_nav_points.obj _find_nav_point
 00df6910 f text executable:hud_nav_points.obj _get_nav_point_datum
@@ -18023,7 +18023,7 @@ base 00400000
 00dfc050 f text executable:collision_features.obj _render_debug_collision_features
 00dfc2b0 f text executable:collision_features.obj _render_debug_collision_prism
 00dfc4a0 f code executable:collision_features.obj _render_debug_collision_sphere
-00dfc510 f place executable:vehicles.obj ?arctangent@@YAMMM@Z  # maybe
+00dfc510 f none executable:vehicles.obj sub_00DFC510
 00dfc5b0 f code executable:vehicles.obj _compute_acceleration
 00dfc720 f place executable:vehicles.obj _compute_airborne_ticks
 00dfc8b0 f place executable:vehicles.obj _create_crashing_effects
@@ -18695,8 +18695,8 @@ base 00400000
 00e6b1e0 f text executable:breakable_surfaces.obj _breakable_surfaces_initialize
 00e6b280 f text executable:breakable_surfaces.obj _breakable_surfaces_initialize_for_new_map
 00e6b3c0 f code executable:breakable_surfaces.obj _breakable_surfaces_reset
-00e6b410 fs place executable:breakable_surfaces.obj ?fast_ftol@@YAJM@Z
-00e6b470 fs place executable:breakable_surfaces.obj ?square_root@@YAMM@Z  # maybe
+00e6b410 f none executable:breakable_surfaces.obj sub_00E6B410
+00e6b470 f none executable:breakable_surfaces.obj sub_00E6B470
 00e6b4f0 f text executable:following_camera.obj _camera_track_splut
 00e6b810 f place executable:following_camera.obj _following_camera_deterministic
 00e6ba00 f text executable:following_camera.obj _following_camera_new
@@ -19931,10 +19931,10 @@ base 00400000
 00f07870 f text executable:actor_perception.obj _actor_situation_update
 00f085e0 f text executable:actor_perception.obj _actor_situation_update_target_status
 00f08b00 f text executable:actor_perception.obj _actor_visibility_at_point
-00f09230 f place executable:actor_perception.obj ?dot_product3d@@YAMPBTreal_vector3d@@0@Z  # maybe
+00f09230 f none executable:actor_perception.obj sub_00F09230
 00f09290 f text executable:actor_perception.obj _prop_position_refresh
 00f09af0 f place executable:actor_perception.obj _prop_status_refresh
-00f0bb40 fs code executable:actor_perception.obj ?square_root@@YAMM@Z
+00f0bb40 f none executable:actor_perception.obj sub_00F0BB40
 00f0bbb0 f place executable:actor_moving.obj _actor_aim_jump
 00f0bd90 f text executable:actor_moving.obj _actor_destination_update
 00f0c490 f place executable:actor_moving.obj _actor_get_stopping_distances
@@ -20963,7 +20963,7 @@ base 00400000
 00fa8f00 f text executable:glow.obj _glow_update
 00fa99f0 f text executable:glow.obj _nonuniform_cubic_spline
 00fa9bb0 f code executable:glow.obj _nonuniform_cubic_spline_vector3d
-00fa9dc0 f place executable:glow.obj ?point_from_line3d@@YAPATreal_point3d@@PBT1@PBTreal_vector3d@@MPAT1@@Z
+00fa9dc0 f none executable:glow.obj sub_00FA9DC0
 00fa9e60 f code executable:light_volumes.obj _light_volume_delete
 00fa9ec0 f text executable:light_volumes.obj _light_volume_interpolate_frames
 00faa420 f code executable:light_volumes.obj _light_volume_new
@@ -21053,9 +21053,9 @@ base 00400000
 00fbf030 f none executable:file_parser.obj sub_00FBF030  # 008bbcf0 of h1_0621_halo_cache
 00fbf1c0 f none executable:file_parser.obj sub_00FBF1C0  # 008bbe70 of h1_0621_halo_cache
 00fbf240 f none executable:file_parser.obj sub_00FBF240  # 008bbec0 of h1_0621_halo_cache
-00fbf590 f place executable:vector_tree.obj ?vector_tree_add_node@@YAXPAUvector_tree@@PAPAUvector_tree_node@@@Z
+00fbf590 f place executable:vector_tree.obj ?vector_tree_add_node@@YAXPAUvector_tree@@PAPAJ@Z
 00fbf650 f code executable:vector_tree.obj ?vector_tree_delete@@YAXPAUvector_tree@@@Z
-00fbf6b0 f text executable:vector_tree.obj ?vector_tree_find@@YAEPAUvector_tree@@PBXPAPAUvector_tree_node@@@Z
+00fbf6b0 f text executable:vector_tree.obj ?vector_tree_find@@YAEPAUvector_tree@@PBXPAPAJ@Z
 00fbf8f0 f text executable:vector_tree.obj ?vector_tree_new@@YAXPAUvector_tree@@FPAXP6APBX1J@ZP6AJ1PBX3F@Z@Z
 00fbfa70 f code executable:vector_tree.obj ?vectors_equal@@YAEPAUvector_tree@@PBX1F@Z
 00fbfb20 f none executable:vector_tree.obj sub_00FBFB20
@@ -24441,7 +24441,7 @@ base 00400000
 01063548 f hand library:- _wcscpy_s
 0106354e f hand library:- _wcslen
 01063554 f hand library:- _strncat
-0106355a f hand library:- ?strnlen@@YAJPBDJ@Z
+0106355a f hand library:- _strnlen
 01063560 f hand library:- ___stdio_common_vswprintf_s
 01063566 f hand library:- _strtod
 0106356c f hand library:- ___stdio_common_vsprintf_s

@@ -73,7 +73,9 @@ long circular_queue_size(
 long circular_queue_free_space(
 	struct circular_queue *queue)
 {
-	return queue->buffer_size - circular_queue_size(queue) - 1;
+	long free_space = queue->buffer_size - circular_queue_size(queue) - 1;
+
+	return free_space;
 }
 
 boolean circular_queue_queue_data(
@@ -94,7 +96,7 @@ boolean circular_queue_queue_data(
 		{
 			csmemcpy(queue->buffer + queue->write_offset, data, contiguous);
 			queue->write_offset = 0;
-			data = (char const *)data + contiguous;
+			data = offset_pointer(data, contiguous);
 			data_size -= contiguous;
 		}
 		if (data_size > 0)
@@ -124,14 +126,14 @@ boolean circular_queue_dequeue_data(
 
 	if (data_size <= circular_queue_size(queue))
 	{
-		long read_offset = queue->read_offset;
 		long contiguous = queue->buffer_size - queue->read_offset;
+		long read_offset = queue->read_offset;
 
 		if (data_size >= contiguous)
 		{
 			csmemcpy(data, queue->buffer + read_offset, contiguous);
 			read_offset = 0;
-			data = (char *)data + contiguous;
+			data = offset_pointer(data, contiguous);
 			data_size -= contiguous;
 		}
 		if (data_size > 0)
@@ -152,14 +154,19 @@ static void circular_queue_verify(
 	struct circular_queue *queue)
 {
 #ifdef DEBUG
-	match_vassert(THIS_FILE, 200, queue &&
+	boolean valid = FALSE;
+
+	if (queue &&
 		queue->signature == CIRCULAR_QUEUE_SIGNATURE &&
 		queue->buffer &&
 		queue->buffer_size > 0 &&
 		queue->read_offset >= 0 &&
 		queue->read_offset < queue->buffer_size &&
 		queue->write_offset >= 0 &&
-		queue->write_offset < queue->buffer_size,
-		csprintf(temporary, "the circular queue @%p appears to be corrupt.", queue));
+		queue->write_offset < queue->buffer_size)
+	{
+		valid = TRUE;
+	}
+	match_vassert(THIS_FILE, 200, valid, csprintf(temporary, "the circular queue @%p appears to be corrupt.", queue));
 #endif
 }

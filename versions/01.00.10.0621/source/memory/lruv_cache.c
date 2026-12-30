@@ -130,11 +130,12 @@ void lruv_flush(
 	struct lruv_cache *cache)
 {
 	struct data_iterator iterator;
+	struct lruv_cache_block *block;
 
 	lruv_cache_verify(cache, TRUE);
 
 	data_iterator_new(&iterator, cache->blocks);
-	while (data_iterator_next(&iterator))
+	while ((block = (struct lruv_cache_block *)data_iterator_next(&iterator)) != NULL)
 	{
 		lruv_block_delete(cache, iterator.index);
 	}
@@ -441,17 +442,17 @@ void lruv_cache_get_page_usage(
 
 		if (cache->locked_block_proc && cache->locked_block_proc(iterator.index))
 		{
-			block_usage |= FLAG(3);
+			SET_FLAG(block_usage, 3, TRUE);
 		}
 
 		if (block->last_used_frame_index == cache->frame_index)
 		{
-			block_usage |= FLAG(1);
+			SET_FLAG(block_usage, 1, TRUE);
 		}
 
 		if (block->last_used_frame_index + 30 < cache->frame_index)
 		{
-			block_usage |= FLAG(2);
+			SET_FLAG(block_usage, 2, TRUE);
 		}
 
 		csmemset(page_usage + block->first_page_index, block_usage, block->page_count);
@@ -558,7 +559,7 @@ void lruv_debug_to_file(
 				}
 			}
 
-			fprintf(file, "%s % 5d% 5d %s\n", locked ? "L" : " ", page_count, age < 9999 ? age : 9999, name ? name : "");
+			fprintf(file, "%s % 5d% 5d %s\n", locked ? "L" : " ", page_count, VALID_INDEX(age, 9999) ? age : 9999, name ? name : "");
 		}
 
 		fprintf(file, "\n");
@@ -595,7 +596,8 @@ static void lruv_cache_verify(
 		long block_index;
 		struct lruv_cache_block *block;
 
-		for (block_index = cache->first_block_index; block_index != NONE; block_index = block->next_block_index)
+		block_index = cache->first_block_index;
+		while (block_index != NONE)
 		{
 			block = lruv_cache_block_get(cache, block_index);
 
@@ -624,6 +626,8 @@ static void lruv_cache_verify(
 				match_assert(THIS_FILE, 846, next_block->first_page_index>block->first_page_index);
 				match_assert(THIS_FILE, 847, block->first_page_index+block->page_count<=next_block->first_page_index);
 			}
+
+			block_index = block->next_block_index;
 		}
 	}
 #endif

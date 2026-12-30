@@ -84,23 +84,21 @@ struct lrar_cache *lrar_new(
 
 	if (cache)
 	{
-		long blocks_size = block_count * sizeof(struct lrar_cache_block);
-		struct lrar_cache_block *blocks = (struct lrar_cache_block *)match_malloc(THIS_FILE, 108, blocks_size);
+		struct lrar_cache_block *blocks = (struct lrar_cache_block *)match_malloc(THIS_FILE, 108, block_count * sizeof(struct lrar_cache_block));
 
 		if (blocks)
 		{
 			csmemset(cache, 0, sizeof(struct lrar_cache));
-			csmemset(blocks, 0, blocks_size);
+			csmemset(blocks, 0, block_count * sizeof(struct lrar_cache_block));
 			csstrncpy(cache->name, name, sizeof(cache->name) - 1);
 			cache->name[sizeof(cache->name) - 1] = 0;
-			cache->alignment_bit = alignment_bit;
 			cache->minimum_address = minimum_address;
 			cache->maximum_address = maximum_address;
-			cache->size = maximum_address - minimum_address;
+			cache->size = cache->maximum_address - cache->minimum_address;
+			cache->alignment_bit = alignment_bit;
 			cache->boundary_bit = boundary_bit;
-			cache->oldest_block_index = NONE;
-			cache->last_allocated_block_index = NONE;
 			cache->blocks = blocks;
+			cache->last_allocated_block_index = cache->oldest_block_index = NONE;
 			cache->block_count = block_count;
 			cache->purge_block = purge_block;
 			cache->new_block = new_block;
@@ -164,7 +162,7 @@ short lrar_allocate(
 	long size,
 	void *user_data)
 {
-	short result = NONE;
+	short new_block_index = NONE;
 
 	verify_lrar_cache(cache);
 
@@ -176,14 +174,16 @@ short lrar_allocate(
 	if (size >= 0 && size <= cache->size)
 	{
 		short block_index = cache->oldest_block_index;
-		short new_block_index = cache->last_allocated_block_index == NONE ? 0 : cache->last_allocated_block_index + 1;
+		boolean done = FALSE;
+
+		new_block_index = cache->last_allocated_block_index == NONE ? 0 : cache->last_allocated_block_index + 1;
 
 		if (new_block_index >= cache->block_count)
 		{
 			new_block_index = 0;
 		}
 
-		while (TRUE)
+		while (!done)
 		{
 			unsigned long new_block_address;
 			unsigned long adjusted_new_block_address;
@@ -204,28 +204,28 @@ short lrar_allocate(
 			{
 				unsigned long boundary_mask = ~MASK(cache->boundary_bit);
 
-				if ((adjusted_new_block_address & boundary_mask) != ((adjusted_new_block_address + size) & boundary_mask))
+				if ((new_block_address & boundary_mask) != ((new_block_address + size) & boundary_mask))
 				{
-					adjusted_new_block_address = (adjusted_new_block_address & boundary_mask) + FLAG(cache->boundary_bit);
+					adjusted_new_block_address = (new_block_address & boundary_mask) + FLAG(cache->boundary_bit);
 				}
 			}
 
 			if (block_index != NONE)
 			{
-				struct lrar_cache_block *block;
+				struct lrar_cache_block *block = get_lrar_cache_block(cache, block_index);
 
-				for (block = get_lrar_cache_block(cache, block_index);
-					block_index == new_block_index ||
-					(new_block_address <= block->address && adjusted_new_block_address + size > block->address);
-					block = get_lrar_cache_block(cache, block_index))
+				while (block_index == new_block_index ||
+					(new_block_address <= block->address && adjusted_new_block_address + size > block->address))
 				{
 					lrar_purge_block(cache, block);
 					block->signature = NONE;
 
-					if (++block_index >= cache->block_count)
+					block_index += 1;
+					if (block_index >= cache->block_count)
 					{
 						block_index = 0;
 					}
+					block = get_lrar_cache_block(cache, block_index);
 				}
 			}
 
@@ -254,21 +254,20 @@ short lrar_allocate(
 				new_block->size = size;
 				new_block->address = adjusted_new_block_address;
 				new_block->user_data = user_data;
-				result = new_block_index;
 				cache->new_block(user_data, new_block_index);
-				cache->last_allocated_block_index = new_block_index;
-
-				if (block_index == NONE)
-				{
-					block_index = new_block_index;
-				}
-				cache->oldest_block_index = block_index;
-				break;
+				done = TRUE;
 			}
 		}
+
+		cache->last_allocated_block_index = new_block_index;
+		if (block_index == NONE)
+		{
+			block_index = new_block_index;
+		}
+		cache->oldest_block_index = block_index;
 	}
 
-	return result;
+	return new_block_index;
 }
 
 unsigned long lrar_block_address(
@@ -331,14 +330,17 @@ static void verify_lrar_cache_block(
 	struct lrar_cache_block *block)
 {
 #ifdef DEBUG
-	if (!(block->signature == LRAR_CACHE_BLOCK_SIGNATURE &&
+	boolean valid = FALSE;
+
+	if (block->signature == LRAR_CACHE_BLOCK_SIGNATURE &&
 		block->size >= 0 &&
 		block->size < cache->size &&
 		block->address >= cache->minimum_address &&
-		block->address + block->size <= cache->maximum_address))
+		block->address + block->size <= cache->maximum_address)
 	{
-		match_vassert(THIS_FILE, 390, FALSE, csprintf(temporary, "lrar cache %s @%p block @%p appears to be corrupt", cache->name, cache, block));
+		valid = TRUE;
 	}
+	match_vassert(THIS_FILE, 390, valid, csprintf(temporary, "lrar cache %s @%p block @%p appears to be corrupt", cache->name, cache, block));
 #endif
 }
 
@@ -346,12 +348,15 @@ static void verify_lrar_cache(
 	struct lrar_cache *cache)
 {
 #ifdef DEBUG
-	if (!(cache->signature == LRAR_CACHE_SIGNATURE &&
+	boolean valid = FALSE;
+
+	if (cache->signature == LRAR_CACHE_SIGNATURE &&
 		cache->minimum_address < cache->maximum_address &&
 		cache->size > 0 &&
-		cache->block_count > 0))
+		cache->block_count > 0)
 	{
-		match_vassert(THIS_FILE, 409, FALSE, csprintf(temporary, "lrar cache %s @%p appears to be corrupt", cache->name, cache));
+		valid = TRUE;
 	}
+	match_vassert(THIS_FILE, 409, valid, csprintf(temporary, "lrar cache %s @%p appears to be corrupt", cache->name, cache));
 #endif
 }

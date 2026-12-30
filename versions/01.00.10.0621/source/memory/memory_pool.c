@@ -85,7 +85,6 @@ void memory_pool_delete(
 {
 	memory_pool_verify(pool);
 	csmemset(pool, 0, sizeof(struct memory_pool));
-	match_free(THIS_FILE, 85, pool);
 }
 
 boolean memory_pool_block_allocate(
@@ -93,9 +92,8 @@ boolean memory_pool_block_allocate(
 	void **reference,
 	long size)
 {
-	long actual_size = memory_pool_block_compute_actual_size(size);
 	struct memory_pool_block *block;
-	boolean success;
+	long actual_size = memory_pool_block_compute_actual_size(size);
 
 	memory_pool_verify(pool);
 	match_assert(THIS_FILE, 156, size>=0);
@@ -119,14 +117,10 @@ boolean memory_pool_block_allocate(
 		match_assert(THIS_FILE, 188, pool->free_size>=0);
 
 		*reference = block + 1;
-		success = TRUE;
-	}
-	else
-	{
-		success = FALSE;
+		return TRUE;
 	}
 
-	return success;
+	return FALSE;
 }
 
 boolean memory_pool_block_reallocate(
@@ -135,8 +129,10 @@ boolean memory_pool_block_reallocate(
 	long new_size)
 {
 	struct memory_pool_block *block = memory_pool_block_get(pool, reference);
-	char *maximum_address;
 	long actual_new_size = memory_pool_block_compute_actual_size(new_size);
+	char *maximum_address;
+	void *new_buffer;
+	struct memory_pool_block *new_block;
 
 	match_assert(THIS_FILE, 206, new_size>=0);
 
@@ -150,20 +146,16 @@ boolean memory_pool_block_reallocate(
 		block->size = actual_new_size;
 		return TRUE;
 	}
-	else
+
+	if (memory_pool_block_allocate(pool, &new_buffer, new_size))
 	{
-		void *new_reference;
-
-		if (memory_pool_block_allocate(pool, &new_reference, new_size))
-		{
-
-			match_assert(THIS_FILE, 232, actual_new_size>block->size);
-			csmemcpy(new_reference, *reference, block->size - sizeof(struct memory_pool_block));
-			memory_pool_block_free(pool, reference);
-			memory_pool_block_get(pool, &new_reference)->reference = reference;
-			*reference = new_reference;
-			return TRUE;
-		}
+		match_assert(THIS_FILE, 232, actual_new_size>block->size);
+		csmemcpy(new_buffer, *reference, block->size - sizeof(struct memory_pool_block));
+		memory_pool_block_free(pool, reference);
+		new_block = memory_pool_block_get(pool, &new_buffer);
+		new_block->reference = reference;
+		*reference = new_buffer;
+		return TRUE;
 	}
 
 	return FALSE;
@@ -206,11 +198,11 @@ void memory_pool_compact(
 {
 	if (pool->first_block)
 	{
-		struct memory_pool_block *block = pool->first_block;
-		struct memory_pool_block *previous_block = NULL;
+		struct memory_pool_block *block;
+		struct memory_pool_block *previous_block;
 		void *end_of_previous_block = pool->base_address;
 
-		while (block)
+		for (previous_block = NULL, block = pool->first_block; block; end_of_previous_block = (char *)block + block->size, previous_block = block, block = block->next_block)
 		{
 			if ((void *)block > end_of_previous_block)
 			{
@@ -228,10 +220,6 @@ void memory_pool_compact(
 			{
 				pool->first_block = block;
 			}
-
-			end_of_previous_block = (char *)block + block->size;
-			previous_block = block;
-			block = block->next_block;
 		}
 
 		previous_block->next_block = NULL;
@@ -259,18 +247,14 @@ static struct memory_pool_block *memory_pool_block_new(
 {
 	char *end_of_last_block = pool->last_block ? (char *)pool->last_block + pool->last_block->size : (char *)pool->base_address;
 
-	struct memory_pool_block *block;
-
 	if (end_of_last_block + actual_size <= (char *)pool->base_address + pool->size)
 	{
-		block = (struct memory_pool_block *)end_of_last_block;
+		return (struct memory_pool_block *)end_of_last_block;
 	}
 	else
 	{
-		block = NULL;
+		return NULL;
 	}
-
-	return block;
 }
 
 static void memory_pool_verify(

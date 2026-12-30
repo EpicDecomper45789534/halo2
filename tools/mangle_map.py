@@ -63,7 +63,9 @@ def rewrite_map(text, names, cpp):
         words = line.split()
         if len(words) >= 5 and re.fullmatch(r"[0-9a-f]{8}", words[0]) and ":" in words[3]:
             owner = words[3].split(":")[1]
-            new = rename(words[4], owner, names) if cpp(owner) else None
+            # The C runtime has functions with the names of our overloads for `real`: _cos is not ?cos@@YAMM@Z.
+            library = words[3].startswith("library:")
+            new = rename(words[4], owner, names) if cpp(owner) and not library else None
             if new and new != words[4]:
                 line = re.sub(r"^((?:\S+\s+){4})\S+", lambda m: m[1] + new, line)
                 changed += 1

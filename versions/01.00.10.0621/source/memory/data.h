@@ -7,7 +7,7 @@
 
 #define DATUM_INDEX_TO_ABSOLUTE_INDEX(index) ((index) & 0xFFFF)
 #define DATUM_INDEX_TO_IDENTIFIER(index) ((index) >> 16)
-#define BUILD_DATUM_INDEX(identifier, absolute_index) (((identifier) << 16) | (absolute_index))
+#define BUILD_DATUM_INDEX(identifier, absolute_index) ((absolute_index) | ((identifier) << 16))
 #define DATUM_IS_FREE(header) ((header)->identifier == 0)
 
 #ifdef DEBUG

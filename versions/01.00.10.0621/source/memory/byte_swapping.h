@@ -39,6 +39,8 @@ struct byte_swap_definition
 	char const *name;
 	long size;
 	byte_swap_code const *codes;
+	char const *file;
+	long line;
 	unsigned long signature;
 	boolean verified;
 };

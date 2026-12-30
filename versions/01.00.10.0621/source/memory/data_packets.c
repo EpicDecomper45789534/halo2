@@ -115,10 +115,10 @@ static void _data_packet_verify(struct data_packet_definition *packet_definition
 
 	while (field->type != __pack_end)
 	{
-		short size;
+		short size = 0;
 
-		match_vassert(THIS_FILE, 142, field->type>=0 && field->type<NUMBER_OF_PACKET_FIELD_TYPES, csprintf(temporary, "unknown field type in packet '%s' (probably missing '__pack_pack_end')", packet_definition->name));
-		match_vassert(THIS_FILE, 144, field->count>0, csprintf(temporary, "field has negative or zero count in packet '%s'", packet_definition->name));
+		match_vassert(THIS_FILE, 145, field->type>=0 && field->type<NUMBER_OF_PACKET_FIELD_TYPES, csprintf(temporary, "unknown field type in packet '%s' (probably missing '__pack_pack_end')", packet_definition->name));
+		match_vassert(THIS_FILE, 147, field->count>0, csprintf(temporary, "field has negative or zero count in packet '%s'", packet_definition->name));
 
 		if (packet_definition->version >= field->first_version && (packet_definition->version <= field->last_version || field->last_version == 0))
 		{
@@ -147,12 +147,20 @@ static void _data_packet_verify(struct data_packet_definition *packet_definition
 				size = field->count;
 				break;
 			case __pack_array:
+			case __pack_fixed_array:
 				{
-					short packet_byte_count;
+					short byte_count;
 					short field_count;
 
-					_data_packet_verify(packet_definition, &packet_byte_count, field + 1, &field_count);
-					size = packet_byte_count * field->count + sizeof(short);
+					_data_packet_verify(packet_definition, &byte_count, field + 1, &field_count);
+					if (field->type == __pack_array)
+					{
+						size = byte_count * field->count + sizeof(short);
+					}
+					else if (field->type == __pack_fixed_array)
+					{
+						size = byte_count * field->count;
+					}
 					field += field_count;
 				}
 				break;
@@ -160,7 +168,7 @@ static void _data_packet_verify(struct data_packet_definition *packet_definition
 				size = 0;
 				break;
 			default:
-				match_halt(THIS_FILE, 145);
+				match_halt(THIS_FILE, 202);
 			}
 		}
 
@@ -232,7 +240,34 @@ static void _data_packet_encode(struct data_packet_definition *packet_definition
 				{
 					short element_count = *(short *)buffer;
 					short element_index;
-					byte *array_buffer = buffer + sizeof(short);
+					void *array_buffer = buffer + sizeof(short);
+					short byte_count;
+					short field_count;
+
+					_data_packet_verify(packet_definition, NULL, field + 1, &field_count);
+					match_assert(THIS_FILE, 292, element_count>=0 && element_count<=field->count);
+
+					if (element_count < 0 || element_count > field->count)
+					{
+						element_count = 0;
+					}
+
+					data_encode_integer(encode_state, element_count, field->count);
+
+					for (element_index = 0; element_index < element_count; element_index++)
+					{
+						_data_packet_encode(packet_definition, encode_state, version, array_buffer, &byte_count, field + 1, NULL);
+						array_buffer = offset_pointer(array_buffer, byte_count);
+					}
+
+					field += field_count;
+				}
+				break;
+			case __pack_fixed_array:
+				{
+					short element_count = field->count;
+					short element_index;
+					void *array_buffer = buffer;
 					short byte_count;
 					short field_count;
 
@@ -249,7 +284,7 @@ static void _data_packet_encode(struct data_packet_definition *packet_definition
 					for (element_index = 0; element_index < element_count; element_index++)
 					{
 						_data_packet_encode(packet_definition, encode_state, version, array_buffer, &byte_count, field + 1, NULL);
-						array_buffer += byte_count;
+						array_buffer = offset_pointer(array_buffer, byte_count);
 					}
 
 					field += field_count;
@@ -281,6 +316,7 @@ static void _data_packet_encode(struct data_packet_definition *packet_definition
 				break;
 			case __pack_data:
 			case __pack_array:
+			case __pack_fixed_array:
 				data_encode_integer(encode_state, 0, field->count);
 				break;
 			default:
@@ -314,6 +350,8 @@ static void _data_packet_decode(struct data_packet_definition *packet_definition
 		{
 			switch (field->type)
 			{
+			case __pack_pad:
+				break;
 			case __pack_char:
 				{
 					void *result = data_decode_memory(decode_state, field->count, _1byte);
@@ -360,7 +398,7 @@ static void _data_packet_decode(struct data_packet_definition *packet_definition
 
 					if (result)
 					{
-						csstrcpy((char *)buffer, result);
+						csstrnzcpy((char *)buffer, result, field->count);
 					}
 				}
 				break;
@@ -393,8 +431,8 @@ static void _data_packet_decode(struct data_packet_definition *packet_definition
 			case __pack_array:
 				{
 					short element_count = (short)data_decode_integer(decode_state, field->count);
-					short field_count;
 					short byte_count;
+					short field_count;
 
 					_data_packet_verify(packet_definition, NULL, field + 1, &field_count);
 
@@ -407,6 +445,34 @@ static void _data_packet_decode(struct data_packet_definition *packet_definition
 
 					{
 						void *array_buffer = buffer + sizeof(short);
+						short element_index;
+
+						for (element_index = 0; element_index < element_count; element_index++)
+						{
+							_data_packet_decode(packet_definition, decode_state, version, array_buffer, &byte_count, field + 1, NULL);
+							array_buffer = offset_pointer(array_buffer, byte_count);
+						}
+					}
+
+					field += field_count;
+				}
+				break;
+			case __pack_fixed_array:
+				{
+					short element_count = (short)data_decode_integer(decode_state, field->count);
+					short byte_count;
+					short field_count;
+
+					_data_packet_verify(packet_definition, NULL, field + 1, &field_count);
+					match_assert(THIS_FILE, 494, element_count==field->count);
+
+					if (element_count != field->count)
+					{
+						element_count = 0;
+					}
+
+					{
+						void *array_buffer = buffer;
 						short element_index;
 
 						for (element_index = 0; element_index < element_count; element_index++)

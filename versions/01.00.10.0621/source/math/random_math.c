@@ -101,7 +101,9 @@ void random_math_initialize(void)
 
 	for (index = 0; index < random_direction_geosphere->vertex_count; index++)
 	{
-		random_math_globals.random_direction_table[index] = *(real_vector3d *)&random_direction_geosphere->vertices[index];
+		real_vector3d *direction = &random_math_globals.random_direction_table[index];
+
+		*direction = *(real_vector3d *)&random_direction_geosphere->vertices[index];
 	}
 
 	geosphere_dispose(random_direction_geosphere);
@@ -119,7 +121,7 @@ real real_seed_random(unsigned long *seed)
 
 real real_seed_random_range(unsigned long *seed, real lower_bound, real upper_bound)
 {
-	return (real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX) * (upper_bound - lower_bound) + lower_bound;
+	return (upper_bound - lower_bound) * ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX)) + lower_bound;
 }
 
 unsigned short seed_random(unsigned long *seed)

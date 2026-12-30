@@ -87,6 +87,8 @@ same function in `h1_0621_halo_cache`, which has no name either. The rest is mos
   `THIS_FILE` is defined for both, by `SAPIEN_BUILD`.
 - Asserts have the original's line numbers. In Sapien's code the line is a variable of the function plus a distance, because of `/ZI`, so a function
   with asserts does not match there. It is right when it matches in `h1_0621_halo_cache`.
+- `/RTC1` keeps the original names of some locals, those whose address is taken and those that may lack a value: they stand behind the function.
+  Locals lie in the order of their declaration, so the frame gives that order, too.
 
 **What is uncertain**
 

@@ -39,7 +39,7 @@ enum
 
 void periodic_functions_initialize(void);
 void periodic_functions_dispose(void);
-real periodic_function_evaluate(short function_type, real time);
+real periodic_function_evaluate(short function_type, double time);
 real transition_function_evaluate(short function_type, real value);
 
 /* ---------- globals */

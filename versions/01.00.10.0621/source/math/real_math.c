@@ -5,6 +5,9 @@ REAL_MATH.C
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+
+#include <float.h>
+
 #include "math/periodic_functions.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
@@ -102,6 +105,7 @@ real_rectangle3d const *global_null_rectangle3d = &private_null_rectangle;
 
 void real_math_initialize(void)
 {
+	_controlfp_s(NULL, _DN_FLUSH, _MCW_DN);
 	random_math_initialize();
 	periodic_functions_initialize();
 }
@@ -204,8 +208,8 @@ void scalars_interpolate_and_clamp_0_to_1(real a, real b, real t, real *result)
 
 void component_vectors_from_normal3d(real_vector3d const *vector, real_vector3d const *normal, real_vector3d *parallel, real_vector3d *perpendicular)
 {
-	real_vector3d storage;
 	real vn = vector->i * normal->i + vector->j * normal->j + vector->k * normal->k;
+	real_vector3d storage;
 
 	if (parallel == NULL)
 	{
@@ -272,7 +276,7 @@ void quaternions_interpolate(real_quaternion const *q0, real_quaternion const *q
 {
 	real v = 1.0f - t;
 
-	if (dot_product3d(&q0->v, &q1->v) + q0->w * q1->w < 0.0f)
+	if (q0->v.i * q1->v.i + q0->v.j * q1->v.j + q0->v.k * q1->v.k + q0->w * q1->w < 0.0f)
 	{
 		t = -t;
 	}
@@ -301,7 +305,7 @@ void quaternion_transform_point(real_quaternion const *q, real_point3d const *p,
 
 void vectors3d_from_euler_angles3d(real_vector3d *forward, real_vector3d *up, real_euler_angles3d const *angles)
 {
-	real_matrix4x3 matrix;
+	__declspec(align(8)) real_matrix4x3 matrix;
 	real_point3d dummy;
 
 	match_assert(THIS_FILE, 869, forward);
@@ -348,11 +352,15 @@ boolean fast_vector_intersects_sphere(real_point3d const *point, real_vector3d c
 				{
 					return TRUE;
 				}
-
-				return neg_a_minus_b_over_2 * neg_a_minus_b_over_2 < disc_over_4;
+				else
+				{
+					return neg_a_minus_b_over_2 * neg_a_minus_b_over_2 < disc_over_4;
+				}
 			}
 		}
 	}
+
+	match_unreachable(THIS_FILE, 1227);
 }
 
 boolean point_in_rectangle2d(real_point2d const *point, real_rectangle2d const *bounds)
@@ -704,8 +712,8 @@ void fast_normals_interpolate(real_vector3d const *a, real_vector3d const *b, re
 
 void normals_interpolate(real_vector3d const *a, real_vector3d const *b, real t, real_vector3d *result)
 {
-	real_vector3d c;
 	real angle = angle_between_vectors3d(a, b);
+	real_vector3d c;
 	if (t <= 0.5f)
 	{
 		angle = angle * t;
@@ -739,8 +747,6 @@ real_vector3d *reflect_vector3d(real_vector3d const *incident, real_vector3d con
 
 real_vector3d *refract_vector3d(real_vector3d const *incident, real_vector3d const *normal, real coefficient_of_refraction, real_vector3d *refraction)
 {
-	real refraction_scale;
-
 	real incident_magnitude = magnitude3d(incident);
 	real one_over_incident_magnitude = 1.0f / incident_magnitude;
 
@@ -755,7 +761,7 @@ real_vector3d *refract_vector3d(real_vector3d const *incident, real_vector3d con
 	refraction->j = delta * normal->j + incident->j;
 	refraction->k = delta * normal->k + incident->k;
 
-	refraction_scale = incident_magnitude / magnitude3d(refraction);
+	real refraction_scale = incident_magnitude / magnitude3d(refraction);
 
 	refraction->i *= refraction_scale;
 	refraction->j *= refraction_scale;
@@ -862,8 +868,8 @@ boolean point_in_pill2d(real_point2d const *point, real_point2d const *base, rea
 
 real point_to_line_distance_squared3d(real_point3d const *point, real_point3d const *base, real_vector3d const *height)
 {
-	real t;
 	real_vector3d v;
+	real t;
 
 	vector_from_points3d(base, point, &v);
 	t = dot_product3d(&v, height) / magnitude_squared3d(height);
@@ -874,13 +880,13 @@ real point_to_line_distance_squared3d(real_point3d const *point, real_point3d co
 
 real vector_to_line_distance_squared3d(real_point3d const *point, real_vector3d const *vector, real_point3d const *base, real_vector3d const *height)
 {
+	real_vector3d v;
+	real_vector3d n;
+	real nn;
 	real t0;
 	real t1;
-	real_point3d p1;
-	real nn;
 	real_point3d p0;
-	real_vector3d n;
-	real_vector3d v;
+	real_point3d p1;
 
 	vector_from_points3d(point, base, &v);
 	cross_product3d(vector, height, &n);
@@ -1008,11 +1014,11 @@ boolean sphere_test_vector3d(real_point3d const *center, real radius, real_point
 
 boolean pill_test_vector3d(real_point3d const *base, real height, real width, real_point3d const *point, real_vector3d const *vector, real *t_reference, real_vector3d *normal)
 {
-	real t;
-	real xv;
 	boolean hit = FALSE;
-	real xx_rr;
+	real t;
 	real_vector2d x;
+	real xv;
+	real xx_rr;
 
 	vector_from_points2d((real_point2d const *)base, (real_point2d const *)point, &x);
 	xv = dot_product2d(&x, (real_vector2d const *)vector);
@@ -1110,6 +1116,8 @@ real fast_vector_intersection_with_sphere(real_point3d const *point, real_vector
 			}
 		}
 	}
+
+	match_unreachable(THIS_FILE, 1281);
 }
 
 boolean point_in_triangle2d(real_point2d const *point, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2, real *s, real *t)
@@ -1149,18 +1157,18 @@ boolean point_in_triangle2d(real_point2d const *point, real_point2d const *p0, r
 
 boolean point_in_triangle3d(real_point3d const *point, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2, real *s, real *t)
 {
-	real_vector3d x;
+	real_vector3d v;
 	real_vector3d e0;
 	real_vector3d e1;
 	real_vector3d n;
 	real dot;
 
-	vector_from_points3d(p0, point, &x);
+	vector_from_points3d(p0, point, &v);
 	vector_from_points3d(p0, p1, &e0);
 	vector_from_points3d(p0, p2, &e1);
 	cross_product3d(&e0, &e1, &n);
 
-	dot = dot_product3d(&x, &n);
+	dot = dot_product3d(&v, &n);
 	if (dot * dot < magnitude_squared3d(&n) * _real_epsilon)
 	{
 		short projection_axis = projection_from_vector3d(&n);
@@ -1169,7 +1177,7 @@ boolean point_in_triangle3d(real_point3d const *point, real_point3d const *p0, r
 		real_vector2d p;
 
 		project_point3d((real_point3d const *)&e0, projection_axis, projection_sign, (real_point2d *)&u);
-		project_point3d((real_point3d const *)&x, projection_axis, projection_sign, (real_point2d *)&p);
+		project_point3d((real_point3d const *)&v, projection_axis, projection_sign, (real_point2d *)&p);
 
 		{
 			real up = cross_product2d(&u, &p);
@@ -1465,12 +1473,12 @@ boolean vector_intersects_pill3d(real_point3d const *point, real_vector3d const 
 
 boolean vector_intersects_triangle2d(real_point2d const *point, real_vector2d const *vector, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
 {
+	real t_in = 0.0f;
+	real t_out = 1.0f;
 	real_vector2d v;
 	real_vector2d e;
 	real x;
 	real c;
-	real t_in = 0.0f;
-	real t_out = 1.0f;
 
 	vector_from_points2d(p0, point, &v);
 	vector_from_points2d(p0, p1, &e);
@@ -1579,11 +1587,11 @@ boolean vector_intersects_triangle2d(real_point2d const *point, real_vector2d co
 
 boolean vector_intersects_triangle3d(real_point3d const *point, real_vector3d const *vector, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2, real *t_reference)
 {
+	boolean hit = FALSE;
 	real_vector3d e0;
 	real_vector3d e1;
 	real_vector3d n;
 	real d;
-	boolean hit = FALSE;
 
 	vector_from_points3d(p0, p1, &e0);
 	vector_from_points3d(p0, p2, &e1);
@@ -1647,9 +1655,9 @@ boolean sphere_intersects_rectangle3d(real_point3d const *center, real radius, r
 
 boolean circle_intersects_triangle2d(real_point2d const *center, real radius, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
 {
+	boolean in = TRUE;
 	real_vector2d v;
 	real_vector2d e;
-	boolean in = TRUE;
 
 	vector_from_points2d(p0, center, &v);
 	vector_from_points2d(p0, p1, &e);
@@ -1696,13 +1704,13 @@ boolean circle_intersects_triangle2d(real_point2d const *center, real radius, re
 
 boolean sphere_intersects_triangle3d(real_point3d const *center, real radius, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2)
 {
+	boolean in = TRUE;
 	real_vector3d v;
 	real_vector3d e0;
 	real_vector3d e1;
 	real_vector3d e2;
 	real_vector3d n;
 	real vn;
-	boolean in = TRUE;
 
 	vector_from_points3d(p0, center, &v);
 	vector_from_points3d(p0, p1, &e0);
@@ -1756,9 +1764,9 @@ boolean sphere_intersects_triangle3d(real_point3d const *center, real radius, re
 
 boolean pill_intersects_rectangle2d(real_point2d const *base, real_vector2d const *height, real width, real_rectangle2d const *bounds)
 {
-	real_vector2d e;
 	boolean in = TRUE;
 	real_point2d p;
+	real_vector2d e;
 
 	if (base->x < bounds->x0)
 	{
@@ -1817,9 +1825,9 @@ boolean pill_intersects_rectangle2d(real_point2d const *base, real_vector2d cons
 
 boolean pill_intersects_triangle2d(real_point2d const *base, real_vector2d const *height, real width, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
 {
-	real_vector2d e;
 	boolean in = TRUE;
 	real_vector2d v;
+	real_vector2d e;
 
 	vector_from_points2d(p0, base, &v);
 	vector_from_points2d(p0, p1, &e);
@@ -1866,14 +1874,14 @@ boolean pill_intersects_triangle2d(real_point2d const *base, real_vector2d const
 boolean pill_intersects_triangle3d(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2)
 {
 	boolean outside = FALSE;
-	real t;
-	real_vector3d e1;
 	real_vector3d e0;
-	real_vector3d n;
+	real_vector3d e1;
 	real_vector3d e2;
 	real_vector3d v;
-	real vn;
+	real_vector3d n;
+	real t;
 	real_point3d p;
+	real vn;
 
 	vector_from_points3d(p0, p1, &e0);
 	vector_from_points3d(p1, p2, &e1);
@@ -2082,11 +2090,11 @@ void angular_accelerate_to_position(real_vector3d *position, real_vector3d const
 	}
 	else
 	{
-		real angle;
 		real angular_velocity_magnitude_desired;
+		real instantaneous_acceleration_magnitude_desired_squared;
 		real_vector3d angular_velocity_desired;
 		real_vector3d angular_acceleration_desired;
-		real instantaneous_acceleration_magnitude_desired_squared;
+		real angle;
 		boolean exact = FALSE;
 
 		{
@@ -2160,10 +2168,12 @@ boolean accelerate_to_velocity3d(real_vector3d *velocity, real_vector3d const *v
 
 		return FALSE;
 	}
+	else
+	{
+		*velocity = *velocity_desired;
 
-	*velocity = *velocity_desired;
-
-	return TRUE;
+		return TRUE;
+	}
 }
 
 boolean accerate_to_position3d(real_point3d *position, real_vector3d *velocity, real_point3d *position_desired, real velocity_maximum, real acceleration_maximum)
@@ -2189,16 +2199,17 @@ boolean accerate_to_position3d(real_point3d *position, real_vector3d *velocity, 
 
 		return TRUE;
 	}
+	else
+	{
+		add_vectors3d((real_vector3d *)position, velocity, (real_vector3d *)position);
 
-	add_vectors3d((real_vector3d *)position, velocity, (real_vector3d *)position);
-
-	return FALSE;
+		return FALSE;
+	}
 }
 
 unsigned char quantize_real_to_byte_lower_bound(real min, real max, real value)
 {
-	real range = max - min;
-	unsigned char test = (unsigned char)((value - min) / range * UNSIGNED_CHAR_MAX);
+	unsigned char test = (unsigned char)((value - min) / (max - min) * UNSIGNED_CHAR_MAX);
 
 	match_vassert(THIS_FILE, 2840, min-_real_epsilon<=value && max+_real_epsilon>=value, csprintf(temporary, "%lf is not between %lf and %lf", value, min, max));
 
@@ -2214,8 +2225,7 @@ unsigned char quantize_real_to_byte_lower_bound(real min, real max, real value)
 
 unsigned char quantize_real_to_byte_upper_bound(real min, real max, real value)
 {
-	real range = max - min;
-	unsigned char test = (unsigned char)((value - min) / range * UNSIGNED_CHAR_MAX);
+	unsigned char test = (unsigned char)((value - min) / (max - min) * UNSIGNED_CHAR_MAX);
 
 	match_vassert(THIS_FILE, 2860, min-_real_epsilon<=value && max+_real_epsilon>=value, csprintf(temporary, "%lf is not between %lf and %lf", value, min, max));
 

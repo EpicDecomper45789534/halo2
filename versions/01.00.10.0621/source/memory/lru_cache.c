@@ -93,14 +93,14 @@ struct lru_cache *lru_new(
 		if (base_address)
 		{
 			csmemset(cache, 0, sizeof(struct lru_cache));
+			cache->block_count = block_count;
 			cache->block_size = block_size;
+			cache->total_size = block_size * block_count;
+			cache->signature = LRU_CACHE_SIGNATURE;
 			cache->base_address = base_address;
 			cache->new_block = new_block;
 			cache->sequence = 0;
 			cache->used_block_count = 0;
-			cache->block_count = block_count;
-			cache->total_size = block_count * block_size;
-			cache->signature = LRU_CACHE_SIGNATURE;
 			cache->purge_block = purge_block;
 			cache->free_base_address_on_dispose = free_base_address_on_dispose;
 			csstrncpy(cache->name, name, sizeof(cache->name) - 1);
@@ -133,14 +133,14 @@ void lru_dispose(
 void lru_flush(
 	struct lru_cache *cache)
 {
-	struct lru_cache_block *block;
 	long block_index;
+	struct lru_cache_block *block;
 
 	verify_lru_cache(cache);
 
 	for (block_index = 0, block = (struct lru_cache_block *)cache->base_address;
 		block_index < cache->used_block_count;
-		block_index++, block = (struct lru_cache_block *)((char *)block + cache->block_size))
+		block_index++, block = (struct lru_cache_block *)offset_pointer(block, cache->block_size))
 	{
 		verify_lru_cache_block(cache, block);
 		cache->purge_block(block->user_data);
@@ -167,12 +167,12 @@ void *lru_allocate(
 
 	if (cache->used_block_count == cache->block_count)
 	{
-		struct lru_cache_block *candidate = (struct lru_cache_block *)cache->base_address;
-		unsigned long oldest_sequence;
 		long block_index;
+		unsigned long oldest_sequence;
+		struct lru_cache_block *candidate;
 
-		for (block_index = 0; block_index < cache->used_block_count;
-			block_index++, candidate = (struct lru_cache_block *)((char *)candidate + cache->block_size))
+		for (block_index = 0, candidate = (struct lru_cache_block *)cache->base_address; block_index < cache->used_block_count;
+			block_index++, candidate = (struct lru_cache_block *)offset_pointer(candidate, cache->block_size))
 		{
 			verify_lru_cache_block(cache, candidate);
 			if (!(candidate->flags & LRU_CACHE_BLOCK_LOCKED_FLAG) && (!block || oldest_sequence > candidate->sequence))
@@ -195,13 +195,13 @@ void *lru_allocate(
 
 	if (block)
 	{
-		block->user_data = user_data;
 		block->flags = LRU_CACHE_BLOCK_SIGNATURE;
+		block->user_data = user_data;
 		block->sequence = cache->sequence;
 		cache->sequence++;
 		block->unused = 0;
-		cache->new_block(block->user_data, block + 1);
 		result = block + 1;
+		cache->new_block(block->user_data, result);
 	}
 
 	return result;
@@ -271,16 +271,18 @@ static void verify_lru_cache_block(
 	struct lru_cache_block *block)
 {
 #ifdef DEBUG
+	boolean valid = FALSE;
 	long offset;
 
-	if (!((block->flags & ~LRU_CACHE_BLOCK_LOCKED_FLAG) == LRU_CACHE_BLOCK_SIGNATURE &&
+	if ((block->flags & ~LRU_CACHE_BLOCK_LOCKED_FLAG) == LRU_CACHE_BLOCK_SIGNATURE &&
 		block->unused == 0 &&
 		(offset = get_lru_cache_block_offset(cache, block)) >= 0 &&
 		offset + cache->block_size <= cache->total_size &&
-		block->sequence < cache->sequence))
+		block->sequence < cache->sequence)
 	{
-		match_vassert(THIS_FILE, 342, FALSE, csprintf(temporary, "lru cache %s @%p block @%p appears to be corrupt", cache->name, cache, block));
+		valid = TRUE;
 	}
+	match_vassert(THIS_FILE, 342, valid, csprintf(temporary, "lru cache %s @%p block @%p appears to be corrupt", cache->name, cache, block));
 #endif
 }
 
@@ -288,17 +290,20 @@ static void verify_lru_cache(
 	struct lru_cache *cache)
 {
 #ifdef DEBUG
-	if (!(cache->signature == LRU_CACHE_SIGNATURE &&
+	boolean valid = FALSE;
+
+	if (cache->signature == LRU_CACHE_SIGNATURE &&
 		cache->base_address &&
 		cache->new_block &&
 		cache->purge_block &&
-		cache->total_size == cache->block_count * cache->block_size &&
+		cache->total_size == cache->block_size * cache->block_count &&
 		cache->block_size >= sizeof(struct lru_cache_block) &&
 		cache->block_count >= 0 &&
 		cache->used_block_count >= 0 &&
-		cache->used_block_count <= cache->block_count))
+		cache->used_block_count <= cache->block_count)
 	{
-		match_vassert(THIS_FILE, 363, FALSE, csprintf(temporary, "lru cache %s @%p appears to be corrupt", cache->name, cache));
+		valid = TRUE;
 	}
+	match_vassert(THIS_FILE, 363, valid, csprintf(temporary, "lru cache %s @%p appears to be corrupt", cache->name, cache));
 #endif
 }

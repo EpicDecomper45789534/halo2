@@ -14,7 +14,7 @@
 
 #define DATA_ARRAY_SIGNATURE 'd@t@'
 #define DATA_ITERATOR_SIGNATURE 'iter'
-#define FIRST_DATUM_IDENTIFIER 0x8000
+#define FIRST_DATUM_IDENTIFIER ((short)0x8000)
 
 /* ---------- prototypes */
 
@@ -95,42 +95,51 @@ long datum_new_at_index(
 
 		if (!header->identifier)
 		{
-			data->actual_count++;
+			data->actual_count += 1;
 			if (absolute_index >= data->count) data->count = absolute_index + 1;
 			datum_initialize(data, header);
-			header->identifier = identifier;
-			return BUILD_DATUM_INDEX(identifier, absolute_index);
+			if (identifier)
+			{
+				header->identifier = identifier;
+			}
+			index = BUILD_DATUM_INDEX(header->identifier, absolute_index);
+		}
+		else
+		{
+			index = NONE;
 		}
 	}
+	else
+	{
+		index = NONE;
+	}
 
-	return NONE;
+	return index;
 }
 
 long datum_new(
 	struct data_array *data)
 {
-	long index = NONE;
-	short absolute_index;
 	struct datum_header *header;
+	short absolute_index;
+	long index = NONE;
 
 	data_verify(data);
 	match_assert(THIS_FILE, 249, data->valid);
 
-	absolute_index = data->first_free_absolute_index;
-	header = (struct datum_header *)((char *)data->data + absolute_index * data->size);
-	while (absolute_index < data->maximum_count)
+	for (absolute_index = data->first_free_absolute_index, header = (struct datum_header *)((char *)data->data + absolute_index * data->size);
+		absolute_index < data->maximum_count;
+		absolute_index++, header = (struct datum_header *)offset_pointer(header, data->size))
 	{
 		if (!header->identifier)
 		{
 			datum_initialize(data, header);
-			data->actual_count++;
+			data->actual_count += 1;
 			data->first_free_absolute_index = absolute_index + 1;
 			if (data->count <= absolute_index) data->count = absolute_index + 1;
 			index = BUILD_DATUM_INDEX(header->identifier, absolute_index);
 			break;
 		}
-		absolute_index++;
-		header = (struct datum_header *)((char *)header + data->size);
 	}
 
 	return index;
@@ -149,12 +158,12 @@ void datum_delete(
 	{
 		do
 		{
-			header = (struct datum_header *)((char *)header - data->size);
-			data->count--;
+			header = (struct datum_header *)offset_pointer(header, -data->size);
+			data->count -= 1;
 		}
 		while (data->count > 0 && !header->identifier);
 	}
-	data->actual_count--;
+	data->actual_count -= 1;
 }
 
 void data_delete_all(
@@ -195,10 +204,9 @@ void data_iterator_new(
 void *data_iterator_next(
 	struct data_iterator *iterator)
 {
-	void *result = NULL;
-	struct datum_header *header;
 	short absolute_index;
-	long size;
+	struct datum_header *header;
+	void *result = NULL;
 
 	match_vassert(THIS_FILE, 361, iterator->signature == ((unsigned long)iterator->data ^ DATA_ITERATOR_SIGNATURE), "uninitialized iterator passed to iterator_next()");
 	data_verify(iterator->data);
@@ -206,20 +214,19 @@ void *data_iterator_next(
 	match_assert(THIS_FILE, 364, iterator->data->valid);
 
 	absolute_index = iterator->absolute_index;
-	size = iterator->data->size;
-	header = (struct datum_header *)((char *)iterator->data->data + absolute_index * size);
+	header = (struct datum_header *)((char *)iterator->data->data + iterator->data->size * absolute_index);
 	while (absolute_index < iterator->data->count)
 	{
 		long index = BUILD_DATUM_INDEX(header->identifier, absolute_index);
 
-		absolute_index++;
+		absolute_index += 1;
 		if (header->identifier)
 		{
 			iterator->index = index;
 			result = header;
 			break;
 		}
-		header = (struct datum_header *)((char *)header + size);
+		header = (struct datum_header *)offset_pointer(header, iterator->data->size);
 	}
 	iterator->absolute_index = absolute_index;
 
@@ -247,8 +254,8 @@ long data_next_index(
 				result = BUILD_DATUM_INDEX(header->identifier, absolute_index);
 				break;
 			}
-			absolute_index++;
-			header = (struct datum_header *)((char *)header + data->size);
+			absolute_index += 1;
+			header = (struct datum_header *)offset_pointer(header, data->size);
 		}
 		while (absolute_index < data->count);
 	}
@@ -270,7 +277,7 @@ long data_prev_index(
 
 	if (absolute_index >= 0 && absolute_index < data->count)
 	{
-		struct datum_header *header = (struct datum_header *)((char *)data->data + absolute_index * data->size);
+		struct datum_header *header = (struct datum_header *)((data->data ? (char *)data->data : NULL) + absolute_index * data->size);
 
 		do
 		{
@@ -279,7 +286,7 @@ long data_prev_index(
 				result = BUILD_DATUM_INDEX(header->identifier, absolute_index);
 				break;
 			}
-			header = (struct datum_header *)((char *)header - data->size);
+			header = (struct datum_header *)offset_pointer(header, -data->size);
 		}
 		while (absolute_index-- >= 0);
 	}
@@ -335,7 +342,7 @@ void *datum_get(
 		}
 	}
 
-	match_vassert(THIS_FILE, 532, FALSE, csprintf(temporary, "%s index #%d (0x%x) is unused or changed", data->name, DATUM_INDEX_TO_ABSOLUTE_INDEX(index), index));
+	match_vhalt(THIS_FILE, 532, csprintf(temporary, "%s index #%d (0x%x) is unused or changed", data->name, DATUM_INDEX_TO_ABSOLUTE_INDEX(index), index));
 
 	return NULL;
 }
@@ -343,22 +350,22 @@ void *datum_get(
 void data_compact(
 	struct data_array *data)
 {
-	void *temporary_data = match_malloc(THIS_FILE, 541, data->maximum_count * data->size);
+	void *temporary_data = match_malloc(THIS_FILE, 541, data->size * data->maximum_count);
 
 	data_verify(data);
 	match_assert(THIS_FILE, 544, data->valid);
 
 	if (temporary_data)
 	{
-		struct datum_header *header = (struct datum_header *)data->data;
 		short absolute_index;
+		struct datum_header *header;
 		short count;
-		for (absolute_index = 0, count = 0; absolute_index < data->count; absolute_index++, header = (struct datum_header *)((char *)header + data->size))
+		for (count = 0, absolute_index = 0, header = (struct datum_header *)data->data; absolute_index < data->count; absolute_index++, header = (struct datum_header *)offset_pointer(header, data->size))
 		{
 			if (header->identifier)
 			{
 				csmemcpy((char *)temporary_data + count * data->size, header, data->size);
-				count++;
+				count += 1;
 			}
 		}
 

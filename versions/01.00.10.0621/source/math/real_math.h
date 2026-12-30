@@ -4,9 +4,10 @@
 /* ---------- headers */
 
 #include <float.h>
-#include <math.h>
+#include <cmath>
 
 #include "cseries/cseries.h"
+#include "cseries/errors.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math_types.h"
@@ -231,7 +232,7 @@ void matrix4x3_rotation_from_vectors(real_matrix4x3 *matrix, real_vector3d const
 void matrix4x3_rotation_from_angles(real_matrix4x3 *matrix, real yaw, real pitch, real roll);
 void matrix4x3_rotation_to_angles(real_matrix4x3 *matrix, real_euler_angles3d *angles);
 void matrix4x3_rotation_from_quaternion(real_matrix4x3 *matrix, real_quaternion const *quaternion);
-void matrix3x3_rotation_to_quaternion(real_matrix3x3 const *matrix, real_quaternion *quaternion);
+real_quaternion *matrix3x3_rotation_to_quaternion(real_matrix3x3 const *matrix, real_quaternion *quaternion);
 void matrix4x3_rotation_to_quaternion(real_matrix4x3 const *matrix, real_quaternion *quaternion);
 void matrix4x3_from_point_and_vectors(real_matrix4x3 *matrix, real_point3d const *point, real_vector3d const *forward, real_vector3d const *up);
 void matrix4x3_from_point_and_quaternion(real_matrix4x3 *matrix, real_point3d const *point, real_quaternion const *quaternion);
@@ -375,15 +376,15 @@ static __inline void shade_vector3d(real_vector3d const *v0, real_vector3d const
 
 __inline real_point2d *set_real_point2d(real_point2d *p, real x, real y)
 {
-	p->n[0] = x;
-	p->n[1] = y;
+	p->x = x;
+	p->y = y;
 	return p;
 }
 
 __inline real_vector2d *set_real_vector2d(real_vector2d *v, real i, real j)
 {
-	v->n[0] = i;
-	v->n[1] = j;
+	v->i = i;
+	v->j = j;
 	return v;
 }
 
@@ -404,8 +405,8 @@ __inline real_vector2d *vector_from_points2d(real_point2d const *a, real_point2d
 
 __inline real_vector2d *scale_vector2d(real_vector2d const *v, real c, real_vector2d *result)
 {
-	result->n[0] = c * v->n[0];
-	result->n[1] = c * v->n[1];
+	result->i = c * v->i;
+	result->j = c * v->j;
 	return result;
 }
 
@@ -468,7 +469,7 @@ __inline real distance2d(real_point2d const *a, real_point2d const *b)
 
 __inline real dot_product2d(real_vector2d const *a, real_vector2d const *b)
 {
-	return a->n[0] * b->n[0] + a->n[1] * b->n[1];
+	return a->i * b->i + a->j * b->j;
 }
 
 __inline real cross_product2d(real_vector2d const *a, real_vector2d const *b)
@@ -478,8 +479,8 @@ __inline real cross_product2d(real_vector2d const *a, real_vector2d const *b)
 
 __inline real_vector2d *negate_vector2d(real_vector2d const *a, real_vector2d *result)
 {
-	result->n[0] = -a->n[0];
-	result->n[1] = -a->n[1];
+	result->i = -a->i;
+	result->j = -a->j;
 	return result;
 }
 
@@ -533,27 +534,27 @@ __inline real_point3d *project_point2d(real_point2d const *p2d, real_plane3d con
 	match_assert(REAL_MATH_H, 879, projection>=_x && projection<=_z);
 	match_assert(REAL_MATH_H, 880, ~(sign&~1));
 
-	p3d->n[component_a] = p2d->n[0];
-	p3d->n[component_b] = p2d->n[1];
+	p3d->n[component_a] = p2d->x;
+	p3d->n[component_b] = p2d->y;
 	p3d->n[projection] = realcmp(plane->n.n[projection], 0.0f)
 		? 0.0f
-		: (plane->d - plane->n.n[component_a] * p2d->n[0] - plane->n.n[component_b] * p2d->n[1]) / plane->n.n[projection];
+		: (plane->d - plane->n.n[component_a] * p2d->x - plane->n.n[component_b] * p2d->y) / plane->n.n[projection];
 	return p3d;
 }
 
 __inline real_point3d *set_real_point3d(real_point3d *p, real x, real y, real z)
 {
-	p->n[0] = x;
-	p->n[1] = y;
-	p->n[2] = z;
+	p->x = x;
+	p->y = y;
+	p->z = z;
 	return p;
 }
 
 __inline real_vector3d *set_real_vector3d(real_vector3d *v, real i, real j, real k)
 {
-	v->n[0] = i;
-	v->n[1] = j;
-	v->n[2] = k;
+	v->i = i;
+	v->j = j;
+	v->k = k;
 	return v;
 }
 
@@ -568,17 +569,17 @@ __inline real_point3d *point_from_line3d(real_point3d const *p, real_vector3d co
 
 __inline real_vector3d *vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
 {
-	result->i = b->n[0] - a->n[0];
-	result->j = b->n[1] - a->n[1];
-	result->k = b->n[2] - a->n[2];
+	result->i = b->x - a->x;
+	result->j = b->y - a->y;
+	result->k = b->z - a->z;
 	return result;
 }
 
 __inline real_vector3d *scale_vector3d(real_vector3d const *a, real c, real_vector3d *result)
 {
-	result->n[0] = c * a->n[0];
-	result->n[1] = c * a->n[1];
-	result->n[2] = c * a->n[2];
+	result->i = c * a->i;
+	result->j = c * a->j;
+	result->k = c * a->k;
 	return result;
 }
 
@@ -644,9 +645,9 @@ __inline real distance3d(real_point3d const *a, real_point3d const *b)
 
 __inline real_point3d *midpoint3d(real_point3d const *p0, real_point3d const *p1, real_point3d *result)
 {
-	result->n[0] = (p0->n[0] + p1->n[0]) * 0.5f;
-	result->n[1] = (p0->n[1] + p1->n[1]) * 0.5f;
-	result->n[2] = (p0->n[2] + p1->n[2]) * 0.5f;
+	result->x = (p0->x + p1->x) * 0.5f;
+	result->y = (p0->y + p1->y) * 0.5f;
+	result->z = (p0->z + p1->z) * 0.5f;
 	return result;
 }
 
@@ -681,17 +682,17 @@ __inline real triple_product3d(real_vector3d const *a, real_vector3d const *b, r
 
 __inline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result)
 {
-	result->n[0] = a->n[0] + b->n[0];
-	result->n[1] = a->n[1] + b->n[1];
-	result->n[2] = a->n[2] + b->n[2];
+	result->i = a->i + b->i;
+	result->j = a->j + b->j;
+	result->k = a->k + b->k;
 	return result;
 }
 
 __inline real_vector3d *subtract_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result)
 {
-	result->n[0] = a->n[0] - b->n[0];
-	result->n[1] = a->n[1] - b->n[1];
-	result->n[2] = a->n[2] - b->n[2];
+	result->i = a->i - b->i;
+	result->j = a->j - b->j;
+	result->k = a->k - b->k;
 	return result;
 }
 
@@ -819,6 +820,14 @@ __inline real plane3d_distance_to_point(real_plane3d const *plane, real_point3d 
 
 __inline real vector_intersect_plane3d(real_point3d const *point, real_vector3d const *vector, real_plane3d const *plane)
 {
+	static boolean reported_parallel_plane = FALSE;
+
+	if (dot_product3d(&plane->n, vector) == 0.0f && !reported_parallel_plane)
+	{
+		error(_error_silent, "vector intersecting a parallel plane.");
+		reported_parallel_plane = TRUE;
+	}
+
 	return -plane3d_distance_to_point(plane, point) / dot_product3d(&plane->n, vector);
 }
 
@@ -879,9 +888,9 @@ __inline real uniform_cubic_spline(real f0, real f1, real f2, real f3, real t0, 
 
 __inline void uniform_cubic_spline_vector3d(real_vector3d *result, real_vector3d const *f0, real_vector3d const *f1, real_vector3d const *f2, real_vector3d const *f3, real t0, real h, real t)
 {
-	result->n[0] = uniform_cubic_spline(f0->n[0], f1->n[0], f2->n[0], f3->n[0], t0, h, t);
-	result->n[1] = uniform_cubic_spline(f0->n[1], f1->n[1], f2->n[1], f3->n[1], t0, h, t);
-	result->n[2] = uniform_cubic_spline(f0->n[2], f1->n[2], f2->n[2], f3->n[2], t0, h, t);
+	result->i = uniform_cubic_spline(f0->i, f1->i, f2->i, f3->i, t0, h, t);
+	result->j = uniform_cubic_spline(f0->j, f1->j, f2->j, f3->j, t0, h, t);
+	result->k = uniform_cubic_spline(f0->k, f1->k, f2->k, f3->k, t0, h, t);
 }
 
 __inline real nonuniform_cubic_spline(real f0, real f1, real f2, real f3, real t0, real t1, real t2, real t3, real t)
@@ -918,22 +927,22 @@ __inline boolean valid_realcmp(real x, real y)
 
 __inline boolean valid_real_point2d(real_point2d const *p)
 {
-	return valid_real(p->n[0]) && valid_real(p->n[1]);
+	return valid_real(p->x) && valid_real(p->y);
 }
 
 __inline boolean valid_real_vector2d(real_vector2d const *v)
 {
-	return valid_real(v->n[0]) && valid_real(v->n[1]);
+	return valid_real(v->i) && valid_real(v->j);
 }
 
 __inline boolean valid_real_point3d(real_point3d const *p)
 {
-	return valid_real(p->n[0]) && valid_real(p->n[1]) && valid_real(p->n[2]);
+	return valid_real(p->x) && valid_real(p->y) && valid_real(p->z);
 }
 
 __inline boolean valid_real_vector3d(real_vector3d const *v)
 {
-	return valid_real(v->n[0]) && valid_real(v->n[1]) && valid_real(v->n[2]);
+	return valid_real(v->i) && valid_real(v->j) && valid_real(v->k);
 }
 
 __inline boolean valid_real_normal3d(real_vector3d const *n)

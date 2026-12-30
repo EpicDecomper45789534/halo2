@@ -60,7 +60,7 @@ static void verify_lra_cache(struct lra_cache *cache);
 boolean lra_full(
 	struct lra_cache *cache)
 {
-	return cache->last_block_allocated && cache->last_block_allocated->next_block ? TRUE : FALSE;
+	return cache->last_block_allocated && cache->last_block_allocated->next_block;
 }
 
 struct lra_cache *lra_new(
@@ -220,8 +220,8 @@ void *lra_allocate(
 			{
 				if (next_block->flags & FLAG(_lra_cache_block_locked_bit))
 				{
-					previous_block = next_block;
 					first_overlapping_block = NULL;
+					previous_block = next_block;
 				}
 				else if (!first_overlapping_block)
 				{
@@ -232,8 +232,7 @@ void *lra_allocate(
 			else if (offset + size > cache->size)
 			{
 				next_block = (struct lra_cache_block *)cache->base_address;
-				previous_block = NULL;
-				first_overlapping_block = NULL;
+				first_overlapping_block = previous_block = NULL;
 
 				if (wrap_count++)
 				{
@@ -242,16 +241,17 @@ void *lra_allocate(
 			}
 			else
 			{
+				struct lra_cache_block *overlapping_block;
 				struct lra_cache_block *block;
 
-				for (block = first_overlapping_block; block && block != next_block; block = block->next_block)
+				for (overlapping_block = first_overlapping_block; overlapping_block && overlapping_block != next_block; overlapping_block = overlapping_block->next_block)
 				{
-					lra_purge_block(cache, block);
+					lra_purge_block(cache, overlapping_block);
 				}
 
 				block = (struct lra_cache_block *)((char *)cache->base_address + offset);
-				block->size = size;
 				block->flags = LRA_CACHE_BLOCK_SIGNATURE;
+				block->size = size;
 				block->user_data = user_data;
 				block->next_block = next_block;
 				result = block + 1;

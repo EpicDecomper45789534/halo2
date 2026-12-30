@@ -39,6 +39,10 @@ class MangleMap(unittest.TestCase):
             self.assertEqual(self.line(name), name)
         self.assertEqual(self.line("_data_new", "zlib.obj"), "_data_new")
 
+    def test_c_runtime_keeps_its_names(self):
+        line = "00401000 f hand library:- _data_new"
+        self.assertEqual(rewrite_map(line, self.names, lambda name: True), (line, 0))
+
     def test_symbols_file(self):
         text, changed = rewrite_symbols("# comment\n_data_new = 0x00401000 data.obj size:0x4\n", self.names, lambda name: True)
         self.assertEqual((text, changed), (f"# comment\n{NEW} = 0x00401000 data.obj size:0x4\n", 1))

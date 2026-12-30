@@ -31,6 +31,6 @@ struct vector_tree
 void vector_tree_new(struct vector_tree *tree, short component_count, void *user_data,
 	void const *(*get_vector)(void *, long), long (*compare_component)(void *, void const *, void const *, short));
 void vector_tree_delete(struct vector_tree *tree);
-boolean vector_tree_find(struct vector_tree *tree, void const *vector, struct vector_tree_node **index_reference);
+boolean vector_tree_find(struct vector_tree *tree, void const *vector, long **index_reference);
 
 #endif

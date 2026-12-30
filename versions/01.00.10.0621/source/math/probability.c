@@ -57,17 +57,16 @@ long combinations(short n, short r)
 
 	if (n >= r && r >= 0)
 	{
-		short i;
-
 		if (r > n - r)
 		{
 			r = n - r;
 		}
 
 		result = permutations(n, r);
-		for (i = r; i > 1; i--)
+		while (r > 1)
 		{
-			result /= i;
+			result /= r;
+			r--;
 		}
 	}
 
@@ -99,8 +98,8 @@ boolean permute(short base, short count, short *indices)
 	{
 		if (indices[i] < base - 1)
 		{
-			indices[i]++;
-			for (i++; i < count; i++)
+			indices[i] = indices[i] + 1;
+			while (++i < count)
 			{
 				indices[i] = 0;
 			}
@@ -135,10 +134,10 @@ boolean combine(short base, short count, short *indices)
 
 	for (i = count - 1; i >= 0; i--)
 	{
-		if (indices[i] < base - count + i)
+		if (indices[i] < base - (count - i))
 		{
-			indices[i]++;
-			for (i++; i < count; i++)
+			indices[i] = indices[i] + 1;
+			while (++i < count)
 			{
 				indices[i] = indices[i - 1] + 1;
 			}
