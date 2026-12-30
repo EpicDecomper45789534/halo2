@@ -66,8 +66,8 @@
         ]
     },
     "source_cflags": {
-        "versions/02.09.27.09809 (Auto Update 5)/source/interface/": "game_size",
-        "versions/02.09.27.09809 (Auto Update 5)/source/interface/debug_menu/": "game"
+        "versions/02.09.27.09809 Auto Update 5/source/interface/": "game_size",
+        "versions/02.09.27.09809 Auto Update 5/source/interface/debug_menu/": "game"
     },
     // Debug retains datum_get, display_assert and __cdecl (@@YA), but optimizes with frame pointers.
     // /O2 /Oy- reproduces the register use and frames in bitstream, color_math and adler32.

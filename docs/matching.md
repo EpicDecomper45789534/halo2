@@ -22,7 +22,7 @@ variants there and look at what the compiler makes of each.
 
 ## Auto Update 5 Debug
 
-The [March 2007 Xbox build](../versions/02.09.27.09809%20%28Auto%20Update%205%29/source) keeps assertions and frame pointers with
+The [March 2007 Xbox build](../versions/02.09.27.09809%20Auto%20Update%205/source) keeps assertions and frame pointers with
 `/O2 /Oy-`. The compiler can change its choice of registers when the declarations before a function change.
 Keep the Auto Update 5 line numbers and assertion strings even where the September 27 version uses different ones.
 

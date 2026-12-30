@@ -43,12 +43,12 @@ BUILDS = {
     "02.05.11.2132": ("May 11 2003 00:11:07", "E3 2003 demo"),
     "02.09.15.09656": ("Sep 15 2004 03:37:50", "Pre-release build"),
     "02.09.27.09809": ("Sep 27 2004 19:20:56", "Original release"),
-    "02.09.27.09809 (Auto Update 5)": ("Mar 20 2007 20:14:28", "Xbox version 1.5"),
+    "02.09.27.09809 Auto Update 5": ("Mar 20 2007 20:14:28", "Xbox version 1.5"),
     "11122.07.08.24.1808.main": ("Aug 24 2007 18:10:17", "Halo 2 Vista Update 2"),
     "untracked version Jul 12 2023 20.06.28": ("Jul 12 2023 20:06:28", "Halo MCC build"),
 }
 # An update for the Xbox keeps the build string of the original release. This stands below it. The star is for the note under the table in README.md.
-UPDATES = {"02.09.27.09809 (Auto Update 5)": r"Auto Update 5\*"}
+UPDATES = {"02.09.27.09809 Auto Update 5": r"Auto Update 5\*"}
 # Builds that nobody has begun to decompile, so their lines name no programs. The build strings of Halo 2 Vista give the time in
 # hours and minutes. The older ones give no time.
 PLANNED = {
@@ -57,6 +57,7 @@ PLANNED = {
     "02.06.28.07902": ("Jun 28 2004", "Multiplayer beta"),
     "11028.07.03.23.1927.main": ("Mar 23 2007 19:27", "Halo 2 Vista review copy"),
     "11081.07.04.30.0934.main": ("Apr 30 2007 09:34", "Halo 2 Vista release"),
+    "11091.07.05.11.1104.main": ("May 11 2007 11:04", "Halo 2 Vista Update 1"),
 }
 PLATFORMS = {"xbox": "Xbox", "pc": "Windows"}
 PROFILES = {"debug": "c0392b", "symbols": "2471a3", "profile": "7d3c98"}

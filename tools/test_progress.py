@@ -92,7 +92,7 @@ class BuiltProjectTest(unittest.TestCase):
             self.assertEqual(result["units"][0]["base_path"], "../game.obj")
 
     def test_ninja_quotes_a_path_with_a_space(self):
-        source = "versions/02.09.27.09809 (Auto Update 5)/source/game.cpp"
+        source = "versions/02.09.27.09809 Auto Update 5/source/game.cpp"
         for quote in "\"'":  # on Windows and elsewhere
             with self.subTest(quote=quote), tempfile.TemporaryDirectory() as work:
                 (Path(work) / "game.obj").touch()
@@ -118,7 +118,7 @@ class ReadmeTest(unittest.TestCase):
     def test_in_progress_rows_and_complete_builds(self):
         results = []
         for version, tree, matched in (
-            ("02.09.27.09809/halo2_xbox_debug", "02.09.27.09809 (Auto Update 5)", 1),
+            ("02.09.27.09809/halo2_xbox_debug", "02.09.27.09809 Auto Update 5", 1),
             ("02.09.15.09656/tool_pc_debug", "02.09.15.09656", 2),
             ("02.09.15.09656/halo2_xbox_symbols", "02.09.15.09656", 2),
             ("02.09.15.09656/halo2_xbox_profile", "02.09.15.09656", 2),
@@ -131,7 +131,7 @@ class ReadmeTest(unittest.TestCase):
         self.assertEqual(complete, 3)
         line = {version.version: ' | '.join(progress.program_text(version)) for version, _, _ in results}
         self.assertRegex(line["02.09.27.09809/halo2_xbox_debug"], r'^<img .*icons/xbox\.svg.* alt="Xbox">&nbsp;halo2 \| <img .*badge/debug-.* alt="debug">$')
-        update = f"| [`02.09.27.09809`](versions/02.09.27.09809%20%28Auto%20Update%205%29/source)<br>Auto Update 5\\* | Mar&nbsp;20&nbsp;2007<br>20:14:28 | Xbox version 1.5 | {line['02.09.27.09809/halo2_xbox_debug']} |"
+        update = f"| [`02.09.27.09809`](versions/02.09.27.09809%20Auto%20Update%205/source)<br>Auto Update 5\\* | Mar&nbsp;20&nbsp;2007<br>20:14:28 | Xbox version 1.5 | {line['02.09.27.09809/halo2_xbox_debug']} |"
         self.assertIn(f"{progress.OPEN_HEADER}\n{update} `██████████░░░░░░░░░░` **50.0%** | 1 / 2 |", text)
         # A build has one line, and both columns have a line for each of its programs.
         names, badges = zip(*(progress.program_text(results[i][0]) for i in (3, 2, 1)))
@@ -154,7 +154,7 @@ class ReadmeTest(unittest.TestCase):
                 self.assertEqual(icon, f"docs/icons/{era}.svg")
         self.assertEqual(progress.version_of(Path("build/02.05.03.1968/tool_pc_debug/report.json")), "02.05.03.1968/tool_pc_debug")
         self.assertEqual(progress.program_of("02.09.27.09809/halo2_xbox_debug"),
-                         ("02.09.27.09809/halo2_xbox_debug", "versions/02.09.27.09809 (Auto Update 5)/source", True))
+                         ("02.09.27.09809/halo2_xbox_debug", "versions/02.09.27.09809 Auto Update 5/source", True))
 
     def test_an_update_stands_behind_the_original_release(self):
         results = [(progress.program_of(f"02.09.27.09809/halo2_xbox_{profile}"), progress.Total(), {}) for profile in ("debug", "profile")]
@@ -168,7 +168,8 @@ class ReadmeTest(unittest.TestCase):
         builds = progress.re.findall(r"^\| \[?`([^`]+)`", text, progress.re.M)
         self.assertEqual(builds, [
             "02.05.03.1968", "02.05.11.2132", "02.01.07.4998", "02.05.05.06966", "02.06.28.07902", "02.09.15.09656", "02.09.27.09809",
-            "02.09.27.09809", "11028.07.03.23.1927.main", "11081.07.04.30.0934.main", "11122.07.08.24.1808.main", "untracked version"])
+            "02.09.27.09809", "11028.07.03.23.1927.main", "11081.07.04.30.0934.main", "11091.07.05.11.1104.main",
+            "11122.07.08.24.1808.main", "untracked version"])
         self.assertIn("\n| [`untracked version`<br>`Jul 12 2023 20:06:28`](versions/untracked%20version%20Jul%2012%202023%2020.06.28/source) | ", text)
 
     def test_every_source_folder_has_a_description(self):

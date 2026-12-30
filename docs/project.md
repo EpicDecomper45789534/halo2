@@ -26,7 +26,7 @@ no other version has, such as `-v 1808/tool`.
 | `02.09.27.09809/tool_pc_debug` | `tool.exe` | as blam | imports assets and builds maps |
 | `02.09.27.09809/sapien_pc_debug` | `sapien.exe` | as blam, with WTL | the level editor |
 | `02.09.27.09809/guerilla_pc_debug` | `guerilla.exe` | as blam, with MFC | the tag editor |
-| `02.09.27.09809/halo2_xbox_debug` | `halo2debug.xbe` | `/O2 /Oy- /Z7`, `DEBUG` | Auto Update 5 (version 1.5), built on Mar 20 2007 at 20:14:28, with asserts and a reconstructed map, from [its own source](../versions/02.09.27.09809%20%28Auto%20Update%205%29/source) |
+| `02.09.27.09809/halo2_xbox_debug` | `halo2debug.xbe` | `/O2 /Oy- /Z7`, `DEBUG` | Auto Update 5 (version 1.5), built on Mar 20 2007 at 20:14:28, with asserts and a reconstructed map, from [its own source](../versions/02.09.27.09809%20Auto%20Update%205/source) |
 | `11122.07.08.24.1808.main/halo2_pc_debug` | `halo2.exe` | `/O2 /Z7`, cl 14.00 | Aug 24 2007, the game for Windows Vista, second update (1.0.0.11122), optimized with asserts |
 | `11122.07.08.24.1808.main/tool_pc_symbols` | `H2ToolSymbols.exe` | `/Od /RTC1`, cl 14.00 | [Halo 2 Vista](vista_2007.md), unoptimized |
 | `11122.07.08.24.1808.main/sapien_pc_symbols` | `H2SapienSymbols.exe` | as tool, with WTL | the level editor of Halo 2 Vista |
@@ -55,7 +55,7 @@ function names and boundaries remain provisional. Functions missing from the rec
 | `versions/02.05.03.1968/source` | decompiled source of May 3 2003, for the game and the Windows programs: see [below](#the-prototype-of-may-2003) |
 | `versions/02.09.15.09656/source` | decompiled source of Sep 15, the same for the symbols and the profile version |
 | `versions/02.09.27.09809/source` | decompiled source of Sep 27, for the game and the Windows programs of that day: see [windows_programs_2004.md](windows_programs_2004.md) |
-| `versions/02.09.27.09809 (Auto Update 5)/source` | [Xbox Auto Update 5 Debug](../versions/02.09.27.09809%20%28Auto%20Update%205%29/source), with the evidence for differences from the 2004 builds |
+| `versions/02.09.27.09809 Auto Update 5/source` | [Xbox Auto Update 5 Debug](../versions/02.09.27.09809%20Auto%20Update%205/source), with the evidence for differences from the 2004 builds |
 | `versions/11122.07.08.24.1808.main/source` | Halo 2 Vista and the [Windows tools of August 2007](vista_2007.md) |
 | `versions/<build>/external_libraries` | link to `external_libraries`, made by `bootstrap.py`, so that `__FILE__` in the Havok headers is the same as in the original |
 | `external_libraries/havok2` | your copy of the Havok 2.3.0 SDK (ignored by git) |
