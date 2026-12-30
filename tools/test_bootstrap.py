@@ -3,7 +3,9 @@
 
 import io
 import json
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -407,6 +409,45 @@ class BootstrapTest(unittest.TestCase):
             self.assertIn("build test/example: phony build/obj/versions/test/source/example.obj", lines)
             rule = next(line for line in lines if ": cl " in line)
             self.assertIn("build/split/folded.json", rule.split("|")[1].split())
+
+    def test_build_names_with_spaces_are_escaped_for_ninja(self):
+        build = "untracked version"
+        version = f"{build}/halo2_pc_debug"
+        config = self.root / "config" / version
+        config.mkdir(parents=True)
+        source = f"versions/{build}/source/example.cpp"
+        (config / "objects.json").write_text(json.dumps({
+            "library": {"objects": {source: "example.obj"}, "cflags": "game", "progress_category": "example"}}))
+        (config / "symbol_mappings.json").write_text("{}")
+        (self.root / source).parent.mkdir(parents=True)
+        (self.root / source).touch()
+        build_dir = Path("build") / version
+        target_dir = self.root / build_dir / "target"
+        target_dir.mkdir(parents=True)
+        (target_dir / "example.obj").touch()
+        (self.root / build_dir / "split").mkdir(parents=True)
+        chosen = {version: {"progress_categories": {}, "source_cflags": {}, "extracted_data": {},
+                            "cflags": {"game": {"flags": []}}}}
+        (config / "config.json").write_text(json.dumps(chosen[version]))
+        with chdir(self.root), patch.object(bootstrap, "select"), patch.object(bootstrap, "link_libraries"), \
+                patch.object(bootstrap, "CONFIG_DIR", config), patch.object(bootstrap, "BUILD_DIR", build_dir), \
+                patch.object(bootstrap, "ROOT", self.root), patch.object(bootstrap, "OBJECT_DIR", build_dir / "obj"), \
+                patch.object(bootstrap, "TARGET_DIR", target_dir), patch.object(bootstrap, "SPLIT_DIR", build_dir / "split"), \
+                patch("sys.stdout", new_callable=io.StringIO):
+            bootstrap.generate(chosen)
+            lines = Path("build.ninja").read_text().splitlines()
+        escaped_build = bootstrap.escape(build)
+        escaped_version = bootstrap.escape(version)
+        escaped_report = bootstrap.escape((build_dir / "report.json").as_posix())
+        self.assertIn(f"build {escaped_build}: phony {escaped_version}", lines)
+        self.assertIn(f"build {escaped_version}: phony {bootstrap.escape((build_dir / 'obj' / f'versions/{build}/source/example.obj').as_posix())}", lines)
+        self.assertIn(f"  project = {bootstrap.quote([build_dir.as_posix()])}", lines)
+        self.assertIn(f"build all: phony {escaped_version}", lines)
+        self.assertIn(f"build progress: progress {escaped_report} | tools/progress.py", lines)
+        self.assertIn(f"build readme: progress {escaped_report} | tools/progress.py", lines)
+        if shutil.which("ninja"):
+            result = subprocess.run(["ninja", "-t", "query", build], cwd=self.root, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_reconstructed_map_inventory_has_one_row_per_split_object(self):
         split = {"game/main.obj": {}, "game/extra.obj": {}}
