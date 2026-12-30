@@ -858,9 +858,9 @@ def generate(chosen):
         reports.append(report)
         # A corrected boundary changes the target objects without changing the list of source files.
         inputs = [version, (BUILD_DIR / "objdiff.json").as_posix(), (SPLIT_DIR / "stamp").as_posix()]
-        ninja += [f"build {version}: phony {' '.join(map(escape, built))}", "",
-                  f"build {report}: report | {' '.join(map(escape, inputs))}",
-                  f"  project = {BUILD_DIR.as_posix()}", f"  version = {version}", ""]
+        ninja += [f"build {escape(version)}: phony {' '.join(map(escape, built))}", "",
+                  f"build {escape(report)}: report | {' '.join(map(escape, inputs))}",
+                  f"  project = {quote([BUILD_DIR.as_posix()])}", f"  version = {version}", ""]
         write_objdiff(BUILD_DIR, units, config["progress_categories"])
         for unit in units:
             paths = {key: f"{BUILD_DIR.as_posix()}/{unit[key]}" for key in ("target_path", "base_path") if key in unit}
@@ -869,10 +869,10 @@ def generate(chosen):
         print(f"{version}: {len(units)} units, {len(built)} with source")
     # `ninja 02.09.27.09809` makes all programs of a build
     for build in dict.fromkeys(version.split("/")[0] for version in chosen):
-        ninja += [f"build {build}: phony {' '.join(v for v in chosen if v.split('/')[0] == build)}", ""]
-    ninja += [f"build all: phony {' '.join(chosen)}", "",
-              f"build progress: progress {' '.join(reports)} | tools/progress.py", "",
-              f"build readme: progress {' '.join(reports)} | tools/progress.py", "  args = --readme README.md", "",
+        ninja += [f"build {escape(build)}: phony {' '.join(escape(v) for v in chosen if v.split('/')[0] == build)}", ""]
+    ninja += [f"build all: phony {' '.join(map(escape, chosen))}", "",
+              f"build progress: progress {' '.join(map(escape, reports))} | tools/progress.py", "",
+              f"build readme: progress {' '.join(map(escape, reports))} | tools/progress.py", "  args = --readme README.md", "",
               "default all", ""]
     listed = "".join((Path("config") / folder / "objects.json").read_text(encoding="utf-8") for folder in versions())
     for path in sorted(p.as_posix() for ext in ("*.c", "*.cpp") for p in Path("versions").glob(f"*/source/**/{ext}")):
