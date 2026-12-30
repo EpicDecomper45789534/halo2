@@ -71,9 +71,11 @@ COMPILERS = {  # version of cl: its folder in build/compilers, URL, SHA-256. `co
     # The same without the service pack: Halo 2 Vista was compiled with these headers, MFC and ATL 8.0 and the Platform SDK.
     "14.00.50727.42": ("vc80-14.00.50727.42", "https://archive.org/download/compiler-microsoft-visual-c-cl-8.0-win32/"
                        "d6c4aa208c8345c78a9f68ba6ef911ee94c6a6e1.zip", "51c33ecf8a340f39b97ee722e35634a064fc72ca7c246d7d5b307e80e1981def"),
+    # Visual C++ 2015: the compiler of the Halo 1 tools in the MCC. Many packages of Microsoft's in place of an archive: tools/vc140_wibo/fetch.py.
+    "19.00.24245": ("vc140-19.00.24245", None, None),
 }
 # The folders of headers in a package that has more than `include`
-HEADER_FOLDERS = {"14.00.50727.42": ["include", "atlmfc/include", "platformsdk/include"]}
+HEADER_FOLDERS = {"14.00.50727.42": ["include", "atlmfc/include", "platformsdk/include"], "19.00.24245": ["include", "ucrt"]}
 SDK_COMPILERS = {  # those that only come with an Xbox SDK: the SDK, the folder in it, SHA-256 of c2.dll
     "13.00.9254": ("3823", "bin/vc7", "9dbf908b9437dbb42902ffe29ae14c6305bb5ff4f33ff01a95cc9060b7d16a5c"),
 }
@@ -184,7 +186,9 @@ def get_tools():
 def get_compiler(version):
     name, url, digest = COMPILERS[version]
     folder = Path("build/compilers") / name
-    if not (folder / "bin/cl.exe").exists():
+    if url is None:
+        get_packages(folder)
+    elif not (folder / "bin/cl.exe").exists():
         archive = Path("build/downloads") / f"{name}{'.zip' if url.endswith('.zip') else '.tar.gz'}"
         download(url, archive, digest)
         folder.mkdir(parents=True, exist_ok=True)
@@ -206,6 +210,23 @@ def get_compiler(version):
             tar.extractall(folder, members=members, filter="data")
 
 
+def get_packages(folder):
+    """Visual C++ 2015. wibo needs changed copies of its files: `original` keeps them as they came."""
+    if (folder / "bin/cl.exe").exists():
+        return
+    sys.path.insert(0, str(ROOT / "tools/vc140_wibo"))
+    import fetch
+    import setup
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent) as temp:
+        work = Path(temp) / "vc140"
+        fetch.fetch(work, Path("build/downloads") / folder.name, download)
+        if not WINDOWS:
+            (work / "bin").rename(work / "original")
+            setup.setup((work / "original").resolve(), (work / "bin").resolve())
+        work.rename(folder)
+
+
 # What wibo's own DLLs lack for cl.exe: tools/NAME.c and the names it exports
 WIBO_DLLS = {
     "ole32": ["CLSIDFromString=_CLSIDFromString@8", "StringFromGUID2=_StringFromGUID2@12"],
@@ -219,7 +240,7 @@ EDIT_AND_CONTINUE = "14.00.50727.762"  # the compiler of the files that have /ZI
 def make_dlls(version):
     """Give the compiler the functions it needs for the headers of MFC and ATL, for precompiled headers and for /ZI, where wibo runs it."""
     bin_ = ROOT / "build/compilers" / COMPILERS[version][0] / "bin"
-    if WINDOWS:
+    if WINDOWS or COMPILERS[version][1] is None:  # get_packages has made them
         return
     for name, exports in WIBO_DLLS.items():
         # The linker of 7.1 cannot make the second one under wibo. Only precompiled headers need it.

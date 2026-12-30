@@ -283,8 +283,8 @@ def run(command, source, obj, folder, env=None, seed_pdb=None, save_pdb=None):
         compiled = rooted_copy(source, obj, root)
         command.append("/I" + inside(os.path.dirname(source)))
     # /ZI writes a file beside the object, vc80.idb for all of a folder unless it gets a name, which wibo writes in small letters. Nobody
-    # needs it afterwards.
-    beside = [os.path.splitext(obj)[0] + end for end in (".pdb", ".idb")] if "/ZI" in command else []
+    # needs it afterwards. /d1ZI is what the compiler of 2015 gets instead: the code of /ZI without a .pdb, which it cannot write under wibo.
+    beside = [os.path.splitext(obj)[0] + end for end in (".pdb", ".idb")] if {"/ZI", "/d1ZI"} & set(command) else []
     beside = [os.path.join(os.path.dirname(path), os.path.basename(path).lower()) for path in beside]
     if beside:
         command = command + [f"/Fd{inside(beside[0])}"]
