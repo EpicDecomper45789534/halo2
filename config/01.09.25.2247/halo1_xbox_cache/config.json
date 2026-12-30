@@ -1,12 +1,12 @@
 {
-    // Halo 1 01.09.25.2247, Sep 25 2001, "cachebeta" configuration (optimized, with asserts)
-    // Compiler: cl 13.00.9254, which comes with Xbox SDK 3823. The Rich header names it for all C and C++ objects of the game, and
+    // Halo 1 01.09.25.2247, Sep 25 2001, "cache" configuration (optimized, without asserts)
+    // Compiler: cl 13.00.9254, which comes with Xbox SDK 3823. The Rich header of cache.exe, from which the .xbe was made, names it for all C and C++ objects of the game, and
     // no object with link-time code generation.
     // Xbox SDK: the original was linked with 3911 (Direct3D 3925, DirectSound 3936), which is not available: the headers are those of 3823.
     //
     // Known from the binary:
-    //   /O2 /Oy-   three quarters of the functions set up ebp as a frame pointer
-    //   cdecl      names are _name, without @N
+    //   /O2        only 122 of 7,177 functions have a frame pointer
+    //   /Gr        names are @name@N
     //   /Gy        every function is aligned to 16 bytes
     //   /GF        string literals are pooled (??_C@)
     //   no /GX     nothing refers to ___CxxFrameHandler
@@ -16,14 +16,12 @@
     // All of zlib and libtiff that is here, memory/circular_queue.c and editor/editor_stubs.c match with these flags.
     // Not proven: /Z7 and the names of the defines.
     // Paths are relative to build/cl, where tools/cl.py runs the compiler.
-    "name": "h1_2247_cachebeta",
-    "title": "Halo 1 01.09.25.2247, Sep 25 2001, \"cachebeta\" configuration (optimized, with asserts)",
     "compiler": "13.00.9254",
     "xdk": "3823",
-    "executable": "cachebeta",
+    "executable": "cache",
     "sha256": {
-        "xbe": "7eacac85f93a4630b52142fe5f458acc017c081720b75919c9aaad41b6119dd6",
-        "map": "b63d309097b8b7ab2d3c0be389546ac8cdcd7b80aaeed8ccc561c3d0f5677292"
+        "xbe": "4d62cff2c1d7c52b36271599660105fb20abae1c154818ab683b30c5b768be62",
+        "map": "40ac937631c1024bee6087331d2c46c96f564e91052ea866f8352372f6374948"
     },
     // The game was linked from its objects: none of its own code is in a library.
     "libraries": [
@@ -46,7 +44,7 @@
     "source_cflags": {},
     "cflags": {
         "common": {
-            "flags": ["/nologo", "/O2", "/Oy-", "/Gy", "/MT", "/GF", "/D_XBOX", "/DXBOX", "/DDEBUG", "/I..\\..\\source", "/source-root:c:\\halo\\SOURCE"]
+            "flags": ["/nologo", "/O2", "/Gr", "/Gy", "/MT", "/GF", "/D_XBOX", "/DXBOX", "/I..\\..\\source", "/source-root:c:\\halo\\SOURCE"]
         },
         "game": {
             "base": "common",

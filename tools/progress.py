@@ -39,6 +39,10 @@ MCC = f"[{build_name(bootstrap.MCC.split('/')[0])}]"
 # What each folder in versions/ is, and when it was built. The programs of a build are seconds or minutes apart, so the time is that of
 # the game, and of the first one in the line if it has two profiles. It is local time where the build was made.
 BUILDS = {
+    "01.08.15.1749": ("Aug 15 2001", "Halo 1 pre-release build"),
+    "01.09.25.2247": ("Sep 25 2001", "Halo 1 pre-release build"),
+    "01.01.14.2342": ("Jan 14 2002", "Halo 1 build after the release"),
+    "01.00.10.0621": ("Nov 23 2020", "Halo 1 mod tools of the MCC"),
     "02.05.03.1968": ("May 3 2003 23:54:15", "Pre-E3 2003 build"),
     "02.05.11.2132": ("May 11 2003 00:11:07", "E3 2003 demo"),
     "02.09.15.09656": ("Sep 15 2004 03:37:50", "Pre-release build"),
@@ -60,7 +64,7 @@ PLANNED = {
     "11091.07.05.11.1104.main": ("May 11 2007 11:04", "Halo 2 Vista Update 1"),
 }
 PLATFORMS = {"xbox": "Xbox", "pc": "Windows"}
-PROFILES = {"debug": "c0392b", "symbols": "2471a3", "profile": "7d3c98"}
+PROFILES = {"debug": "c0392b", "symbols": "2471a3", "profile": "7d3c98", "cache": "7d3c98", "cachebeta": "c0392b"}
 
 # A version in the tables. The functions of one with a reconstructed map are those identified so far.
 Program = collections.namedtuple("Program", "version source identified")
@@ -203,7 +207,7 @@ def name_text(build, name, platform):
     """The program with the icon that its platform had at the time."""
     if platform == "xbox":
         icon = "xbox"
-    elif build == bootstrap.MCC.split("/")[0]:
+    elif build in (bootstrap.MCC.split("/")[0], "01.00.10.0621"):  # both are of the MCC
         icon = "windows"
     else:
         icon = "windows_vista" if build.startswith("11") else "windows_xp"  # Halo 2 Vista is 11122

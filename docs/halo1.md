@@ -1,13 +1,13 @@
 # Halo 1
 
-| Version | Folder in `config/` | Objects | Functions |
-|---|---|--:|--:|
-| `h1_1749_cachebeta` | `halo1_xbox_01.08.15.1749_Aug_15_2001_cachebeta` | 388 | 6,943 |
-| `h1_2247_cachebeta` | `halo1_xbox_01.09.25.2247_Sep_25_2001_cachebeta` | 390 | 7,538 |
-| `h1_2247_cache` | `halo1_xbox_01.09.25.2247_Sep_25_2001_cache` | 379 | 7,177 |
-| `h1_2342_cachebeta` | `halo1_xbox_01.01.14.2342_Jan_14_2002_cachebeta` | 390 | 7,561 |
-| `h1_0621_halo_cache` | `halo1_win32_01.00.10.0621_Nov_23_2020_halo_cache` | 443 | 10,448 |
-| `h1_0621_sapien` | `halo1_win32_01.00.10.0621_Nov_23_2020_sapien` | 426 | 21,123 |
+| Version | Objects | Functions |
+|---|--:|--:|
+| `01.08.15.1749/halo1_xbox_cachebeta` | 388 | 6,943 |
+| `01.09.25.2247/halo1_xbox_cachebeta` | 390 | 7,538 |
+| `01.09.25.2247/halo1_xbox_cache` | 379 | 7,177 |
+| `01.01.14.2342/halo1_xbox_cachebeta` | 390 | 7,561 |
+| `01.00.10.0621/halo1_pc_symbols` | 443 | 10,448 |
+| `01.00.10.0621/sapien_pc_symbols` | 426 | 21,123 |
 
 The first three came with their linker maps, which list static functions too. The two of Sep 25 are the same source with and without asserts, so
 they share `versions/01.09.25.2247/source`: a file is right when it matches in both.
@@ -26,7 +26,7 @@ python bootstrap.py --orig "path/to/2247"    # cachebeta.xbe, cachebeta.map, cac
 python bootstrap.py --orig "path/to/2342"    # cachebeta.exe, cachebeta.pdb
 python bootstrap.py --orig "path/to/h1_tags" # halo_cache_symbols.exe, sapien_symbols.exe
 ninja
-tools/match.py -v h1_2247_cache memory/circular_queue.c
+tools/match.py -v 01.09.25.2247/halo1_xbox_cache memory/circular_queue.c
 ```
 
 ## Which builds
@@ -52,7 +52,7 @@ It is in the older format, "program database 2.00". `tools/pdb_map.py` reads fro
 program with its size and object. The objects of the game have no debug symbols, so there are no types, parameters or line numbers of the game.
 
 2,851 functions are static and have no name in it. 2,784 of them have one in `symbols.txt`: two are functions of our source, the others come from the map
-of `h1_2247_cachebeta`, by comparing the code of each object's functions in order. Done with the public functions, whose names are known, that gave 4,627 right
+of `01.09.25.2247/halo1_xbox_cachebeta`, by comparing the code of each object's functions in order. Done with the public functions, whose names are known, that gave 4,627 right
 names of 4,628. The remaining 67 are called `sub_XXXXXXXX` after their address.
 
 The objects are the same 390 as on Sep 25, so the source paths are, too.
@@ -66,7 +66,7 @@ The objects are the same 390 as on Sep 25, so the source paths are, too.
 24245 from Microsoft's packages for Visual Studio 2019, which needs `7z`. The flags, with the evidence for each, are in the two `config.json`.
 Sapien was built for Edit and Continue (`/ZI`), whose .pdb the compiler cannot write under wibo: `/d1ZI /d2ZI` give the same code without one.
 
-**Names.** Both `map.txt` were rebuilt, with the evidence for each name on its line. In `h1_0621_halo_cache`
+**Names.** Both `map.txt` were rebuilt, with the evidence for each name on its line. In `01.00.10.0621/halo1_pc_symbols`
 
 - the object of a function comes from the file names in its asserts. All functions of an object are in one piece, in the order of their names.
 - its name comes from the source of 2247 and 2342 compiled with the flags of this program, and from the strings, calls and callers of the functions in
@@ -74,19 +74,19 @@ Sapien was built for Edit and Continue (`/ZI`), whose .pdb the compiler cannot w
 - the two kinds of sources were also compared with each other: where both name a function, they agree on 97% to 99%, and on 89% to 95% for the
   weakest. Most of those are marked `maybe`.
 
-`h1_0621_sapien` has the same functions with other stack frames, so 5,904 of its names come from there. For 2,118 more the line gives the address of the
-same function in `h1_0621_halo_cache`, which has no name either. The rest is mostly the editor's own code and its templates.
+`01.00.10.0621/sapien_pc_symbols` has the same functions with other stack frames, so 5,904 of its names come from there. For 2,118 more the line gives the address of the
+same function in `01.00.10.0621/halo1_pc_symbols`, which has no name either. The rest is mostly the editor's own code and its templates.
 
 **The source.** What differs from the Xbox builds:
 
 - The game's `.c` files are C++ here, built with `/TP`: `fabs` of a `real` is the overload for `float`, a comparison gives a byte, and
   `rasterizer_transparent_geometry_get_groups2` lies before `..._get_groups`, as only their mangled names are ordered. zlib and libtiff are C.
-- So the names in `map.txt` have to be mangled for the functions that have source. `tools/mangle_map.py -v h1_0621_halo_cache` takes them from the
+- So the names in `map.txt` have to be mangled for the functions that have source. `tools/mangle_map.py -v 01.00.10.0621/halo1_pc_symbols` takes them from the
   compiled objects. After new source or a changed declaration: `ninja`, this, `bootstrap.py`, `ninja`, for both versions.
 - A failed assert has an `int 3` before `system_exit`. The game names its files `memory\crc.c`, Sapien `d:\p4\halo1\source\memory\crc.c`:
   `THIS_FILE` is defined for both, by `SAPIEN_BUILD`.
 - Asserts have the original's line numbers. In Sapien's code the line is a variable of the function plus a distance, because of `/ZI`, so a function
-  with asserts does not match there. It is right when it matches in `h1_0621_halo_cache`.
+  with asserts does not match there. It is right when it matches in `01.00.10.0621/halo1_pc_symbols`.
 - `/RTC1` keeps the original names of some locals, those whose address is taken and those that may lack a value: they stand behind the function.
   Locals lie in the order of their declaration, so the frame gives that order, too.
 
@@ -123,7 +123,7 @@ May 3 2003), and every function that is here matches in all four builds. What is
 
 In the programs of the MCC they are different again:
 
-- zlib is 1.2.11, unchanged. Every function of it that has a name matches in `h1_0621_halo_cache`.
+- zlib is 1.2.11, unchanged. Every function of it that has a name matches in `01.00.10.0621/halo1_pc_symbols`.
 - libtiff calls the C runtime itself, has its asserts, and does not include `<io.h>` and `<stdlib.h>`: `exit` and `_close` are called without a declaration.
 
 ## What is open

@@ -149,7 +149,7 @@ class ReadmeTest(unittest.TestCase):
             with self.subTest(version=version):
                 icon = progress.re.search(r'src="(docs/[^"]+)"', progress.program_text(progress.Program(version, "", False))[0])[1]
                 self.assertTrue((progress.ROOT / icon).is_file())
-                era = ("xbox" if "_xbox_" in version else "windows" if version == progress.bootstrap.MCC
+                era = ("xbox" if "_xbox_" in version else "windows" if version == progress.bootstrap.MCC or version.startswith("01.00.10.")
                        else "windows_vista" if version.startswith("11122.") else "windows_xp")
                 self.assertEqual(icon, f"docs/icons/{era}.svg")
         self.assertEqual(progress.version_of(Path("build/02.05.03.1968/tool_pc_debug/report.json")), "02.05.03.1968/tool_pc_debug")
@@ -167,9 +167,10 @@ class ReadmeTest(unittest.TestCase):
         text, _ = progress.markdown([(program, progress.Total(), {}) for program in programs])
         builds = progress.re.findall(r"^\| \[?`([^`]+)`", text, progress.re.M)
         self.assertEqual(builds, [
+            "01.08.15.1749", "01.09.25.2247", "01.01.14.2342",
             "02.05.03.1968", "02.05.11.2132", "02.01.07.4998", "02.05.05.06966", "02.06.28.07902", "02.09.15.09656", "02.09.27.09809",
             "02.09.27.09809", "11028.07.03.23.1927.main", "11081.07.04.30.0934.main", "11091.07.05.11.1104.main",
-            "11122.07.08.24.1808.main", "untracked version"])
+            "11122.07.08.24.1808.main", "01.00.10.0621", "untracked version"])
         self.assertIn("\n| [`untracked version`<br>`Jul 12 2023 20:06:28`](versions/untracked%20version%20Jul%2012%202023%2020.06.28/source) | ", text)
 
     def test_every_source_folder_has_a_description(self):

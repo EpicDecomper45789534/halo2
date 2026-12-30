@@ -1,6 +1,6 @@
 {
     // Halo 1 01.00.10.0621, Nov 23 2020: sapien_symbols.exe of the mod tools of the MCC. The level editor, not optimized, with asserts.
-    // It has the source of h1_0621_halo_cache, and came without a map or a .pdb as that did: map.txt was rebuilt, see docs/halo1.md.
+    // It has the source of 01.00.10.0621/halo1_pc_symbols, and came without a map or a .pdb as that did: map.txt was rebuilt, see docs/halo1.md.
     // Compiler: cl 19.00.24234 (Visual C++ 2015 Update 3), and 24245 for 10 objects, by the Rich header. Only 24245 is available.
     //
     // Known from the binary, besides what the other program shows:
@@ -9,8 +9,6 @@
     //   /FC        __FILE__ is the full path, d:\p4\halo1\source\...
     //   /INCREMENTAL  the program begins with a table of 25,262 jumps
     // Not proven: the names of the defines. Paths are relative to build/cl, where tools/cl.py runs the compiler.
-    "name": "h1_0621_sapien",
-    "title": "Halo 1 01.00.10.0621, Nov 23 2020, sapien_symbols.exe (MCC mod tools, unoptimized, with asserts)",
     "compiler": "19.00.24245",
     "headers": ["19.00.24245", "xdk"],
     "executable": "sapien_symbols",

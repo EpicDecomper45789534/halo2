@@ -35,7 +35,7 @@ class BootstrapTest(unittest.TestCase):
     def test_a_version_is_a_build_string_and_a_program(self):
         for version in bootstrap.versions():
             with self.subTest(version=version):
-                self.assertRegex(version, r"^[\d.]+(\.\w+)?/[a-z0-9]+_(xbox|pc)_(debug|symbols|profile)$")
+                self.assertRegex(version, r"^[\d.]+(\.\w+)?/[a-z0-9]+_(xbox|pc)_(debug|symbols|profile|cache|cachebeta)$")
         self.assertEqual(bootstrap.versions()[0], bootstrap.DEFAULT)
         self.assertEqual(bootstrap.build_string("02.09.27.09809"), "02.09.27.09809")
         self.assertEqual(bootstrap.build_string("05241.06.09.21.1534.first_playt"), "05241.06.09.21.1534.first_playt")

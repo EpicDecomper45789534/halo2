@@ -1,4 +1,4 @@
-# Names of static functions, which the .pdb lacks: `name = 0xADDRESS object.obj`. They come from the map of h1_2247_cachebeta, by comparing
+# Names of static functions, which the .pdb lacks: `name = 0xADDRESS object.obj`. They come from the map of 01.09.25.2247/halo1_xbox_cachebeta, by comparing
 # the code of each object's functions in order. For public functions, whose names are known, that gave the right name in 4,627 of 4,628 cases.
 # Static functions without a counterpart there are called sub_XXXXXXXX.
 
@@ -5623,7 +5623,7 @@ _dynamic_vertices_warning_issued = 0x00865A15 rasterizer_xbox_draw_primitives.ob
 # gzio.obj
 _gz_magic = 0x007079FC gzio.obj size:0x8
 
-# public variables, with the sizes of h1_2247_cachebeta
+# public variables, with the sizes of 01.09.25.2247/halo1_xbox_cachebeta
 __iob = 0x00718DD0 _file.obj size:0x280
 _global_dialogue_table = 0x006479E8 ai_communication.obj size:0x1068
 _global_dive_animation_table = 0x00643E50 actions.obj size:0x38

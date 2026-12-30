@@ -1,7 +1,7 @@
 # Names that map.txt lacks or that need more than a name, such as the sizes of variables: see docs/matching.md.
 # Names of functions belong into map.txt.
 
-# libtiff's state tables for CCITT decoding, which bootstrap.py takes out of the executable: the only place with the bytes of h1_2342_cachebeta's
+# libtiff's state tables for CCITT decoding, which bootstrap.py takes out of the executable: the only place with the bytes of 01.01.14.2342/halo1_xbox_cachebeta's
 _TIFFFax2DMode = 0x009F26F8 tif_fax3.obj size:0x1400
 _TIFFFax2DNextState = 0x009F3AF8 tif_fax3.obj size:0x1400
 _TIFFFaxUncompAction = 0x009F4EF8 tif_fax3.obj size:0x1400

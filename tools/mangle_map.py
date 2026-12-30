@@ -5,7 +5,7 @@ The two Halo 1 programs of the MCC came without a map, and the names found for t
 so our objects have ?data_new@@YAPAUdata_array@@PBDFF@Z. This takes the mangled names from the objects of our source and writes
 them to config/<build>/map.txt and symbols.txt. Names that our source does not have yet stay as they are.
 
-  ninja h1_0621_sapien; tools/mangle_map.py -v h1_0621_sapien
+  ninja 01.00.10.0621/sapien_pc_symbols; tools/mangle_map.py -v 0621/sapien
 
 Run it again after a declaration has changed, and bootstrap.py after it.
 """

@@ -22,12 +22,12 @@ Four Xbox builds of Halo 1 and two of its mod tools for the MCC are [set up and 
 
 | Version | Source | Executable | Main flags | |
 |---|---|---|---|---|
-| **h1_1749_cachebeta** | [`01.08.15.1749`](versions/01.08.15.1749/source) | `1749betaP.xbe` of Aug 15 2001 | `/O2 /Oy-` | optimized, with asserts |
-| **h1_2247_cachebeta** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cachebeta.xbe` of Sep 25 2001 | `/O2 /Oy-` | optimized, with asserts |
-| **h1_2247_cache** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cache.xbe` of Sep 25 2001 | `/O2 /Gr` | optimized, without asserts, from the same source |
-| **h1_2342_cachebeta** | [`01.01.14.2342`](versions/01.01.14.2342/source) | `cachebeta.exe` of Jan 14 2002 | `/O2 /Oy-` | optimized, with asserts |
-| **h1_0621_halo_cache** | [`01.00.10.0621`](versions/01.00.10.0621/source) | `halo_cache_symbols.exe` of Nov 23 2020 | `/Od /RTC1`, for Windows | the game, unoptimized, with asserts |
-| **h1_0621_sapien** | [`01.00.10.0621`](versions/01.00.10.0621/source) | `sapien_symbols.exe` of Nov 23 2020 | as above, with `/ZI` | the level editor, from the same source |
+| **01.08.15.1749/halo1_xbox_cachebeta** | [`01.08.15.1749`](versions/01.08.15.1749/source) | `1749betaP.xbe` of Aug 15 2001 | `/O2 /Oy-` | optimized, with asserts |
+| **01.09.25.2247/halo1_xbox_cachebeta** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cachebeta.xbe` of Sep 25 2001 | `/O2 /Oy-` | optimized, with asserts |
+| **01.09.25.2247/halo1_xbox_cache** | [`01.09.25.2247`](versions/01.09.25.2247/source) | `cache.xbe` of Sep 25 2001 | `/O2 /Gr` | optimized, without asserts, from the same source |
+| **01.01.14.2342/halo1_xbox_cachebeta** | [`01.01.14.2342`](versions/01.01.14.2342/source) | `cachebeta.exe` of Jan 14 2002 | `/O2 /Oy-` | optimized, with asserts |
+| **01.00.10.0621/halo1_pc_symbols** | [`01.00.10.0621`](versions/01.00.10.0621/source) | `halo_cache_symbols.exe` of Nov 23 2020 | `/Od /RTC1`, for Windows | the game, unoptimized, with asserts |
+| **01.00.10.0621/sapien_pc_symbols** | [`01.00.10.0621`](versions/01.00.10.0621/source) | `sapien_symbols.exe` of Nov 23 2020 | as above, with `/ZI` | the level editor, from the same source |
 
 The compiler of the Xbox builds is `cl` 13.00.9254 from Xbox SDK 3823, that of the two others `cl` 19.00 (Visual C++ 2015).
 

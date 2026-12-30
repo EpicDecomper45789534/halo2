@@ -16,8 +16,6 @@
     // All of zlib and libtiff that is here, memory/circular_queue.c and editor/editor_stubs.c match with these flags.
     // Not proven: /Z7 and the names of the defines.
     // Paths are relative to build/cl, where tools/cl.py runs the compiler.
-    "name": "h1_1749_cachebeta",
-    "title": "Halo 1 01.08.15.1749, Aug 15 2001, \"cachebeta\" configuration (optimized, with asserts)",
     "compiler": "13.00.9254",
     "xdk": "3823",
     "executable": "cachebeta",
