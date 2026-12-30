@@ -16,6 +16,7 @@ The tools take a path inside the source folder, such as `math/real_math.cpp`, an
 | `tools/slots.py result count` | show the order of locals on the stack |
 | `tools/slots.py --fit value ? count` | list variable names that sort where the `?` is |
 | `tools/name_statics.py math/color_math.cpp` | name unnamed constants from functions that match |
+| `tools/mangle_map.py -v h1_0621_sapien` | give a rebuilt map the mangled names of our source |
 
 `build/scratch/` is a good place for experiments: git ignores it. When a function will not budge, compile small
 variants there and look at what the compiler makes of each.

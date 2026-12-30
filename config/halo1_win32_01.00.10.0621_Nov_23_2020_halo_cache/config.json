@@ -14,7 +14,9 @@
     //   no /DNDEBUG  libtiff has its asserts, unlike in the Xbox builds
     //   no LTCG    by the Rich header
     //   cdecl      names are _name, without @N
-    // Not proven: /Z7 and the names of the defines.
+    //   /TP        the game's .c files are C++: fabs of a real is the overload for float, comparisons give a byte, and two functions whose
+    //              names differ by a digit at the end are in the order of their mangled names. zlib and libtiff are C
+    // Not proven: /Zc:wchar_t-, /Z7 and the names of the defines.
     // Paths are relative to build/cl, where tools/cl.py runs the compiler.
     "name": "h1_0621_halo_cache",
     "title": "Halo 1 01.00.10.0621, Nov 23 2020, halo_cache_symbols.exe (MCC mod tools, unoptimized, with asserts)",
@@ -49,7 +51,7 @@
         },
         "game": {
             "base": "common",
-            "flags": ["/Z7"]
+            "flags": ["/Z7", "/TP", "/Zc:wchar_t-"]
         },
         "library": {
             "base": "common",

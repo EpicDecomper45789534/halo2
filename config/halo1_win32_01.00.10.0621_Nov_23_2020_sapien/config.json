@@ -31,11 +31,11 @@
     "source_cflags": {},
     "cflags": {
         "common": {
-            "flags": ["/nologo", "/Od", "/RTC1", "/GS", "/Gy", "/GF", "/MDd", "/D_USE_32BIT_TIME_T", "/DWIN32", "/DDEBUG", "/D_CRT_SECURE_NO_WARNINGS", "/D_CRT_NONSTDC_NO_DEPRECATE", "/D_CRT_NON_CONFORMING_WCSTOK", "/D_CRT_NON_CONFORMING_SWPRINTFS", "/I..\\..\\source"]
+            "flags": ["/nologo", "/Od", "/RTC1", "/GS", "/Gy", "/GF", "/MDd", "/D_USE_32BIT_TIME_T", "/DWIN32", "/DSAPIEN_BUILD", "/DDEBUG", "/D_CRT_SECURE_NO_WARNINGS", "/D_CRT_NONSTDC_NO_DEPRECATE", "/D_CRT_NON_CONFORMING_WCSTOK", "/D_CRT_NON_CONFORMING_SWPRINTFS", "/I..\\..\\source"]
         },
         "game": {
             "base": "common",
-            "flags": ["/Z7", "/FC", "/d1ZI", "/d2ZI"]
+            "flags": ["/Z7", "/FC", "/d1ZI", "/d2ZI", "/TP", "/Zc:wchar_t-"]
         },
         "library": {
             "base": "common",

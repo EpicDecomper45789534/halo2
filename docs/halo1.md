@@ -60,7 +60,7 @@ The objects are the same 390 as on Sep 25, so the source paths are, too.
 ## The programs of the MCC
 
 `halo_cache_symbols.exe` (the game) and `sapien_symbols.exe` (the level editor) are both build 01.00.10.0621 of Nov 23 2020 and share
-`versions/01.00.10.0621/source`. Only zlib and libtiff are there so far.
+`versions/01.00.10.0621/source`. So far that has zlib, libtiff, and `math` and `memory`, which came from 2342 and were corrected where the original differs.
 
 **Compiler.** The Rich header names cl 19.00.24234, and 24245 for 10 objects of Sapien. Microsoft no longer offers the first. `bootstrap.py` gets
 24245 from Microsoft's packages for Visual Studio 2019, which needs `7z`. The flags, with the evidence for each, are in the two `config.json`.
@@ -76,6 +76,17 @@ Sapien was built for Edit and Continue (`/ZI`), whose .pdb the compiler cannot w
 
 `h1_0621_sapien` has the same functions with other stack frames, so 5,904 of its names come from there. For 2,118 more the line gives the address of the
 same function in `h1_0621_halo_cache`, which has no name either. The rest is mostly the editor's own code and its templates.
+
+**The source.** What differs from the Xbox builds:
+
+- The game's `.c` files are C++ here, built with `/TP`: `fabs` of a `real` is the overload for `float`, a comparison gives a byte, and
+  `rasterizer_transparent_geometry_get_groups2` lies before `..._get_groups`, as only their mangled names are ordered. zlib and libtiff are C.
+- So the names in `map.txt` have to be mangled for the functions that have source. `tools/mangle_map.py -v h1_0621_halo_cache` takes them from the
+  compiled objects. After new source or a changed declaration: `ninja`, this, `bootstrap.py`, `ninja`, for both versions.
+- A failed assert has an `int 3` before `system_exit`. The game names its files `memory\crc.c`, Sapien `d:\p4\halo1\source\memory\crc.c`:
+  `THIS_FILE` is defined for both, by `SAPIEN_BUILD`.
+- Asserts have the original's line numbers. In Sapien's code the line is a variable of the function plus a distance, because of `/ZI`, so a function
+  with asserts does not match there. It is right when it matches in `h1_0621_halo_cache`.
 
 **What is uncertain**
 
